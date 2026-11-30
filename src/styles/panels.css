@@ -1029,3 +1029,172 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── 代码块、表格、提示块 ───────────────────────────────── */
+
+.cm-code-line {
+  border-left: 2px solid var(--stroke-strong);
+  border-right: 2px solid var(--stroke-strong);
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+.cm-code-open {
+  border-radius: 8px 8px 0 0;
+  border-top: 2px solid var(--stroke-strong);
+  padding-top: 6px !important;
+}
+.cm-code-close {
+  border-radius: 0 0 8px 8px;
+  border-bottom: 2px solid var(--stroke-strong);
+  padding-bottom: 6px !important;
+}
+.cm-table-line {
+  background: var(--bg-inset);
+}
+.cm-bullet {
+  color: var(--text-3);
+  padding-right: 4px;
+}
+
+.pv .table-wrap {
+  margin: 1.4em 0;
+  overflow-x: auto;
+}
+.pv table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.94em;
+}
+.pv th,
+.pv td {
+  border: 1px solid var(--stroke);
+  padding: 8px 10px;
+  text-align: left;
+}
+.pv thead th {
+  background: var(--bg-inset);
+  font-weight: 600;
+}
+.pv tbody tr:nth-child(even) {
+  background: var(--bg-inset);
+}
+
+.pv pre.hljs {
+  margin: 1.4em 0;
+  padding: 14px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: var(--bg-inset);
+  overflow-x: auto;
+  font-size: 0.88em;
+  line-height: 1.7;
+}
+.pv pre.hljs code {
+  padding: 0;
+  background: none;
+  color: var(--text-1);
+  font-family: var(--font-mono);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-name {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--code-number);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-section {
+  color: var(--code-fn);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable {
+  color: var(--code-attr);
+}
+.hljs-type,
+.hljs-built_in {
+  color: var(--code-type);
+}
+.hljs-meta {
+  color: var(--code-comment);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
+.pv blockquote.callout {
+  margin: 1.4em 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--callout);
+  border-radius: 0 8px 8px 0;
+  background: var(--callout-bg);
+  color: var(--text-1);
+}
+.pv blockquote.callout::before {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--callout);
+}
+.pv blockquote.callout p:first-child {
+  margin-top: 0;
+}
+.pv blockquote.callout p:last-child {
+  margin-bottom: 0;
+}
+.pv .callout--note {
+  --callout: #3a6fd8;
+  --callout-bg: rgba(58, 111, 216, 0.1);
+}
+.pv .callout--tip {
+  --callout: #2f9e6b;
+  --callout-bg: rgba(47, 158, 107, 0.1);
+}
+.pv .callout--important {
+  --callout: #8b5cf6;
+  --callout-bg: rgba(139, 92, 246, 0.12);
+}
+.pv .callout--warning {
+  --callout: #d08b1a;
+  --callout-bg: rgba(208, 139, 26, 0.12);
+}
+.pv .callout--caution {
+  --callout: #d9534f;
+  --callout-bg: rgba(217, 83, 79, 0.12);
+}
+.pv .callout--note::before {
+  content: "备注";
+}
+.pv .callout--tip::before {
+  content: "提示";
+}
+.pv .callout--important::before {
+  content: "重要";
+}
+.pv .callout--warning::before {
+  content: "警告";
+}
+.pv .callout--caution::before {
+  content: "危险";
+}

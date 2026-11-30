@@ -1,6 +1,59 @@
 import MarkdownIt from "markdown-it";
+import hljs from "highlight.js/lib/core";
+import bash from "highlight.js/lib/languages/bash";
+import cpp from "highlight.js/lib/languages/cpp";
+import css from "highlight.js/lib/languages/css";
+import diff from "highlight.js/lib/languages/diff";
+import go from "highlight.js/lib/languages/go";
+import java from "highlight.js/lib/languages/java";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
+import markdown from "highlight.js/lib/languages/markdown";
+import python from "highlight.js/lib/languages/python";
+import rust from "highlight.js/lib/languages/rust";
+import sql from "highlight.js/lib/languages/sql";
+import typescript from "highlight.js/lib/languages/typescript";
+import xml from "highlight.js/lib/languages/xml";
+import yaml from "highlight.js/lib/languages/yaml";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
 import { replaceWikilinks } from "./wikilink";
+
+/** 只注册常用语言：完整包会把所有语法都塞进包里。 */
+const LANGS = {
+  bash,
+  cpp,
+  css,
+  diff,
+  go,
+  java,
+  javascript,
+  json,
+  markdown,
+  python,
+  rust,
+  sql,
+  typescript,
+  xml,
+  yaml,
+} as const;
+
+for (const [name, definition] of Object.entries(LANGS)) {
+  hljs.registerLanguage(name, definition);
+}
+hljs.registerAliases(["js", "jsx"], { languageName: "javascript" });
+hljs.registerAliases(["ts", "tsx"], { languageName: "typescript" });
+hljs.registerAliases(["sh", "shell", "zsh"], { languageName: "bash" });
+hljs.registerAliases(["html", "vue"], { languageName: "xml" });
+hljs.registerAliases(["yml"], { languageName: "yaml" });
+hljs.registerAliases(["md"], { languageName: "markdown" });
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 /** Raw HTML is disabled on purpose: the shipping build renders markdown in Rust
  *  and sanitises against a whitelist. See docs/adr/0002-markdown-pipeline.md */
@@ -9,7 +62,48 @@ const md = new MarkdownIt({
   linkify: true,
   breaks: false,
   typographer: false,
+  highlight: (code, lang) => {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        const value = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+        return `<pre class="hljs"><code class="language-${lang}">${value}</code></pre>`;
+      } catch {
+        // 语法解析失败就退回纯文本，不能让整篇渲染挂掉
+      }
+    }
+    return `<pre class="hljs"><code>${escapeHtml(code)}</code></pre>`;
+  },
 });
+
+/** GitHub 的 `> [!TIP]` 之类的提示块。 */
+const CALLOUT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
+
+function callouts(instance: MarkdownIt): void {
+  instance.core.ruler.after("inline", "talc-callouts", (state) => {
+    const tokens = state.tokens;
+    for (let index = 0; index < tokens.length; index++) {
+      if (tokens[index].type !== "blockquote_open") continue;
+      const inline = tokens[index + 2];
+      if (!inline || inline.type !== "inline") continue;
+
+      const match = CALLOUT.exec(inline.content);
+      const first = inline.children?.[0];
+      if (!match || !first || first.type !== "text") continue;
+
+      inline.content = inline.content.slice(match[0].length);
+      first.content = first.content.replace(CALLOUT, "");
+      tokens[index].attrJoin("class", `callout callout--${match[1].toLowerCase()}`);
+    }
+  });
+}
+
+/** 表格在窄栏里会撑破布局，套一层可横向滚动的容器。 */
+function tables(instance: MarkdownIt): void {
+  instance.renderer.rules.table_open = () => '<div class="table-wrap"><table>\n';
+  instance.renderer.rules.table_close = () => "</table></div>\n";
+}
+
+md.use(callouts).use(tables);
 
 export interface Article {
   title: string;
