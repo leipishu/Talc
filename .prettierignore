@@ -7,3 +7,6 @@ pnpm-lock.yaml
 *.png
 *.ico
 *.icns
+
+# 工作区记忆与本地数据
+.workbuddy-ai/
