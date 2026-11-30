@@ -3,7 +3,7 @@
 
 use talc_core::{normalize, Result};
 use talc_git::RepoStatus;
-use talc_site::{Article, CssAsset, Issue, SiteProfile};
+use talc_site::{Article, Issue, SiteProfile};
 use talc_vault::{Backlink, Node};
 
 #[tauri::command]
@@ -63,12 +63,7 @@ pub fn git_push(path: String) -> Result<()> {
     talc_git::push(&target)
 }
 
-#[tauri::command]
-pub fn read_site_css(path: String) -> Result<Vec<CssAsset>> {
-    let target = normalize(&path)?;
-    Ok(talc_site::collect_css(&target))
-}
-
+/// 把构建产物跑起来，返回当前文档对应的 URL。静态分析到头了就用这个。
 #[tauri::command]
 pub fn find_backlinks(path: String, target: String) -> Result<Vec<Backlink>> {
     let root = normalize(&path)?;

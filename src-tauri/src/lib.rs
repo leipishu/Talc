@@ -23,7 +23,6 @@ pub fn run() {
             commands::git_status,
             commands::git_commit,
             commands::git_push,
-            commands::read_site_css,
             commands::find_backlinks,
             commands::list_articles,
             commands::new_article,
