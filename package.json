@@ -30,7 +30,7 @@
     "@lezer/common": "^1.2.3",
     "@lezer/highlight": "^1.2.5",
     "@replit/codemirror-vim": "^6.4.0",
-    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "markdown-it": "^14.1.0",
     "solid-js": "^1.9.3"
