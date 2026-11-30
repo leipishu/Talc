@@ -1,0 +1,55 @@
+import { invoke } from "@tauri-apps/api/core";
+
+/** True only inside the desktop shell. The browser build keeps working with
+ *  in-memory sample data so `pnpm dev` stays usable for UI work. */
+export const isDesktop =
+  typeof window !== "undefined" &&
+  "__TAURI_INTERNALS__" in (window as unknown as Record<string, unknown>);
+
+export interface VaultNode {
+  name: string;
+  path: string;
+  kind: "dir" | "file";
+  depth: number;
+}
+
+export interface SiteProfile {
+  id: string;
+  name: string;
+  content_roots: string[];
+  front_matter: string;
+  marker: string;
+}
+
+export class DesktopOnlyError extends Error {
+  readonly code = "desktop.only";
+}
+
+function requireDesktop(): void {
+  if (!isDesktop) throw new DesktopOnlyError("此操作仅在桌面版可用");
+}
+
+export async function readDocument(path: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("read_document", { path });
+}
+
+export async function writeDocument(path: string, content: string): Promise<void> {
+  requireDesktop();
+  await invoke("write_document", { path, content });
+}
+
+export async function listTree(path: string, depth = 4): Promise<VaultNode[]> {
+  requireDesktop();
+  return invoke<VaultNode[]>("list_tree", { path, depth });
+}
+
+export async function detectSite(path: string): Promise<SiteProfile | null> {
+  requireDesktop();
+  return invoke<SiteProfile | null>("detect_site", { path });
+}
+
+export async function renderMarkdown(source: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("render_markdown", { source });
+}

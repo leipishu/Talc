@@ -1,6 +1,38 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
+import { vault } from "../app/vault";
 import { TREE } from "../doc/sample";
 import { IconChevron, IconPlus } from "./icons";
+
+interface Row {
+  name: string;
+  kind: "dir" | "file";
+  depth: number;
+  active?: boolean;
+  flag?: string;
+}
+
+function rows(): Row[] {
+  const data = vault();
+  if (!data) return TREE;
+  return data.nodes.map((node) => ({
+    name: node.name,
+    kind: node.kind,
+    depth: node.depth,
+    active: node.kind === "file" && node.name.endsWith(".md"),
+  }));
+}
+
+function Foot() {
+  const site = () => vault()?.site ?? null;
+  return (
+    <div class="sb-foot">
+      <span class="sb-meta">{site()?.name ?? "未识别站点"}</span>
+      <Show when={site()} fallback={<span class="sb-meta">手动模式</span>}>
+        {(profile) => <span class="sb-meta sb-meta--accent">{profile().marker}</span>}
+      </Show>
+    </div>
+  );
+}
 
 export function Sidebar() {
   return (
@@ -12,33 +44,23 @@ export function Sidebar() {
         </button>
       </div>
       <div class="tree">
-        <For each={TREE}>
+        <For each={rows()}>
           {(node) => (
             <div
               class="node"
               classList={{ "is-on": node.active }}
               style={{ "padding-left": `${6 + node.depth * 12}px` }}
             >
-              {node.kind === "dir" ? (
-                <span
-                  class="node__chev"
-                  style={{ transform: node.open === false ? "rotate(-90deg)" : "none" }}
-                >
-                  <IconChevron size={10} />
-                </span>
-              ) : (
-                <span style={{ width: "12px", "flex-shrink": 0 }} />
-              )}
+              <span class="node__chev">
+                <IconChevron size={10} />
+              </span>
               <span class="node__name">{node.name}</span>
-              {node.flag ? <span class="node__flag">{node.flag}</span> : null}
+              <Show when={node.flag}>{(flag) => <span class="node__flag">{flag()}</span>}</Show>
             </div>
           )}
         </For>
       </div>
-      <div class="sb-foot">
-        <span class="sb-meta">Hexo 站点</span>
-        <span class="sb-meta sb-meta--accent">已识别</span>
-      </div>
+      <Foot />
     </aside>
   );
 }
