@@ -260,6 +260,9 @@
   flex: none;
   color: var(--text-3);
 }
+.node__chev--empty {
+  display: block;
+}
 .node__name {
   overflow: hidden;
   text-overflow: ellipsis;

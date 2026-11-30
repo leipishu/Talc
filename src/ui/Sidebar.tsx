@@ -51,9 +51,14 @@ export function Sidebar() {
               classList={{ "is-on": node.active }}
               style={{ "padding-left": `${6 + node.depth * 12}px` }}
             >
-              <span class="node__chev">
-                <IconChevron size={10} />
-              </span>
+              <Show
+                when={node.kind === "dir"}
+                fallback={<span class="node__chev node__chev--empty" />}
+              >
+                <span class="node__chev">
+                  <IconChevron size={10} />
+                </span>
+              </Show>
               <span class="node__name">{node.name}</span>
               <Show when={node.flag}>{(flag) => <span class="node__flag">{flag()}</span>}</Show>
             </div>
