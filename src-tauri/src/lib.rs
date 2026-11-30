@@ -1,8 +1,18 @@
 mod commands;
 
+use tauri::Manager;
+
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Undecorated windows are easy to lose behind the editor that
+            // launched them, so take focus once on startup.
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::read_document,
             commands::write_document,
