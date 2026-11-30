@@ -3,7 +3,7 @@
 
 use talc_core::{normalize, Result};
 use talc_git::RepoStatus;
-use talc_site::{Article, CssAsset, SiteProfile};
+use talc_site::{Article, CssAsset, Issue, SiteProfile};
 use talc_vault::{Backlink, Node};
 
 #[tauri::command]
@@ -85,4 +85,13 @@ pub fn list_articles(path: String) -> Result<Vec<Article>> {
 pub fn new_article(path: String, title: String, date: String) -> Result<String> {
     let root = normalize(&path)?;
     talc_site::create_article(&root, &title, &date)
+}
+
+#[tauri::command]
+pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>> {
+    let document = match path {
+        Some(value) if !value.trim().is_empty() => Some(normalize(&value)?),
+        _ => None,
+    };
+    Ok(talc_site::check(document.as_deref(), &source))
 }

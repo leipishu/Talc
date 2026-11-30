@@ -46,6 +46,13 @@ export interface Article {
   tags: string[];
 }
 
+export interface Issue {
+  level: "error" | "warn" | "note";
+  code: string;
+  message: string;
+  line: number;
+}
+
 export interface Backlink {
   path: string;
   line: number;
@@ -118,4 +125,9 @@ export async function listArticles(path: string): Promise<Article[]> {
 export async function newArticle(path: string, title: string, date: string): Promise<string> {
   requireDesktop();
   return invoke<string>("new_article", { path, title, date });
+}
+
+export async function checkDocument(path: string | null, source: string): Promise<Issue[]> {
+  requireDesktop();
+  return invoke<Issue[]>("check_document", { path, source });
 }

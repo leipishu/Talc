@@ -6,10 +6,12 @@
 //! module's call sites.
 
 mod articles;
+mod check;
 mod css;
 mod new_article;
 
 pub use articles::{list_articles, Article};
+pub use check::{check, Issue};
 pub use css::{collect_css, CssAsset};
 pub use new_article::create_article;
 

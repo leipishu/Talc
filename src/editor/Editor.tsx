@@ -3,10 +3,12 @@ import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { bracketMatching } from "@codemirror/language";
+import { autocompletion } from "@codemirror/autocomplete";
 import { vim } from "@replit/codemirror-vim";
 import { createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
+import { wikiCompletions } from "./wikiComplete";
 import {
   applyToken,
   dirty,
@@ -63,6 +65,7 @@ export function Editor() {
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           markdown({ base: markdownLanguage, codeLanguages: [] }),
           markdownHighlight,
+          autocompletion({ override: [wikiCompletions] }),
           EditorView.lineWrapping,
           fontComp.of(initialLive ? liveTheme : sourceTheme),
           decoComp.of(initialLive ? livePreview() : []),

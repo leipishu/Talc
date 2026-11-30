@@ -970,3 +970,62 @@
   font-size: var(--fs-meta);
   color: var(--text-3);
 }
+
+/* ── Publish check ──────────────────────────────────────── */
+
+.check {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 8px 12px;
+}
+.check__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.check__run {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.check__run:hover {
+  color: var(--accent);
+}
+.check__item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-ui);
+}
+.check__item:hover {
+  background: var(--bg-hover);
+}
+.check__level {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.check__item.is-error .check__level {
+  color: var(--danger);
+}
+.check__item.is-warn .check__level {
+  color: var(--modified);
+}
+.check__message {
+  flex: 1;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check__line {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
