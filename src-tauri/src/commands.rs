@@ -1,0 +1,45 @@
+//! Thin IPC surface. Everything here validates input, delegates to a crate and
+//! returns a structured error; no business logic lives in this file.
+
+use talc_core::{normalize, Result};
+use talc_site::SiteProfile;
+use talc_vault::Node;
+
+#[tauri::command]
+pub fn read_document(path: String) -> Result<String> {
+    let target = normalize(&path)?;
+    talc_vault::read_text(&target)
+}
+
+#[tauri::command]
+pub fn write_document(path: String, content: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_vault::write_text(&target, &content)
+}
+
+#[tauri::command]
+pub fn list_tree(path: String, depth: Option<usize>) -> Result<Vec<Node>> {
+    let target = normalize(&path)?;
+    talc_vault::list_tree(&target, depth.unwrap_or(4))
+}
+
+#[tauri::command]
+pub fn detect_site(path: String) -> Result<Option<SiteProfile>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::detect(&target))
+}
+
+#[tauri::command]
+pub fn render_markdown(source: String) -> Result<String> {
+    let front = talc_md::split(&source);
+    Ok(talc_md::render(&front.body))
+}
+
+#[tauri::command]
+pub fn patch_front_matter(source: String, key: String, value: String) -> Result<String> {
+    Ok(talc_md::set_field(
+        &source,
+        &key,
+        &talc_md::FieldValue::Text(value),
+    ))
+}
