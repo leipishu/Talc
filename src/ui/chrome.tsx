@@ -1,6 +1,19 @@
 import { For, Show } from "solid-js";
-import { dirty, fileName, mode, setMode, setTheme, text, theme, type ViewMode } from "../app/store";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  dirty,
+  fileName,
+  mode,
+  setMode,
+  setTheme,
+  text,
+  theme,
+  workMode,
+  setWorkMode,
+  type ViewMode,
+} from "../app/store";
 import { t } from "../i18n";
+import { isDesktop } from "../ipc";
 import {
   IconBranch,
   IconChevron,
@@ -93,15 +106,16 @@ function Actions() {
 }
 
 function WindowControls() {
+  const win = () => (isDesktop ? getCurrentWindow() : null);
   return (
     <div class="win">
-      <button class="win-btn" aria-label="最小化">
+      <button class="win-btn" aria-label="最小化" onClick={() => void win()?.minimize()}>
         <IconMinus size={10} />
       </button>
-      <button class="win-btn" aria-label="最大化">
+      <button class="win-btn" aria-label="最大化" onClick={() => void win()?.toggleMaximize()}>
         <IconSquare size={10} />
       </button>
-      <button class="win-btn win-btn--close" aria-label="关闭">
+      <button class="win-btn win-btn--close" aria-label="关闭" onClick={() => void win()?.close()}>
         <IconX size={10} />
       </button>
     </div>
@@ -110,12 +124,12 @@ function WindowControls() {
 
 export function TitleBar() {
   return (
-    <header class="titlebar">
-      <div class="tb-left">
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="tb-left" data-tauri-drag-region>
         <Brand />
         <Crumbs />
       </div>
-      <div class="tb-center">
+      <div class="tb-center" data-tauri-drag-region>
         <ModeSwitch />
       </div>
       <div class="tb-right">
@@ -127,17 +141,22 @@ export function TitleBar() {
 }
 
 const RAIL = [
-  { icon: IconNote, label: "笔记" },
-  { icon: IconGlobe, label: "博客" },
-  { icon: IconPen, label: "简单" },
+  { id: "notes" as const, icon: IconNote, label: "笔记" },
+  { id: "blog" as const, icon: IconGlobe, label: "博客" },
+  { id: "simple" as const, icon: IconPen, label: "简单" },
 ];
 
 export function Rail() {
   return (
     <nav class="rail" aria-label="工作模式">
       <For each={RAIL}>
-        {(item, index) => (
-          <button class="rail__item" classList={{ "is-on": index() === 1 }} title={item.label}>
+        {(item) => (
+          <button
+            class="rail__item"
+            classList={{ "is-on": workMode() === item.id }}
+            title={item.label}
+            onClick={() => setWorkMode(item.id)}
+          >
             <item.icon size={17} />
           </button>
         )}

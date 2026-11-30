@@ -1,8 +1,8 @@
-import { createEffect } from "solid-js";
+import { Show, createEffect } from "solid-js";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Sidebar } from "../ui/Sidebar";
 import { Rail, StatusBar, TitleBar } from "../ui/chrome";
-import { theme, toastText } from "./store";
+import { theme, toastText, workMode } from "./store";
 import { beginDrag } from "./useDrag";
 import { useGlobalKeys } from "./useGlobalKeys";
 import { Workspace } from "./Workspace";
@@ -23,13 +23,15 @@ export function App() {
       <TitleBar />
       <div class="body">
         <Rail />
-        <Sidebar />
-        <div
-          class="resizer"
-          role="separator"
-          aria-orientation="vertical"
-          onPointerDown={(event) => beginDrag(event, resizeSidebar)}
-        />
+        <Show when={workMode() !== "simple"}>
+          <Sidebar />
+          <div
+            class="resizer"
+            role="separator"
+            aria-orientation="vertical"
+            onPointerDown={(event) => beginDrag(event, resizeSidebar)}
+          />
+        </Show>
         <Workspace />
       </div>
       <StatusBar />
