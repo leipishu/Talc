@@ -1,0 +1,69 @@
+import { createSignal } from "solid-js";
+import type { EditorView } from "@codemirror/view";
+import { SAMPLE_DOC } from "../doc/sample";
+
+export type ViewMode = "source" | "live" | "split";
+export type ThemeName = "light" | "dark";
+
+const params = new URLSearchParams(window.location.search);
+const initialMode = params.get("mode");
+const initialTheme = params.get("theme");
+
+const [mode, setMode] = createSignal<ViewMode>(
+  initialMode === "source" || initialMode === "split" || initialMode === "live"
+    ? initialMode
+    : "live",
+);
+const [theme, setTheme] = createSignal<ThemeName>(initialTheme === "light" ? "light" : "dark");
+const [text, setText] = createSignal(SAMPLE_DOC);
+const [paletteOpen, setPaletteOpen] = createSignal(false);
+const [toastText, setToastText] = createSignal("");
+
+export { mode, setMode, theme, setTheme, text, setText, paletteOpen, setPaletteOpen, toastText };
+
+let view: EditorView | null = null;
+
+export function registerView(next: EditorView | null): void {
+  view = next;
+}
+
+export function focusEditor(): void {
+  view?.focus();
+}
+
+/** Replace the document with the smallest possible splice so the cursor and
+ *  scroll position survive property-panel edits. */
+export function replaceDoc(next: string): void {
+  const target = view;
+  if (!target) return;
+  const current = target.state.doc.toString();
+  if (current === next) return;
+
+  const limit = Math.min(current.length, next.length);
+  let head = 0;
+  while (head < limit && current[head] === next[head]) head++;
+
+  let tail = 0;
+  while (
+    tail < limit - head &&
+    current[current.length - 1 - tail] === next[next.length - 1 - tail]
+  ) {
+    tail++;
+  }
+
+  target.dispatch({
+    changes: {
+      from: head,
+      to: current.length - tail,
+      insert: next.slice(head, next.length - tail),
+    },
+  });
+}
+
+let toastTimer: number | undefined;
+
+export function showToast(message: string): void {
+  setToastText(message);
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => setToastText(""), 1900);
+}
