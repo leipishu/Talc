@@ -22,7 +22,7 @@ const [loadToken, setLoadToken] = createSignal(0);
 const [paletteOpen, setPaletteOpen] = createSignal(false);
 const [toastText, setToastText] = createSignal("");
 const [vaultRoot, setVaultRoot] = createSignal<string | null>(params.get("vault")?.trim() || null);
-const [sidebarView, setSidebarView] = createSignal<"files" | "git">("files");
+const [sidebarView, setSidebarView] = createSignal<"files" | "git" | "links">("files");
 /** Theme CSS gathered from the open repository; empty means "use built-in styling". */
 const [themeCss, setThemeCss] = createSignal("");
 /** Product mode: a vault of notes, a blog repository, or a single loose file. */

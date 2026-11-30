@@ -4,7 +4,7 @@
 use talc_core::{normalize, Result};
 use talc_git::RepoStatus;
 use talc_site::{CssAsset, SiteProfile};
-use talc_vault::Node;
+use talc_vault::{Backlink, Node};
 
 #[tauri::command]
 pub fn read_document(path: String) -> Result<String> {
@@ -67,4 +67,10 @@ pub fn git_push(path: String) -> Result<()> {
 pub fn read_site_css(path: String) -> Result<Vec<CssAsset>> {
     let target = normalize(&path)?;
     Ok(talc_site::collect_css(&target))
+}
+
+#[tauri::command]
+pub fn find_backlinks(path: String, target: String) -> Result<Vec<Backlink>> {
+    let root = normalize(&path)?;
+    talc_vault::find_backlinks(&root, &target)
 }

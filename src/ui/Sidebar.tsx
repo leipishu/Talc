@@ -4,6 +4,7 @@ import { loadDocument, setSidebarView, showToast, sidebarView, vaultRoot } from 
 import { vault } from "../app/vault";
 import { TREE } from "../doc/sample";
 import { isDesktop, readDocument } from "../ipc";
+import { Backlinks } from "./Backlinks";
 import { GitPanel } from "./GitPanel";
 import { IconChevron, IconFolder } from "./icons";
 
@@ -35,22 +36,26 @@ async function openNode(node: Row): Promise<void> {
   }
 }
 
+const VIEWS = [
+  { id: "files" as const, label: "文件" },
+  { id: "git" as const, label: "Git" },
+  { id: "links" as const, label: "反链" },
+];
+
 function Head() {
   return (
     <div class="sb-head">
       <div class="sb-switch">
-        <button
-          classList={{ "is-on": sidebarView() === "files" }}
-          onClick={() => setSidebarView("files")}
-        >
-          文件
-        </button>
-        <button
-          classList={{ "is-on": sidebarView() === "git" }}
-          onClick={() => setSidebarView("git")}
-        >
-          Git
-        </button>
+        <For each={VIEWS}>
+          {(view) => (
+            <button
+              classList={{ "is-on": sidebarView() === view.id }}
+              onClick={() => setSidebarView(view.id)}
+            >
+              {view.label}
+            </button>
+          )}
+        </For>
       </div>
       <button class="icon-btn" title="打开文件夹" onClick={() => void openFolder()}>
         <IconFolder size={13} />
@@ -75,14 +80,8 @@ export function Sidebar() {
   return (
     <aside class="sidebar">
       <Head />
-      <Show
-        when={sidebarView() === "files"}
-        fallback={
-          <div class="tree">
-            <GitPanel />
-          </div>
-        }
-      >
+
+      <Show when={sidebarView() === "files"}>
         <div class="tree">
           <For each={rows()}>
             {(node) => (
@@ -107,6 +106,19 @@ export function Sidebar() {
           </For>
         </div>
       </Show>
+
+      <Show when={sidebarView() === "git"}>
+        <div class="tree">
+          <GitPanel />
+        </div>
+      </Show>
+
+      <Show when={sidebarView() === "links"}>
+        <div class="tree">
+          <Backlinks />
+        </div>
+      </Show>
+
       <Foot />
     </aside>
   );

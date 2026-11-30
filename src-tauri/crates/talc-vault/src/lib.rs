@@ -1,4 +1,4 @@
-//! File tree listing and safe text IO for a vault or blog repository.
+//! File tree listing, text IO and backlink scanning.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,6 +9,8 @@ use talc_core::{AppError, Result};
 const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "dist", "target", ".next", ".cache"];
 const SKIP_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 const MAX_ENTRIES: usize = 5_000;
+const MAX_SCAN_BYTES: u64 = 1024 * 1024;
+const MAX_BACKLINKS: usize = 100;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -23,6 +25,15 @@ pub struct Node {
     pub path: String,
     pub kind: NodeKind,
     pub depth: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Backlink {
+    /// Path relative to the vault root, with `/` separators.
+    pub path: String,
+    /// 1-based line number.
+    pub line: usize,
+    pub text: String,
 }
 
 fn should_skip(name: &str, kind: NodeKind) -> bool {
@@ -102,6 +113,61 @@ pub fn write_text(path: &Path, content: &str) -> Result<()> {
     fs::rename(&temp, path).map_err(|err| AppError::io("file.unwritable", &err))
 }
 
+/// Find every `[[target` reference under `root`.
+///
+/// A linear scan is enough here: vaults are thousands of files at most, and the
+/// scan only runs when the panel is opened. An index becomes worthwhile once we
+/// need live updates while typing.
+pub fn find_backlinks(root: &Path, target: &str) -> Result<Vec<Backlink>> {
+    let needle = target.trim().to_lowercase();
+    if needle.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut out = Vec::new();
+    let nodes = list_tree(root, 8)?;
+
+    for node in nodes {
+        if out.len() >= MAX_BACKLINKS {
+            break;
+        }
+        if node.kind != NodeKind::File || !node.name.ends_with(".md") {
+            continue;
+        }
+
+        let path = PathBuf::from(&node.path);
+        let Ok(meta) = path.metadata() else { continue };
+        if meta.len() > MAX_SCAN_BYTES {
+            continue;
+        }
+        let Ok(content) = fs::read_to_string(&path) else {
+            continue;
+        };
+
+        let relative = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        for (index, line) in content.lines().enumerate() {
+            if out.len() >= MAX_BACKLINKS {
+                break;
+            }
+            let lower = line.to_lowercase();
+            if lower.contains(&format!("[[{needle}")) {
+                out.push(Backlink {
+                    path: relative.clone(),
+                    line: index + 1,
+                    text: line.trim().to_string(),
+                });
+            }
+        }
+    }
+
+    Ok(out)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -139,5 +205,30 @@ mod tests {
     fn reports_missing_root() {
         let missing = std::env::temp_dir().join("talc-does-not-exist");
         assert_eq!(list_tree(&missing, 2).unwrap_err().code, "vault.not_found");
+    }
+
+    #[test]
+    fn finds_wikilink_references() {
+        let dir = sandbox("links");
+        fs::write(
+            dir.join("posts/note.md"),
+            "# note\n\n参见 [[目标]] 与 [[目标|别名]]。\n无关一行\n",
+        )
+        .unwrap();
+        fs::write(dir.join("other.md"), "没有链接\n").unwrap();
+
+        let found = find_backlinks(&dir, "目标").unwrap();
+        // One entry per line, even when a line links twice.
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, "posts/note.md");
+        assert_eq!(found[0].line, 3);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ignores_empty_target() {
+        let dir = sandbox("empty-target");
+        assert!(find_backlinks(&dir, "   ").unwrap().is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

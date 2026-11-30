@@ -5,6 +5,7 @@ import {
   fileName,
   mode,
   setMode,
+  setSidebarView,
   setTheme,
   text,
   theme,
@@ -168,7 +169,14 @@ export function Rail() {
       <button class="rail__item" title="大纲">
         <IconList size={17} />
       </button>
-      <button class="rail__item" title="反向链接">
+      <button
+        class="rail__item"
+        title="反向链接"
+        onClick={() => {
+          setWorkMode("notes");
+          setSidebarView("links");
+        }}
+      >
         <IconLinks size={17} />
       </button>
       <div class="rail__fill" />

@@ -38,6 +38,12 @@ export interface CssAsset {
   css: string;
 }
 
+export interface Backlink {
+  path: string;
+  line: number;
+  text: string;
+}
+
 export class DesktopOnlyError extends Error {
   readonly code = "desktop.only";
 }
@@ -89,4 +95,9 @@ export async function gitPush(path: string): Promise<void> {
 export async function readSiteCss(path: string): Promise<CssAsset[]> {
   requireDesktop();
   return invoke<CssAsset[]>("read_site_css", { path });
+}
+
+export async function findBacklinks(path: string, target: string): Promise<Backlink[]> {
+  requireDesktop();
+  return invoke<Backlink[]>("find_backlinks", { path, target });
 }

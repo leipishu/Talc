@@ -1,5 +1,6 @@
 import MarkdownIt from "markdown-it";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
+import { replaceWikilinks } from "./wikilink";
 
 /** Raw HTML is disabled on purpose: the shipping build renders markdown in Rust
  *  and sanitises against a whitelist. See docs/adr/0002-markdown-pipeline.md */
@@ -26,8 +27,8 @@ function asList(value: string | string[] | undefined): string[] {
   return typeof value === "string" && value ? [value] : [];
 }
 
-export function renderBody(src: string): string {
-  return md.render(splitFrontMatter(src).body);
+function renderBody(body: string): string {
+  return md.render(replaceWikilinks(body));
 }
 
 export function renderArticle(src: string): Article {
@@ -39,6 +40,6 @@ export function renderArticle(src: string): Article {
     title: asText(read("title")),
     date: asText(read("date")),
     tags: asList(read("tags")),
-    html: md.render(front.body),
+    html: renderBody(front.body),
   };
 }

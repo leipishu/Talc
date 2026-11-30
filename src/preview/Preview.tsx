@@ -32,6 +32,7 @@ th,td{border-bottom:1px solid #e5e5e7;padding:8px 10px;text-align:left}
 .talc-head time{font-size:.8em;letter-spacing:.02em;color:#86868b}
 .talc-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:.5em}
 .talc-tags span{font-size:.78em;color:#86868b}
+a[href^="#wikilink:"]{text-decoration-style:dotted}
 `;
 
 function esc(value: string): string {
