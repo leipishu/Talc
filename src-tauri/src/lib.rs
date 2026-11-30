@@ -13,6 +13,7 @@ pub fn run() {
             commands::git_status,
             commands::git_commit,
             commands::git_push,
+            commands::read_site_css,
         ])
         .run(tauri::generate_context!());
 

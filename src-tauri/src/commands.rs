@@ -3,7 +3,7 @@
 
 use talc_core::{normalize, Result};
 use talc_git::RepoStatus;
-use talc_site::SiteProfile;
+use talc_site::{CssAsset, SiteProfile};
 use talc_vault::Node;
 
 #[tauri::command]
@@ -61,4 +61,10 @@ pub fn git_commit(path: String, message: String) -> Result<()> {
 pub fn git_push(path: String) -> Result<()> {
     let target = normalize(&path)?;
     talc_git::push(&target)
+}
+
+#[tauri::command]
+pub fn read_site_css(path: String) -> Result<Vec<CssAsset>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::collect_css(&target))
 }

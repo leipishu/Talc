@@ -33,6 +33,11 @@ export interface RepoStatus {
   changes: GitChange[];
 }
 
+export interface CssAsset {
+  path: string;
+  css: string;
+}
+
 export class DesktopOnlyError extends Error {
   readonly code = "desktop.only";
 }
@@ -79,4 +84,9 @@ export async function gitCommit(path: string, message: string): Promise<void> {
 export async function gitPush(path: string): Promise<void> {
   requireDesktop();
   await invoke("git_push", { path });
+}
+
+export async function readSiteCss(path: string): Promise<CssAsset[]> {
+  requireDesktop();
+  return invoke<CssAsset[]>("read_site_css", { path });
 }

@@ -23,6 +23,8 @@ const [paletteOpen, setPaletteOpen] = createSignal(false);
 const [toastText, setToastText] = createSignal("");
 const [vaultRoot, setVaultRoot] = createSignal<string | null>(params.get("vault")?.trim() || null);
 const [sidebarView, setSidebarView] = createSignal<"files" | "git">("files");
+/** Theme CSS gathered from the open repository; empty means "use built-in styling". */
+const [themeCss, setThemeCss] = createSignal("");
 /** Product mode: a vault of notes, a blog repository, or a single loose file. */
 const [workMode, setWorkMode] = createSignal<"notes" | "blog" | "simple">(
   params.get("work") === "notes" || params.get("work") === "simple"
@@ -48,6 +50,8 @@ export {
   setVaultRoot,
   sidebarView,
   setSidebarView,
+  themeCss,
+  setThemeCss,
   workMode,
   setWorkMode,
 };

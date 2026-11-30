@@ -5,6 +5,10 @@
 //! from a declarative profile later, so adding a framework never touches this
 //! module's call sites.
 
+mod css;
+
+pub use css::{collect_css, CssAsset};
+
 use std::path::Path;
 
 use serde::Serialize;
