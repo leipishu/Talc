@@ -2,15 +2,18 @@ import { For, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   dirty,
+  enterRoute,
   fileName,
   mode,
+  route,
   setMode,
   setSidebarView,
   setTheme,
+  showToast,
   text,
   theme,
-  workMode,
-  setWorkMode,
+  vaultRoot,
+  type Route,
   type ViewMode,
 } from "../app/store";
 import { t } from "../i18n";
@@ -33,6 +36,13 @@ import {
 
 const MODES: ViewMode[] = ["source", "live", "split"];
 
+const ROUTE_LABEL: Record<Route, string> = {
+  home: "Talc",
+  blog: "博客",
+  notes: "笔记",
+  simple: "简单",
+};
+
 function Brand() {
   return (
     <span class="brand" aria-hidden="true">
@@ -51,18 +61,17 @@ function Brand() {
 
 function Crumbs() {
   return (
-    <nav class="crumbs" aria-label="路径">
-      <span>leipishu.com</span>
-      <IconChevron size={9} />
-      <span>source</span>
-      <IconChevron size={9} />
-      <span>_posts</span>
-      <IconChevron size={9} />
-      <b>{fileName()}</b>
-      <Show when={dirty()}>
-        <span class="crumbs__dirty" title="有未保存修改" />
+    <button class="crumbs" onClick={() => enterRoute("home")} title="返回启动台">
+      <b>{ROUTE_LABEL[route()]}</b>
+      <Show when={route() !== "home" && vaultRoot()}>
+        {(root) => (
+          <>
+            <IconChevron size={9} />
+            <span>{root()}</span>
+          </>
+        )}
       </Show>
-    </nav>
+    </button>
   );
 }
 
@@ -108,15 +117,40 @@ function Actions() {
 
 function WindowControls() {
   const win = () => (isDesktop ? getCurrentWindow() : null);
+  const run = (action: () => Promise<void>) => {
+    action().catch((error: unknown) => showToast(`窗口操作失败：${String(error)}`));
+  };
+
   return (
     <div class="win">
-      <button class="win-btn" aria-label="最小化" onClick={() => void win()?.minimize()}>
+      <button
+        class="win-btn"
+        aria-label="最小化"
+        onClick={() => {
+          const target = win();
+          if (target) run(() => target.minimize());
+        }}
+      >
         <IconMinus size={10} />
       </button>
-      <button class="win-btn" aria-label="最大化" onClick={() => void win()?.toggleMaximize()}>
+      <button
+        class="win-btn"
+        aria-label="最大化"
+        onClick={() => {
+          const target = win();
+          if (target) run(() => target.toggleMaximize());
+        }}
+      >
         <IconSquare size={10} />
       </button>
-      <button class="win-btn win-btn--close" aria-label="关闭" onClick={() => void win()?.close()}>
+      <button
+        class="win-btn win-btn--close"
+        aria-label="关闭"
+        onClick={() => {
+          const target = win();
+          if (target) run(() => target.close());
+        }}
+      >
         <IconX size={10} />
       </button>
     </div>
@@ -129,22 +163,35 @@ export function TitleBar() {
       <div class="tb-left" data-tauri-drag-region>
         <Brand />
         <Crumbs />
+        <Show when={route() !== "home"}>
+          <span class="crumbs__sep">
+            <IconChevron size={9} />
+          </span>
+          <span class="doc-name">{fileName()}</span>
+          <Show when={dirty()}>
+            <span class="crumbs__dirty" title="有未保存修改" />
+          </Show>
+        </Show>
       </div>
       <div class="tb-center" data-tauri-drag-region>
-        <ModeSwitch />
+        <Show when={route() !== "home" && route() !== "simple"}>
+          <ModeSwitch />
+        </Show>
       </div>
       <div class="tb-right">
-        <Actions />
+        <Show when={route() !== "home"}>
+          <Actions />
+        </Show>
         <WindowControls />
       </div>
     </header>
   );
 }
 
-const RAIL = [
-  { id: "notes" as const, icon: IconNote, label: "笔记" },
-  { id: "blog" as const, icon: IconGlobe, label: "博客" },
-  { id: "simple" as const, icon: IconPen, label: "简单" },
+const RAIL: { id: Exclude<Route, "home">; icon: typeof IconNote; label: string }[] = [
+  { id: "notes", icon: IconNote, label: "笔记" },
+  { id: "blog", icon: IconGlobe, label: "博客" },
+  { id: "simple", icon: IconPen, label: "简单" },
 ];
 
 export function Rail() {
@@ -154,32 +201,28 @@ export function Rail() {
         {(item) => (
           <button
             class="rail__item"
-            classList={{ "is-on": workMode() === item.id }}
+            classList={{ "is-on": route() === item.id }}
             title={item.label}
-            onClick={() => setWorkMode(item.id)}
+            onClick={() => enterRoute(item.id)}
           >
             <item.icon size={17} />
           </button>
         )}
       </For>
       <div class="rail__sep" />
-      <button class="rail__item" title="搜索">
+      <button class="rail__item" title="搜索" onClick={() => setSidebarView("files")}>
         <IconSearch size={17} />
       </button>
-      <button class="rail__item" title="大纲">
+      <button class="rail__item" title="大纲" onClick={() => setSidebarView("files")}>
         <IconList size={17} />
       </button>
-      <button
-        class="rail__item"
-        title="反向链接"
-        onClick={() => {
-          setWorkMode("notes");
-          setSidebarView("links");
-        }}
-      >
+      <button class="rail__item" title="反向链接" onClick={() => setSidebarView("links")}>
         <IconLinks size={17} />
       </button>
       <div class="rail__fill" />
+      <button class="rail__item" title="返回启动台" onClick={() => enterRoute("home")}>
+        <IconChevron size={17} />
+      </button>
     </nav>
   );
 }

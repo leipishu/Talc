@@ -1,6 +1,6 @@
 import { onCleanup, onMount } from "solid-js";
 import { openFile, saveFile } from "./document";
-import { setMode, setPaletteOpen, setTheme, theme, type ViewMode } from "./store";
+import { enterRoute, setMode, setPaletteOpen, setTheme, theme, type ViewMode } from "./store";
 
 const MODE_KEYS: Record<string, ViewMode> = { "1": "source", "2": "live", "3": "split" };
 
@@ -38,6 +38,11 @@ function handle(event: KeyboardEvent): void {
   if (event.shiftKey && MODE_KEYS[event.key]) {
     event.preventDefault();
     setMode(MODE_KEYS[event.key]);
+    return;
+  }
+  if (event.shiftKey && key === "h") {
+    event.preventDefault();
+    enterRoute("home");
     return;
   }
   if (event.shiftKey && key === "l") {

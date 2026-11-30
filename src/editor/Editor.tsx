@@ -7,19 +7,36 @@ import { vim } from "@replit/codemirror-vim";
 import { createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
-import { loadToken, mode, registerView, setDirty, setText, text, vimMode } from "../app/store";
+import {
+  applyToken,
+  dirty,
+  mode,
+  pendingState,
+  registerView,
+  setDirty,
+  setText,
+  text,
+  vimMode,
+} from "../app/store";
 
-/** Swap the whole buffer whenever a file is opened, without marking it dirty. */
-function syncLoadedDocument(view: EditorView): void {
+/** Swap the buffer when a file is opened or a mode session is restored.
+ *  A restored EditorState keeps its undo stack, so switching modes loses nothing. */
+function applyPendingDocument(view: EditorView): void {
   createEffect(() => {
-    const token = loadToken();
+    const token = applyToken();
     untrack(() => {
       if (token === 0) return;
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: text() },
-        selection: { anchor: 0 },
-      });
-      setDirty(false);
+      const intended = dirty();
+      const restored = pendingState();
+      if (restored) {
+        view.setState(restored);
+      } else {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: text() },
+          selection: { anchor: 0 },
+        });
+      }
+      setDirty(intended);
     });
   });
 }
@@ -76,7 +93,7 @@ export function Editor() {
       view.dispatch({ effects: vimComp.reconfigure(enabled ? vim() : []) });
     });
 
-    syncLoadedDocument(view);
+    applyPendingDocument(view);
 
     onCleanup(() => {
       registerView(null);

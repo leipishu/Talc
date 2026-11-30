@@ -2,6 +2,7 @@ import { nowStamp, setField } from "../doc/frontmatter";
 import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
 import {
+  enterRoute,
   replaceDoc,
   setMode,
   setTheme,
@@ -25,6 +26,7 @@ function toMode(id: ViewMode): () => void {
 
 export function buildCommands(): Command[] {
   return [
+    { label: "返回启动台", hint: "Ctrl Shift H", run: () => enterRoute("home") },
     { label: t("cmd.openFile"), hint: "Ctrl O", run: () => void openFile() },
     { label: t("cmd.openFolder"), run: () => void openFolder() },
     { label: t("cmd.save"), hint: "Ctrl S", run: () => void saveFile() },

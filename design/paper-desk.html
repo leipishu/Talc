@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talc</title>
+    <style>
+      :root {
+        --desk: #131313;
+        --paper: #1e1e1e;
+        --panel: #272727;
+        --raise: #2c2c2c;
+        --ink: #ededed;
+        --ink-2: #a0a0a0;
+        --ink-3: #6f6f6f;
+        --hair: rgba(255, 255, 255, 0.075);
+        --hair-2: rgba(255, 255, 255, 0.14);
+        --amber: #e0a458;
+        --amber-soft: rgba(224, 164, 88, 0.12);
+        --font:
+          -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+          "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        --mono: "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+        --ease: cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      [data-theme="light"] {
+        --desk: #e8e8e6;
+        --paper: #ffffff;
+        --panel: #fafafa;
+        --raise: #f0f0ee;
+        --ink: #191919;
+        --ink-2: #616161;
+        --ink-3: #9a9a9a;
+        --hair: rgba(0, 0, 0, 0.075);
+        --hair-2: rgba(0, 0, 0, 0.14);
+        --amber: #8a5a00;
+        --amber-soft: rgba(138, 90, 0, 0.09);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        font-family: var(--font);
+        background: var(--desk);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+        transition:
+          background 0.2s var(--ease),
+          color 0.2s var(--ease);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: default;
+      }
+      ::selection {
+        background: var(--amber-soft);
+      }
+      .app {
+        position: relative;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .bar {
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 52px;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 10px 0 20px;
+        font-size: 12.5px;
+        user-select: none;
+      }
+      .crumb {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        color: var(--ink-2);
+      }
+      .crumb:hover {
+        background: var(--hair);
+      }
+      .crumb b {
+        font-weight: 500;
+        color: var(--ink);
+        font-size: 12.5px;
+      }
+      .crumb span {
+        font-size: 11.5px;
+        color: var(--ink-3);
+      }
+      .bar .spacer {
+        flex: 1;
+      }
+      .doc {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        color: var(--ink-2);
+        max-width: 320px;
+      }
+      .doc:hover {
+        background: var(--hair);
+      }
+      .doc span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .doc svg {
+        flex: none;
+        opacity: 0.55;
+      }
+
+      .seg {
+        display: flex;
+        gap: 1px;
+        padding: 2px;
+        background: var(--hair);
+        border-radius: 7px;
+      }
+      .seg button {
+        height: 23px;
+        padding: 0 11px;
+        border-radius: 5px;
+        color: var(--ink-2);
+        font-size: 12px;
+      }
+      .seg button:hover {
+        color: var(--ink);
+      }
+      .seg button.on {
+        background: var(--paper);
+        color: var(--ink);
+        box-shadow: 0 0 0 1px var(--hair-2);
+      }
+
+      .icobtn {
+        width: 28px;
+        height: 26px;
+        display: grid;
+        place-items: center;
+        border-radius: 6px;
+        color: var(--ink-2);
+      }
+      .icobtn:hover {
+        background: var(--hair);
+        color: var(--ink);
+      }
+      .win {
+        display: flex;
+        margin-left: 6px;
+      }
+      .win button {
+        width: 40px;
+        height: 26px;
+        display: grid;
+        place-items: center;
+        border-radius: 5px;
+        color: var(--ink-3);
+      }
+      .win button:hover {
+        background: var(--hair);
+        color: var(--ink);
+      }
+      .win button.close:hover {
+        background: #c42b1c;
+        color: #fff;
+      }
+
+      .view {
+        position: absolute;
+        inset: 0;
+        display: none;
+      }
+      [data-screen="home"] .view--home,
+      [data-screen="blog"] .view--blog,
+      [data-screen="notes"] .view--notes,
+      [data-screen="simple"] .view--simple {
+        display: block;
+      }
+
+      .desk {
+        position: absolute;
+        inset: 52px 0 0 0;
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        padding: 16px 24px 0;
+        overflow: auto;
+      }
+      .paper {
+        flex: 0 0 var(--paper-w, 700px);
+        max-width: calc(100vw - 48px);
+        background: var(--paper);
+        border: 1px solid var(--hair);
+        border-bottom: 0;
+        border-radius: 12px 12px 0 0;
+        box-shadow: 0 24px 60px -48px rgba(0, 0, 0, 0.9);
+        padding: 52px 56px 140px;
+        min-height: calc(100vh - 68px);
+        transition: background 0.2s var(--ease);
+      }
+      .desk[data-view="split"] {
+        --paper-w: 520px;
+      }
+      .desk[data-view="split"] .paper {
+        padding: 44px 40px 120px;
+      }
+
+      .title {
+        font-size: 29px;
+        line-height: 1.32;
+        font-weight: 600;
+        letter-spacing: -0.021em;
+        margin: 0 0 12px;
+      }
+      .meta {
+        font-size: 12px;
+        color: var(--ink-3);
+        margin-bottom: 6px;
+      }
+      .tags {
+        display: flex;
+        gap: 12px;
+        font-size: 12px;
+        color: var(--ink-3);
+        margin-bottom: 38px;
+      }
+      .body {
+        font-size: 17px;
+        line-height: 1.76;
+        max-width: 33em;
+      }
+      .body p {
+        margin: 0 0 1.1em;
+      }
+      .body h2 {
+        font-size: 1.2em;
+        font-weight: 600;
+        letter-spacing: -0.012em;
+        margin: 2em 0 0.6em;
+      }
+      .body blockquote {
+        margin: 1.5em 0;
+        padding-left: 15px;
+        border-left: 1px solid var(--hair-2);
+        color: var(--ink-2);
+      }
+      .body code {
+        font-family: var(--mono);
+        font-size: 0.85em;
+        background: var(--raise);
+        padding: 0.12em 0.34em;
+        border-radius: 3px;
+      }
+      .body pre {
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.7;
+        background: var(--raise);
+        border-radius: 6px;
+        padding: 14px 16px;
+        overflow: auto;
+        margin: 1.3em 0;
+      }
+      .body pre code {
+        background: none;
+        padding: 0;
+      }
+      .body strong {
+        font-weight: 600;
+      }
+
+      .src {
+        display: none;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.78;
+        color: var(--ink-2);
+        white-space: pre-wrap;
+        margin: 0;
+      }
+      .src .m {
+        color: var(--ink-3);
+      }
+      .src .h {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .desk[data-view="source"] .only-write,
+      .desk[data-view="split"] .only-write {
+        display: none;
+      }
+      .desk[data-view="source"] .src,
+      .desk[data-view="split"] .src {
+        display: block;
+      }
+      .desk:not([data-view="split"]) .paper--preview {
+        display: none;
+      }
+
+      .drawer {
+        position: absolute;
+        left: 14px;
+        top: 52px;
+        bottom: 14px;
+        width: 268px;
+        z-index: 20;
+        background: var(--panel);
+        border: 1px solid var(--hair-2);
+        border-radius: 10px;
+        box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.7);
+        display: flex;
+        flex-direction: column;
+        transform: translateX(calc(-100% - 28px));
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          transform 0.18s var(--ease),
+          opacity 0.15s var(--ease);
+      }
+      .drawer.open {
+        transform: none;
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .dr-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 13px 14px 9px;
+        font-size: 11.5px;
+        color: var(--ink-3);
+      }
+      .dr-head b {
+        font-weight: 500;
+        color: var(--ink-2);
+      }
+      .dr-head .spacer {
+        flex: 1;
+      }
+      .dr-list {
+        flex: 1;
+        overflow: auto;
+        padding: 0 7px 12px;
+      }
+      .dr-group {
+        padding: 13px 9px 5px;
+        font-size: 11px;
+        color: var(--ink-3);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 29px;
+        padding: 0 9px;
+        border-radius: 5px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .row:hover {
+        background: var(--hair);
+        color: var(--ink);
+      }
+      .row.on {
+        color: var(--ink);
+        background: var(--hair);
+      }
+      .row.on::before {
+        content: "";
+        width: 2px;
+        height: 13px;
+        border-radius: 1px;
+        background: var(--amber);
+        margin-left: -9px;
+        margin-right: 7px;
+      }
+      .row span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 15;
+        background: rgba(0, 0, 0, 0.42);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s var(--ease);
+      }
+      .scrim.on {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .handle {
+        position: absolute;
+        left: 22px;
+        bottom: 22px;
+        z-index: 14;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--panel);
+        border: 1px solid var(--hair);
+        color: var(--ink-3);
+      }
+      .handle:hover {
+        color: var(--ink);
+        border-color: var(--hair-2);
+      }
+
+      .pill {
+        position: absolute;
+        right: 22px;
+        bottom: 22px;
+        z-index: 14;
+        background: var(--panel);
+        border: 1px solid var(--hair);
+        border-radius: 13px;
+        font-size: 11.5px;
+        color: var(--ink-3);
+        padding: 6px 13px;
+        overflow: hidden;
+        transition: border-radius 0.15s var(--ease);
+      }
+      .pill:hover {
+        border-radius: 9px;
+      }
+      .pill .extra {
+        max-height: 0;
+        opacity: 0;
+        overflow: hidden;
+        display: grid;
+        gap: 3px;
+        font-size: 11px;
+        transition:
+          max-height 0.16s var(--ease),
+          opacity 0.16s var(--ease),
+          margin 0.16s var(--ease);
+      }
+      .pill:hover .extra {
+        max-height: 70px;
+        opacity: 1;
+        margin-top: 6px;
+      }
+
+      .launcher {
+        position: absolute;
+        inset: 52px 0 0 0;
+        overflow: auto;
+        padding: 56px max(56px, calc((100vw - 920px) / 2)) 80px;
+      }
+      .wordmark {
+        font-size: 12.5px;
+        color: var(--ink-3);
+        margin: 0 0 64px;
+        letter-spacing: 0.01em;
+      }
+
+      .resume {
+        padding-bottom: 30px;
+        border-bottom: 1px solid var(--hair);
+        margin-bottom: 6px;
+      }
+      .resume .k {
+        font-size: 11.5px;
+        color: var(--ink-3);
+        margin-bottom: 14px;
+      }
+      .resume-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 20px;
+      }
+      .resume .repo {
+        font-size: 31px;
+        font-weight: 600;
+        letter-spacing: -0.024em;
+        line-height: 1.1;
+      }
+      .resume .mode {
+        font-size: 12.5px;
+        color: var(--ink-3);
+        padding-bottom: 6px;
+      }
+      .resume .stats {
+        margin-left: auto;
+        text-align: right;
+        font-size: 12px;
+        color: var(--ink-3);
+        line-height: 1.7;
+      }
+
+      .entries {
+        margin-top: 4px;
+      }
+      .entry {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        width: 100%;
+        text-align: left;
+        padding: 17px 8px;
+        border-bottom: 1px solid var(--hair);
+      }
+      .entry:hover {
+        background: var(--hair);
+      }
+      .entry .name {
+        flex: 0 0 88px;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .entry .desc {
+        flex: 1;
+        font-size: 12.5px;
+        color: var(--ink-3);
+        line-height: 1.5;
+      }
+      .entry .recent {
+        flex: 0 0 190px;
+        font-size: 12px;
+        color: var(--ink-3);
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .entry svg {
+        flex: none;
+        color: var(--ink-3);
+        opacity: 0;
+      }
+      .entry:hover svg {
+        opacity: 1;
+      }
+
+      [data-screen="home"] .crumb,
+      [data-screen="home"] .doc,
+      [data-screen="home"] .seg,
+      [data-screen="home"] .handle,
+      [data-screen="home"] .pill {
+        display: none;
+      }
+      [data-screen="simple"] .seg,
+      [data-screen="simple"] .handle {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" data-screen="home" id="app">
+      <header class="bar">
+        <button class="crumb" id="crumb" title="返回启动台">
+          <b id="crumb-mode">Talc</b><span id="crumb-root"></span>
+        </button>
+        <button class="doc" id="docname">
+          <span id="doclabel"></span>
+          <svg
+            width="9"
+            height="9"
+            viewBox="0 0 10 10"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+          >
+            <path d="M2 4l3 3 3-3" />
+          </svg>
+        </button>
+        <div class="spacer"></div>
+        <div class="seg" id="seg">
+          <button data-view="source">源码</button>
+          <button data-view="write" class="on">写作</button>
+          <button data-view="split">比对</button>
+        </div>
+        <button class="icobtn" id="theme" title="切换主题">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+          >
+            <circle cx="8" cy="8" r="5.4" />
+            <path d="M8 2.6v10.8" />
+          </svg>
+        </button>
+        <div class="win">
+          <button title="最小化">
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            >
+              <path d="M1.5 5h7" />
+            </svg>
+          </button>
+          <button title="最大化">
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            >
+              <rect x="1.8" y="1.8" width="6.4" height="6.4" />
+            </svg>
+          </button>
+          <button class="close" title="关闭">
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            >
+              <path d="M2 2l6 6M8 2l-6 6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="view view--home">
+        <div class="launcher">
+          <p class="wordmark">Talc</p>
+
+          <div class="resume" id="resume">
+            <div class="k">继续上次</div>
+            <div class="resume-row">
+              <div class="repo">leipishu.com</div>
+              <div class="mode">博客</div>
+              <div class="stats">3 篇草稿<br />2 处未提交</div>
+            </div>
+          </div>
+
+          <div class="entries">
+            <button class="entry" data-go="blog">
+              <span class="name">博客</span>
+              <span class="desc">写文章、发布。文章是这里的一等公民。</span>
+              <span class="recent">最近 leipishu.com</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              >
+                <path d="M4.5 2.5L8 6l-3.5 3.5" />
+              </svg>
+            </button>
+            <button class="entry" data-go="notes">
+              <span class="name">笔记</span>
+              <span class="desc">长期积累，靠双向链接连起来。链接是一等公民。</span>
+              <span class="recent">最近 my-vault</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              >
+                <path d="M4.5 2.5L8 6l-3.5 3.5" />
+              </svg>
+            </button>
+            <button class="entry" data-go="simple">
+              <span class="name">简单</span>
+              <span class="desc">开一个文件，写完就走。没有侧栏，没有项目。</span>
+              <span class="recent">最近 草稿.md</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              >
+                <path d="M4.5 2.5L8 6l-3.5 3.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="view view--blog">
+        <div class="desk" id="desk-blog" data-view="write">
+          <article class="paper">
+            <div class="only-write">
+              <h1 class="title">为什么我又写了一个 Markdown 编辑器</h1>
+              <div class="meta">2026-11-30</div>
+              <div class="tags"><span>#工具</span><span>#写作</span><span>#Rust</span></div>
+              <div class="body">
+                <p>
+                  市面上的 Markdown 编辑器已经够多了。Typora 排版好，Obsidian 生态强，VS Code
+                  免费且能装插件。在这样的前提下再写一个，理由必须足够具体，否则就是自娱自乐。
+                </p>
+                <p>我的理由只有一个：<strong>写作时的摩擦</strong>。</p>
+                <h2>摩擦从哪里来</h2>
+                <p>
+                  不是功能不够，是每一次打断。想插一个链接要先选中文字、再按快捷键、再填地址；想看一眼最终效果要切窗口；想提交得先打开终端。
+                </p>
+                <blockquote>写作最贵的不是打字速度，是重新进入状态的那三十秒。</blockquote>
+                <p>所以这个项目的目标不是"功能更多"，而是把常用的二十个动作压缩到一次击键。</p>
+                <h2>三个视图，一份文本</h2>
+                <p>
+                  最容易做错的设计，是把源码模式和所见即所得做成两个编辑器。那样撤销栈会断，光标会丢，格式会漂移。
+                </p>
+                <pre><code>pub struct RenderProfile {
+    pub mode: ViewMode,
+    pub marker_policy: MarkerPolicy,
+}</code></pre>
+                <p>切换视图时，改变的只是 <code>RenderProfile</code>，文本本身一个字节都不动。</p>
+              </div>
+            </div>
+            <pre class="src"><span class="m">---</span>
+<span class="m">title:</span> 为什么我又写了一个 Markdown 编辑器
+<span class="m">date:</span> 2026-11-30
+<span class="m">---</span>
+
+市面上的 Markdown 编辑器已经够多了。
+
+<span class="h">## 摩擦从哪里来</span>
+
+不是功能不够，是每一次打断。
+
+<span class="m">&gt;</span> 写作最贵的不是打字速度。
+
+<span class="h">## 三个视图，一份文本</span>
+
+切换视图时，文本本身不动。</pre>
+          </article>
+
+          <article class="paper paper--preview">
+            <div class="meta">2026-11-30</div>
+            <h1 class="title" style="font-size: 25px">为什么我又写了一个 Markdown 编辑器</h1>
+            <div class="body">
+              <p>市面上的 Markdown 编辑器已经够多了。Typora 排版好，Obsidian 生态强。</p>
+              <h2>摩擦从哪里来</h2>
+              <p>不是功能不够，是每一次打断。</p>
+              <blockquote>写作最贵的不是打字速度。</blockquote>
+            </div>
+          </article>
+        </div>
+
+        <aside class="drawer" id="drawer-blog">
+          <div class="dr-head">
+            <b>文章</b>
+            <div class="spacer"></div>
+            <button class="icobtn" title="新建文章">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              >
+                <path d="M6 2v8M2 6h8" />
+              </svg>
+            </button>
+          </div>
+          <div class="dr-list">
+            <div class="dr-group">草稿 3</div>
+            <div class="row on"><span>为什么我又写了一个编辑器</span></div>
+            <div class="row"><span>未命名</span></div>
+            <div class="row"><span>性能预算</span></div>
+            <div class="dr-group">已发布 12</div>
+            <div class="row"><span>用 CodeMirror 还是自己写</span></div>
+            <div class="row"><span>前端设计笔记</span></div>
+            <div class="row"><span>关于这个站</span></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="view view--notes">
+        <div class="desk">
+          <article class="paper">
+            <h1 class="title" style="font-size: 25px">用 CodeMirror 还是自己写</h1>
+            <div class="body">
+              <p>结论先放这里：用 CodeMirror 6。理由不是性能，是<b>正确性</b>。</p>
+              <p>
+                自己写编辑器意味着要处理 IME
+                组合、双向文本、软换行处的选区、多光标冲突合并。这些不是"能跑起来"就算完的事。
+              </p>
+              <h2>但有一个前提</h2>
+              <p>
+                三种视图必须共用同一个
+                <code>EditorState</code>。一旦做成两个编辑器，撤销栈会断，光标会丢，格式会漂移。
+              </p>
+              <blockquote>装饰只存在于视图层，源码永不被编辑器改写。</blockquote>
+              <p>这一点对放在 git 仓库里的文章是决定性的：diff 必须可读。</p>
+            </div>
+          </article>
+        </div>
+
+        <aside class="drawer" id="drawer-notes">
+          <div class="dr-head">
+            <b>文件</b>
+            <div class="spacer"></div>
+            <button class="icobtn" title="新建">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              >
+                <path d="M6 2v8M2 6h8" />
+              </svg>
+            </button>
+          </div>
+          <div class="dr-list">
+            <div class="dr-group">日记</div>
+            <div class="row"><span>2026-11-30</span></div>
+            <div class="dr-group">项目</div>
+            <div class="row"><span>Talc</span></div>
+            <div class="row on"><span>用 CodeMirror 还是自己写</span></div>
+            <div class="row"><span>前端设计笔记</span></div>
+            <div class="dr-group">收件箱</div>
+            <div class="row"><span>待整理</span></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="view view--simple">
+        <div class="desk">
+          <article class="paper" style="--paper-w: 640px">
+            <div class="body">
+              <p>随手记一点东西。</p>
+              <p>没有侧栏，没有项目，没有 Git。打开就能写，关掉就结束。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="scrim" id="scrim"></div>
+      <button class="handle" id="handle" title="文章库">
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 14 14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+        >
+          <path d="M2 3.5h10M2 7h10M2 10.5h6" />
+        </svg>
+      </button>
+      <div class="pill">
+        <div>612 字</div>
+        <div class="extra">
+          <span>约 2 分钟</span><span>UTF-8，LF</span><span>main，2 处未提交</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const app = document.getElementById("app");
+      const scrim = document.getElementById("scrim");
+      const crumbMode = document.getElementById("crumb-mode");
+      const crumbRoot = document.getElementById("crumb-root");
+      const doclabel = document.getElementById("doclabel");
+      const deskBlog = document.getElementById("desk-blog");
+      const seg = document.getElementById("seg");
+
+      const META = {
+        home: { mode: "Talc", root: "", doc: "" },
+        blog: { mode: "博客", root: "leipishu.com", doc: "为什么我又写了一个编辑器" },
+        notes: { mode: "笔记", root: "my-vault", doc: "用 CodeMirror 还是自己写" },
+        simple: { mode: "简单", root: "", doc: "草稿.md" },
+      };
+
+      if (new URLSearchParams(location.search).get("theme") === "light") {
+        document.documentElement.dataset.theme = "light";
+      }
+      const hash = location.hash.replace("#", "");
+      let screen = META[hash] ? hash : "home";
+      let drawer = null;
+
+      function render() {
+        app.dataset.screen = screen;
+        const meta = META[screen];
+        crumbMode.textContent = meta.mode;
+        crumbRoot.textContent = meta.root;
+        doclabel.textContent = meta.doc;
+        closeDrawer();
+      }
+
+      function openDrawer(id) {
+        drawer = document.getElementById(id);
+        if (!drawer) return;
+        drawer.classList.add("open");
+        scrim.classList.add("on");
+      }
+      function closeDrawer() {
+        document.querySelectorAll(".drawer.open").forEach((d) => d.classList.remove("open"));
+        scrim.classList.remove("on");
+        drawer = null;
+      }
+
+      document.querySelectorAll("[data-go]").forEach((el) => {
+        el.addEventListener("click", () => {
+          screen = el.dataset.go;
+          render();
+        });
+      });
+      document.getElementById("resume").addEventListener("click", () => {
+        screen = "blog";
+        render();
+      });
+      document.getElementById("crumb").addEventListener("click", () => {
+        screen = "home";
+        render();
+      });
+      document.getElementById("handle").addEventListener("click", () => {
+        if (screen === "blog") openDrawer("drawer-blog");
+        if (screen === "notes") openDrawer("drawer-notes");
+      });
+      scrim.addEventListener("click", closeDrawer);
+
+      function setView(view) {
+        seg
+          .querySelectorAll("button")
+          .forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+        deskBlog.dataset.view = view;
+      }
+      seg.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (btn) setView(btn.dataset.view);
+      });
+
+      document.getElementById("theme").addEventListener("click", () => {
+        const root = document.documentElement;
+        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+          e.preventDefault();
+          if (drawer) closeDrawer();
+          else document.getElementById("handle").click();
+        }
+        if (e.key === "Escape") closeDrawer();
+      });
+
+      render();
+      if (hash === "drawer") {
+        screen = "blog";
+        render();
+        openDrawer("drawer-blog");
+      }
+      if (hash === "split") {
+        screen = "blog";
+        render();
+        setView("split");
+      }
+      if (hash === "source") {
+        screen = "blog";
+        render();
+        setView("source");
+      }
+    </script>
+  </body>
+</html>

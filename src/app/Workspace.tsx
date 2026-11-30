@@ -3,7 +3,7 @@ import { Editor } from "../editor/Editor";
 import { Preview } from "../preview/Preview";
 import { Properties } from "../ui/Properties";
 import { Tabs } from "../ui/chrome";
-import { mode, workMode } from "./store";
+import { mode, route } from "./store";
 import { beginDrag } from "./useDrag";
 
 export function Workspace() {
@@ -16,7 +16,7 @@ export function Workspace() {
     panes.style.setProperty("--split", `${Math.min(76, Math.max(24, percent))}%`);
   };
 
-  const showChrome = () => workMode() !== "simple";
+  const showChrome = () => route() !== "simple";
 
   return (
     <main class="workspace">

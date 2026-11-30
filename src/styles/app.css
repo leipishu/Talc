@@ -44,10 +44,32 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
   font-size: var(--fs-meta);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
+}
+.crumbs:hover {
+  background: var(--bg-hover);
+}
+.crumbs__sep {
+  display: flex;
+  align-items: center;
+  color: var(--text-3);
+  opacity: 0.6;
+}
+.doc-name {
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app--home {
+  grid-template-rows: var(--h-title) 1fr;
 }
 .crumbs svg {
   flex: none;
