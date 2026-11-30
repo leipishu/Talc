@@ -1,5 +1,6 @@
 import { For, Show, createResource, createSignal } from "solid-js";
-import { showToast, vaultRoot } from "../app/store";
+import { useMode } from "../app/modes/context";
+import { showToast, refreshGit } from "../app/store";
 import { gitCommit, gitPush, gitStatus, isDesktop, type GitChange } from "../ipc";
 import { IconGit } from "./icons";
 
@@ -8,6 +9,22 @@ function letter(status: string): string {
   if (status.includes("A")) return "A";
   if (status.includes("D")) return "D";
   return "M";
+}
+
+function suggestMessage(changes: GitChange[]): string {
+  const type = changes.some((change) => change.path.endsWith(".md")) ? "docs" : "chore";
+  return `${type}: 更新 ${changes.length} 个文件`;
+}
+
+function useStatus(root: () => string | null) {
+  return createResource(root, async (path) => {
+    if (!isDesktop || !path) return null;
+    try {
+      return await gitStatus(path);
+    } catch {
+      return null;
+    }
+  });
 }
 
 function ChangeList(props: { changes: GitChange[] }) {
@@ -62,28 +79,14 @@ function CommitForm(props: {
 }
 
 export function GitPanel() {
-  const [status, { refetch }] = createResource(vaultRoot, async (root) => {
-    if (!isDesktop || !root) return null;
-    try {
-      return await gitStatus(root);
-    } catch {
-      return null;
-    }
-  });
-
+  const ctx = useMode();
+  const [status, { refetch }] = useStatus(() => ctx.session.root);
   const [message, setMessage] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const changes = () => status()?.changes ?? [];
 
-  const suggest = () => {
-    const count = changes().length;
-    if (!count) return;
-    const type = changes().some((change) => change.path.endsWith(".md")) ? "docs" : "chore";
-    setMessage(`${type}: 更新 ${count} 个文件`);
-  };
-
   const run = async (push: boolean) => {
-    const root = vaultRoot();
+    const root = ctx.session.root;
     if (!root || busy()) return;
     setBusy(true);
     try {
@@ -91,6 +94,7 @@ export function GitPanel() {
       if (push) await gitPush(root);
       setMessage("");
       showToast(push ? "已提交并推送" : "已提交");
+      refreshGit();
       await refetch();
     } catch (error) {
       showToast(`失败：${(error as { code?: string }).code ?? "git.failed"}`);
@@ -100,24 +104,26 @@ export function GitPanel() {
   };
 
   return (
-    <div class="git">
-      <div class="git-head">
-        <IconGit size={13} />
-        <span class="git-branch">{status()?.branch ?? "—"}</span>
-        <span class="git-ahead">
-          <Show when={(status()?.ahead ?? 0) > 0}>↑{status()?.ahead}</Show>
-          <Show when={(status()?.behind ?? 0) > 0}> ↓{status()?.behind}</Show>
-        </span>
+    <Show when={ctx.session.root} fallback={<p class="bl-empty">打开博客仓库后才能查看变更。</p>}>
+      <div class="git">
+        <div class="git-head">
+          <IconGit size={13} />
+          <span class="git-branch">{status()?.branch ?? "—"}</span>
+          <span class="git-ahead">
+            <Show when={(status()?.ahead ?? 0) > 0}>↑{status()?.ahead}</Show>
+            <Show when={(status()?.behind ?? 0) > 0}> ↓{status()?.behind}</Show>
+          </span>
+        </div>
+        <ChangeList changes={changes()} />
+        <CommitForm
+          message={message()}
+          busy={busy()}
+          count={changes().length}
+          onInput={setMessage}
+          onSuggest={() => setMessage(suggestMessage(changes()))}
+          onRun={(push) => void run(push)}
+        />
       </div>
-      <ChangeList changes={changes()} />
-      <CommitForm
-        message={message()}
-        busy={busy()}
-        count={changes().length}
-        onInput={setMessage}
-        onSuggest={suggest}
-        onRun={(push) => void run(push)}
-      />
-    </div>
+    </Show>
   );
 }

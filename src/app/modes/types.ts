@@ -1,0 +1,55 @@
+import type { Component } from "solid-js";
+
+export type ModeId = "blog" | "notes" | "simple";
+export type Route = "home" | ModeId;
+
+/** 三种编辑模式：
+ *  - source  源码：纯 markdown，等宽字体，无装饰
+ *  - hybrid  混合：排版生效，标记保留但压暗
+ *  - wysiwyg  所见即所得：标记隐藏，只留渲染结果（光标所在行临时露出）
+ */
+export type ViewMode = "source" | "hybrid" | "wysiwyg";
+
+export const MODE_IDS: ModeId[] = ["blog", "notes", "simple"];
+
+/** 一个模式的全部可变状态。模式之间互不共享，切走再切回原样恢复。 */
+export interface ModeSession {
+  /** 仓库 / vault 根目录；简单模式为 null */
+  root: string | null;
+  docPath: string | null;
+  /** 编辑器缓冲的镜像，供面板读取 */
+  text: string;
+  dirty: boolean;
+  view: ViewMode;
+  /** 当前工具 id；空串表示用该模式的第一个工具 */
+  tool: string;
+  panelOpen: boolean;
+  panelWidth: number;
+  /** 右栏当前标签；空串表示用第一个 */
+  aside: string;
+  asideOpen: boolean;
+  /** 递增即要求编辑器用 text 重建状态 */
+  reload: number;
+  /** 切换模式时记住滚动位置 */
+  scroll: number;
+}
+
+export interface ToolDef {
+  id: string;
+  label: string;
+  icon: Component<{ size?: number }>;
+  Panel: Component;
+}
+
+/** 一个模式 = 一个应用：布局、工具、状态栏都由它自带。 */
+export interface ModeDef {
+  id: ModeId;
+  label: string;
+  blurb: string;
+  icon: Component<{ size?: number }>;
+  views: ViewMode[];
+  tools: ToolDef[];
+  Workspace: Component;
+  Status: Component;
+  open: { label: string; run: () => void };
+}

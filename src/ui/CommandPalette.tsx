@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { buildCommands, type Command } from "../app/commands";
+import { currentMode } from "../app/modes";
 import { paletteOpen, setPaletteOpen } from "../app/store";
 import { IconSearch } from "./icons";
 
@@ -36,7 +37,7 @@ export function CommandPalette() {
 
   const results = createMemo(() => {
     const q = query().trim().toLowerCase();
-    const all = buildCommands();
+    const all = buildCommands(currentMode());
     return q ? all.filter((command) => command.label.toLowerCase().includes(q)) : all;
   });
 

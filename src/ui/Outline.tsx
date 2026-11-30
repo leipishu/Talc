@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { text } from "../app/store";
+import { useMode } from "../app/modes/context";
 
 interface Heading {
   level: number;
@@ -16,7 +16,9 @@ function headings(src: string): Heading[] {
 }
 
 export function Outline() {
-  const items = () => headings(text());
+  const ctx = useMode();
+  const items = () => headings(ctx.text());
+
   return (
     <Show when={items().length > 0} fallback={<p class="bl-empty">这一篇还没有标题。</p>}>
       <ul class="outline">

@@ -1,18 +1,8 @@
 import { nowStamp, setField } from "../doc/frontmatter";
 import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
-import {
-  enterRoute,
-  replaceDoc,
-  setMode,
-  setTheme,
-  setVimMode,
-  showToast,
-  text,
-  theme,
-  vimMode,
-  type ViewMode,
-} from "./store";
+import { enterRoute, patch, replaceDoc, sessions, type ModeId } from "./modes";
+import { setTheme, setVimMode, showToast, theme, vimMode } from "./store";
 
 export interface Command {
   label: string;
@@ -20,19 +10,51 @@ export interface Command {
   run: () => void;
 }
 
-function toMode(id: ViewMode): () => void {
-  return () => setMode(id);
+function openTool(id: ModeId, tool: string): void {
+  patch(id, { tool, panelOpen: true });
 }
 
-export function buildCommands(): Command[] {
+function setView(id: ModeId, view: "source" | "hybrid" | "wysiwyg"): void {
+  patch(id, { view });
+}
+
+function articleCommands(id: ModeId): Command[] {
   return [
-    { label: "返回启动台", hint: "Ctrl Shift H", run: () => enterRoute("home") },
-    { label: t("cmd.openFile"), hint: "Ctrl O", run: () => void openFile() },
-    { label: t("cmd.openFolder"), run: () => void openFolder() },
+    { label: "新建文章", run: () => openTool(id, "articles") },
+    { label: "查看变更并提交", run: () => openTool(id, "changes") },
+    { label: "发布前检查", run: () => openTool(id, "preflight") },
+    {
+      label: t("cmd.lastmod"),
+      run: () => {
+        replaceDoc(setField(sessions[id].text, "lastmod", nowStamp()));
+        showToast(t("toast.lastmod"));
+      },
+    },
+    {
+      label: t("cmd.draft"),
+      run: () => {
+        replaceDoc(setField(sessions[id].text, "draft", "true"));
+        showToast(t("toast.draft"));
+      },
+    },
+  ];
+}
+
+function noteCommands(id: ModeId): Command[] {
+  return [
+    { label: "打开今日日记", run: () => openTool(id, "daily") },
+    { label: "查看反链", run: () => patch(id, { aside: "links", asideOpen: true }) },
+    { label: "查看大纲", run: () => patch(id, { aside: "outline", asideOpen: true }) },
+    { label: "编辑属性", run: () => patch(id, { aside: "props", asideOpen: true }) },
+  ];
+}
+
+/** 命令面板也按模式过滤：简单模式里不会出现"提交并推送"。 */
+export function buildCommands(id: ModeId | null): Command[] {
+  const shared: Command[] = [
     { label: t("cmd.save"), hint: "Ctrl S", run: () => void saveFile() },
-    { label: t("cmd.modeSource"), hint: "Ctrl Shift 1", run: toMode("source") },
-    { label: t("cmd.modeLive"), hint: "Ctrl Shift 2", run: toMode("live") },
-    { label: t("cmd.modeSplit"), hint: "Ctrl Shift 3", run: toMode("split") },
+    { label: t("cmd.openFile"), hint: "Ctrl O", run: () => void openFile() },
+    { label: t("cmd.openFolder"), hint: "Ctrl Shift O", run: () => void openFolder() },
     {
       label: t("cmd.theme"),
       hint: "Ctrl Shift L",
@@ -45,19 +67,22 @@ export function buildCommands(): Command[] {
         showToast(vimMode() ? "Vim 模式已开启" : "Vim 模式已关闭");
       },
     },
-    {
-      label: t("cmd.lastmod"),
-      run: () => {
-        replaceDoc(setField(text(), "lastmod", nowStamp()));
-        showToast(t("toast.lastmod"));
-      },
-    },
-    {
-      label: t("cmd.draft"),
-      run: () => {
-        replaceDoc(setField(text(), "draft", "true"));
-        showToast(t("toast.draft"));
-      },
-    },
+    { label: "返回启动台", hint: "Ctrl Shift H", run: () => enterRoute("home") },
+  ];
+
+  if (!id) return shared;
+
+  const perMode: Record<ModeId, Command[]> = {
+    blog: articleCommands(id),
+    notes: noteCommands(id),
+    simple: [],
+  };
+
+  return [
+    ...perMode[id],
+    { label: t("cmd.modeWysiwyg"), run: () => setView(id, "wysiwyg") },
+    { label: t("cmd.modeHybrid"), run: () => setView(id, "hybrid") },
+    { label: t("cmd.modeSource"), run: () => setView(id, "source") },
+    ...shared,
   ];
 }

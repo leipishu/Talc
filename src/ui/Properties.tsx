@@ -1,5 +1,6 @@
 import { Show, createSignal } from "solid-js";
-import { replaceDoc, text } from "../app/store";
+import { useMode } from "../app/modes/context";
+import { replaceDoc } from "../app/modes/store";
 import {
   fromInputValue,
   readList,
@@ -65,16 +66,18 @@ function FieldGrid(props: {
 }
 
 export function Properties() {
+  const ctx = useMode();
   const [collapsed, setCollapsed] = createSignal(false);
 
-  const present = () => splitFrontMatter(text()).present;
-  const value = (key: string) => readText(text(), key);
-  const list = (key: string) => readList(text(), key);
-  const write = (key: string, next: string | string[]) => replaceDoc(setField(text(), key, next));
+  const present = () => splitFrontMatter(ctx.text()).present;
+  const value = (key: string) => readText(ctx.text(), key);
+  const list = (key: string) => readList(ctx.text(), key);
+  const write = (key: string, next: string | string[]) =>
+    replaceDoc(setField(ctx.text(), key, next));
   const isDraft = () => value("draft") === "true";
 
   return (
-    <Show when={present()}>
+    <Show when={present()} fallback={<p class="bl-empty">这一篇没有 front-matter。</p>}>
       <section class="props" classList={{ "is-collapsed": collapsed() }}>
         <header class="props__head">
           <button

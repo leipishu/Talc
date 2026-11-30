@@ -1,5 +1,5 @@
-import { For, Show, createSignal, onMount } from "solid-js";
-import { docPath, text } from "../app/store";
+import { For, Show, createEffect, createSignal, on, onMount } from "solid-js";
+import { useMode } from "../app/modes/context";
 import { checkDocument, isDesktop, type Issue } from "../ipc";
 
 const LEVEL: Record<Issue["level"], string> = {
@@ -9,6 +9,7 @@ const LEVEL: Record<Issue["level"], string> = {
 };
 
 export function CheckPanel() {
+  const ctx = useMode();
   const [issues, setIssues] = createSignal<Issue[] | null>(null);
   const [busy, setBusy] = createSignal(false);
 
@@ -20,7 +21,7 @@ export function CheckPanel() {
     }
     setBusy(true);
     try {
-      setIssues(await checkDocument(docPath(), text()));
+      setIssues(await checkDocument(ctx.session.docPath, ctx.session.text));
     } catch {
       setIssues([]);
     } finally {
@@ -29,6 +30,14 @@ export function CheckPanel() {
   };
 
   onMount(() => void run());
+  // 换文档才重跑；正文变化不自动触发，避免每敲一个字就全量检查。
+  createEffect(
+    on(
+      () => ctx.session.docPath,
+      () => void run(),
+      { defer: true },
+    ),
+  );
 
   return (
     <div class="check">

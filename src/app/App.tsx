@@ -1,58 +1,51 @@
-import { Show, createEffect } from "solid-js";
-import { loadThemeCss } from "../preview/theme";
+import { Show, createEffect, onCleanup, onMount } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
-import { Sidebar } from "../ui/Sidebar";
-import { Rail, StatusBar, TitleBar } from "../ui/chrome";
-import { route, theme, toastText } from "./store";
-import { beginDrag } from "./useDrag";
+import { TitleBar } from "../ui/shell/TitleBar";
+import { currentMode, persist, route } from "./modes";
+import { ModeProvider } from "./modes/context";
+import { MODES } from "./modes/registry";
+import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
-import { vault } from "./vault";
-import { Workspace } from "./Workspace";
 
 export function App() {
-  createEffect(() => {
-    document.documentElement.dataset.theme = theme();
-  });
   useGlobalKeys();
 
   createEffect(() => {
-    const data = vault();
-    void loadThemeCss(data?.root ?? null);
+    document.documentElement.dataset.theme = theme();
   });
 
-  const resizeSidebar = (move: PointerEvent) => {
-    const width = Math.min(420, Math.max(180, move.clientX - 46));
-    document.documentElement.style.setProperty("--w-sidebar", `${width}px`);
+  onMount(() => {
+    const save = () => persist();
+    window.addEventListener("beforeunload", save);
+    onCleanup(() => window.removeEventListener("beforeunload", save));
+  });
+
+  const def = () => {
+    const id = currentMode();
+    return id ? MODES[id] : null;
   };
 
   return (
     <div class="app" classList={{ "app--home": route() === "home" }}>
-      <TitleBar />
-
       <Show
-        when={route() === "home"}
+        keyed
+        when={def()}
         fallback={
-          <div class="body">
-            <Rail />
-            <Show when={route() !== "simple"}>
-              <Sidebar />
-              <div
-                class="resizer"
-                role="separator"
-                aria-orientation="vertical"
-                onPointerDown={(event) => beginDrag(event, resizeSidebar)}
-              />
-            </Show>
-            <Workspace />
-          </div>
+          <>
+            <TitleBar />
+            <Launcher />
+          </>
         }
       >
-        <Launcher />
-      </Show>
-
-      <Show when={route() !== "home"}>
-        <StatusBar />
+        {(mode) => (
+          <ModeProvider def={mode}>
+            <TitleBar />
+            <Dynamic component={mode.Workspace} />
+            <Dynamic component={mode.Status} />
+          </ModeProvider>
+        )}
       </Show>
 
       <CommandPalette />

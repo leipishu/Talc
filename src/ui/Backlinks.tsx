@@ -1,27 +1,25 @@
 import { For, Show, createResource } from "solid-js";
-import { docPath, loadDocument, showToast, vaultRoot } from "../app/store";
-import { findBacklinks, isDesktop, readDocument } from "../ipc";
+import { readInto } from "../app/document";
+import { useMode } from "../app/modes/context";
+import { findBacklinks, isDesktop } from "../ipc";
 
-function target(): string {
-  const path = docPath();
+function baseName(path: string | null): string {
   if (!path) return "";
   const name = path.split(/[\\/]/).pop() ?? "";
   return name.replace(/\.mdx?$/, "");
 }
 
-async function openReference(root: string, relative: string): Promise<void> {
+function join(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
-  const full = `${root}${separator}${relative}`;
-  try {
-    loadDocument(full, await readDocument(full));
-  } catch (error) {
-    showToast(`打开失败：${(error as { code?: string }).code ?? "unknown"}`);
-  }
+  return `${root}${separator}${relative}`;
 }
 
 export function Backlinks() {
+  const ctx = useMode();
+  const target = () => baseName(ctx.session.docPath);
+
   const [items] = createResource(
-    () => [vaultRoot(), target()] as const,
+    () => [ctx.session.root, target()] as const,
     async ([root, name]) => {
       if (!isDesktop || !root || !name) return [];
       try {
@@ -46,8 +44,8 @@ export function Backlinks() {
             {(item) => (
               <li
                 onClick={() => {
-                  const root = vaultRoot();
-                  if (root) void openReference(root, item.path);
+                  const root = ctx.session.root;
+                  if (root) void readInto(join(root, item.path));
                 }}
               >
                 <span class="bl-path">

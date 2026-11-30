@@ -1,6 +1,7 @@
 export const zhCN = {
   "mode.source": "源码",
-  "mode.live": "写作",
+  "mode.wysiwyg": "所见即所得",
+  "mode.hybrid": "混合",
   "mode.split": "比对",
   "status.changed": "{count} 处变更",
   "status.unstaged": "未暂存",
@@ -10,7 +11,8 @@ export const zhCN = {
   "cmd.openFolder": "打开文件夹",
   "cmd.save": "保存",
   "cmd.modeSource": "切换到源码模式",
-  "cmd.modeLive": "切换到写作模式",
+  "cmd.modeWysiwyg": "切换到所见即所得",
+  "cmd.modeHybrid": "切换到混合模式",
   "cmd.modeSplit": "切换到比对模式",
   "cmd.theme": "切换深浅主题",
   "cmd.vim": "切换 Vim 模式",

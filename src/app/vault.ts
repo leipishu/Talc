@@ -1,6 +1,6 @@
 import { createResource } from "solid-js";
 import { detectSite, isDesktop, listTree, type SiteProfile, type VaultNode } from "../ipc";
-import { vaultRoot } from "./store";
+import { currentMode, sessions } from "./modes/store";
 
 export interface VaultData {
   root: string;
@@ -14,4 +14,8 @@ async function load(root: string | null): Promise<VaultData | null> {
   return { root, nodes, site };
 }
 
-export const [vault] = createResource(vaultRoot, load);
+/** 只跟随当前模式的根目录；切模式即重新探测，不会串仓库。 */
+export const [vault] = createResource(() => {
+  const id = currentMode();
+  return id ? sessions[id].root : null;
+}, load);

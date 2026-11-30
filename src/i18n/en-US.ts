@@ -2,7 +2,8 @@ import type { MessageKey } from "./zh-CN";
 
 export const enUS: Record<MessageKey, string> = {
   "mode.source": "Source",
-  "mode.live": "Write",
+  "mode.wysiwyg": "Preview",
+  "mode.hybrid": "Hybrid",
   "mode.split": "Split",
   "status.changed": "{count} changed",
   "status.unstaged": "unstaged",
@@ -12,7 +13,8 @@ export const enUS: Record<MessageKey, string> = {
   "cmd.openFolder": "Open folder",
   "cmd.save": "Save",
   "cmd.modeSource": "Switch to source mode",
-  "cmd.modeLive": "Switch to writing mode",
+  "cmd.modeWysiwyg": "Switch to what-you-see-is-what-you-get",
+  "cmd.modeHybrid": "Switch to hybrid mode",
   "cmd.modeSplit": "Switch to split mode",
   "cmd.theme": "Toggle light and dark",
   "cmd.vim": "Toggle Vim mode",

@@ -1,21 +1,19 @@
 import { For, Show } from "solid-js";
-import { loadDocument, showToast, vaultRoot } from "../app/store";
+import { openFolder, readInto } from "../app/document";
+import { useMode } from "../app/modes/context";
 import { vault } from "../app/vault";
-import { TREE } from "../doc/sample";
-import { isDesktop, readDocument } from "../ipc";
+import { isDesktop } from "../ipc";
 import { IconChevron } from "./icons";
 
 interface Row {
   name: string;
   kind: "dir" | "file";
   depth: number;
-  path?: string;
+  path: string;
 }
 
-function rows(): Row[] {
-  const data = vault();
-  if (!data) return TREE;
-  return data.nodes.map((node) => ({
+function rows(nodes: { name: string; kind: "dir" | "file"; depth: number; path: string }[]): Row[] {
+  return nodes.map((node) => ({
     name: node.name,
     kind: node.kind,
     depth: node.depth,
@@ -23,39 +21,48 @@ function rows(): Row[] {
   }));
 }
 
-async function openNode(node: Row): Promise<void> {
-  if (node.kind !== "file" || !node.path) return;
-  try {
-    loadDocument(node.path, await readDocument(node.path));
-  } catch (error) {
-    showToast(`打开失败：${(error as { code?: string }).code ?? "unknown"}`);
-  }
-}
-
 export function FileTree() {
+  const ctx = useMode();
+  const nodes = () => rows(vault()?.nodes ?? []);
+
   return (
     <div class="tree">
-      <Show when={vaultRoot()} fallback={<p class="bl-empty">还没有打开文件夹。</p>}>
-        <For each={rows()}>
-          {(node) => (
-            <div
-              class="node"
-              style={{ "padding-left": `${6 + node.depth * 12}px` }}
-              onClick={() => void openNode(node)}
-              title={isDesktop ? node.path : undefined}
-            >
-              <Show
-                when={node.kind === "dir"}
-                fallback={<span class="node__chev node__chev--empty" />}
+      <Show
+        when={ctx.session.root}
+        fallback={
+          <div class="panel-empty">
+            <p>还没有打开 vault。</p>
+            <button class="btn" onClick={() => void openFolder()}>
+              打开文件夹
+            </button>
+          </div>
+        }
+      >
+        <Show when={nodes().length > 0} fallback={<p class="bl-empty">这个文件夹里还没有文件。</p>}>
+          <For each={nodes()}>
+            {(node) => (
+              <div
+                class="node"
+                classList={{ "is-on": node.path === ctx.session.docPath }}
+                style={{ "padding-left": `${6 + node.depth * 12}px` }}
+                onClick={() => {
+                  if (node.kind === "file") void readInto(node.path);
+                }}
+                title={isDesktop ? node.path : undefined}
               >
-                <span class="node__chev">
-                  <IconChevron size={10} />
-                </span>
-              </Show>
-              <span class="node__name">{node.name}</span>
-            </div>
-          )}
-        </For>
+                <Show
+                  when={node.kind === "dir"}
+                  fallback={<span class="node__chev node__chev--empty" />}
+                >
+                  <span class="node__chev">
+                    <IconChevron size={10} />
+                  </span>
+                </Show>
+                <span class="node__name">{node.name}</span>
+              </div>
+            )}
+          </For>
+        </Show>
       </Show>
     </div>
   );
