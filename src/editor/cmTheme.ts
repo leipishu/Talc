@@ -61,18 +61,39 @@ export const liveTheme = EditorView.theme({
 
 export const markdownHighlight = syntaxHighlighting(
   HighlightStyle.define([
-    { tag: t.heading1, color: "var(--text-1)", fontWeight: "650" },
-    { tag: t.heading2, color: "var(--text-1)", fontWeight: "650" },
-    { tag: t.heading3, color: "var(--text-1)", fontWeight: "600" },
-    { tag: [t.heading4, t.heading5, t.heading6], color: "var(--text-1)", fontWeight: "600" },
-    { tag: [t.processingInstruction, t.contentSeparator], color: "var(--text-3)" },
-    { tag: t.strong, fontWeight: "650" },
+    // markdown 结构
+    { tag: t.heading1, color: "var(--text-1)", fontWeight: "700" },
+    { tag: t.heading2, color: "var(--text-1)", fontWeight: "700" },
+    { tag: t.heading3, color: "var(--text-1)", fontWeight: "650" },
+    { tag: [t.heading4, t.heading5, t.heading6], color: "var(--text-2)", fontWeight: "600" },
+    { tag: t.strong, fontWeight: "700", color: "var(--text-1)" },
     { tag: t.emphasis, fontStyle: "italic" },
-    { tag: t.strikethrough, textDecoration: "line-through" },
-    { tag: t.monospace, color: "var(--accent)" },
+    { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-3)" },
+    { tag: t.monospace, fontFamily: "var(--font-mono)", color: "var(--code-string)" },
     { tag: t.link, color: "var(--accent)" },
     { tag: t.url, color: "var(--text-3)" },
-    { tag: t.quote, color: "var(--text-2)" },
+    { tag: [t.processingInstruction, t.contentSeparator], color: "var(--text-3)" },
+    { tag: t.quote, color: "var(--text-2)", fontStyle: "italic" },
     { tag: t.list, color: "var(--text-2)" },
+    { tag: t.meta, color: "var(--text-3)" },
+    { tag: t.escape, color: "var(--text-3)" },
+
+    // 围栏代码块里的语言高亮
+    {
+      tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword],
+      color: "var(--code-keyword)",
+    },
+    { tag: [t.string, t.special(t.string), t.regexp], color: "var(--code-string)" },
+    { tag: [t.number, t.bool, t.null, t.atom], color: "var(--code-number)" },
+    {
+      tag: [t.comment, t.lineComment, t.blockComment],
+      color: "var(--code-comment)",
+      fontStyle: "italic",
+    },
+    { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--code-fn)" },
+    { tag: [t.typeName, t.className, t.namespace], color: "var(--code-type)" },
+    { tag: [t.propertyName, t.attributeName], color: "var(--code-attr)" },
+    { tag: [t.tagName, t.angleBracket], color: "var(--code-keyword)" },
+    { tag: [t.operator, t.punctuation, t.separator], color: "var(--text-2)" },
   ]),
 );

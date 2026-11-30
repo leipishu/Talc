@@ -11,6 +11,19 @@ import {
 
 /** Front matter is owned by the properties panel in live mode, so the raw
  *  block is collapsed instead of being shown twice. */
+/** 无序列表的标记换成一个真正的圆点，所见即所得下才像个列表。 */
+class BulletWidget extends WidgetType {
+  override toDOM(): HTMLElement {
+    const span = document.createElement("span");
+    span.className = "cm-bullet";
+    span.textContent = "•";
+    return span;
+  }
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
 class EmptyWidget extends WidgetType {
   override toDOM(): HTMLElement {
     const span = document.createElement("span");
@@ -75,12 +88,56 @@ function pushLineDecorations(
   }
 }
 
-function buildDecorations(view: EditorView): DecorationSet {
+export type PreviewLevel = "hybrid" | "wysiwyg";
+
+interface InlineCtx {
+  state: EditorState;
+  out: Range<Decoration>[];
+  hideMarks: boolean;
+  activeLine: number;
+}
+
+/** 行内标记的处理：混合模式压暗，所见即所得隐藏（光标所在行例外）。 */
+function handleInline(name: string, from: number, to: number, ctx: InlineCtx): boolean {
+  if (name === "ListMark" && ctx.hideMarks) {
+    const source = ctx.state.doc.sliceString(from, to);
+    if (/^[-*+]$/.test(source)) {
+      ctx.out.push(Decoration.replace({ widget: new BulletWidget() }).range(from, to));
+    }
+    return true;
+  }
+
+  if (!HIDDEN_MARKS.has(name)) return false;
+
+  const onActiveLine = ctx.state.doc.lineAt(from).number === ctx.activeLine;
+  if (!ctx.hideMarks || onActiveLine) {
+    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, to));
+  } else {
+    ctx.out.push(Decoration.replace({}).range(from, to));
+  }
+  return true;
+}
+
+/** hybrid 保留标记（压暗），wysiwyg 隐藏标记、只在光标所在行露出。 */
+/** 表格按行加底色，一眼能看出边界。 */
+function pushTableLines(view: EditorView, out: Range<Decoration>[]): void {
+  const { state } = view;
+  const first = state.doc.lineAt(view.viewport.from).number;
+  const last = state.doc.lineAt(view.viewport.to).number;
+
+  for (let number = first; number <= last; number++) {
+    const line = state.doc.line(number);
+    if (/^\s*\|.*\|\s*$/.test(line.text)) {
+      out.push(Decoration.line({ class: "cm-table-line" }).range(line.from));
+    }
+  }
+}
+
+function buildDecorations(view: EditorView, level: PreviewLevel): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
-  // Only reveal markers while the editor actually has focus, so an opened
-  //  document reads cleanly instead of showing syntax on the first line.
   const activeLine = view.hasFocus ? state.doc.lineAt(state.selection.main.head).number : -1;
+  const hideMarks = level === "wysiwyg";
 
   const mark = (cls: string, from: number, to: number) =>
     out.push(Decoration.mark({ class: cls }).range(from, to));
@@ -115,9 +172,14 @@ function buildDecorations(view: EditorView): DecorationSet {
           pushLineDecorations(state, node.from, node.to, "cm-quote", out);
           return;
         case "FencedCode":
-        case "CodeBlock":
+        case "CodeBlock": {
           pushLineDecorations(state, node.from, node.to, "cm-code-line", out);
+          const first = state.doc.lineAt(node.from).number;
+          const last = state.doc.lineAt(Math.max(node.from, node.to - 1)).number;
+          out.push(Decoration.line({ class: "cm-code-open" }).range(state.doc.line(first).from));
+          out.push(Decoration.line({ class: "cm-code-close" }).range(state.doc.line(last).from));
           return;
+        }
         case "HorizontalRule":
           pushLineDecorations(state, node.from, node.to, "cm-hr", out);
           break;
@@ -125,37 +187,36 @@ function buildDecorations(view: EditorView): DecorationSet {
           break;
       }
 
-      if (HIDDEN_MARKS.has(name)) {
-        const onActiveLine = state.doc.lineAt(node.from).number === activeLine;
-        if (onActiveLine) mark("cm-mark-dim", node.from, node.to);
-        else out.push(Decoration.replace({}).range(node.from, node.to));
-      }
+      handleInline(name, node.from, node.to, { state, out, hideMarks, activeLine });
     },
   });
 
+  pushTableLines(view, out);
   return Decoration.set(out, true);
 }
 
-class LivePreview {
-  decorations: DecorationSet;
-  constructor(view: EditorView) {
-    this.decorations = buildDecorations(view);
-  }
-  update(update: ViewUpdate): void {
-    if (update.docChanged || update.selectionSet || update.viewportChanged) {
-      this.decorations = buildDecorations(update.view);
-    }
-  }
+function pluginFor(level: PreviewLevel) {
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = buildDecorations(view, level);
+      }
+      update(update: ViewUpdate): void {
+        if (update.docChanged || update.selectionSet || update.viewportChanged) {
+          this.decorations = buildDecorations(update.view, level);
+        }
+      }
+    },
+    { decorations: (value) => value.decorations },
+  );
 }
 
-const livePlugin = ViewPlugin.fromClass(LivePreview, {
-  decorations: (value) => value.decorations,
-});
-
-export function livePreview(): Extension {
+export function livePreview(level: PreviewLevel = "wysiwyg"): Extension {
+  const plugin = pluginFor(level);
   return [
     frontMatterField,
-    livePlugin,
-    EditorView.atomicRanges.of((view) => view.plugin(livePlugin)?.decorations ?? Decoration.none),
+    plugin,
+    EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
   ];
 }
