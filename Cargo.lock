@@ -3308,6 +3308,7 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "talc-core",
+ "talc-md",
 ]
 
 [[package]]

@@ -115,6 +115,31 @@ pub fn set_field(src: &str, key: &str, value: &FieldValue) -> String {
     format!("---{newline}{patched}{newline}---{newline}{}", front.body)
 }
 
+/// Flat `key: value` pairs, in file order. Values keep their raw text.
+pub fn fields(inner: &str) -> Vec<(String, String)> {
+    inner
+        .lines()
+        .filter_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            let key = key.trim();
+            if key.is_empty() || key.starts_with('#') || key.starts_with('-') {
+                return None;
+            }
+            Some((key.to_string(), value.trim().to_string()))
+        })
+        .collect()
+}
+
+/// `[a, b]` → ["a", "b"], `a` → ["a"], quoted entries are unquoted.
+pub fn list_value(raw: &str) -> Vec<String> {
+    let inner = raw.trim().trim_start_matches('[').trim_end_matches(']');
+    inner
+        .split(',')
+        .map(|item| item.trim().trim_matches(['"', '\'']).to_string())
+        .filter(|item| !item.is_empty())
+        .collect()
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -159,6 +184,16 @@ mod tests {
         let next = set_field(DOC, "lastmod", &FieldValue::Text("2026-11-30 20:00".into()));
         assert!(next.contains("lastmod: 2026-11-30 20:00"));
         assert!(next.contains("# 保留这行注释"));
+    }
+
+    #[test]
+    fn reads_fields_and_lists() {
+        let front = split(DOC);
+        let fields = fields(&front.inner);
+        assert_eq!(fields[0].0, "title");
+        assert_eq!(fields[0].1, "标题");
+        assert_eq!(list_value("[a, b]"), vec!["a", "b"]);
+        assert_eq!(list_value("solo"), vec!["solo"]);
     }
 
     #[test]

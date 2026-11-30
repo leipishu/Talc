@@ -10,4 +10,5 @@ workspace = true
 
 [dependencies]
 talc-core = { path = "../talc-core" }
+talc-md = { path = "../talc-md" }
 serde.workspace = true

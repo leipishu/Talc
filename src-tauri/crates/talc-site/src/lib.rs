@@ -5,8 +5,10 @@
 //! from a declarative profile later, so adding a framework never touches this
 //! module's call sites.
 
+mod articles;
 mod css;
 
+pub use articles::{list_articles, Article};
 pub use css::{collect_css, CssAsset};
 
 use std::path::Path;

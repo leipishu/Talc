@@ -213,7 +213,7 @@ export function Rail() {
       <button class="rail__item" title="搜索" onClick={() => setSidebarView("files")}>
         <IconSearch size={17} />
       </button>
-      <button class="rail__item" title="大纲" onClick={() => setSidebarView("files")}>
+      <button class="rail__item" title="大纲" onClick={() => setSidebarView("outline")}>
         <IconList size={17} />
       </button>
       <button class="rail__item" title="反向链接" onClick={() => setSidebarView("links")}>

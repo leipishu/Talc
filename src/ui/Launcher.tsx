@@ -1,4 +1,5 @@
 import { For } from "solid-js";
+import { openFolder } from "../app/document";
 import { enterRoute, type Route } from "../app/store";
 
 const MODES: { id: Exclude<Route, "home">; title: string; desc: string; recent: string }[] = [
@@ -36,6 +37,13 @@ export function Launcher() {
               </button>
             )}
           </For>
+        </div>
+
+        <div class="launcher__foot">
+          <span>v0.0.0 · 预览版</span>
+          <button class="launcher__open" onClick={() => void openFolder()}>
+            打开其他文件夹…
+          </button>
         </div>
       </div>
     </div>

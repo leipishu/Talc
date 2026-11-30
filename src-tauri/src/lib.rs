@@ -25,6 +25,7 @@ pub fn run() {
             commands::git_push,
             commands::read_site_css,
             commands::find_backlinks,
+            commands::list_articles,
         ])
         .run(tauri::generate_context!());
 

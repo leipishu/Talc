@@ -38,6 +38,14 @@ export interface CssAsset {
   css: string;
 }
 
+export interface Article {
+  path: string;
+  title: string;
+  date: string;
+  draft: boolean;
+  tags: string[];
+}
+
 export interface Backlink {
   path: string;
   line: number;
@@ -100,4 +108,9 @@ export async function readSiteCss(path: string): Promise<CssAsset[]> {
 export async function findBacklinks(path: string, target: string): Promise<Backlink[]> {
   requireDesktop();
   return invoke<Backlink[]>("find_backlinks", { path, target });
+}
+
+export async function listArticles(path: string): Promise<Article[]> {
+  requireDesktop();
+  return invoke<Article[]>("list_articles", { path });
 }

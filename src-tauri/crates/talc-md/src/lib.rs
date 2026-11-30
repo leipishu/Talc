@@ -6,5 +6,5 @@
 mod frontmatter;
 mod render;
 
-pub use frontmatter::{set_field, split, FieldValue, FrontMatter};
+pub use frontmatter::{fields, list_value, set_field, split, FieldValue, FrontMatter};
 pub use render::render;
