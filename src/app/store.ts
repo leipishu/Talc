@@ -6,7 +6,7 @@ import { SAMPLE_DOC } from "../doc/sample";
 export type ViewMode = "source" | "live" | "split";
 export type ThemeName = "light" | "dark";
 export type Route = "home" | "blog" | "notes" | "simple";
-export type SidebarView = "files" | "outline" | "links";
+export type SidebarView = "files" | "search" | "outline" | "links";
 
 const params = new URLSearchParams(window.location.search);
 const initialMode = params.get("mode");

@@ -80,3 +80,9 @@ pub fn list_articles(path: String) -> Result<Vec<Article>> {
     let target = normalize(&path)?;
     Ok(talc_site::list_articles(&target))
 }
+
+#[tauri::command]
+pub fn new_article(path: String, title: String, date: String) -> Result<String> {
+    let root = normalize(&path)?;
+    talc_site::create_article(&root, &title, &date)
+}

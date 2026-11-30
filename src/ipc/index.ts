@@ -114,3 +114,8 @@ export async function listArticles(path: string): Promise<Article[]> {
   requireDesktop();
   return invoke<Article[]>("list_articles", { path });
 }
+
+export async function newArticle(path: string, title: string, date: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("new_article", { path, title, date });
+}

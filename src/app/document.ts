@@ -1,11 +1,13 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
+import { remember } from "./recent";
 import { t } from "../i18n";
 import { isDesktop, readDocument, writeDocument } from "../ipc";
 import {
   docPath,
   loadDocument,
   replaceDoc,
+  route,
   setDirty,
   setVaultRoot,
   showToast,
@@ -68,5 +70,8 @@ export async function openFolder(): Promise<void> {
     return;
   }
   const picked = await open({ directory: true, multiple: false });
-  if (typeof picked === "string") setVaultRoot(picked);
+  if (typeof picked === "string") {
+    remember(route(), picked);
+    setVaultRoot(picked);
+  }
 }

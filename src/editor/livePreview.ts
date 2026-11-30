@@ -78,7 +78,9 @@ function pushLineDecorations(
 function buildDecorations(view: EditorView): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
-  const activeLine = state.doc.lineAt(state.selection.main.head).number;
+  // Only reveal markers while the editor actually has focus, so an opened
+  //  document reads cleanly instead of showing syntax on the first line.
+  const activeLine = view.hasFocus ? state.doc.lineAt(state.selection.main.head).number : -1;
 
   const mark = (cls: string, from: number, to: number) =>
     out.push(Decoration.mark({ class: cls }).range(from, to));
