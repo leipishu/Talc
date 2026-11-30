@@ -1,7 +1,17 @@
 import { nowStamp, setField } from "../doc/frontmatter";
 import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
-import { replaceDoc, setMode, setTheme, showToast, text, theme, type ViewMode } from "./store";
+import {
+  replaceDoc,
+  setMode,
+  setTheme,
+  setVimMode,
+  showToast,
+  text,
+  theme,
+  vimMode,
+  type ViewMode,
+} from "./store";
 
 export interface Command {
   label: string;
@@ -25,6 +35,13 @@ export function buildCommands(): Command[] {
       label: t("cmd.theme"),
       hint: "Ctrl Shift L",
       run: () => setTheme(theme() === "dark" ? "light" : "dark"),
+    },
+    {
+      label: t("cmd.vim"),
+      run: () => {
+        setVimMode(!vimMode());
+        showToast(vimMode() ? "Vim 模式已开启" : "Vim 模式已关闭");
+      },
     },
     {
       label: t("cmd.lastmod"),

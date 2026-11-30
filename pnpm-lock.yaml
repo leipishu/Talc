@@ -31,6 +31,9 @@ importers:
       "@lezer/highlight":
         specifier: ^1.2.5
         version: 1.2.5
+      "@replit/codemirror-vim":
+        specifier: ^6.4.0
+        version: 6.4.0(@codemirror/commands@6.11.2)(@codemirror/language@6.13.1)(@codemirror/search@6.7.3)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)
       "@tauri-apps/api":
         specifier: ^2.13.0
         version: 2.13.0
@@ -837,6 +840,24 @@ packages:
       {
         integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==,
       }
+
+  "@replit/codemirror-vim-core@0.1.0":
+    resolution:
+      {
+        integrity: sha512-1i6EBKpcNfDKvTmTh6N6g9lL6udD5t+uFNh4JCqozRnVlvUGOps7h/QzS2ne4zcvPUjvApKpmcP7Grc3fNbZiQ==,
+      }
+
+  "@replit/codemirror-vim@6.4.0":
+    resolution:
+      {
+        integrity: sha512-t9UMDNhkmeAkl0uRbiJVotv97bGD6mf4GyJJoEbrjUqa/Pov0s9eL+4AaI0Xto3OGri17i9qwIpT0JbVlVXt8A==,
+      }
+    peerDependencies:
+      "@codemirror/commands": 6.x.x
+      "@codemirror/language": 6.x.x
+      "@codemirror/search": 6.x.x
+      "@codemirror/state": 6.x.x
+      "@codemirror/view": 6.x.x
 
   "@rollup/rollup-android-arm-eabi@4.69.0":
     resolution:
@@ -3330,6 +3351,17 @@ snapshots:
       "@lezer/highlight": 1.2.5
 
   "@marijn/find-cluster-break@1.0.4": {}
+
+  "@replit/codemirror-vim-core@0.1.0": {}
+
+  "@replit/codemirror-vim@6.4.0(@codemirror/commands@6.11.2)(@codemirror/language@6.13.1)(@codemirror/search@6.7.3)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)":
+    dependencies:
+      "@codemirror/commands": 6.11.2
+      "@codemirror/language": 6.13.1
+      "@codemirror/search": 6.7.3
+      "@codemirror/state": 6.7.6
+      "@codemirror/view": 6.44.2
+      "@replit/codemirror-vim-core": 0.1.0
 
   "@rollup/rollup-android-arm-eabi@4.69.0":
     optional: true

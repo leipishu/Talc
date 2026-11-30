@@ -13,6 +13,7 @@ export const zhCN = {
   "cmd.modeLive": "切换到写作模式",
   "cmd.modeSplit": "切换到比对模式",
   "cmd.theme": "切换深浅主题",
+  "cmd.vim": "切换 Vim 模式",
   "cmd.lastmod": "把最后更新时间设为现在",
   "cmd.draft": "把文章标记为草稿",
   "toast.lastmod": "已更新 lastmod",

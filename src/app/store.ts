@@ -25,6 +25,7 @@ const [vaultRoot, setVaultRoot] = createSignal<string | null>(params.get("vault"
 const [sidebarView, setSidebarView] = createSignal<"files" | "git" | "links">("files");
 /** Theme CSS gathered from the open repository; empty means "use built-in styling". */
 const [themeCss, setThemeCss] = createSignal("");
+const [vimMode, setVimModeSignal] = createSignal(window.localStorage.getItem("talc.vim") === "1");
 /** Product mode: a vault of notes, a blog repository, or a single loose file. */
 const [workMode, setWorkMode] = createSignal<"notes" | "blog" | "simple">(
   params.get("work") === "notes" || params.get("work") === "simple"
@@ -52,6 +53,7 @@ export {
   setSidebarView,
   themeCss,
   setThemeCss,
+  vimMode,
   workMode,
   setWorkMode,
 };
@@ -111,6 +113,11 @@ export function fileName(): string {
 }
 
 let toastTimer: number | undefined;
+
+export function setVimMode(next: boolean): void {
+  setVimModeSignal(next);
+  window.localStorage.setItem("talc.vim", next ? "1" : "0");
+}
 
 export function showToast(message: string): void {
   setToastText(message);

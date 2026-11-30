@@ -15,6 +15,7 @@ export const enUS: Record<MessageKey, string> = {
   "cmd.modeLive": "Switch to writing mode",
   "cmd.modeSplit": "Switch to split mode",
   "cmd.theme": "Toggle light and dark",
+  "cmd.vim": "Toggle Vim mode",
   "cmd.lastmod": "Set last-updated to now",
   "cmd.draft": "Mark as draft",
   "toast.lastmod": "lastmod updated",

@@ -3,10 +3,26 @@ import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { bracketMatching } from "@codemirror/language";
+import { vim } from "@replit/codemirror-vim";
 import { createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
-import { loadToken, mode, registerView, setDirty, setText, text } from "../app/store";
+import { loadToken, mode, registerView, setDirty, setText, text, vimMode } from "../app/store";
+
+/** Swap the whole buffer whenever a file is opened, without marking it dirty. */
+function syncLoadedDocument(view: EditorView): void {
+  createEffect(() => {
+    const token = loadToken();
+    untrack(() => {
+      if (token === 0) return;
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: text() },
+        selection: { anchor: 0 },
+      });
+      setDirty(false);
+    });
+  });
+}
 
 export function Editor() {
   let host: HTMLDivElement | undefined;
@@ -16,6 +32,7 @@ export function Editor() {
 
     const fontComp = new Compartment();
     const decoComp = new Compartment();
+    const vimComp = new Compartment();
     const initialLive = mode() === "live";
 
     const view = new EditorView({
@@ -32,6 +49,7 @@ export function Editor() {
           EditorView.lineWrapping,
           fontComp.of(initialLive ? liveTheme : sourceTheme),
           decoComp.of(initialLive ? livePreview() : []),
+          vimComp.of(vimMode() ? vim() : []),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             setText(update.state.doc.toString());
@@ -54,17 +72,11 @@ export function Editor() {
     });
 
     createEffect(() => {
-      const token = loadToken();
-      untrack(() => {
-        if (token === 0) return;
-        const content = text();
-        view.dispatch({
-          changes: { from: 0, to: view.state.doc.length, insert: content },
-          selection: { anchor: 0 },
-        });
-        setDirty(false);
-      });
+      const enabled = vimMode();
+      view.dispatch({ effects: vimComp.reconfigure(enabled ? vim() : []) });
     });
+
+    syncLoadedDocument(view);
 
     onCleanup(() => {
       registerView(null);
