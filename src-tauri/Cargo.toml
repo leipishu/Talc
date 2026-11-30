@@ -1,0 +1,26 @@
+[package]
+name = "talc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A markdown writing workbench for people who keep their blog in git"
+
+[lib]
+name = "talc_app"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+talc-core = { path = "crates/talc-core" }
+talc-md = { path = "crates/talc-md" }
+talc-vault = { path = "crates/talc-vault" }
+talc-site = { path = "crates/talc-site" }
+
+[lints]
+workspace = true
