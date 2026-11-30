@@ -18,23 +18,35 @@
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:5183
+pnpm dev        # 浏览器内开发，http://localhost:5183
 pnpm check      # typecheck + lint + format
 pnpm build
+
+pnpm tauri dev  # 桌面应用（含 Rust 侧）
+cargo test -p talc-core -p talc-md -p talc-vault -p talc-site
 ```
 
-调试用的 URL 参数：`?mode=source|live|split`、`?theme=light|dark`。
+调试用的 URL 参数：`?mode=source|live|split`、`?theme=light|dark`、`?vault=<路径>`
+（仅在桌面版生效，用于直接挂载一个真实仓库）。
 
 ## 目录
 
 ```
 src/
-├── app/        应用装配、全局状态
+├── app/        应用装配、全局状态、快捷键
 ├── ui/         外壳组件（标题栏、侧栏、属性面板、命令面板）
 ├── editor/     CodeMirror 6 集成、实时预览装饰、主题
 ├── preview/    markdown 渲染与预览容器
+├── ipc/        与 Rust 的类型化边界（唯一出口）
 ├── doc/        front-matter 解析与补丁、示例文档
 └── styles/     设计令牌与样式
+src-tauri/
+├── src/        Tauri 命令层（只做参数校验与转发）
+└── crates/
+    ├── talc-core    结构化错误、路径规范化
+    ├── talc-md      front-matter 补丁、markdown 渲染
+    ├── talc-vault   文件树、安全文本读写
+    └── talc-site    站点探测
 docs/adr/       架构决策记录
 ```
 
