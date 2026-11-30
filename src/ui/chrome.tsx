@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
-import { mode, setMode, setTheme, text, theme, type ViewMode } from "../app/store";
+import { dirty, fileName, mode, setMode, setTheme, text, theme, type ViewMode } from "../app/store";
+import { t } from "../i18n";
 import {
   IconBranch,
   IconChevron,
@@ -16,13 +17,7 @@ import {
   IconX,
 } from "./icons";
 
-const FILE_NAME = "为什么我又写了一个编辑器.md";
-
-const MODES: { id: ViewMode; label: string }[] = [
-  { id: "source", label: "源码" },
-  { id: "live", label: "写作" },
-  { id: "split", label: "比对" },
-];
+const MODES: ViewMode[] = ["source", "live", "split"];
 
 function Brand() {
   return (
@@ -49,7 +44,10 @@ function Crumbs() {
       <IconChevron size={9} />
       <span>_posts</span>
       <IconChevron size={9} />
-      <b>{FILE_NAME}</b>
+      <b>{fileName()}</b>
+      <Show when={dirty()}>
+        <span class="crumbs__dirty" title="有未保存修改" />
+      </Show>
     </nav>
   );
 }
@@ -58,15 +56,15 @@ function ModeSwitch() {
   return (
     <div class="seg" role="tablist" aria-label="视图模式">
       <For each={MODES}>
-        {(item) => (
+        {(id) => (
           <button
             class="seg__item"
-            classList={{ "is-on": mode() === item.id }}
+            classList={{ "is-on": mode() === id }}
             role="tab"
-            aria-selected={mode() === item.id}
-            onClick={() => setMode(item.id)}
+            aria-selected={mode() === id}
+            onClick={() => setMode(id)}
           >
-            {item.label}
+            {t(`mode.${id}`)}
           </button>
         )}
       </For>
@@ -159,25 +157,19 @@ export function Rail() {
   );
 }
 
-const TABS = ["为什么我又写了一个编辑器", "用 CodeMirror 还是自己写", "前端设计笔记"];
-
 export function Tabs() {
   return (
     <div class="tabs" role="tablist">
-      <For each={TABS}>
-        {(name, index) => (
-          <div class="tab" classList={{ "is-on": index() === 0 }} role="tab">
-            <Show when={index() === 0}>
-              <span class="tab__dot" />
-            </Show>
-            <span class="tab__name">{name}</span>
-            <span class="tab__ext">.md</span>
-            <button class="tab__close" aria-label="关闭标签">
-              <IconX size={9} />
-            </button>
-          </div>
-        )}
-      </For>
+      <div class="tab is-on" role="tab">
+        <Show when={dirty()}>
+          <span class="tab__dot" />
+        </Show>
+        <span class="tab__name">{fileName().replace(/\.mdx?$/, "")}</span>
+        <span class="tab__ext">{fileName().endsWith(".mdx") ? ".mdx" : ".md"}</span>
+        <button class="tab__close" aria-label="关闭标签">
+          <IconX size={9} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -197,14 +189,14 @@ export function StatusBar() {
           <IconBranch size={11} />
           main
         </span>
-        <span class="sb-item sb-item--mod">3 处变更</span>
-        <span class="sb-item">未暂存</span>
+        <span class="sb-item sb-item--mod">{t("status.changed", { count: 3 })}</span>
+        <span class="sb-item">{t("status.unstaged")}</span>
       </div>
       <div class="sb-group">
+        <span class="sb-item">{t("status.words", { count: words() })}</span>
         <span class="sb-item">
-          <b>{words().toLocaleString("zh-CN")}</b> 字
+          {t("status.minutes", { count: Math.max(1, Math.ceil(words() / 400)) })}
         </span>
-        <span class="sb-item">约 {Math.max(1, Math.ceil(words() / 400))} 分钟</span>
         <span class="sb-item">UTF-8</span>
         <span class="sb-item">LF</span>
       </div>

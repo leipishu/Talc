@@ -1,0 +1,27 @@
+import type { MessageKey } from "./zh-CN";
+
+export const enUS: Record<MessageKey, string> = {
+  "mode.source": "Source",
+  "mode.live": "Write",
+  "mode.split": "Split",
+  "status.changed": "{count} changed",
+  "status.unstaged": "unstaged",
+  "status.words": "{count} words",
+  "status.minutes": "~{count} min",
+  "cmd.openFile": "Open file",
+  "cmd.openFolder": "Open folder",
+  "cmd.save": "Save",
+  "cmd.modeSource": "Switch to source mode",
+  "cmd.modeLive": "Switch to writing mode",
+  "cmd.modeSplit": "Switch to split mode",
+  "cmd.theme": "Toggle light and dark",
+  "cmd.lastmod": "Set last-updated to now",
+  "cmd.draft": "Mark as draft",
+  "toast.lastmod": "lastmod updated",
+  "toast.draft": "Marked as draft",
+  "toast.saved": "Saved",
+  "toast.opened": "Opened",
+  "toast.noFs": "No filesystem in browser mode",
+  "toast.openFailed": "Open failed: {code}",
+  "toast.saveFailed": "Save failed: {code}",
+};

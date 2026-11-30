@@ -1,4 +1,6 @@
 import { nowStamp, setField } from "../doc/frontmatter";
+import { t } from "../i18n";
+import { openFile, openFolder, saveFile } from "./document";
 import { replaceDoc, setMode, setTheme, showToast, text, theme, type ViewMode } from "./store";
 
 export interface Command {
@@ -13,26 +15,29 @@ function toMode(id: ViewMode): () => void {
 
 export function buildCommands(): Command[] {
   return [
-    { label: "切换到源码模式", hint: "Ctrl Shift 1", run: toMode("source") },
-    { label: "切换到写作模式", hint: "Ctrl Shift 2", run: toMode("live") },
-    { label: "切换到比对模式", hint: "Ctrl Shift 3", run: toMode("split") },
+    { label: t("cmd.openFile"), hint: "Ctrl O", run: () => void openFile() },
+    { label: t("cmd.openFolder"), run: () => void openFolder() },
+    { label: t("cmd.save"), hint: "Ctrl S", run: () => void saveFile() },
+    { label: t("cmd.modeSource"), hint: "Ctrl Shift 1", run: toMode("source") },
+    { label: t("cmd.modeLive"), hint: "Ctrl Shift 2", run: toMode("live") },
+    { label: t("cmd.modeSplit"), hint: "Ctrl Shift 3", run: toMode("split") },
     {
-      label: "切换深浅主题",
+      label: t("cmd.theme"),
       hint: "Ctrl Shift L",
       run: () => setTheme(theme() === "dark" ? "light" : "dark"),
     },
     {
-      label: "把最后更新时间设为现在",
+      label: t("cmd.lastmod"),
       run: () => {
         replaceDoc(setField(text(), "lastmod", nowStamp()));
-        showToast("已更新 lastmod");
+        showToast(t("toast.lastmod"));
       },
     },
     {
-      label: "把文章标记为草稿",
+      label: t("cmd.draft"),
       run: () => {
         replaceDoc(setField(text(), "draft", "true"));
-        showToast("已标记为草稿");
+        showToast(t("toast.draft"));
       },
     },
   ];

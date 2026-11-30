@@ -1,5 +1,6 @@
 import { createResource } from "solid-js";
 import { detectSite, isDesktop, listTree, type SiteProfile, type VaultNode } from "../ipc";
+import { vaultRoot } from "./store";
 
 export interface VaultData {
   root: string;
@@ -7,17 +8,10 @@ export interface VaultData {
   site: SiteProfile | null;
 }
 
-const params = new URLSearchParams(window.location.search);
-const requested = params.get("vault");
-
-/** Opening a folder through a native dialog lands in a later step; until then a
- *  `?vault=` parameter lets the desktop build point at a real repository. */
-export const vaultRoot = requested && requested.trim() ? requested.trim() : null;
-
-async function load(): Promise<VaultData | null> {
-  if (!isDesktop || !vaultRoot) return null;
-  const [nodes, site] = await Promise.all([listTree(vaultRoot, 4), detectSite(vaultRoot)]);
-  return { root: vaultRoot, nodes, site };
+async function load(root: string | null): Promise<VaultData | null> {
+  if (!isDesktop || !root) return null;
+  const [nodes, site] = await Promise.all([listTree(root, 4), detectSite(root)]);
+  return { root, nodes, site };
 }
 
-export const [vault] = createResource(load);
+export const [vault] = createResource(vaultRoot, load);

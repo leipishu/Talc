@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Core window permissions only. Filesystem access goes through Talc commands, never through the fs plugin.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:default"]
 }

@@ -1,0 +1,27 @@
+export const zhCN = {
+  "mode.source": "源码",
+  "mode.live": "写作",
+  "mode.split": "比对",
+  "status.changed": "{count} 处变更",
+  "status.unstaged": "未暂存",
+  "status.words": "{count} 字",
+  "status.minutes": "约 {count} 分钟",
+  "cmd.openFile": "打开文件",
+  "cmd.openFolder": "打开文件夹",
+  "cmd.save": "保存",
+  "cmd.modeSource": "切换到源码模式",
+  "cmd.modeLive": "切换到写作模式",
+  "cmd.modeSplit": "切换到比对模式",
+  "cmd.theme": "切换深浅主题",
+  "cmd.lastmod": "把最后更新时间设为现在",
+  "cmd.draft": "把文章标记为草稿",
+  "toast.lastmod": "已更新 lastmod",
+  "toast.draft": "已标记为草稿",
+  "toast.saved": "已保存",
+  "toast.opened": "已打开",
+  "toast.noFs": "浏览器模式没有文件系统",
+  "toast.openFailed": "打开失败：{code}",
+  "toast.saveFailed": "保存失败：{code}",
+} as const;
+
+export type MessageKey = keyof typeof zhCN;

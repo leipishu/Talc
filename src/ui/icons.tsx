@@ -57,6 +57,28 @@ export const IconLinks = (p: Props) =>
 
 export const IconPlus = (p: Props) => svg(p, <path d="M8 3.5v9M3.5 8h9" />);
 
+export const IconFolder = (p: Props) => svg(p, <path d="M2.5 4.5h4l1.4 1.8h5.6v6.2h-11z" />);
+
+export const IconSave = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M3 2.5h7.5L13 5v8.5H3z" />
+      <path d="M5.5 2.5v3.2h4.2V2.5M5.5 10.5h5" />
+    </>,
+  );
+
+export const IconGit = (p: Props) =>
+  svg(
+    p,
+    <>
+      <circle cx="5" cy="4" r="1.6" />
+      <circle cx="5" cy="12" r="1.6" />
+      <circle cx="11" cy="7" r="1.6" />
+      <path d="M5 5.6v4.8M9.6 7.9c-2 .3-3.6 1.2-4.1 2.6" />
+    </>,
+  );
+
 export const IconSun = (p: Props) =>
   svg(
     p,

@@ -3,10 +3,10 @@ import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { bracketMatching } from "@codemirror/language";
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
-import { mode, registerView, setText, text } from "../app/store";
+import { loadToken, mode, registerView, setDirty, setText, text } from "../app/store";
 
 export function Editor() {
   let host: HTMLDivElement | undefined;
@@ -33,7 +33,9 @@ export function Editor() {
           fontComp.of(initialLive ? liveTheme : sourceTheme),
           decoComp.of(initialLive ? livePreview() : []),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) setText(update.state.doc.toString());
+            if (!update.docChanged) return;
+            setText(update.state.doc.toString());
+            setDirty(true);
           }),
         ],
       }),
@@ -48,6 +50,19 @@ export function Editor() {
           fontComp.reconfigure(live ? liveTheme : sourceTheme),
           decoComp.reconfigure(live ? livePreview() : []),
         ],
+      });
+    });
+
+    createEffect(() => {
+      const token = loadToken();
+      untrack(() => {
+        if (token === 0) return;
+        const content = text();
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: content },
+          selection: { anchor: 0 },
+        });
+        setDirty(false);
       });
     });
 

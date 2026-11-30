@@ -1,12 +1,29 @@
 import { onCleanup, onMount } from "solid-js";
+import { openFile, saveFile } from "./document";
 import { setMode, setPaletteOpen, setTheme, theme, type ViewMode } from "./store";
 
 const MODE_KEYS: Record<string, ViewMode> = { "1": "source", "2": "live", "3": "split" };
+
+function handleFileKeys(event: KeyboardEvent, key: string): boolean {
+  if (event.shiftKey) return false;
+  if (key === "s") {
+    event.preventDefault();
+    void saveFile();
+    return true;
+  }
+  if (key === "o") {
+    event.preventDefault();
+    void openFile();
+    return true;
+  }
+  return false;
+}
 
 function handle(event: KeyboardEvent): void {
   if (!(event.ctrlKey || event.metaKey)) return;
 
   const key = event.key.toLowerCase();
+  if (handleFileKeys(event, key)) return;
 
   if (key === "k" && !event.shiftKey) {
     event.preventDefault();

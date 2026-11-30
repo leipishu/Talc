@@ -2,6 +2,7 @@
 //! returns a structured error; no business logic lives in this file.
 
 use talc_core::{normalize, Result};
+use talc_git::RepoStatus;
 use talc_site::SiteProfile;
 use talc_vault::Node;
 
@@ -42,4 +43,22 @@ pub fn patch_front_matter(source: String, key: String, value: String) -> Result<
         &key,
         &talc_md::FieldValue::Text(value),
     ))
+}
+
+#[tauri::command]
+pub fn git_status(path: String) -> Result<RepoStatus> {
+    let target = normalize(&path)?;
+    talc_git::status(&target)
+}
+
+#[tauri::command]
+pub fn git_commit(path: String, message: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::commit(&target, &message)
+}
+
+#[tauri::command]
+pub fn git_push(path: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::push(&target)
 }

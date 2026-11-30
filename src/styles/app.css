@@ -59,6 +59,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.crumbs__dirty {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
 
 .tb-center {
   flex: none;
@@ -353,6 +360,7 @@
 .tab__ext {
   color: var(--text-3);
   font-size: var(--fs-meta);
+  margin-left: -4px;
 }
 .tab__dot {
   width: 5px;

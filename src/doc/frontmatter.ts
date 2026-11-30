@@ -115,3 +115,13 @@ export function nowStamp(): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+const LASTMOD_KEYS = ["lastmod", "lastUpdated", "updated", "updatedDate"];
+
+/** Refresh whichever "last updated" field the site already uses.
+ *  Callers must only invoke this when the body actually changed, otherwise every
+ *  save would create a pointless commit. */
+export function touchLastmod(src: string): string {
+  const key = LASTMOD_KEYS.find((candidate) => readField(src, candidate) !== undefined);
+  return key ? setField(src, key, nowStamp()) : src;
+}

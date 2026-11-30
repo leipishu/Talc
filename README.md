@@ -3,8 +3,9 @@
 一个面向"博客放在 git 仓库里"的 Markdown 写作工具。桌面端，Rust + Tauri，
 前端 SolidJS + CodeMirror 6。
 
-当前状态：**前端原型阶段**。界面、三种视图、属性面板、预览可用；Tauri 外壳与 Rust
-核心尚未接入。
+当前状态：**可用原型**。可打开文件夹、编辑并保存文件、按站点探测结果浏览仓库、
+在应用内提交与推送；三种视图、属性面板、预览、深浅主题、命令面板均已接入。
+尚未实现：主题 CSS 注入预览（L2/L3）、反向链接、表格可视化编辑。
 
 ## 为什么是它
 
@@ -39,6 +40,7 @@ src/
 ├── preview/    markdown 渲染与预览容器
 ├── ipc/        与 Rust 的类型化边界（唯一出口）
 ├── doc/        front-matter 解析与补丁、示例文档
+├── i18n/       多语言字典与 t()
 └── styles/     设计令牌与样式
 src-tauri/
 ├── src/        Tauri 命令层（只做参数校验与转发）
@@ -46,7 +48,8 @@ src-tauri/
     ├── talc-core    结构化错误、路径规范化
     ├── talc-md      front-matter 补丁、markdown 渲染
     ├── talc-vault   文件树、安全文本读写
-    └── talc-site    站点探测
+    ├── talc-site    站点探测
+    └── talc-git     Git 状态、提交、推送
 docs/adr/       架构决策记录
 ```
 
@@ -67,6 +70,9 @@ perf(doc): 属性写回改为最小 splice
 超过就拆，不要靠注释分区。由 ESLint 与 CI 强制。
 
 **依赖**：许可证限 MIT / Apache-2.0 / BSD / ISC。新增依赖需在 PR 里说明用途。
+
+**文案**：面向用户的字符串一律走 `t("key")`，中英字典在 `src/i18n/`，键名类型
+由 `zh-CN` 推导，缺翻译会编译失败。
 
 ## 许可
 

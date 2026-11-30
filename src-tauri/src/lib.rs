@@ -2,6 +2,7 @@ mod commands;
 
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::read_document,
             commands::write_document,
@@ -9,6 +10,9 @@ pub fn run() {
             commands::detect_site,
             commands::render_markdown,
             commands::patch_front_matter,
+            commands::git_status,
+            commands::git_commit,
+            commands::git_push,
         ])
         .run(tauri::generate_context!());
 

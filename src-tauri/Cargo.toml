@@ -15,12 +15,14 @@ tauri-build.workspace = true
 
 [dependencies]
 tauri.workspace = true
+tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
 talc-core = { path = "crates/talc-core" }
 talc-md = { path = "crates/talc-md" }
 talc-vault = { path = "crates/talc-vault" }
 talc-site = { path = "crates/talc-site" }
+talc-git = { path = "crates/talc-git" }
 
 [lints]
 workspace = true

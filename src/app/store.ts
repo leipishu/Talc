@@ -16,10 +16,33 @@ const [mode, setMode] = createSignal<ViewMode>(
 );
 const [theme, setTheme] = createSignal<ThemeName>(initialTheme === "light" ? "light" : "dark");
 const [text, setText] = createSignal(SAMPLE_DOC);
+const [docPath, setDocPath] = createSignal<string | null>(null);
+const [dirty, setDirty] = createSignal(false);
+const [loadToken, setLoadToken] = createSignal(0);
 const [paletteOpen, setPaletteOpen] = createSignal(false);
 const [toastText, setToastText] = createSignal("");
+const [vaultRoot, setVaultRoot] = createSignal<string | null>(params.get("vault")?.trim() || null);
+const [sidebarView, setSidebarView] = createSignal<"files" | "git">("files");
 
-export { mode, setMode, theme, setTheme, text, setText, paletteOpen, setPaletteOpen, toastText };
+export {
+  mode,
+  setMode,
+  theme,
+  setTheme,
+  text,
+  setText,
+  docPath,
+  dirty,
+  setDirty,
+  loadToken,
+  paletteOpen,
+  setPaletteOpen,
+  toastText,
+  vaultRoot,
+  setVaultRoot,
+  sidebarView,
+  setSidebarView,
+};
 
 let view: EditorView | null = null;
 
@@ -58,6 +81,21 @@ export function replaceDoc(next: string): void {
       insert: next.slice(head, next.length - tail),
     },
   });
+}
+
+/** Swap the whole buffer, e.g. after opening a file. */
+export function loadDocument(path: string | null, content: string): void {
+  setDocPath(path);
+  setText(content);
+  setLoadToken((token) => token + 1);
+  setDirty(false);
+}
+
+export function fileName(): string {
+  const path = docPath();
+  if (!path) return "未命名.md";
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
 }
 
 let toastTimer: number | undefined;

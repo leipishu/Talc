@@ -21,6 +21,18 @@ export interface SiteProfile {
   marker: string;
 }
 
+export interface GitChange {
+  path: string;
+  status: string;
+}
+
+export interface RepoStatus {
+  branch: string;
+  ahead: number;
+  behind: number;
+  changes: GitChange[];
+}
+
 export class DesktopOnlyError extends Error {
   readonly code = "desktop.only";
 }
@@ -52,4 +64,19 @@ export async function detectSite(path: string): Promise<SiteProfile | null> {
 export async function renderMarkdown(source: string): Promise<string> {
   requireDesktop();
   return invoke<string>("render_markdown", { source });
+}
+
+export async function gitStatus(path: string): Promise<RepoStatus> {
+  requireDesktop();
+  return invoke<RepoStatus>("git_status", { path });
+}
+
+export async function gitCommit(path: string, message: string): Promise<void> {
+  requireDesktop();
+  await invoke("git_commit", { path, message });
+}
+
+export async function gitPush(path: string): Promise<void> {
+  requireDesktop();
+  await invoke("git_push", { path });
 }
