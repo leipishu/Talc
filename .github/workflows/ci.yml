@@ -37,6 +37,42 @@ jobs:
       - name: build
         run: pnpm build
 
+  rust:
+    name: rust
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: format
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # generate_context! embeds the frontend, so the crates are built first.
+      - name: test crates
+        run: cargo test -p talc-core -p talc-md -p talc-vault -p talc-site
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - name: check app
+        run: cargo check -p talc
+
   commits:
     name: commits
     if: github.event_name == 'pull_request'
