@@ -1,5 +1,7 @@
 import { For, Show } from "solid-js";
+import { EditorView } from "@codemirror/view";
 import { useMode } from "../app/modes/context";
+import { activeView } from "../app/modes/store";
 import { splitFrontMatter } from "../doc/frontmatter";
 import { t } from "../i18n";
 
@@ -14,7 +16,10 @@ const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/;
 
 /** 只认真正的标题：跳过 front-matter、围栏代码块与缩进代码块。 */
 function headings(source: string): Heading[] {
-  const body = splitFrontMatter(source).body;
+  const front = splitFrontMatter(source);
+  const body = front.body;
+  // 行号要换算成整篇文档里的行号，点击才能跳对位置
+  const offset = front.present ? front.raw.split("\n").length - 1 : 0;
   const out: Heading[] = [];
   let fence: string | null = null;
 
@@ -32,11 +37,23 @@ function headings(source: string): Heading[] {
 
     const match = ATX.exec(line);
     if (match) {
-      out.push({ level: match[1].length, title: match[2].trim(), line: index });
+      out.push({ level: match[1].length, title: match[2].trim(), line: offset + index });
     }
   });
 
   return out;
+}
+
+/** 点击标题把光标送过去，并把它滚到视口顶部。 */
+function jumpTo(line: number): void {
+  const view = activeView();
+  if (!view || line < 0 || line >= view.state.doc.lines) return;
+  const target = view.state.doc.line(line + 1);
+  view.dispatch({
+    selection: { anchor: target.from },
+    effects: EditorView.scrollIntoView(target.from, { y: "start", yMargin: 24 }),
+  });
+  view.focus();
 }
 
 export function Outline() {
@@ -48,7 +65,13 @@ export function Outline() {
       <ul class="outline">
         <For each={items()}>
           {(item) => (
-            <li style={{ "padding-left": `${(item.level - 1) * 12 + 8}px` }}>{item.title}</li>
+            <li
+              style={{ "padding-left": `${(item.level - 1) * 12 + 8}px` }}
+              title={item.title}
+              onClick={() => jumpTo(item.line)}
+            >
+              {item.title}
+            </li>
           )}
         </For>
       </ul>
