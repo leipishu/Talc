@@ -1297,3 +1297,54 @@
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+/* ── 编辑器内的 GitHub 提示块 ──────────────────────────── */
+
+.cm-callout {
+  border-left: 3px solid var(--callout);
+  background: var(--callout-bg);
+  padding-left: 10px !important;
+}
+.cm-callout--note {
+  --callout: #3a6fd8;
+  --callout-bg: rgba(58, 111, 216, 0.1);
+}
+.cm-callout--tip {
+  --callout: #2f9e6b;
+  --callout-bg: rgba(47, 158, 107, 0.1);
+}
+.cm-callout--important {
+  --callout: #8b5cf6;
+  --callout-bg: rgba(139, 92, 246, 0.12);
+}
+.cm-callout--warning {
+  --callout: #d08b1a;
+  --callout-bg: rgba(208, 139, 26, 0.12);
+}
+.cm-callout--caution {
+  --callout: #d9534f;
+  --callout-bg: rgba(217, 83, 79, 0.12);
+}
+.cm-callout-head::before {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 0.76em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--callout);
+}
+.cm-callout-head.cm-callout--note::before {
+  content: "备注";
+}
+.cm-callout-head.cm-callout--tip::before {
+  content: "提示";
+}
+.cm-callout-head.cm-callout--important::before {
+  content: "重要";
+}
+.cm-callout-head.cm-callout--warning::before {
+  content: "警告";
+}
+.cm-callout-head.cm-callout--caution::before {
+  content: "危险";
+}

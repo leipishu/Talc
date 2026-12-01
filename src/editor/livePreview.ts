@@ -197,6 +197,15 @@ function tableDecoration(
   }).range(from, to);
 }
 
+const CALLOUT = /\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i;
+
+/** 引用块首行是不是 GitHub 提示块。 */
+function calloutKind(state: EditorState, from: number): string | null {
+  const first = state.doc.lineAt(from).text;
+  const match = CALLOUT.exec(first);
+  return match ? match[1].toLowerCase() : null;
+}
+
 /** 块级节点：标题、引用、代码块、分割线、表格。返回 true 表示已处理。 */
 interface BlockCtx {
   state: EditorState;
@@ -213,9 +222,28 @@ function handleBlock(name: string, from: number, to: number, ctx: BlockCtx): boo
   }
 
   switch (name) {
-    case "Blockquote":
-      pushLineDecorations(state, from, to, "cm-quote", out);
+    case "Blockquote": {
+      const kind = calloutKind(state, from);
+      const cls = kind ? `cm-quote cm-callout cm-callout--${kind}` : "cm-quote";
+      pushLineDecorations(state, from, to, cls, out);
+      if (kind) {
+        const line = state.doc.lineAt(from);
+        out.push(Decoration.line({ class: "cm-callout-head" }).range(line.from));
+        if (hideMarks) {
+          // 直观模式把 [!TIP] 换成一个标签，正文里不再出现方括号
+          const marker = /^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(line.text);
+          if (marker) {
+            out.push(
+              Decoration.replace({}).range(
+                line.from + marker[0].indexOf("["),
+                line.from + marker[0].length,
+              ),
+            );
+          }
+        }
+      }
       return true;
+    }
     case "FencedCode":
     case "CodeBlock": {
       pushLineDecorations(state, from, to, "cm-code-line", out);
