@@ -1,23 +1,120 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { activeView } from "../../app/modes/store";
+import { runFormat } from "../../editor/format";
 
-interface MenuState {
-  x: number;
-  y: number;
-  path: string;
+type MenuState =
+  { kind: "file"; x: number; y: number; path: string } | { kind: "editor"; x: number; y: number };
+
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // 剪贴板不可用时静默失败，不打断写作
+  }
 }
 
-/** 监听右键：只接管带 data-menu="file" 的元素，其余保持系统菜单。 */
-function useContextTargets(setMenu: (state: MenuState | null) => void): void {
+function FileMenu(props: { path: string; onDone: () => void }) {
+  const name = () => props.path.split(/[\\/]/).pop() ?? props.path;
+  const items = [
+    { label: "复制路径", run: () => void copyText(props.path) },
+    { label: "复制文件名", run: () => void copyText(name()) },
+    {
+      label: "复制 Markdown 链接",
+      run: () => void copyText(`[${name().replace(/\.mdx?$/, "")}](${props.path})`),
+    },
+  ];
+
+  return (
+    <>
+      <div class="ctx__title">{name()}</div>
+      <For each={items}>
+        {(item) => (
+          <button
+            class="ctx__item"
+            onClick={() => {
+              item.run();
+              props.onDone();
+            }}
+          >
+            {item.label}
+          </button>
+        )}
+      </For>
+    </>
+  );
+}
+
+function EditorMenu(props: { onDone: () => void }) {
+  const view = activeView();
+
+  const selected = () => {
+    const range = view?.state.selection.main;
+    return view && range ? view.state.sliceDoc(range.from, range.to) : "";
+  };
+
+  const items = [
+    {
+      label: "剪切",
+      run: () => {
+        void copyText(selected());
+        view?.dispatch(view.state.replaceSelection(""));
+      },
+    },
+    { label: "复制", run: () => void copyText(selected()) },
+    {
+      label: "粘贴",
+      run: () => {
+        void navigator.clipboard.readText().then((text) => {
+          if (text && view) view.dispatch(view.state.replaceSelection(text));
+        });
+      },
+    },
+    {
+      label: "全选",
+      run: () => view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } }),
+    },
+    { label: "加粗", run: () => runFormat(view, "bold") },
+    { label: "行内代码", run: () => runFormat(view, "code") },
+  ];
+
+  return (
+    <For each={items}>
+      {(item) => (
+        <button
+          class="ctx__item"
+          onClick={() => {
+            item.run();
+            props.onDone();
+          }}
+        >
+          {item.label}
+        </button>
+      )}
+    </For>
+  );
+}
+
+/** 全局右键菜单：文件项给路径动作，编辑器给剪贴板与格式动作。 */
+export function ContextMenu() {
+  const [menu, setMenu] = createSignal<MenuState | null>(null);
+
   onMount(() => {
     const open = (event: MouseEvent) => {
       const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-        '[data-menu="file"]',
+        '[data-menu="file"], .cm-editor',
       );
       if (!target) return;
-      const path = target.dataset.path ?? "";
-      if (!path) return;
-      event.preventDefault();
-      setMenu({ x: event.clientX, y: event.clientY, path });
+
+      const path = target.dataset.path;
+      if (target.dataset.menu === "file" && path) {
+        event.preventDefault();
+        setMenu({ kind: "file", x: event.clientX, y: event.clientY, path });
+        return;
+      }
+      if (target.classList.contains("cm-editor")) {
+        event.preventDefault();
+        setMenu({ kind: "editor", x: event.clientX, y: event.clientY });
+      }
     };
     const close = () => setMenu(null);
     const escape = (event: KeyboardEvent) => {
@@ -35,23 +132,6 @@ function useContextTargets(setMenu: (state: MenuState | null) => void): void {
       window.removeEventListener("keydown", escape);
     });
   });
-}
-
-/** 全局右键菜单：只服务"文件路径"这一类目标，动作都基于路径本身。 */
-export function ContextMenu() {
-  const [menu, setMenu] = createSignal<MenuState | null>(null);
-  useContextTargets(setMenu);
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // 剪贴板不可用时静默失败，不打断写作
-    }
-    setMenu(null);
-  };
-
-  const name = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
   return (
     <Show when={menu()}>
@@ -61,26 +141,12 @@ export function ContextMenu() {
           style={{ left: `${state().x}px`, top: `${state().y}px` }}
           onClick={(event) => event.stopPropagation()}
         >
-          <div class="ctx__title">{name(state().path)}</div>
-          <For
-            each={[
-              { label: "复制路径", run: () => copy(state().path) },
-              {
-                label: "复制文件名",
-                run: () => copy(name(state().path)),
-              },
-              {
-                label: "复制 Markdown 链接",
-                run: () => copy(`[${name(state().path).replace(/\.mdx?$/, "")}](${state().path})`),
-              },
-            ]}
+          <Show
+            when={state().kind === "file"}
+            fallback={<EditorMenu onDone={() => setMenu(null)} />}
           >
-            {(item) => (
-              <button class="ctx__item" onClick={() => void item.run()}>
-                {item.label}
-              </button>
-            )}
-          </For>
+            <FileMenu path={(state() as { path: string }).path} onDone={() => setMenu(null)} />
+          </Show>
         </div>
       )}
     </Show>
