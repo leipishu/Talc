@@ -1265,3 +1265,35 @@
   font-size: var(--fs-meta);
   color: var(--text-3);
 }
+
+.cm-rule {
+  height: 1px;
+  margin: 18px 0;
+  background: var(--stroke-strong);
+}
+
+.cm-table {
+  margin: 8px 0 18px;
+  overflow-x: auto;
+}
+.cm-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95em;
+}
+.cm-table th,
+.cm-table td {
+  border: 1px solid var(--stroke-strong);
+  padding: 7px 10px;
+  min-width: 60px;
+  outline: none;
+}
+.cm-table thead th {
+  background: var(--bg-inset);
+  font-weight: 600;
+}
+.cm-table td:focus,
+.cm-table th:focus {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

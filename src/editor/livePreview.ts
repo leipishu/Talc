@@ -1,4 +1,5 @@
 import { syntaxTree } from "@codemirror/language";
+import { parseTable, TableWidget } from "./tableWidget";
 import { StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import {
   Decoration,
@@ -18,6 +19,18 @@ class BulletWidget extends WidgetType {
     span.className = "cm-bullet";
     span.textContent = "•";
     return span;
+  }
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/** 水平分割线：渲染成真正的线，而不是三个减号。 */
+class RuleWidget extends WidgetType {
+  override toDOM(): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "cm-rule";
+    return wrap;
   }
   override ignoreEvent(): boolean {
     return true;
@@ -118,8 +131,9 @@ function handleInline(name: string, from: number, to: number, ctx: InlineCtx): b
 }
 
 /** hybrid 保留标记（压暗），wysiwyg 隐藏标记、只在光标所在行露出。 */
-/** 表格按行加底色，一眼能看出边界。 */
-function pushTableLines(view: EditorView, out: Range<Decoration>[]): void {
+/** 表格按行加底色，一眼能看出边界。直观模式下整块已被替换，不能再加。 */
+function pushTableLines(view: EditorView, out: Range<Decoration>[], hideMarks: boolean): void {
+  if (hideMarks) return;
   const { state } = view;
   const first = state.doc.lineAt(view.viewport.from).number;
   const last = state.doc.lineAt(view.viewport.to).number;
@@ -132,64 +146,125 @@ function pushTableLines(view: EditorView, out: Range<Decoration>[]): void {
   }
 }
 
+/** 块级装饰不能由 ViewPlugin 提供，必须是 StateField。 */
+function buildBlocks(state: EditorState, level: PreviewLevel): DecorationSet {
+  if (level !== "wysiwyg") return Decoration.none;
+
+  const out: Range<Decoration>[] = [];
+  const front = frontMatterRange(state);
+
+  syntaxTree(state).iterate({
+    enter: (node) => {
+      if (front && node.from >= front.from && node.to <= front.to) return;
+      if (node.name === "HorizontalRule") {
+        out.push(
+          Decoration.replace({ block: true, widget: new RuleWidget() }).range(node.from, node.to),
+        );
+        return;
+      }
+      if (node.name === "Table") {
+        const deco = tableDecoration(state, node.from, node.to, true);
+        if (deco) out.push(deco);
+      }
+    },
+  });
+
+  return Decoration.set(out, true);
+}
+
+function blockField(level: PreviewLevel): StateField<DecorationSet> {
+  return StateField.define<DecorationSet>({
+    create: (state) => buildBlocks(state, level),
+    update: (value, tr) => (tr.docChanged ? buildBlocks(tr.state, level) : value),
+    provide: (field) => EditorView.decorations.from(field),
+  });
+}
+
+/** 表格整块换成可编辑的真表格；混合模式仍显示源码。 */
+function tableDecoration(
+  state: EditorState,
+  from: number,
+  to: number,
+  hideMarks: boolean,
+): Range<Decoration> | null {
+  if (!hideMarks) return null;
+  const source = state.doc.sliceString(from, to);
+  const data = parseTable(source);
+  if (!data) return null;
+  return Decoration.replace({
+    block: true,
+    widget: new TableWidget(data, from, to, source),
+  }).range(from, to);
+}
+
+/** 块级节点：标题、引用、代码块、分割线、表格。返回 true 表示已处理。 */
+interface BlockCtx {
+  state: EditorState;
+  out: Range<Decoration>[];
+  hideMarks: boolean;
+}
+
+function handleBlock(name: string, from: number, to: number, ctx: BlockCtx): boolean {
+  const { state, out, hideMarks } = ctx;
+  if (name.startsWith("ATXHeading") || name.startsWith("SetextHeading")) {
+    const level = name.slice(-1);
+    out.push(Decoration.line({ class: `cm-h${level}` }).range(state.doc.lineAt(from).from));
+    return true;
+  }
+
+  switch (name) {
+    case "Blockquote":
+      pushLineDecorations(state, from, to, "cm-quote", out);
+      return true;
+    case "FencedCode":
+    case "CodeBlock": {
+      pushLineDecorations(state, from, to, "cm-code-line", out);
+      const first = state.doc.lineAt(from).number;
+      const last = state.doc.lineAt(Math.max(from, to - 1)).number;
+      out.push(Decoration.line({ class: "cm-code-open" }).range(state.doc.line(first).from));
+      out.push(Decoration.line({ class: "cm-code-close" }).range(state.doc.line(last).from));
+      return true;
+    }
+    case "HorizontalRule":
+      if (!hideMarks) pushLineDecorations(state, from, to, "cm-hr", out);
+      return true;
+    default:
+      return false;
+  }
+}
+
+const INLINE: Record<string, string> = {
+  StrongEmphasis: "cm-strong",
+  Emphasis: "cm-em",
+  InlineCode: "cm-inline-code",
+  Link: "cm-link",
+};
+
 function buildDecorations(view: EditorView, level: PreviewLevel): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
   const hideMarks = level === "wysiwyg";
-
-  const mark = (cls: string, from: number, to: number) =>
-    out.push(Decoration.mark({ class: cls }).range(from, to));
+  const front = frontMatterRange(state);
 
   syntaxTree(state).iterate({
     from: view.viewport.from,
     to: view.viewport.to,
     enter: (node) => {
       const name = node.name;
+      // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
+      if (front && node.from >= front.from && node.to <= front.to) return;
+      if (handleBlock(name, node.from, node.to, { state, out, hideMarks })) return;
 
-      if (name.startsWith("ATXHeading") || name.startsWith("SetextHeading")) {
-        const level = name.slice(-1);
-        const line = state.doc.lineAt(node.from);
-        out.push(Decoration.line({ class: `cm-h${level}` }).range(line.from));
+      const inline = INLINE[name];
+      if (inline) {
+        out.push(Decoration.mark({ class: inline }).range(node.from, node.to));
         return;
       }
-
-      switch (name) {
-        case "StrongEmphasis":
-          mark("cm-strong", node.from, node.to);
-          return;
-        case "Emphasis":
-          mark("cm-em", node.from, node.to);
-          return;
-        case "InlineCode":
-          mark("cm-inline-code", node.from, node.to);
-          return;
-        case "Link":
-          mark("cm-link", node.from, node.to);
-          return;
-        case "Blockquote":
-          pushLineDecorations(state, node.from, node.to, "cm-quote", out);
-          return;
-        case "FencedCode":
-        case "CodeBlock": {
-          pushLineDecorations(state, node.from, node.to, "cm-code-line", out);
-          const first = state.doc.lineAt(node.from).number;
-          const last = state.doc.lineAt(Math.max(node.from, node.to - 1)).number;
-          out.push(Decoration.line({ class: "cm-code-open" }).range(state.doc.line(first).from));
-          out.push(Decoration.line({ class: "cm-code-close" }).range(state.doc.line(last).from));
-          return;
-        }
-        case "HorizontalRule":
-          pushLineDecorations(state, node.from, node.to, "cm-hr", out);
-          break;
-        default:
-          break;
-      }
-
       handleInline(name, node.from, node.to, { state, out, hideMarks });
     },
   });
 
-  pushTableLines(view, out);
+  pushTableLines(view, out, hideMarks);
   return Decoration.set(out, true);
 }
 
@@ -212,9 +287,14 @@ function pluginFor(level: PreviewLevel) {
 
 export function livePreview(level: PreviewLevel = "wysiwyg"): Extension {
   const plugin = pluginFor(level);
+  const blocks = blockField(level);
   return [
     frontMatterField,
+    blocks,
     plugin,
-    EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+    EditorView.atomicRanges.of(
+      (view) =>
+        view.state.field(blocks, false) ?? view.plugin(plugin)?.decorations ?? Decoration.none,
+    ),
   ];
 }
