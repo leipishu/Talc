@@ -128,6 +128,7 @@ export const zhCN = {
 
   "outline.empty": "这一篇还没有标题。",
   "panel.collapsed": "侧栏已收起，Ctrl B 可再打开",
+  "panel.expand": "显示侧栏 Ctrl+B",
   "panel.collapse": "收起侧栏 Ctrl+B",
   "side.search": "搜索或跳转",
   "side.searchHint": "打开命令面板",

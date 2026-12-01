@@ -131,6 +131,7 @@ export const enUS: Record<MessageKey, string> = {
 
   "outline.empty": "No headings in this document.",
   "panel.collapsed": "Sidebar hidden — Ctrl B to bring it back",
+  "panel.expand": "Show sidebar Ctrl+B",
   "panel.collapse": "Collapse panel Ctrl+B",
   "side.search": "Search or jump to",
   "side.searchHint": "Open command palette",
