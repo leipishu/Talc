@@ -25,12 +25,18 @@ export function useLibrary(root: () => string | null) {
     },
   );
 
+  // 旧数据可能没有 kind 字段，按文章处理，避免整库消失
+  const of = (kind: "post" | "page" | "meta") =>
+    (articles() ?? []).filter((article) => (article.kind ?? "post") === kind);
+
   return {
     articles,
     refetch,
     refetchStatus,
     changed: () => new Set((status()?.changes ?? []).map((change) => change.path)),
-    drafts: () => (articles() ?? []).filter((article) => article.draft),
-    published: () => (articles() ?? []).filter((article) => !article.draft),
+    drafts: () => of("post").filter((article) => article.draft),
+    published: () => of("post").filter((article) => !article.draft),
+    pages: () => of("page"),
+    meta: () => of("meta"),
   };
 }

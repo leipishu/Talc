@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import type { Component } from "solid-js";
 import { activeView } from "../../app/modes/store";
+import { t } from "../../i18n";
 import { runFormat, type FormatAction } from "../../editor/format";
 import {
   IconCode,
@@ -23,27 +24,27 @@ interface Item {
 
 const GROUPS: Item[][] = [
   [
-    { action: "h1", title: "一级标题", label: "H1" },
-    { action: "h2", title: "二级标题", label: "H2" },
-    { action: "h3", title: "三级标题", label: "H3" },
+    { action: "h1", title: t("fmt.h1"), label: "H1" },
+    { action: "h2", title: t("fmt.h2"), label: "H2" },
+    { action: "h3", title: t("fmt.h3"), label: "H3" },
   ],
   [
-    { action: "bold", title: "粗体 Ctrl+B", label: "B" },
-    { action: "italic", title: "斜体 Ctrl+I", label: "I" },
-    { action: "strike", title: "删除线", label: "S" },
-    { action: "code", title: "行内代码", icon: IconCode },
+    { action: "bold", title: t("fmt.bold"), label: "B" },
+    { action: "italic", title: t("fmt.italic"), label: "I" },
+    { action: "strike", title: t("fmt.strike"), label: "S" },
+    { action: "code", title: t("fmt.code"), icon: IconCode },
   ],
   [
-    { action: "quote", title: "引用", icon: IconQuote },
-    { action: "bullet", title: "无序列表", icon: IconListUl },
-    { action: "ordered", title: "有序列表", icon: IconListOl },
-    { action: "task", title: "任务列表", icon: IconTask },
+    { action: "quote", title: t("fmt.quote"), icon: IconQuote },
+    { action: "bullet", title: t("fmt.bullet"), icon: IconListUl },
+    { action: "ordered", title: t("fmt.ordered"), icon: IconListOl },
+    { action: "task", title: t("fmt.task"), icon: IconTask },
   ],
   [
-    { action: "codeblock", title: "代码块", label: "```" },
-    { action: "table", title: "表格", icon: IconTable },
-    { action: "link", title: "链接", icon: IconLinks },
-    { action: "rule", title: "分隔线", icon: IconRule },
+    { action: "codeblock", title: t("fmt.codeblock"), label: "```" },
+    { action: "table", title: t("fmt.table"), icon: IconTable },
+    { action: "link", title: t("fmt.link"), icon: IconLinks },
+    { action: "rule", title: t("fmt.rule"), icon: IconRule },
   ],
 ];
 

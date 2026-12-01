@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { currentMode, enterRoute, MODE_IDS } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
+import { t } from "../../i18n";
 import { IconChevron, IconHome } from "../icons";
 
 /** 模式徽标：一步切换，会话各自保留。 */
@@ -39,7 +40,7 @@ export function ModeMenu() {
             }}
           >
             <IconHome size={14} />
-            <span>启动台</span>
+            <span>{t("mode.home")}</span>
           </button>
           <div class="mode-menu__rule" />
           <For each={MODE_IDS}>

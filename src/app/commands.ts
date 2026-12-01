@@ -2,7 +2,8 @@ import { nowStamp, setField } from "../doc/frontmatter";
 import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
 import { enterRoute, patch, replaceDoc, sessions, type ModeId } from "./modes";
-import { setTheme, setVimMode, showToast, theme, vimMode } from "./store";
+import { setSettingsOpen, toggleImmersive } from "./settings";
+import { cycleTheme, setVimMode, showToast, vimMode } from "./store";
 
 export interface Command {
   label: string;
@@ -55,11 +56,9 @@ export function buildCommands(id: ModeId | null): Command[] {
     { label: t("cmd.save"), hint: "Ctrl S", run: () => void saveFile() },
     { label: t("cmd.openFile"), hint: "Ctrl O", run: () => void openFile() },
     { label: t("cmd.openFolder"), hint: "Ctrl Shift O", run: () => void openFolder() },
-    {
-      label: t("cmd.theme"),
-      hint: "Ctrl Shift L",
-      run: () => setTheme(theme() === "dark" ? "light" : "dark"),
-    },
+    { label: t("cmd.theme"), hint: "Ctrl Shift L", run: cycleTheme },
+    { label: t("cmd.immersive"), hint: "Ctrl Shift F", run: toggleImmersive },
+    { label: t("cmd.settings"), hint: "Ctrl ,", run: () => setSettingsOpen(true) },
     {
       label: t("cmd.vim"),
       run: () => {
@@ -67,7 +66,7 @@ export function buildCommands(id: ModeId | null): Command[] {
         showToast(vimMode() ? "Vim 模式已开启" : "Vim 模式已关闭");
       },
     },
-    { label: "返回启动台", hint: "Ctrl Shift H", run: () => enterRoute("home") },
+    { label: t("cmd.home"), hint: "Ctrl Shift H", run: () => enterRoute("home") },
   ];
 
   if (!id) return shared;

@@ -5,12 +5,18 @@
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
     "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, "Sarasa Mono SC", monospace;
+  /* 源码模式：中文优先用等宽中文字体，退化到雅黑也比默认衬线好读 */
+  --font-source:
+    "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Cascadia Mono", "JetBrains Mono", Consolas,
+    "Microsoft YaHei", monospace;
 
   --fs-meta: 11px;
   --fs-ui: 12.5px;
   --fs-ui-lg: 13px;
   --fs-body: 16px;
   --fs-code: 13px;
+  --fs-source: 13.5px;
+  --lh-source: 1.9;
   --fs-title: 22px;
 
   --sp-1: 4px;
@@ -59,10 +65,17 @@
   --accent-soft: rgba(0, 113, 227, 0.1);
   --danger: #d70015;
   --modified: #b25000;
-  --selection: rgba(0, 113, 227, 0.18);
+  --selection: rgba(0, 113, 227, 0.26);
+  --selection-focused: rgba(0, 113, 227, 0.34);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05);
   --shadow-2: 0 12px 40px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.07);
   --titlebar-bg: rgba(246, 246, 247, 0.82);
+
+  --accent-blue: #0071e3;
+  --accent-amber: #d9902f;
+  --accent-green: #2f9e6b;
+  --accent-violet: #8b5cf6;
+  --accent-rose: #e0567a;
 
   --code-keyword: #a626a4;
   --code-string: #3f8f4a;
@@ -92,7 +105,8 @@
   --accent-soft: rgba(10, 132, 255, 0.16);
   --danger: #ff453a;
   --modified: #ff9f0a;
-  --selection: rgba(10, 132, 255, 0.28);
+  --selection: rgba(10, 132, 255, 0.4);
+  --selection-focused: rgba(10, 132, 255, 0.52);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   --titlebar-bg: rgba(35, 35, 37, 0.78);
@@ -104,6 +118,69 @@
   --code-fn: #61afef;
   --code-attr: #e5c07b;
   --code-type: #56b6c2;
+}
+
+/* 主题色：accent 三件套一起换，soft 用 color-mix 跟随 */
+:root[data-accent="amber"] {
+  --accent: #d9902f;
+  --accent-hover: #e6a44a;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:root[data-accent="green"] {
+  --accent: #2f9e6b;
+  --accent-hover: #3bb47c;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:root[data-accent="violet"] {
+  --accent: #8b5cf6;
+  --accent-hover: #a078ff;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+:root[data-accent="rose"] {
+  --accent: #e0567a;
+  --accent-hover: #ec6f90;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* 第三个主题：米色纸张（浅色系，暖调） */
+[data-theme="sepia"] {
+  color-scheme: light;
+  --bg-canvas: #faf3e3;
+  --bg-chrome: #f3ead8;
+  --bg-sidebar: #efe5d2;
+  --bg-elevated: #fffaf0;
+  --bg-hover: rgba(90, 70, 40, 0.06);
+  --bg-active: rgba(90, 70, 40, 0.1);
+  --bg-inset: rgba(90, 70, 40, 0.05);
+  --text-1: #3a3226;
+  --text-2: #6b5f4c;
+  --text-3: #97896f;
+  --stroke: rgba(90, 70, 40, 0.14);
+  --stroke-strong: rgba(90, 70, 40, 0.24);
+  --accent: #b06f2a;
+  --accent-hover: #c07f36;
+  --accent-soft: rgba(176, 111, 42, 0.14);
+  --danger: #b3261e;
+  --modified: #a15c00;
+  --selection: rgba(176, 111, 42, 0.2);
+  --selection-focused: rgba(176, 111, 42, 0.3);
+  --shadow-1: 0 1px 2px rgba(90, 70, 40, 0.08), 0 4px 12px rgba(90, 70, 40, 0.06);
+  --shadow-2: 0 12px 40px rgba(90, 70, 40, 0.18), 0 2px 6px rgba(90, 70, 40, 0.1);
+  --titlebar-bg: rgba(243, 234, 216, 0.86);
+
+  --accent-blue: #0071e3;
+  --accent-amber: #b06f2a;
+  --accent-green: #2f7d55;
+  --accent-violet: #7b52d3;
+  --accent-rose: #c04a6b;
+
+  --code-keyword: #8b3a8b;
+  --code-string: #3f7a45;
+  --code-number: #8a5a12;
+  --code-comment: #9b8f78;
+  --code-fn: #2f5fb0;
+  --code-attr: #8a5a12;
+  --code-type: #0b6b80;
 }
 
 * {
@@ -143,7 +220,33 @@ input {
 }
 
 ::selection {
-  background: var(--selection);
+  background: var(--selection-focused);
+  color: var(--text-1);
+}
+
+/* 字号档位：只影响字号，栏宽由 data-width 单独控制 */
+:root[data-size="s"] {
+  --fs-body: 14.5px;
+  --fs-source: 12.5px;
+}
+:root[data-size="m"] {
+  --fs-body: 16px;
+  --fs-source: 13.5px;
+}
+:root[data-size="l"] {
+  --fs-body: 17.5px;
+  --fs-source: 15px;
+}
+
+/* 栏宽 */
+:root[data-width="narrow"] {
+  --measure: 620px;
+}
+:root[data-width="normal"] {
+  --measure: 720px;
+}
+:root[data-width="wide"] {
+  --measure: 840px;
 }
 
 :focus-visible {

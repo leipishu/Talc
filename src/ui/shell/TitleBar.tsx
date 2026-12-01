@@ -2,9 +2,10 @@ import { For, Show } from "solid-js";
 import { currentMode, fileName, patch, rootName, sessions } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import type { ModeId } from "../../app/modes/types";
-import { setTheme, theme } from "../../app/store";
+import { setSettingsOpen, toggleImmersive } from "../../app/settings";
+import { cycleTheme, theme } from "../../app/store";
 import { t } from "../../i18n";
-import { IconMoon, IconSidebar, IconSun } from "../icons";
+import { IconFocus, IconGear, IconMoon, IconSidebar, IconSun } from "../icons";
 import { ModeMenu } from "./ModeMenu";
 import { WindowControls } from "./WindowControls";
 
@@ -58,7 +59,7 @@ function DocPath(props: { id: ModeId }) {
       <span class="tb-slash">›</span>
       <span class="tb-doc">{fileName(props.id)}</span>
       <Show when={sessions[props.id].dirty}>
-        <span class="tb-dirty" title="有未保存修改" />
+        <span class="tb-dirty" title={t("app.unsaved")} />
       </Show>
     </>
   );
@@ -70,21 +71,23 @@ function RightActions(props: { id: ModeId }) {
       <Show when={MODES[props.id].tools.length > 0}>
         <button
           class="icon-btn"
-          title="侧栏 Ctrl+B"
+          title={t("panel.collapse")}
           classList={{ "is-on": sessions[props.id].panelOpen }}
           onClick={() => patch(props.id, { panelOpen: !sessions[props.id].panelOpen })}
         >
           <IconSidebar />
         </button>
       </Show>
-      <button
-        class="icon-btn"
-        title={theme() === "dark" ? "切换到浅色" : "切换到深色"}
-        onClick={() => setTheme(theme() === "dark" ? "light" : "dark")}
-      >
+      <button class="icon-btn" title={t("cmd.immersive")} onClick={toggleImmersive}>
+        <IconFocus />
+      </button>
+      <button class="icon-btn" title={t("theme.toggle")} onClick={cycleTheme}>
         <Show when={theme() === "dark"} fallback={<IconSun />}>
           <IconMoon />
         </Show>
+      </button>
+      <button class="icon-btn" title={t("cmd.settings")} onClick={() => setSettingsOpen(true)}>
+        <IconGear />
       </button>
     </>
   );

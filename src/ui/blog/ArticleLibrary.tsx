@@ -1,6 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import { openFolder, readInto } from "../../app/document";
 import { useMode } from "../../app/modes/context";
+import { t } from "../../i18n";
 import type { ModeContextValue } from "../../app/modes/context";
 import { showToast } from "../../app/store";
 import { nowStamp } from "../../doc/frontmatter";
@@ -46,7 +47,7 @@ function NewArticleRow(props: { onCreate: (title: string) => void }) {
     <div class="art-new">
       <input
         class="art-new__input"
-        placeholder="新建文章，回车创建"
+        placeholder={t("article.newPlaceholder")}
         value={title()}
         onInput={(event) => setTitle(event.currentTarget.value)}
         onKeyDown={(event) => {
@@ -56,7 +57,7 @@ function NewArticleRow(props: { onCreate: (title: string) => void }) {
           }
         }}
       />
-      <button class="icon-btn" title="创建" onClick={submit}>
+      <button class="icon-btn" title={t("article.create")} onClick={submit}>
         <IconPlus size={13} />
       </button>
     </div>
@@ -72,9 +73,11 @@ function Group(props: {
 }) {
   return (
     <Show when={props.items.length > 0}>
-      <div class="art-group">
-        {props.label} {props.items.length}
-      </div>
+      <Show when={props.label}>
+        <div class="art-group">
+          {props.label} {props.items.length}
+        </div>
+      </Show>
       <For each={props.items}>
         {(article) => (
           <button
@@ -85,13 +88,68 @@ function Group(props: {
           >
             <span class="art-title">{article.title || "无标题"}</span>
             <Show when={props.changed.has(article.path)}>
-              <span class="art-dot" title="有未提交修改" />
+              <span class="art-dot" title={t("article.changed")} />
             </Show>
             <span class="art-meta">{article.date.slice(0, 10)}</span>
           </button>
         )}
       </For>
     </Show>
+  );
+}
+
+function LibraryList(props: {
+  lib: ReturnType<typeof useLibrary>;
+  current: string | null;
+  onOpen: (article: Article) => void;
+}) {
+  const [showMeta, setShowMeta] = createSignal(false);
+  const changed = () => props.lib.changed();
+
+  return (
+    <div class="art-list">
+      <Show
+        when={(props.lib.articles() ?? []).length > 0}
+        fallback={<p class="art-hint">{t("article.empty")}</p>}
+      >
+        <Group
+          label={t("article.drafts")}
+          items={props.lib.drafts()}
+          changed={changed()}
+          current={props.current}
+          onOpen={props.onOpen}
+        />
+        <Group
+          label={t("article.published")}
+          items={props.lib.published()}
+          changed={changed()}
+          current={props.current}
+          onOpen={props.onOpen}
+        />
+        <Group
+          label={t("article.pages")}
+          items={props.lib.pages()}
+          changed={changed()}
+          current={props.current}
+          onOpen={props.onOpen}
+        />
+        <Show when={props.lib.meta().length > 0}>
+          <button class="art-group art-group--toggle" onClick={() => setShowMeta(!showMeta())}>
+            <span>{showMeta() ? "▾" : "▸"}</span>
+            {t("article.repoFiles")} {props.lib.meta().length}
+          </button>
+          <Show when={showMeta()}>
+            <Group
+              label=""
+              items={props.lib.meta()}
+              changed={changed()}
+              current={props.current}
+              onOpen={props.onOpen}
+            />
+          </Show>
+        </Show>
+      </Show>
+    </div>
   );
 }
 
@@ -105,35 +163,15 @@ export function ArticleLibrary() {
       when={ctx.session.root}
       fallback={
         <div class="panel-empty">
-          <p>还没有打开博客仓库。</p>
+          <p>{t("article.noRepo")}</p>
           <button class="btn" onClick={() => void openFolder()}>
-            打开文件夹
+            {t("article.openFolder")}
           </button>
         </div>
       }
     >
       <NewArticleRow onCreate={(title) => void create(title)} />
-      <div class="art-list">
-        <Show
-          when={(lib.articles() ?? []).length > 0}
-          fallback={<p class="art-hint">这个仓库里还没有文章。</p>}
-        >
-          <Group
-            label="草稿"
-            items={lib.drafts()}
-            changed={lib.changed()}
-            current={ctx.session.docPath}
-            onOpen={open}
-          />
-          <Group
-            label="已发布"
-            items={lib.published()}
-            changed={lib.changed()}
-            current={ctx.session.docPath}
-            onOpen={open}
-          />
-        </Show>
-      </div>
+      <LibraryList lib={lib} current={ctx.session.docPath} onOpen={open} />
     </Show>
   );
 }

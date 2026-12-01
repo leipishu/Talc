@@ -2,10 +2,12 @@ import { Show, createEffect, onCleanup, onMount } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
+import { SettingsDialog } from "../ui/settings/SettingsDialog";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { currentMode, persist, route } from "./modes";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
+import { immersive, settingsOpen, toggleImmersive } from "./settings";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 
@@ -19,7 +21,11 @@ export function App() {
   onMount(() => {
     const save = () => persist();
     window.addEventListener("beforeunload", save);
-    onCleanup(() => window.removeEventListener("beforeunload", save));
+    window.addEventListener("pagehide", save);
+    onCleanup(() => {
+      window.removeEventListener("beforeunload", save);
+      window.removeEventListener("pagehide", save);
+    });
   });
 
   const def = () => {
@@ -28,7 +34,7 @@ export function App() {
   };
 
   return (
-    <div class="app" classList={{ "app--home": route() === "home" }}>
+    <div class="app" classList={{ "app--home": route() === "home", "is-immersive": immersive() }}>
       <Show
         keyed
         when={def()}
@@ -48,6 +54,15 @@ export function App() {
         )}
       </Show>
 
+      <Show when={immersive()}>
+        <button class="immersive-exit" title="退出沉浸写作 Esc" onClick={toggleImmersive}>
+          退出沉浸
+        </button>
+      </Show>
+
+      <Show when={settingsOpen()}>
+        <SettingsDialog />
+      </Show>
       <CommandPalette />
       <div class="toast" classList={{ "is-on": toastText() !== "" }}>
         {toastText()}

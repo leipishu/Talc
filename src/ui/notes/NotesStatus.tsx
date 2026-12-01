@@ -11,8 +11,8 @@ export function NotesStatus() {
   return (
     <footer class="statusbar">
       <div class="sb-group">
-        <span class="sb-item">{notes()} 个文件</span>
-        <span class="sb-item">{ctx.session.root ? "vault 已挂载" : "未打开 vault"}</span>
+        <span class="sb-item">{t("status.files", { count: notes() })}</span>
+        <span class="sb-item">{ctx.session.root ? t("status.vaultOn") : t("status.vaultOff")}</span>
       </div>
       <div class="sb-group">
         <span class="sb-item">{t("status.words", { count: words() })}</span>

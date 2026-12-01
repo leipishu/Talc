@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { buildCommands, type Command } from "../app/commands";
 import { currentMode } from "../app/modes";
+import { t } from "../i18n";
 import { paletteOpen, setPaletteOpen } from "../app/store";
 import { IconSearch } from "./icons";
 
@@ -25,7 +26,7 @@ function PaletteList(props: {
         )}
       </For>
       <Show when={props.items.length === 0}>
-        <li class="palette__empty">没有匹配的命令</li>
+        <li class="palette__empty">{t("palette.empty")}</li>
       </Show>
     </ul>
   );
@@ -74,7 +75,7 @@ export function CommandPalette() {
             <IconSearch size={14} />
             <input
               autofocus
-              placeholder="输入命令"
+              placeholder={t("palette.placeholder")}
               value={query()}
               spellcheck={false}
               onInput={(event) => {

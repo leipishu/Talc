@@ -1,5 +1,6 @@
 import { Dynamic } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
+import { t } from "../../i18n";
 import type { ToolDef } from "../../app/modes/types";
 import { IconChevron } from "../icons";
 
@@ -12,7 +13,7 @@ export function Panel(props: { tool: ToolDef }) {
         <span class="panel__title">{props.tool.label}</span>
         <button
           class="icon-btn"
-          title="收起侧栏 Ctrl+B"
+          title={t("panel.collapse")}
           onClick={() => ctx.patch({ panelOpen: false })}
         >
           <IconChevron size={11} />

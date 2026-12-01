@@ -2,6 +2,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 
+/** 三种模式共用的外壳：宽度、内边距、选中色。 */
 const shell = {
   "&": {
     height: "100%",
@@ -10,14 +11,14 @@ const shell = {
   },
   ".cm-scroller": {
     overflow: "auto",
-    padding: "26px 0 40vh",
+    padding: "18px 0 8vh",
     justifyContent: "center",
   },
   ".cm-content": {
     maxWidth: "var(--measure)",
-    margin: "0",
+    margin: "0 auto",
     width: "100%",
-    padding: "0 32px",
+    padding: "0 28px",
     caretColor: "var(--accent)",
   },
   ".cm-line": { padding: "0" },
@@ -25,11 +26,13 @@ const shell = {
     borderLeftWidth: "2px",
     borderLeftColor: "var(--accent)",
   },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": {
-    backgroundColor: "var(--selection)",
+  ".cm-selectionBackground": {
+    backgroundColor: "var(--selection) !important",
+  },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+    backgroundColor: "var(--selection-focused) !important",
   },
   ".cm-activeLine": { backgroundColor: "transparent" },
-  ".cm-gutters": { display: "none" },
   ".cm-panels": { display: "none" },
   ".cm-tooltip": {
     border: "1px solid var(--stroke)",
@@ -39,13 +42,32 @@ const shell = {
   },
 };
 
+const gutters = {
+  ".cm-gutters": {
+    backgroundColor: "transparent",
+    color: "var(--text-3)",
+    border: "none",
+    userSelect: "none",
+  },
+  ".cm-lineNumbers .cm-gutterElement": {
+    padding: "0 10px 0 16px",
+    minWidth: "38px",
+    textAlign: "right",
+  },
+  ".cm-activeLineGutter": {
+    backgroundColor: "transparent",
+    color: "var(--text-2)",
+  },
+};
+
 export const sourceTheme = EditorView.theme({
   ...shell,
+  ...gutters,
   ".cm-scroller": {
     ...shell[".cm-scroller"],
-    fontFamily: "var(--font-mono)",
-    fontSize: "var(--fs-code)",
-    lineHeight: "1.72",
+    fontFamily: "var(--font-source)",
+    fontSize: "var(--fs-source)",
+    lineHeight: "var(--lh-source)",
   },
 });
 
@@ -57,6 +79,7 @@ export const liveTheme = EditorView.theme({
     fontSize: "var(--fs-body)",
     lineHeight: "1.78",
   },
+  ".cm-gutters": { display: "none" },
 });
 
 export const markdownHighlight = syntaxHighlighting(

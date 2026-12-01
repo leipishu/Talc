@@ -1069,8 +1069,8 @@
 .pv td {
   border: 1px solid var(--stroke);
   padding: 8px 10px;
-  text-align: left;
 }
+/* 对齐方式由 markdown-it 写在 style 上，这里不再强制左对齐 */
 .pv thead th {
   background: var(--bg-inset);
   font-weight: 600;
@@ -1197,4 +1197,21 @@
 }
 .pv .callout--caution::before {
   content: "危险";
+}
+
+.art-group--toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  text-align: left;
+}
+.art-group--toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-2);
 }

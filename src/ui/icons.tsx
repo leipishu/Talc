@@ -187,3 +187,21 @@ export const IconTable = (p: Props) =>
   );
 
 export const IconRule = (p: Props) => svg(p, <path d="M2.6 8h10.8" />);
+
+export const IconFocus = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M2.6 6V3.4a.8.8 0 0 1 .8-.8H6M10 2.6h2.6a.8.8 0 0 1 .8.8V6M13.4 10v2.6a.8.8 0 0 1-.8.8H10M6 13.4H3.4a.8.8 0 0 1-.8-.8V10" />
+      <circle cx="8" cy="8" r="1.2" />
+    </>,
+  );
+
+export const IconGear = (p: Props) =>
+  svg(
+    p,
+    <>
+      <circle cx="8" cy="8" r="2" />
+      <path d="M8 1.8l.7 1.6 1.7-.5.5 1.7 1.6.7-.5 1.7 1.2 1.2-1.2 1.2.5 1.7-1.6.7-.5 1.7-1.7-.5L8 14.2l-.7-1.6-1.7.5-.5-1.7-1.6-.7.5-1.7L2.8 8l1.2-1.2-.5-1.7 1.6-.7.5-1.7 1.7.5z" />
+    </>,
+  );

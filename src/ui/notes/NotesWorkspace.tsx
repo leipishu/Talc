@@ -3,7 +3,7 @@ import { useMode } from "../../app/modes/context";
 import { pickTool } from "../../app/modes/tool";
 import { beginDrag } from "../../app/useDrag";
 import { PaperEmpty } from "../shell/PaperEmpty";
-import { Editor } from "../../editor/Editor";
+import { EditorSurface } from "../editor/EditorSurface";
 import { Panel } from "../shell/Panel";
 import { ToolRail } from "../shell/ToolRail";
 import { Aside } from "./Aside";
@@ -35,7 +35,7 @@ export function NotesWorkspace() {
       </Show>
 
       <main class="paper">
-        <Editor />
+        <EditorSurface />
         <PaperEmpty />
       </main>
 

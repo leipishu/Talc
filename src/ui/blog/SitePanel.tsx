@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { openFolder } from "../../app/document";
 import { useMode } from "../../app/modes/context";
+import { t } from "../../i18n";
 import { vault } from "../../app/vault";
 
 function Row(props: { label: string; value: string; title?: string }) {
@@ -22,22 +23,22 @@ export function SitePanel() {
       when={ctx.session.root}
       fallback={
         <div class="panel-empty">
-          <p>还没有打开仓库。</p>
+          <p>{t("article.noRepo")}</p>
           <button class="btn" onClick={() => void openFolder()}>
-            打开文件夹
+            {t("article.openFolder")}
           </button>
         </div>
       }
     >
       <div class="site">
-        <Row label="仓库" value={ctx.session.root ?? ""} />
-        <Show when={site()} fallback={<p class="bl-empty">未识别为博客站点，按普通文件夹处理。</p>}>
+        <Row label={t("site.repo")} value={ctx.session.root ?? ""} />
+        <Show when={site()} fallback={<p class="bl-empty">{t("site.unknown")}</p>}>
           {(profile) => (
             <>
-              <Row label="框架" value={profile().name} />
-              <Row label="内容根" value={profile().content_roots.join(" / ") || "—"} />
-              <Row label="字段" value={profile().front_matter} />
-              <Row label="标记" value={profile().marker} />
+              <Row label={t("site.framework")} value={profile().name} />
+              <Row label={t("site.roots")} value={profile().content_roots.join(" / ") || "—"} />
+              <Row label={t("site.fields")} value={profile().front_matter} />
+              <Row label={t("site.marker")} value={profile().marker} />
             </>
           )}
         </Show>

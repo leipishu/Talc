@@ -7,7 +7,7 @@ export function SimpleStatus() {
   return (
     <footer class="statusbar">
       <div class="sb-group">
-        <span class="sb-item">{ctx.session.dirty ? "未保存" : "已保存"}</span>
+        <span class="sb-item">{ctx.session.dirty ? t("status.dirty") : t("status.saved")}</span>
       </div>
       <div class="sb-group">
         <span class="sb-item">{t("status.words", { count: countWords(ctx.text()) })}</span>

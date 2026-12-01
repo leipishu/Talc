@@ -55,6 +55,17 @@ export const [sessions, setSessions] = createStore<Record<ModeId, ModeSession>>(
 /** 每个模式一份 CM6 状态：撤销栈、光标、折叠都在里面。 */
 const states = new Map<ModeId, EditorState>();
 
+/** 常驻视图缓存：切模式只搬 DOM，不重建编辑器。 */
+const views = new Map<ModeId, EditorView>();
+
+export function cachedView(id: ModeId): EditorView | null {
+  return views.get(id) ?? null;
+}
+
+export function cacheView(id: ModeId, view: EditorView): void {
+  views.set(id, view);
+}
+
 export function currentMode(): ModeId | null {
   const now = route();
   return now === "home" ? null : now;
@@ -64,8 +75,18 @@ export function sessionOf(id: ModeId): ModeSession {
   return sessions[id];
 }
 
+let persistTimer: number | undefined;
+
+/** 正文每敲一个字都写盘太重，攒一会儿再落盘；仓库与文档路径必须立刻写。 */
+function schedulePersist(): void {
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(persist, 1200);
+}
+
 export function patch(id: ModeId, next: Partial<ModeSession>): void {
   setSessions(id, next);
+  if (next.root !== undefined || next.docPath !== undefined) persist();
+  else schedulePersist();
 }
 
 export function stateFor(id: ModeId): EditorState | null {

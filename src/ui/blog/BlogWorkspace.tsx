@@ -3,11 +3,11 @@ import { useMode } from "../../app/modes/context";
 import { pickTool } from "../../app/modes/tool";
 import { beginDrag } from "../../app/useDrag";
 import { PaperEmpty } from "../shell/PaperEmpty";
-import { Editor } from "../../editor/Editor";
+import { EditorSurface } from "../editor/EditorSurface";
 import { Preview } from "../../preview/Preview";
 import { Panel } from "../shell/Panel";
 import { ToolRail } from "../shell/ToolRail";
-import { Headline } from "./Headline";
+import { MetaBar } from "./MetaBar";
 
 /** 博客：工具条 + 左栏 + 纸 + 常驻预览。 */
 export function BlogWorkspace() {
@@ -36,8 +36,7 @@ export function BlogWorkspace() {
       </Show>
 
       <main class="paper">
-        <Headline />
-        <Editor />
+        <EditorSurface above={<MetaBar />} />
         <PaperEmpty />
       </main>
 

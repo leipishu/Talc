@@ -33,12 +33,15 @@ export interface RepoStatus {
   changes: GitChange[];
 }
 
+export type ArticleKind = "post" | "page" | "meta";
+
 export interface Article {
   path: string;
   title: string;
   date: string;
   draft: boolean;
   tags: string[];
+  kind: ArticleKind;
 }
 
 export interface Issue {

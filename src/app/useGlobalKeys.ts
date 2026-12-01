@@ -3,6 +3,7 @@ import { openFile, openFolder, saveFile } from "./document";
 import { runFormat } from "../editor/format";
 import { activeView, currentMode, enterRoute, patch, sessions } from "./modes";
 import { MODES } from "./modes/registry";
+import { immersive, setSettingsOpen, settingsOpen, toggleImmersive } from "./settings";
 import { setPaletteOpen, setTheme, theme } from "./store";
 
 function togglePanel(): void {
@@ -46,6 +47,28 @@ function handleChrome(key: string, shift: boolean): boolean {
     setTheme(theme() === "dark" ? "light" : "dark");
     return true;
   }
+  if (key === "f" && shift) {
+    toggleImmersive();
+    return true;
+  }
+  if (key === "," && !shift) {
+    setSettingsOpen(true);
+    return true;
+  }
+  return false;
+}
+
+/** Esc 先关浮层，再退沉浸。 */
+function handleEscape(event: KeyboardEvent): boolean {
+  if (event.key !== "Escape") return false;
+  if (settingsOpen()) {
+    setSettingsOpen(false);
+    return true;
+  }
+  if (immersive()) {
+    toggleImmersive();
+    return true;
+  }
   return false;
 }
 
@@ -61,6 +84,10 @@ function handleInline(event: KeyboardEvent, key: string, shift: boolean): boolea
 }
 
 function handle(event: KeyboardEvent): void {
+  if (handleEscape(event)) {
+    event.preventDefault();
+    return;
+  }
   if (!(event.ctrlKey || event.metaKey)) return;
   const key = event.key.toLowerCase();
   const shift = event.shiftKey;

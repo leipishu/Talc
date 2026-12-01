@@ -1,41 +1,41 @@
 import { For, Show } from "solid-js";
-import { lastOpened, recentFor } from "../app/recent";
+import { Dynamic } from "solid-js/web";
 import { currentMode, enterRoute, MODE_IDS } from "../app/modes";
 import { MODES } from "../app/modes/registry";
+import { t } from "../i18n";
+import { lastOpened, recentFor } from "../app/recent";
 
 function baseName(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] ?? path;
 }
 
-/** 启动台只做导航：进入模式后，每个模式自己的空状态负责"打开什么"。 */
+/** 启动台：最近一次写作优先，其次三选一。 */
 export function Launcher() {
   const last = () => lastOpened();
 
   return (
     <div class="launcher">
       <div class="launcher__inner">
-        <Show
-          when={last()}
-          fallback={
-            <>
-              <p class="launcher__label">还没有打开过任何仓库</p>
-              <div class="launcher__spacer" />
-            </>
-          }
-        >
+        <header class="launcher__hero">
+          <h1>{t("launcher.title")}</h1>
+          <p>{t("launcher.subtitle")}</p>
+        </header>
+
+        <Show when={last()}>
           {(entry) => (
-            <>
-              <p class="launcher__label">继续上次</p>
-              <button class="resume-card" onClick={() => enterRoute(entry().id)}>
-                <span class="resume-card__name">{baseName(entry().path)}</span>
-                <span class="resume-card__mode">{MODES[entry().id].label}</span>
-              </button>
-            </>
+            <button class="resume" onClick={() => enterRoute(entry().id)}>
+              <span class="resume__label">{t("launcher.resume")}</span>
+              <span class="resume__name">{baseName(entry().path)}</span>
+              <span class="resume__meta">
+                {MODES[entry().id].label} · {entry().path}
+              </span>
+              <span class="resume__go">{t("launcher.open")}</span>
+            </button>
           )}
         </Show>
 
-        <div class="cards">
+        <div class="modes">
           <For each={MODE_IDS}>
             {(id) => {
               const recent = () => recentFor(id)[0];
@@ -45,10 +45,13 @@ export function Launcher() {
                   classList={{ "is-on": currentMode() === id }}
                   onClick={() => enterRoute(id)}
                 >
+                  <span class="mode-card__icon">
+                    <Dynamic component={MODES[id].icon} size={18} />
+                  </span>
                   <span class="mode-card__title">{MODES[id].label}</span>
                   <span class="mode-card__desc">{MODES[id].blurb}</span>
                   <span class="mode-card__recent">
-                    {recent() ? `最近 ${baseName(recent())}` : "还没有打开过"}
+                    {recent() ? baseName(recent()) : t("launcher.never")}
                   </span>
                 </button>
               );
@@ -56,9 +59,11 @@ export function Launcher() {
           </For>
         </div>
 
-        <div class="launcher__foot">
-          <span>v0.0.0 · 预览版</span>
-        </div>
+        <footer class="launcher__foot">
+          <span>Ctrl+K 命令面板</span>
+          <span>Ctrl+, 设置</span>
+          <span>Ctrl+Shift+F 沉浸写作</span>
+        </footer>
       </div>
     </div>
   );

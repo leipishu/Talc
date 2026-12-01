@@ -35,7 +35,7 @@ export function BlogStatus() {
           {t("status.changed", { count: changed() })}
         </button>
         <button class="btn btn--tiny" disabled={changed() === 0} onClick={toChanges}>
-          提交并推送
+          {t("status.commit")}
         </button>
       </div>
       <div class="sb-group">

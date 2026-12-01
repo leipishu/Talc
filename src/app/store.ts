@@ -1,11 +1,12 @@
 import { createSignal } from "solid-js";
 
-export type ThemeName = "light" | "dark";
+export type ThemeName = "light" | "dark" | "sepia";
 
 const params = new URLSearchParams(window.location.search);
 
+const asked = params.get("theme");
 export const [theme, setTheme] = createSignal<ThemeName>(
-  params.get("theme") === "light" ? "light" : "dark",
+  asked === "light" || asked === "sepia" ? asked : "dark",
 );
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
 export const [toastText, setToastText] = createSignal("");
@@ -18,6 +19,13 @@ export const [gitRev, setGitRev] = createSignal(0);
 
 export function refreshGit(): void {
   setGitRev((value) => value + 1);
+}
+
+const THEME_ORDER: ThemeName[] = ["dark", "light", "sepia"];
+
+export function cycleTheme(): void {
+  const index = THEME_ORDER.indexOf(theme());
+  setTheme(THEME_ORDER[(index + 1) % THEME_ORDER.length]);
 }
 
 export function setVimMode(next: boolean): void {
