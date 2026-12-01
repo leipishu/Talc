@@ -35,7 +35,10 @@ export function SitePanel() {
         <Show when={site()} fallback={<p class="bl-empty">{t("site.unknown")}</p>}>
           {(profile) => (
             <>
-              <Row label={t("site.framework")} value={profile().name} />
+              <Row
+                label={t("site.framework")}
+                value={profile().id === "custom" ? t("site.custom") : profile().name}
+              />
               <Row label={t("site.roots")} value={profile().content_roots.join(" / ") || "—"} />
               <Row label={t("site.fields")} value={profile().front_matter} />
               <Row label={t("site.marker")} value={profile().marker} />

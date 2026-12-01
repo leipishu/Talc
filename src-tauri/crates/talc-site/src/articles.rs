@@ -49,9 +49,23 @@ const META_STEMS: [&str; 10] = [
 ];
 
 /// 固定页面：是站点的一部分，但不是时间线文章。
-const PAGE_STEMS: [&str; 8] = [
-    "about", "contact", "links", "friends", "guestbook", "now", "uses", "resume",
+const PAGE_STEMS: [&str; 12] = [
+    "about",
+    "contact",
+    "links",
+    "friends",
+    "guestbook",
+    "now",
+    "uses",
+    "resume",
+    "notes",
+    "moments",
+    "timeline",
+    "album",
 ];
+
+/// 这些目录装的是页面或短动态，不是仓库说明。
+const PAGE_DIRS: [&str; 5] = ["/notes/", "/moments/", "/pages/", "/gallery/", "/album/"];
 
 const POST_DIRS: [&str; 4] = ["/posts/", "/_posts/", "/blog/", "/articles/"];
 
@@ -74,6 +88,9 @@ fn classify(
     }
     if PAGE_STEMS.contains(&lower_stem.as_str()) {
         page += 8;
+    }
+    if PAGE_DIRS.iter().any(|dir| lower_path.contains(dir)) {
+        page += 6;
     }
     if POST_DIRS.iter().any(|dir| lower_path.contains(dir)) {
         post += 7;
@@ -313,6 +330,24 @@ mod tests {
             list.iter().map(|a| (a.title.as_str(), a.kind)).collect();
         assert!(kinds.iter().any(|(t, k)| *t == "你好" && *k == ArticleKind::Post));
         assert!(kinds.iter().any(|(_, k)| *k == ArticleKind::Meta));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn notes_directory_is_a_page_not_repo_file() {
+        let dir = std::env::temp_dir().join(format!("talc-notes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("content/notes")).unwrap();
+        fs::write(dir.join("hugo.toml"), "").unwrap();
+        fs::write(
+            dir.join("content/notes/moment.md"),
+            "---\ntitle: 一条动态\n---\n\n今天修好了表格。\n",
+        )
+        .unwrap();
+
+        let list = list_articles(&dir);
+        let found = list.iter().find(|a| a.title == "一条动态").unwrap();
+        assert_eq!(found.kind, ArticleKind::Page);
         let _ = fs::remove_dir_all(&dir);
     }
 

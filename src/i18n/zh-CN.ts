@@ -128,6 +128,7 @@ export const zhCN = {
   "site.marker": "标记",
   "site.unknown": "未识别为博客站点，按普通文件夹处理。",
 
+  "site.custom": "自定义站点（按 Markdown 目录推断）",
   "cmd.openFile": "打开文件",
   "cmd.openFolder": "打开文件夹",
   "cmd.save": "保存",

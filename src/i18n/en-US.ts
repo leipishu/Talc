@@ -131,6 +131,7 @@ export const enUS: Record<MessageKey, string> = {
   "site.marker": "Marker",
   "site.unknown": "Not recognised as a blog; treated as a plain folder.",
 
+  "site.custom": "Custom site (inferred from Markdown)",
   "cmd.openFile": "Open file",
   "cmd.openFolder": "Open folder",
   "cmd.save": "Save",

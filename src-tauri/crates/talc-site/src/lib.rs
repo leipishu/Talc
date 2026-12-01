@@ -153,6 +153,51 @@ fn detect_docusaurus(root: &Path) -> Option<SiteProfile> {
     ))
 }
 
+/// 自建站点：没有框架标记，但某个目录里确实是一堆 Markdown。
+const CUSTOM_ROOTS: [&str; 8] = [
+    "content",
+    "posts",
+    "articles",
+    "blog",
+    "docs",
+    "src/content",
+    "src/posts",
+    "source/_posts",
+];
+
+fn has_markdown(dir: &Path) -> bool {
+    fn scan(dir: &Path, depth: usize) -> bool {
+        if depth > 2 {
+            return false;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return false;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || name == "node_modules" {
+                continue;
+            }
+            if path.is_file() && (name.ends_with(".md") || name.ends_with(".mdx")) {
+                return true;
+            }
+            if path.is_dir() && scan(&path, depth + 1) {
+                return true;
+            }
+        }
+        false
+    }
+    scan(dir, 0)
+}
+
+fn detect_custom(root: &Path) -> Option<SiteProfile> {
+    let found = CUSTOM_ROOTS
+        .iter()
+        .find(|dir| has_markdown(&root.join(dir)))?;
+    Some(profile("custom", "自定义站点", &[found], "yaml", found.to_string()))
+}
+
 /// Try every detector in priority order and return the first hit.
 pub fn detect(root: &Path) -> Option<SiteProfile> {
     detect_vitepress(root)
@@ -161,6 +206,7 @@ pub fn detect(root: &Path) -> Option<SiteProfile> {
         .or_else(|| detect_hexo(root))
         .or_else(|| detect_vuepress(root))
         .or_else(|| detect_docusaurus(root))
+        .or_else(|| detect_custom(root))
 }
 
 #[cfg(test)]
@@ -204,6 +250,17 @@ mod tests {
         let profile = detect(&dir).unwrap();
         assert_eq!(profile.id, "astro");
         assert_eq!(profile.front_matter, "yaml");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn falls_back_to_custom_site_when_markdown_exists() {
+        let dir = sandbox("custom");
+        fs::create_dir_all(dir.join("content/posts")).unwrap();
+        fs::write(dir.join("content/posts/a.md"), "# a\n").unwrap();
+        let profile = detect(&dir).unwrap();
+        assert_eq!(profile.id, "custom");
+        assert_eq!(profile.content_roots[0], "content");
         let _ = fs::remove_dir_all(&dir);
     }
 
