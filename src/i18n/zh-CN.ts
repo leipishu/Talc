@@ -4,7 +4,7 @@ export const zhCN = {
 
   "mode.source": "源码",
   "mode.hybrid": "混合",
-  "mode.wysiwyg": "所见即所得",
+  "mode.wysiwyg": "直观",
   "mode.blog": "博客",
   "mode.blogBlurb": "写文章、发布",
   "mode.notes": "笔记",

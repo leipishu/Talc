@@ -6,7 +6,7 @@ export const enUS: Record<MessageKey, string> = {
 
   "mode.source": "Source",
   "mode.hybrid": "Hybrid",
-  "mode.wysiwyg": "Preview",
+  "mode.wysiwyg": "Visual",
   "mode.blog": "Blog",
   "mode.blogBlurb": "Write and publish",
   "mode.notes": "Notes",

@@ -94,7 +94,6 @@ interface InlineCtx {
   state: EditorState;
   out: Range<Decoration>[];
   hideMarks: boolean;
-  activeLine: number;
 }
 
 /** 行内标记的处理：混合模式压暗，所见即所得隐藏（光标所在行例外）。 */
@@ -109,11 +108,11 @@ function handleInline(name: string, from: number, to: number, ctx: InlineCtx): b
 
   if (!HIDDEN_MARKS.has(name)) return false;
 
-  const onActiveLine = ctx.state.doc.lineAt(from).number === ctx.activeLine;
-  if (!ctx.hideMarks || onActiveLine) {
-    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, to));
-  } else {
+  // 直观模式永不展开标记：要改格式用格式栏，不做"点开就露源码"
+  if (ctx.hideMarks) {
     ctx.out.push(Decoration.replace({}).range(from, to));
+  } else {
+    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, to));
   }
   return true;
 }
@@ -136,7 +135,6 @@ function pushTableLines(view: EditorView, out: Range<Decoration>[]): void {
 function buildDecorations(view: EditorView, level: PreviewLevel): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
-  const activeLine = view.hasFocus ? state.doc.lineAt(state.selection.main.head).number : -1;
   const hideMarks = level === "wysiwyg";
 
   const mark = (cls: string, from: number, to: number) =>
@@ -187,7 +185,7 @@ function buildDecorations(view: EditorView, level: PreviewLevel): DecorationSet 
           break;
       }
 
-      handleInline(name, node.from, node.to, { state, out, hideMarks, activeLine });
+      handleInline(name, node.from, node.to, { state, out, hideMarks });
     },
   });
 
