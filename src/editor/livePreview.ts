@@ -111,10 +111,13 @@ interface InlineCtx {
 
 /** 行内标记的处理：混合模式压暗，所见即所得隐藏（光标所在行例外）。 */
 function handleInline(name: string, from: number, to: number, ctx: InlineCtx): boolean {
+  // 标记后面那个空格属于标记本身："### " 里的空格不该留在正文里
+  const end = ctx.state.doc.sliceString(to, to + 1) === " " ? to + 1 : to;
+
   if (name === "ListMark" && ctx.hideMarks) {
     const source = ctx.state.doc.sliceString(from, to);
     if (/^[-*+]$/.test(source)) {
-      ctx.out.push(Decoration.replace({ widget: new BulletWidget() }).range(from, to));
+      ctx.out.push(Decoration.replace({ widget: new BulletWidget() }).range(from, end));
     }
     return true;
   }
@@ -123,9 +126,9 @@ function handleInline(name: string, from: number, to: number, ctx: InlineCtx): b
 
   // 直观模式永不展开标记：要改格式用格式栏，不做"点开就露源码"
   if (ctx.hideMarks) {
-    ctx.out.push(Decoration.replace({}).range(from, to));
+    ctx.out.push(Decoration.replace({}).range(from, end));
   } else {
-    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, to));
+    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, end));
   }
   return true;
 }

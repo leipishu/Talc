@@ -1,42 +1,21 @@
 import { Show } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { pickTool } from "../../app/modes/tool";
-import { beginDrag } from "../../app/useDrag";
 import { PaperEmpty } from "../shell/PaperEmpty";
 import { EditorSurface } from "../editor/EditorSurface";
 import { Preview } from "../../preview/Preview";
-import { Panel } from "../shell/Panel";
-import { ToolRail } from "../shell/ToolRail";
-import { MetaBar } from "./MetaBar";
+import { Sidebar } from "../shell/Sidebar";
 
-/** 博客：工具条 + 左栏 + 纸 + 常驻预览。 */
+/** 博客：侧栏 + 纸 + 常驻预览。
+ *  侧栏一直挂载，收起时靠 margin 滑出去，所以开合是连贯的。 */
 export function BlogWorkspace() {
   const ctx = useMode();
-  const tool = () => pickTool(ctx.def, ctx.session.tool);
-
-  const resize = (move: PointerEvent) => {
-    ctx.patch({ panelWidth: Math.min(420, Math.max(200, move.clientX - 44)) });
-  };
 
   return (
-    <div class="ws">
-      <ToolRail />
-      <Show when={ctx.session.panelOpen && tool()}>
-        {(active) => (
-          <>
-            <Panel tool={active()} />
-            <div
-              class="resizer"
-              role="separator"
-              aria-orientation="vertical"
-              onPointerDown={(event) => beginDrag(event, resize)}
-            />
-          </>
-        )}
-      </Show>
+    <div class="ws" classList={{ "side-off": !ctx.session.panelOpen }}>
+      <Sidebar />
 
       <main class="paper">
-        <EditorSurface above={<MetaBar />} />
+        <EditorSurface />
         <PaperEmpty />
       </main>
 

@@ -8,5 +8,8 @@ pnpm-lock.yaml
 *.ico
 *.icns
 
+# 图标描线工具生成的中间产物
+design/icons/_trace*.json
+
 # 工作区记忆与本地数据
 .workbuddy-ai/

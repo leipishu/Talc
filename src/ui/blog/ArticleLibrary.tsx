@@ -1,5 +1,6 @@
 import { For, Show, createSignal } from "solid-js";
 import { openFolder, readInto } from "../../app/document";
+import { renaming, setRenaming } from "../../app/fileOps";
 import { useMode } from "../../app/modes/context";
 import { t } from "../../i18n";
 import type { ModeContextValue } from "../../app/modes/context";
@@ -7,6 +8,7 @@ import { showToast } from "../../app/store";
 import { nowStamp } from "../../doc/frontmatter";
 import { newArticle, type Article } from "../../ipc";
 import { IconPlus } from "../icons";
+import { RenameInput } from "../RenameInput";
 import { useLibrary } from "./useLibrary";
 
 function join(root: string, relative: string): string {
@@ -80,22 +82,57 @@ function Group(props: {
       </Show>
       <For each={props.items}>
         {(article) => (
-          <button
-            class="art-item"
-            classList={{ "is-on": props.current?.endsWith(article.path) }}
-            onClick={() => props.onOpen(article)}
-            title={article.path}
-            data-menu="file"
-            data-path={article.path}
-          >
-            <span class="art-title">{article.title || "无标题"}</span>
-            <Show when={props.changed.has(article.path)}>
-              <span class="art-dot" title={t("article.changed")} />
-            </Show>
-            <span class="art-meta">{article.date.slice(0, 10)}</span>
-          </button>
+          <ArticleRow
+            article={article}
+            changed={props.changed.has(article.path)}
+            active={!!props.current?.endsWith(article.path)}
+            onOpen={() => props.onOpen(article)}
+          />
         )}
       </For>
+    </Show>
+  );
+}
+
+/** 一行文章：双击改名，右键出菜单。改名走和文件树同一套逻辑。 */
+function ArticleRow(props: {
+  article: Article;
+  changed: boolean;
+  active: boolean;
+  onOpen: () => void;
+}) {
+  const editing = () => renaming() === props.article.path;
+  const stem = () =>
+    props.article.path
+      .split("/")
+      .pop()
+      ?.replace(/\.mdx?$/i, "") ?? "";
+
+  return (
+    <Show
+      when={editing()}
+      fallback={
+        <button
+          class="art-item"
+          classList={{ "is-on": props.active }}
+          onClick={props.onOpen}
+          onDblClick={(event) => {
+            event.preventDefault();
+            setRenaming(props.article.path);
+          }}
+          title={props.article.path}
+          data-menu="file"
+          data-path={props.article.path}
+        >
+          <span class="art-title">{props.article.title || t("article.untitled")}</span>
+          <Show when={props.changed}>
+            <span class="art-dot" title={t("article.changed")} />
+          </Show>
+          <span class="art-meta">{props.article.date.slice(0, 10)}</span>
+        </button>
+      }
+    >
+      <RenameInput path={props.article.path} initial={stem()} class="art-rename" />
     </Show>
   );
 }

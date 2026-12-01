@@ -5,7 +5,6 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { bracketMatching } from "@codemirror/language";
 import { autocompletion } from "@codemirror/autocomplete";
-import { vim } from "@replit/codemirror-vim";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import type { Extension } from "@codemirror/state";
 import type { ViewMode } from "../app/modes/types";
@@ -21,7 +20,6 @@ import {
 } from "../app/modes/store";
 import { saveFile } from "../app/document";
 import { settings } from "../app/settings";
-import { vimMode } from "../app/store";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
 import { wikiCompletions } from "./wikiComplete";
@@ -42,10 +40,8 @@ function guttersFor(mode: ViewMode): Extension {
 
 interface StateDeps {
   mode: ViewMode;
-  vimOn: boolean;
   font: Compartment;
   deco: Compartment;
-  vimC: Compartment;
   gutter: Compartment;
   onChange: (doc: string) => void;
 }
@@ -65,7 +61,6 @@ function createState(doc: string, deps: StateDeps): EditorState {
       deps.font.of(themeFor(deps.mode)),
       deps.deco.of(decorationsFor(deps.mode)),
       deps.gutter.of(guttersFor(deps.mode)),
-      deps.vimC.of(deps.vimOn ? vim() : []),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) deps.onChange(update.state.doc.toString());
       }),
@@ -77,7 +72,7 @@ function createState(doc: string, deps: StateDeps): EditorState {
 function syncExtensions(
   current: () => EditorView | undefined,
   ctx: ModeContextValue,
-  comps: Pick<StateDeps, "font" | "deco" | "vimC" | "gutter">,
+  comps: Pick<StateDeps, "font" | "deco" | "gutter">,
 ): void {
   createEffect(() => {
     const mode = ctx.session.view;
@@ -88,11 +83,6 @@ function syncExtensions(
         comps.gutter.reconfigure(guttersFor(mode)),
       ],
     });
-  });
-
-  createEffect(() => {
-    const enabled = vimMode();
-    current()?.dispatch({ effects: comps.vimC.reconfigure(enabled ? vim() : []) });
   });
 
   createEffect(() => {
@@ -136,7 +126,6 @@ export function Editor() {
 
   const font = new Compartment();
   const deco = new Compartment();
-  const vimC = new Compartment();
   const gutter = new Compartment();
 
   let autosave: number | undefined;
@@ -144,10 +133,8 @@ export function Editor() {
   const build = (doc: string) =>
     createState(doc, {
       mode: ctx.session.view,
-      vimOn: vimMode(),
       font,
       deco,
-      vimC,
       gutter,
       onChange: (text) => {
         ctx.patch({ text, dirty: text !== ctx.session.saved });
@@ -171,7 +158,7 @@ export function Editor() {
       });
     }
 
-    syncExtensions(() => view, ctx, { font, deco, vimC, gutter });
+    syncExtensions(() => view, ctx, { font, deco, gutter });
 
     createEffect(
       on(

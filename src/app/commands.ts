@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
 import { enterRoute, patch, replaceDoc, sessions, type ModeId } from "./modes";
 import { setSettingsOpen, toggleImmersive } from "./settings";
-import { cycleTheme, setVimMode, showToast, vimMode } from "./store";
+import { cycleTheme, setDocInfoOpen, showToast } from "./store";
 
 export interface Command {
   label: string;
@@ -13,6 +13,10 @@ export interface Command {
 
 function openTool(id: ModeId, tool: string): void {
   patch(id, { tool, panelOpen: true });
+}
+
+function toggleSidebar(id: ModeId): void {
+  patch(id, { panelOpen: !sessions[id].panelOpen });
 }
 
 function setView(id: ModeId, view: "source" | "hybrid" | "wysiwyg"): void {
@@ -59,13 +63,6 @@ export function buildCommands(id: ModeId | null): Command[] {
     { label: t("cmd.theme"), hint: "Ctrl Shift L", run: cycleTheme },
     { label: t("cmd.immersive"), hint: "Ctrl Shift F", run: toggleImmersive },
     { label: t("cmd.settings"), hint: "Ctrl ,", run: () => setSettingsOpen(true) },
-    {
-      label: t("cmd.vim"),
-      run: () => {
-        setVimMode(!vimMode());
-        showToast(vimMode() ? "Vim 模式已开启" : "Vim 模式已关闭");
-      },
-    },
     { label: t("cmd.home"), hint: "Ctrl Shift H", run: () => enterRoute("home") },
   ];
 
@@ -79,6 +76,15 @@ export function buildCommands(id: ModeId | null): Command[] {
 
   return [
     ...perMode[id],
+    {
+      label: t("cmd.sidebar"),
+      hint: "Ctrl B",
+      run: () => toggleSidebar(id),
+    },
+    {
+      label: t("cmd.docProps"),
+      run: () => setDocInfoOpen(true),
+    },
     { label: t("cmd.modeWysiwyg"), run: () => setView(id, "wysiwyg") },
     { label: t("cmd.modeHybrid"), run: () => setView(id, "hybrid") },
     { label: t("cmd.modeSource"), run: () => setView(id, "source") },

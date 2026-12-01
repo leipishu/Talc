@@ -3,6 +3,7 @@ import { App } from "./app/App";
 import "./styles/tokens.css";
 import "./styles/panels.css";
 import "./styles/app.css";
+import "./styles/motion.css";
 
 const root = document.getElementById("root");
 if (root) render(() => <App />, root);

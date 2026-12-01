@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <title>Talc</title>
+  <desc>一块滑石：顶部两道受光面夹一条棱脊，前立面背光，棱线带细窄的受光边与接触暗边。</desc>
+  <defs>
+    <linearGradient id="gtl" x1="0.15" y1="0" x2="0.75" y2="1">
+      <stop offset="0" stop-color="#F8FDF6" />
+      <stop offset="1" stop-color="#DDEBDA" />
+    </linearGradient>
+    <linearGradient id="gtr" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#C8DCC6" />
+      <stop offset="1" stop-color="#AEC7B4" />
+    </linearGradient>
+    <linearGradient id="gfr" x1="0.1" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#A3B8A5" />
+      <stop offset="0.55" stop-color="#8DA393" />
+      <stop offset="1" stop-color="#748A79" />
+    </linearGradient>
+  </defs>
+
+  <path d="M3.2 12 6.8 5.2 14.2 2.8 13 10.4Z" fill="url(#gtl)" />
+  <path d="M14.2 2.8 20.2 5.6 21 13 13 10.4Z" fill="url(#gtr)" />
+  <path d="M3.2 12 13 10.4 21 13 16.8 20 9.2 21 4 17.2Z" fill="url(#gfr)" />
+
+  <path d="M14.2 2.8 13 10.4" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="0.22" fill="none" />
+  <path d="M3.2 12 13 10.4 21 13" stroke="#D2E1CF" stroke-opacity="0.55" stroke-width="0.26" fill="none" />
+  <path d="M3.2 12 6.8 5.2 14.2 2.8 20.2 5.6" stroke="#F9FEF7" stroke-opacity="0.55" stroke-width="0.24" fill="none" />
+  <path d="M21 13 16.8 20 9.2 21 4 17.2" stroke="#3B5647" stroke-opacity="0.45" stroke-width="0.24" fill="none" />
+</svg>

@@ -1,32 +1,35 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { currentMode, enterRoute, MODE_IDS } from "../../app/modes";
+import { currentMode, enterRoute, MODE_IDS, rootName } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import { t } from "../../i18n";
-import { IconChevron, IconHome } from "../icons";
+import { IconChevronDown, IconHome } from "../icons";
 
-/** 模式徽标：一步切换，会话各自保留。 */
+/** 模式面包屑：一步切换，会话各自保留。 */
 export function ModeMenu() {
   const [open, setOpen] = createSignal(false);
   const current = createMemo(() => {
     const id = currentMode();
     return id ? MODES[id] : null;
   });
+  const repo = () => {
+    const id = currentMode();
+    return id ? rootName(id) : null;
+  };
   const close = () => setOpen(false);
 
   return (
     <div class="mode-menu">
       <button
-        class="mode-badge"
+        class="crumb"
+        classList={{ "is-open": open() }}
         aria-haspopup="menu"
         aria-expanded={open()}
         onClick={() => setOpen(!open())}
       >
-        <Show when={current()} fallback={<IconHome size={14} />}>
-          {(mode) => <Dynamic component={mode().icon} size={14} />}
-        </Show>
-        <span>{current()?.label ?? "Talc"}</span>
-        <IconChevron size={9} />
+        <b>{current()?.label ?? t("mode.home")}</b>
+        <Show when={repo()}>{(name) => <span>{name()}</span>}</Show>
+        <IconChevronDown size={10} />
       </button>
 
       <Show when={open()}>

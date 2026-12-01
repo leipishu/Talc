@@ -57,6 +57,13 @@ export interface Backlink {
   text: string;
 }
 
+/** 全文搜索命中：行号从 1 开始，路径相对仓库根。 */
+export interface Hit {
+  path: string;
+  line: number;
+  text: string;
+}
+
 export class DesktopOnlyError extends Error {
   readonly code = "desktop.only";
 }
@@ -78,6 +85,33 @@ export async function writeDocument(path: string, content: string): Promise<void
 export async function listTree(path: string, depth = 4): Promise<VaultNode[]> {
   requireDesktop();
   return invoke<VaultNode[]>("list_tree", { path, depth });
+}
+
+export async function createNote(path: string, content: string): Promise<void> {
+  requireDesktop();
+  await invoke("create_note", { path, content });
+}
+
+export async function renamePath(from: string, to: string): Promise<void> {
+  requireDesktop();
+  await invoke("rename_path", { from, to });
+}
+
+/** 删除 = 移进仓库根的 .talc/trash，返回新位置。 */
+export async function trashPath(root: string, path: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("trash_path", { root, path });
+}
+
+export async function searchText(root: string, query: string, limit = 80): Promise<Hit[]> {
+  requireDesktop();
+  return invoke<Hit[]>("search_text", { path: root, query, limit });
+}
+
+/** 今日日记：没有就建一份，返回路径。 */
+export async function ensureDaily(root: string, date: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("ensure_daily", { path: root, date });
 }
 
 export async function detectSite(path: string): Promise<SiteProfile | null> {

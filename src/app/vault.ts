@@ -1,6 +1,7 @@
 import { createResource } from "solid-js";
 import { detectSite, isDesktop, listTree, type SiteProfile, type VaultNode } from "../ipc";
 import { currentMode, sessions } from "./modes/store";
+import { bumpFs } from "./store";
 
 export interface VaultData {
   root: string;
@@ -15,7 +16,15 @@ async function load(root: string | null): Promise<VaultData | null> {
 }
 
 /** 只跟随当前模式的根目录；切模式即重新探测，不会串仓库。 */
-export const [vault] = createResource(() => {
+const [vault, { refetch }] = createResource(() => {
   const id = currentMode();
   return id ? sessions[id].root : null;
 }, load);
+
+export { vault };
+
+/** 新建 / 改名 / 删除之后都得叫一次，否则侧栏还是旧树。 */
+export function refreshVault(): void {
+  bumpFs();
+  void refetch();
+}

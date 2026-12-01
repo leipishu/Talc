@@ -1,20 +1,23 @@
 import { createResource } from "solid-js";
-import { gitRev } from "../../app/store";
+import { fsRev, gitRev } from "../../app/store";
 import { gitStatus, isDesktop, listArticles } from "../../ipc";
 
 /** 文章库的数据源：文章列表 + Git 变更，两者都跟着仓库根目录走。 */
 export function useLibrary(root: () => string | null) {
-  const [articles, { refetch }] = createResource(root, async (path) => {
-    if (!isDesktop || !path) return [];
-    try {
-      return await listArticles(path);
-    } catch {
-      return [];
-    }
-  });
+  const [articles, { refetch }] = createResource(
+    () => [root(), fsRev()] as const,
+    async ([path]) => {
+      if (!isDesktop || !path) return [];
+      try {
+        return await listArticles(path);
+      } catch {
+        return [];
+      }
+    },
+  );
 
   const [status, { refetch: refetchStatus }] = createResource(
-    () => [root(), gitRev()] as const,
+    () => [root(), gitRev(), fsRev()] as const,
     async ([path]) => {
       if (!isDesktop || !path) return null;
       try {

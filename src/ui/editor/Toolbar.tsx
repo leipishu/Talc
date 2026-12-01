@@ -68,7 +68,7 @@ export function Toolbar() {
                     when={item.icon}
                     fallback={<span class="toolbar__label">{item.label}</span>}
                   >
-                    {(icon) => <Dynamic component={icon()} size={14} />}
+                    {(icon) => <Dynamic component={icon()} size={16} />}
                   </Show>
                 </button>
               )}

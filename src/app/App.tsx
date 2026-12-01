@@ -4,12 +4,14 @@ import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
 import { SettingsDialog } from "../ui/settings/SettingsDialog";
 import { ContextMenu } from "../ui/shell/ContextMenu";
+import { DocInfo } from "../ui/shell/DocInfo";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
 import { currentMode, persist, route } from "./modes";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
 import { immersive, settingsOpen, toggleImmersive } from "./settings";
+import { docInfoOpen } from "./store";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 
@@ -51,7 +53,9 @@ export function App() {
           <ModeProvider def={mode}>
             <TitleBar />
             <Dynamic component={mode.Workspace} />
-            <Dynamic component={mode.Status} />
+            <Show when={docInfoOpen()}>
+              <DocInfo />
+            </Show>
           </ModeProvider>
         )}
       </Show>

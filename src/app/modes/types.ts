@@ -26,7 +26,6 @@ export interface ModeSession {
   /** 当前工具 id；空串表示用该模式的第一个工具 */
   tool: string;
   panelOpen: boolean;
-  panelWidth: number;
   /** 右栏当前标签；空串表示用第一个 */
   aside: string;
   asideOpen: boolean;
@@ -38,12 +37,12 @@ export interface ModeSession {
 
 export interface ToolDef {
   id: string;
+  /** 侧栏里的文字标签，不画图标 */
   label: string;
-  icon: Component<{ size?: number }>;
   Panel: Component;
 }
 
-/** 一个模式 = 一个应用：布局、工具、状态栏都由它自带。 */
+/** 一个模式 = 一个应用：布局、工具、侧栏脚注都由它自带。 */
 export interface ModeDef {
   id: ModeId;
   label: string;
@@ -52,6 +51,7 @@ export interface ModeDef {
   views: ViewMode[];
   tools: ToolDef[];
   Workspace: Component;
-  Status: Component;
+  /** 侧栏底部的脚注：分支 / 变更 / 字数，由模式自己决定显示什么 */
+  Footer: Component;
   open: { label: string; run: () => void };
 }

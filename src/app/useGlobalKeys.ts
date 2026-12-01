@@ -4,7 +4,7 @@ import { runFormat } from "../editor/format";
 import { activeView, currentMode, enterRoute, patch, sessions } from "./modes";
 import { MODES } from "./modes/registry";
 import { immersive, setSettingsOpen, settingsOpen, toggleImmersive } from "./settings";
-import { setPaletteOpen, setTheme, theme } from "./store";
+import { docInfoOpen, setDocInfoOpen, setPaletteOpen, setTheme, theme } from "./store";
 
 function togglePanel(): void {
   const id = currentMode();
@@ -61,6 +61,10 @@ function handleChrome(key: string, shift: boolean): boolean {
 /** Esc 先关浮层，再退沉浸。 */
 function handleEscape(event: KeyboardEvent): boolean {
   if (event.key !== "Escape") return false;
+  if (docInfoOpen()) {
+    setDocInfoOpen(false);
+    return true;
+  }
   if (settingsOpen()) {
     setSettingsOpen(false);
     return true;

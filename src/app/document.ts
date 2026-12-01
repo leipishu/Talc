@@ -1,10 +1,11 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
 import { t } from "../i18n";
-import { isDesktop, readDocument, writeDocument } from "../ipc";
+import { createNote, isDesktop, readDocument, renamePath, trashPath, writeDocument } from "../ipc";
 import { currentMode, openDoc, patch, replaceDoc, sessions } from "./modes/store";
 import { remember } from "./recent";
-import { showToast } from "./store";
+import { refreshGit, showToast } from "./store";
+import { refreshVault } from "./vault";
 
 const MARKDOWN = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
@@ -56,6 +57,8 @@ export async function saveFile(): Promise<void> {
     snapshots.set(target, next);
     if (next !== current) replaceDoc(next);
     patch(id, { docPath: target, saved: sessions[id].text, dirty: false });
+    // 存盘会改 git 变更列表，也会让「未保存」标记消失
+    refreshGit();
     showToast(t("toast.saved"));
   } catch (error) {
     showToast(t("toast.saveFailed", { code: (error as { code?: string }).code ?? "unknown" }));
@@ -83,5 +86,75 @@ export async function readInto(path: string): Promise<void> {
     openDoc(path, content);
   } catch (error) {
     showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+  }
+}
+
+/** 侧栏 / 文章库新建文件时共用的命名规则：没写扩展名就补 .md。 */
+export function withMd(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "";
+  return /\.[a-z0-9]+$/i.test(trimmed) ? trimmed : `${trimmed}.md`;
+}
+
+/** 在当前仓库根目录新建一个空文件，成功后刷新目录树。 */
+export async function newNote(name: string): Promise<string | null> {
+  const id = currentMode();
+  const root = id ? sessions[id].root : null;
+  if (!id || !root) {
+    showToast(t("toast.noVault"));
+    return null;
+  }
+  const file = withMd(name);
+  if (!file) return null;
+
+  const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
+  const path = `${root}${separator}${file}`;
+  try {
+    await createNote(path, `# ${file.replace(/\.md$/i, "")}\n\n`);
+    refreshVault();
+    showToast(t("toast.created"));
+    return path;
+  } catch (error) {
+    showToast(t("toast.createFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    return null;
+  }
+}
+
+/** 改名：只换最后一段，目录不动。 */
+export async function renameFile(from: string, nextName: string): Promise<boolean> {
+  const file = withMd(nextName);
+  if (!file) return false;
+
+  const separator = from.includes("\\") ? "\\" : "/";
+  const dir = from.slice(0, from.lastIndexOf(separator) + 1);
+  const to = `${dir}${file}`;
+  if (to === from) return true;
+
+  try {
+    await renamePath(from, to);
+    const id = currentMode();
+    if (id && sessions[id].docPath === from) patch(id, { docPath: to });
+    refreshVault();
+    showToast(t("toast.renamed"));
+    return true;
+  } catch (error) {
+    showToast(t("toast.renameFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    return false;
+  }
+}
+
+/** 删除 = 移进仓库根的 .talc/trash，随时能捞回来。 */
+export async function trashFile(path: string): Promise<void> {
+  const id = currentMode();
+  const root = id ? sessions[id].root : null;
+  if (!root) return;
+
+  try {
+    await trashPath(root, path);
+    if (id && sessions[id].docPath === path) patch(id, { docPath: null });
+    refreshVault();
+    showToast(t("toast.trashed"));
+  } catch (error) {
+    showToast(t("toast.deleteFailed", { code: (error as { code?: string }).code ?? "unknown" }));
   }
 }

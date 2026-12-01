@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-export type AccentName = "blue" | "amber" | "green" | "violet" | "rose";
+export type AccentName = "talc" | "blue" | "amber" | "green" | "violet" | "rose";
 export type SizeName = "s" | "m" | "l";
 export type DefaultView = "wysiwyg" | "hybrid" | "source";
 export type WidthName = "narrow" | "normal" | "wide";
@@ -23,6 +23,7 @@ export interface Settings {
 const KEY = "talc.settings";
 
 export const ACCENTS: { id: AccentName; label: string }[] = [
+  { id: "talc", label: "滑石" },
   { id: "blue", label: "海蓝" },
   { id: "amber", label: "琥珀" },
   { id: "green", label: "松绿" },
@@ -31,7 +32,7 @@ export const ACCENTS: { id: AccentName; label: string }[] = [
 ];
 
 const DEFAULTS: Settings = {
-  accent: "blue",
+  accent: "talc",
   size: "m",
   width: "normal",
   paper: false,

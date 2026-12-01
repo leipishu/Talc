@@ -1,23 +1,52 @@
-import { For, Show, createSignal } from "solid-js";
-import { t } from "../i18n";
+import { For, Show, createResource, createSignal } from "solid-js";
 import { readInto } from "../app/document";
+import { revealLine } from "../app/modes/store";
 import { useMode } from "../app/modes/context";
-import { vault } from "../app/vault";
-import type { VaultNode } from "../ipc";
+import { t } from "../i18n";
+import { isDesktop, searchText, type Hit } from "../ipc";
+
+/** 输入停下来再查，别每敲一个字就扫一遍仓库。 */
+const DEBOUNCE_MS = 180;
+
+function useHits(root: () => string | null) {
+  const [debounced, setDebounced] = createSignal("");
+  let timer: number | undefined;
+
+  const push = (value: string) => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => setDebounced(value), DEBOUNCE_MS);
+  };
+
+  const [hits] = createResource(
+    () => [root(), debounced()] as const,
+    async ([base, needle]) => {
+      if (!isDesktop || !base || needle.trim().length === 0) return [];
+      try {
+        return await searchText(base, needle, 80);
+      } catch {
+        return [];
+      }
+    },
+  );
+
+  return { hits, push };
+}
 
 export function SearchPanel() {
   const ctx = useMode();
   const [query, setQuery] = createSignal("");
+  const { hits, push } = useHits(() => ctx.session.root);
 
-  const results = () => {
-    const needle = query().trim().toLowerCase();
-    if (!needle) return [];
-    return (vault()?.nodes ?? [])
-      .filter((node) => node.kind === "file" && node.name.toLowerCase().includes(needle))
-      .slice(0, 60);
+  const open = (hit: Hit) => {
+    const root = ctx.session.root;
+    if (!root) return;
+    const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
+    void readInto(`${root}${separator}${hit.path}`).then(() => {
+      requestAnimationFrame(() => revealLine(hit.line));
+    });
   };
 
-  const open = (node: VaultNode) => void readInto(node.path);
+  const fileName = (path: string) => path.split("/").pop() ?? path;
 
   return (
     <div class="search">
@@ -26,10 +55,14 @@ export function SearchPanel() {
         placeholder={t("search.placeholder")}
         autofocus
         value={query()}
-        onInput={(event) => setQuery(event.currentTarget.value)}
+        onInput={(event) => {
+          setQuery(event.currentTarget.value);
+          push(event.currentTarget.value);
+        }}
       />
+
       <Show
-        when={results().length > 0}
+        when={(hits() ?? []).length > 0}
         fallback={
           <p class="bl-empty">
             {query().trim()
@@ -40,13 +73,19 @@ export function SearchPanel() {
           </p>
         }
       >
-        <For each={results()}>
-          {(node) => (
-            <button class="search__item" onClick={() => open(node)} title={node.path}>
-              <span class="search__name">{node.name}</span>
-              <span class="search__path">
-                {node.path.replace(/\\/g, "/").split("/").slice(-2, -1)[0]}
+        <div class="search__count">{t("search.hits", { count: (hits() ?? []).length })}</div>
+        <For each={hits()}>
+          {(hit) => (
+            <button
+              class="search__item"
+              onClick={() => open(hit)}
+              title={`${hit.path}:${hit.line}`}
+            >
+              <span class="search__head">
+                <span class="search__name">{fileName(hit.path)}</span>
+                <span class="search__line">{hit.line}</span>
               </span>
+              <span class="search__text">{hit.text}</span>
             </button>
           )}
         </For>

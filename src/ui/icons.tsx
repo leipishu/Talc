@@ -104,6 +104,27 @@ export const IconBranch = (p: Props) =>
 
 export const IconChevron = (p: Props) => svg(p, <path d="M6 4l4 4-4 4" />);
 
+export const IconChevronDown = (p: Props) => svg(p, <path d="M4 6l4 4 4-4" />);
+
+export const IconSidebarToggle = (p: Props) => {
+  const s = p.size ?? 16;
+  return (
+    <svg
+      width={s}
+      height={s}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.4"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.4" />
+      <path d="M6.2 2.9v10.2" />
+    </svg>
+  );
+};
+
 export const IconX = (p: Props) => svg(p, <path d="M4 4l8 8M12 4l-8 8" />);
 
 export const IconMinus = (p: Props) => svg(p, <path d="M3.5 8h9" />);

@@ -1,29 +1,61 @@
 import type { EditorView } from "@codemirror/view";
+import type { EditorState } from "@codemirror/state";
 
-/** 选中就包起来，没选中就插入占位符并选中它。 */
+/** 选区覆盖到的行。选区正好停在行首时，不算下一行——
+ *  否则"选中一段"会把下一段一起改掉。 */
+function lineRange(state: EditorState): { from: number; to: number } {
+  const { from, to } = state.selection.main;
+  const first = state.doc.lineAt(from).number;
+  const last = to > from ? state.doc.lineAt(to - 1).number : first;
+  return { from: state.doc.line(first).from, to: state.doc.line(last).to };
+}
+
+/** 行内标记：选中什么就只包什么；已经包着就拆掉。
+ *  空选区插入占位符并选中它，接着打字就是内容。 */
 function wrap(view: EditorView, before: string, after: string, placeholder: string): void {
-  const { from, to } = view.state.selection.main;
-  const selected = view.state.sliceDoc(from, to);
-  const body = selected || placeholder;
-  view.dispatch({
-    changes: { from, to, insert: `${before}${body}${after}` },
-    selection: {
-      anchor: from + before.length,
-      head: from + before.length + body.length,
-    },
-  });
+  const { state } = view;
+  const { from, to } = state.selection.main;
+  const text = state.sliceDoc(from, to);
+
+  if (!text) {
+    const insert = `${before}${placeholder}${after}`;
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: {
+        anchor: from + before.length,
+        head: from + before.length + placeholder.length,
+      },
+    });
+    view.focus();
+    return;
+  }
+
+  const left = state.sliceDoc(Math.max(0, from - before.length), from);
+  const right = state.sliceDoc(to, Math.min(state.doc.length, to + after.length));
+
+  if (left === before && right === after) {
+    // 已经包好了：只删标记，正文一个字都不动
+    view.dispatch({
+      changes: [
+        { from: from - before.length, to: from, insert: "" },
+        { from: to, to: to + after.length, insert: "" },
+      ],
+      selection: { anchor: from - before.length, head: to - before.length },
+    });
+  } else {
+    view.dispatch({
+      changes: { from, to, insert: `${before}${text}${after}` },
+      selection: { anchor: from + before.length, head: from + before.length + text.length },
+    });
+  }
   view.focus();
 }
 
-function selectedLines(view: EditorView): { from: number; to: number } {
-  const { from, to } = view.state.selection.main;
-  return { from: view.state.doc.lineAt(from).from, to: view.state.doc.lineAt(to).to };
-}
-
-/** 行首前缀的开关：全都已经有就去掉，否则补上。 */
+/** 行首前缀的开关：全都有就去掉，否则统一补上。 */
 function prefixLines(view: EditorView, pattern: RegExp, make: (index: number) => string): void {
-  const { from, to } = selectedLines(view);
-  const lines = view.state.sliceDoc(from, to).split("\n");
+  const { state } = view;
+  const { from, to } = lineRange(state);
+  const lines = state.sliceDoc(from, to).split("\n");
   const hasAll = lines.every((line) => pattern.test(line));
   const next = lines.map((line, index) => {
     const stripped = line.replace(pattern, "");
@@ -37,38 +69,60 @@ const BULLET = /^\s*[-*+]\s+/;
 const ORDERED = /^\s*\d+\.\s+/;
 const TASK = /^\s*[-*+]\s+\[[ xX]\]\s+/;
 const QUOTE = /^\s*>\s?/;
+const HEADING = /^#{1,6}\s+/;
 
 function heading(view: EditorView, level: number): void {
-  const pattern = new RegExp(`^#{1,6}\\s+|^`);
-  const { from, to } = selectedLines(view);
-  const lines = view.state.sliceDoc(from, to).split("\n");
-  const already = lines.every((line) => line.startsWith(`${"#".repeat(level)} `));
+  const { state } = view;
+  const { from, to } = lineRange(state);
+  const lines = state.sliceDoc(from, to).split("\n");
+  const mark = "#".repeat(level);
+  const already = lines.every((line) => line.startsWith(`${mark} `));
   const next = lines.map((line) => {
-    const stripped = line.replace(pattern, "");
-    return already ? stripped : `${"#".repeat(level)} ${stripped}`;
+    const stripped = line.replace(HEADING, "");
+    return already ? stripped : `${mark} ${stripped}`;
   });
   view.dispatch({ changes: { from, to, insert: next.join("\n") } });
   view.focus();
 }
 
-function insertBlock(view: EditorView, text: string, cursorOffset?: number): void {
-  const { from, to } = view.state.selection.main;
+/** 块级内容自己占一行：光标在行中间时先断行，插完再补一个换行。 */
+function insertBlock(view: EditorView, text: string, select?: { from: number; to: number }): void {
+  const { state } = view;
+  const { from, to } = state.selection.main;
+  const line = state.doc.lineAt(from);
+  const needsBreak = from > line.from && state.sliceDoc(line.from, from).trim().length > 0;
+
+  const prefix = needsBreak ? "\n" : "";
+  const base = from + prefix.length;
+  const insert = `${prefix}${text}`;
+
   view.dispatch({
-    changes: { from, to, insert: text },
-    selection: { anchor: from + (cursorOffset ?? text.length) },
+    changes: { from, to, insert },
+    selection: select
+      ? { anchor: base + select.from, head: base + select.to }
+      : { anchor: base + text.length },
   });
   view.focus();
 }
 
 function codeBlock(view: EditorView): void {
-  const { from, to } = view.state.selection.main;
-  const selected = view.state.sliceDoc(from, to);
-  const text = selected ? `\`\`\`\n${selected}\n\`\`\`\n` : "```\n\n```\n";
-  insertBlock(view, text, selected ? undefined : 4);
+  const { state } = view;
+  const { from, to } = state.selection.main;
+  const selected = state.sliceDoc(from, to);
+  if (selected) {
+    insertBlock(view, `\`\`\`\n${selected}\n\`\`\`\n`);
+    return;
+  }
+  insertBlock(view, "```\n\n```\n", { from: 4, to: 4 });
 }
 
+const TABLE_HEAD = ["列 1", "列 2", "列 3"];
+
 function table(view: EditorView): void {
-  insertBlock(view, "| 列 1 | 列 2 |\n| --- | --- |\n|  |  |\n");
+  const row = `| ${TABLE_HEAD.join(" | ")} |`;
+  const divider = `| ${TABLE_HEAD.map(() => "---").join(" | ")} |`;
+  const empty = `| ${TABLE_HEAD.map(() => "  ").join(" | ")} |`;
+  insertBlock(view, `${row}\n${divider}\n${empty}\n${empty}\n`);
 }
 
 const ACTIONS = {

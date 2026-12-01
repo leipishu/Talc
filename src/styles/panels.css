@@ -1,119 +1,195 @@
 /* Properties panel, editor host, preview, palette */
 
 /* ── Properties (front-matter as GUI) ───────────────────── */
+/* 同一份样式要同时服务标题栏浮层（380px）和笔记右栏（288px），
+   所以只用一行两列，不做多列网格。 */
 
 .props {
-  flex: none;
-  max-width: var(--measure, 720px);
-  margin: 0 auto;
-  padding: 26px 32px 18px;
-  width: 100%;
-  border-bottom: 1px solid var(--stroke);
-}
-.props.is-collapsed {
-  padding-bottom: 12px;
-}
-
-.props__head {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 20px;
-  margin-bottom: 14px;
-}
-.props.is-collapsed .props__head {
-  margin-bottom: 0;
-}
-.props__toggle {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  color: var(--text-3);
-}
-.props__toggle:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-.props__toggle svg {
-  transition: transform var(--t-mid) var(--ease);
-}
-.props.is-collapsed .props__toggle svg {
-  transform: rotate(-90deg);
-}
-.props__label {
-  font-size: var(--fs-meta);
-  font-weight: 500;
-  color: var(--text-2);
-}
-.props__hint {
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-.props__state {
-  margin-left: auto;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px 10px;
 }
 
-.props__body {
-  overflow: hidden;
-}
-
-.props__title {
+.props__title input {
   width: 100%;
+  padding: 2px 0 6px;
   border: 0;
   background: transparent;
   outline: none;
-  font-family: inherit;
-  font-size: var(--fs-title);
-  font-weight: 600;
-  letter-spacing: -0.012em;
-  line-height: 1.3;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
   color: var(--text-1);
-  padding: 2px 0 10px;
 }
-.props__title::placeholder {
+.props__title input::placeholder {
   color: var(--text-3);
 }
 
-.props__grid {
+.props__row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
-  gap: 7px 12px;
+  gap: 10px;
 }
 .props__key {
-  font-size: var(--fs-meta);
+  font-size: 11.5px;
   color: var(--text-3);
-  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.props__key--muted {
+  opacity: 0.7;
+}
+.props__val {
+  min-width: 0;
+}
+.props__val--inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.field {
+.props__input {
+  width: 100%;
   height: 26px;
   padding: 0 8px;
   border: 1px solid var(--stroke);
   border-radius: var(--r-sm);
   background: var(--bg-inset);
-  font-size: var(--fs-ui);
+  font: inherit;
+  font-size: 12.5px;
   color: var(--text-1);
   outline: none;
   transition:
     border-color var(--t-fast) var(--ease),
     background var(--t-fast) var(--ease);
 }
-.field:hover {
+.props__input:hover {
   border-color: var(--stroke-strong);
 }
-.field:focus {
+.props__input:focus {
   border-color: var(--accent);
   background: var(--bg-canvas);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.field--date {
-  width: 168px;
+.props__input--date {
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* "现在"：不想手打时间时点一下，格式由 normalizeStamp 统一 */
+.props__now {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--r-sm);
+  font-size: 11.5px;
+  color: var(--text-2);
+  background: var(--bg-inset);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.props__now:hover {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.props__state {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  background: var(--bg-inset);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.props__state:hover {
+  color: var(--text-1);
+}
+.props__state.is-draft {
+  color: var(--modified);
+  background: rgba(255, 159, 10, 0.14);
+}
+
+.props__more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  margin-top: 2px;
+  border-radius: var(--r-sm);
+  font-size: 11.5px;
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.props__more:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.props__count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.props__extra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--stroke);
+}
+.props__sub {
+  padding: 2px 0 2px;
+  font-size: 11px;
+  font-weight: 590;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.props__del {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.props__del:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.props__foot {
+  padding-top: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.props__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.props__empty p {
+  margin: 0;
 }
 
 .chips {
@@ -228,10 +304,22 @@
   font-size: 1.12em;
   padding-top: 0.4em;
 }
+/* 引用块的竖线放在行外的留白里，行内不留 padding。
+   有 padding 时，从行首开始选会把那段空白一起涂上，看着像多了一块色块。 */
 .cm-quote {
+  position: relative;
+  margin-left: 14px;
+  padding-left: 0 !important;
   color: var(--text-2);
-  border-left: 2px solid var(--stroke-strong);
-  padding-left: 12px !important;
+}
+.cm-quote::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--stroke-strong);
 }
 .cm-code-line {
   background: var(--bg-inset);
@@ -424,7 +512,6 @@
   justify-content: center;
   padding-top: 11vh;
   background: rgba(0, 0, 0, 0.22);
-  animation: fade var(--t-fast) var(--ease);
 }
 .palette__box {
   width: 600px;
@@ -437,7 +524,6 @@
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2);
   overflow: hidden;
-  animation: pop var(--t-mid) var(--ease);
 }
 .palette__input {
   display: flex;
@@ -491,18 +577,6 @@
   text-align: center;
   color: var(--text-3);
   font-size: var(--fs-ui);
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.99);
-  }
 }
 
 /* ── Toast ──────────────────────────────────────────────── */
@@ -916,6 +990,19 @@
   border-color: var(--accent);
   background: var(--bg-canvas);
 }
+.art-rename {
+  width: 100%;
+  height: 30px;
+  margin: 1px 0;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg-canvas);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-1);
+  outline: none;
+}
 .art-dot {
   flex: none;
   width: 5px;
@@ -946,17 +1033,28 @@
   border-color: var(--accent);
   background: var(--bg-canvas);
 }
+.search__count {
+  padding: 2px 8px 4px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
 .search__item {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border-radius: var(--r-sm);
   text-align: left;
 }
 .search__item:hover {
   background: var(--bg-hover);
+}
+.search__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
 }
 .search__name {
   flex: 1;
@@ -966,8 +1064,18 @@
   font-size: var(--fs-ui);
   color: var(--text-1);
 }
-.search__path {
+.search__line {
   flex: none;
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+/* 命中行本身：一行截断，保留高亮词的位置感 */
+.search__text {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-meta);
   color: var(--text-3);
 }
@@ -1291,6 +1399,8 @@
 .cm-table thead th {
   background: var(--bg-inset);
   font-weight: 600;
+  /* 浏览器默认把 th 居中，这里统一左对齐；列对齐由行内 style 覆盖 */
+  text-align: left;
 }
 .cm-table td:focus,
 .cm-table th:focus {
@@ -1298,12 +1408,44 @@
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* 表格自己的工具条：淡着放，指过去才亮，不抢正文 */
+.cm-table__bar {
+  display: flex;
+  gap: 4px;
+  padding: 5px 1px 0;
+  opacity: 0.45;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.cm-table:hover .cm-table__bar,
+.cm-table__bar:focus-within {
+  opacity: 1;
+}
+.cm-table__bar button {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--text-3);
+  background: var(--bg-inset);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.cm-table__bar button:hover {
+  color: var(--text-1);
+  background: var(--bg-active);
+}
+
 /* ── 编辑器内的 GitHub 提示块 ──────────────────────────── */
 
 .cm-callout {
-  border-left: 3px solid var(--callout);
   background: var(--callout-bg);
-  padding-left: 10px !important;
+  padding-right: 10px !important;
+  border-radius: 0 6px 6px 0;
+}
+.cm-callout::before {
+  width: 3px;
+  background: var(--callout);
 }
 .cm-callout--note {
   --callout: #3a6fd8;

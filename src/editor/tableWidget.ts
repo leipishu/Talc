@@ -5,6 +5,8 @@ export interface TableData {
   align: string[];
 }
 
+const ALIGN_CYCLE = ["", "left", "center", "right"];
+
 function splitRow(line: string): string[] {
   return line
     .trim()
@@ -37,17 +39,193 @@ export function parseTable(source: string): TableData | null {
   return { rows, align };
 }
 
-/** 反向序列化，写回文档时保持对齐标记。 */
+/** 反向序列化。列数取全表最大值，少写的单元格补空，不会丢数据。 */
 export function serializeTable(data: TableData): string {
-  const line = (cells: string[]) =>
-    `| ${data.rows[0].map((_, index) => cells[index] ?? "").join(" | ")} |`;
-  const delimiter = data.align.map((item) =>
-    item === "center" ? ":---:" : item === "right" ? "---:" : item === "left" ? ":---" : "---",
-  );
-  return [line(data.rows[0]), line(delimiter), ...data.rows.slice(1).map(line)].join("\n");
+  const width = Math.max(data.align.length, ...data.rows.map((row) => row.length), 1);
+  const pad = (cells: string[]) => Array.from({ length: width }, (_, index) => cells[index] ?? "");
+
+  const line = (cells: string[]) => `| ${pad(cells).join(" | ")} |`;
+  const delimiter = Array.from({ length: width }, (_, index) => {
+    const item = data.align[index] ?? "";
+    if (item === "center") return ":---:";
+    if (item === "right") return "---:";
+    if (item === "left") return ":---";
+    return "---";
+  });
+
+  return [line(data.rows[0] ?? []), line(delimiter), ...data.rows.slice(1).map(line)].join("\n");
 }
 
-/** 直观模式下的表格：渲染成真表格，单元格可直接编辑，失焦时写回 markdown。 */
+function cellAt(node: EventTarget | null): HTMLTableCellElement | null {
+  return node instanceof HTMLTableCellElement ? node : null;
+}
+
+/** 单元格在整张表里的线性位置：行号 × 列数 + 列号。 */
+function cellIndex(cell: HTMLTableCellElement, columns: number): number {
+  const row = cell.parentElement as HTMLTableRowElement | null;
+  return (row?.rowIndex ?? 0) * columns + cell.cellIndex;
+}
+
+function readDom(table: HTMLTableElement): string[][] {
+  const rows: string[][] = [];
+  table.querySelectorAll("tr").forEach((tr) => {
+    rows.push([...tr.querySelectorAll("th,td")].map((cell) => (cell.textContent ?? "").trim()));
+  });
+  return rows;
+}
+
+interface Ctx {
+  view: EditorView;
+  wrap: HTMLElement;
+  table: HTMLTableElement;
+  data: TableData;
+  from: number;
+  to: number;
+  original: string;
+  active: { row: number; col: number };
+  /** 结构改动会重建 widget，旧 DOM 的回调不能再写一次 */
+  dead: { value: boolean };
+}
+
+function columnsOf(ctx: Ctx): number {
+  const first = ctx.table.querySelector("tr");
+  return Math.max(ctx.data.align.length, first?.children.length ?? 1, 1);
+}
+
+function commit(ctx: Ctx, rows: string[][], align: string[]): void {
+  if (ctx.dead.value) return;
+  const markdown = serializeTable({ rows, align });
+  if (markdown === ctx.original) return;
+  ctx.dead.value = true;
+  ctx.view.dispatch({ changes: { from: ctx.from, to: ctx.to, insert: markdown } });
+}
+
+/** 加行加列这类结构改动：先读回 DOM，再改，再整块写回文档。 */
+function structure(ctx: Ctx, mutate: (rows: string[][], align: string[]) => void): void {
+  const rows = readDom(ctx.table);
+  const align = [...ctx.data.align];
+  mutate(rows, align);
+  commit(ctx, rows, align);
+}
+
+function buildBar(ctx: Ctx): HTMLElement {
+  const bar = document.createElement("div");
+  bar.className = "cm-table__bar";
+
+  const button = (label: string, title: string, run: () => void) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.textContent = label;
+    item.title = title;
+    // 别让按钮抢走单元格的焦点，否则失焦写回会先跑一步
+    item.addEventListener("mousedown", (event) => event.preventDefault());
+    item.addEventListener("click", run);
+    bar.appendChild(item);
+  };
+
+  button("+ 行", "在下方插入一行", () =>
+    structure(ctx, (rows) => {
+      rows.splice(Math.min(ctx.active.row + 1, rows.length), 0, Array(columnsOf(ctx)).fill(""));
+    }),
+  );
+
+  button("+ 列", "在右侧插入一列", () =>
+    structure(ctx, (rows, align) => {
+      const at = Math.min(ctx.active.col + 1, columnsOf(ctx));
+      rows.forEach((row) => row.splice(at, 0, ""));
+      align.splice(at, 0, "");
+    }),
+  );
+
+  button("− 行", "删除当前行", () =>
+    structure(ctx, (rows) => {
+      if (rows.length <= 2) return;
+      rows.splice(Math.min(ctx.active.row, rows.length - 1), 1);
+    }),
+  );
+
+  button("− 列", "删除当前列", () =>
+    structure(ctx, (rows, align) => {
+      if (columnsOf(ctx) <= 1) return;
+      const at = Math.min(ctx.active.col, columnsOf(ctx) - 1);
+      rows.forEach((row) => row.splice(at, 1));
+      align.splice(at, 1);
+    }),
+  );
+
+  button("对齐", "切换当前列对齐", () =>
+    structure(ctx, (_rows, align) => {
+      const at = Math.min(ctx.active.col, align.length - 1);
+      const current = ALIGN_CYCLE.indexOf(align[at] ?? "");
+      align[at] = ALIGN_CYCLE[(current + 1) % ALIGN_CYCLE.length];
+    }),
+  );
+
+  return bar;
+}
+
+function attachEditing(ctx: Ctx): void {
+  const { wrap, table } = ctx;
+  const cells = () => [...wrap.querySelectorAll<HTMLTableCellElement>("th,td")];
+
+  const focusCell = (index: number) => {
+    const list = cells();
+    const target = list[Math.min(Math.max(0, index), list.length - 1)];
+    if (!target) return;
+    target.focus();
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
+
+  wrap.addEventListener("focusin", (event) => {
+    const cell = cellAt(event.target);
+    if (!cell) return;
+    const row = cell.parentElement as HTMLTableRowElement | null;
+    ctx.active.row = row?.rowIndex ?? 0;
+    ctx.active.col = cell.cellIndex;
+  });
+
+  // 表格内部自己处理 Tab / Enter，别让编辑器把光标带出表格
+  wrap.addEventListener("keydown", (event) => {
+    const cell = cellAt(event.target);
+    if (!cell) return;
+    const columns = columnsOf(ctx);
+    if (event.key === "Tab") {
+      event.preventDefault();
+      focusCell(cellIndex(cell, columns) + (event.shiftKey ? -1 : 1));
+      return;
+    }
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      focusCell(cellIndex(cell, columns) + columns);
+    }
+  });
+
+  // 粘贴只取纯文本，避免把网页样式带进来
+  wrap.addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text/plain");
+    if (text === undefined) return;
+    event.preventDefault();
+    document.execCommand("insertText", false, text.replace(/\r?\n/g, " "));
+  });
+
+  // 点表格不要被编辑器当成"把光标放进被替换的范围"
+  wrap.addEventListener("mousedown", (event) => event.stopPropagation());
+
+  wrap.addEventListener("focusout", (event) => {
+    if (ctx.dead.value) return;
+    const next = event.relatedTarget as Node | null;
+    if (next && wrap.contains(next)) return;
+    commit(ctx, readDom(table), ctx.data.align);
+  });
+}
+
+/** 直观模式下的表格：渲染成真表格，单元格可直接编辑。
+ *  结构改动立刻写回文档让 widget 重建；纯文字改动等到失焦再写。 */
 export class TableWidget extends WidgetType {
   constructor(
     readonly data: TableData,
@@ -74,6 +252,7 @@ export class TableWidget extends WidgetType {
   override toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "cm-table";
+
     const table = document.createElement("table");
 
     const build = (cells: string[], header: boolean) => {
@@ -97,23 +276,20 @@ export class TableWidget extends WidgetType {
     table.append(head, body);
     wrap.appendChild(table);
 
-    // 点击表格不要被编辑器当成"把光标放进被替换的范围"
-    wrap.addEventListener("mousedown", (event) => event.stopPropagation());
+    const ctx: Ctx = {
+      view,
+      wrap,
+      table,
+      data: this.data,
+      from: this.from,
+      to: this.to,
+      original: this.original,
+      active: { row: 0, col: 0 },
+      dead: { value: false },
+    };
 
-    wrap.addEventListener("focusout", (event) => {
-      const next = event.relatedTarget as Node | null;
-      if (next && wrap.contains(next)) return;
-      const rows: string[][] = [];
-      wrap.querySelectorAll("tr").forEach((row) => {
-        rows.push(
-          [...row.querySelectorAll("th,td")].map((cell) => (cell.textContent ?? "").trim()),
-        );
-      });
-      const markdown = serializeTable({ rows, align: this.data.align });
-      if (markdown === this.original) return;
-      view.dispatch({ changes: { from: this.from, to: this.to, insert: markdown } });
-    });
-
+    wrap.appendChild(buildBar(ctx));
+    attachEditing(ctx);
     return wrap;
   }
 }

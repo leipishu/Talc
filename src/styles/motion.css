@@ -1,0 +1,228 @@
+/* 动效 —— 全应用共用一套时长、一条曲线、一组关键帧。
+   原则：
+   1. 只动 opacity / 小位移（≤10px）/ 轻微缩放（≥0.94），不动排版属性；
+   2. 进场有动画，退场即时 —— 关掉东西不该等；
+   3. 一个动作只做一件事，不叠第二层装饰；
+   4. 每条 transition 只写一遍：后写的会整条覆盖前面的，所以合并到一处。 */
+
+/* ── 关键帧 ─────────────────────────────────────────────── */
+
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes m-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+@keyframes m-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+
+/* 居中定位的元素自己带 transform，动画必须把它一起写进关键帧，
+   否则入场那 180ms 会先跳到 left:50% 再弹回来——就是"左右闪一下"。 */
+@keyframes m-drop-center {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes m-shrink {
+  from {
+    opacity: 0.5;
+    transform: scale(0.94);
+  }
+}
+
+/* ── 换主题：底色渐变，不闪白 ───────────────────────────── */
+
+.app,
+.titlebar,
+.pane,
+.paper,
+.launcher,
+.sheet__panel,
+.palette__box,
+.mode-menu__pop,
+.ctx {
+  transition:
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+
+/* ── 换模式：整块工作区淡入 ─────────────────────────────── */
+
+.ws {
+  animation: m-fade var(--t-mid) var(--ease);
+}
+
+/* ── 侧栏开合：滑 margin，不改宽度，栏内文字不会重排 ────── */
+
+.side {
+  transition:
+    margin-left var(--t-slide) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    visibility 0s,
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+.ws.side-off .side {
+  margin-left: calc(-1 * var(--w-side));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  /* 滑完再隐藏，收起的动画才看得见 */
+  transition:
+    margin-left var(--t-slide) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    visibility 0s var(--t-slide),
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+
+/* 换面板：新内容轻轻抬一下，旧内容直接消失 */
+.side__body > * {
+  animation: m-rise var(--t-mid) var(--ease-out);
+}
+
+/* ── 内容区：预览栏、笔记右栏从右侧推入 ─────────────────── */
+
+.pane--preview,
+.aside {
+  animation: m-slide-right var(--t-mid) var(--ease-out);
+}
+.aside {
+  transition:
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+
+/* 格式栏只出现在所见即所得，出现时淡入，不要跳 */
+.toolbar {
+  animation: m-fade var(--t-mid) var(--ease);
+}
+
+/* 空纸提示与面板空状态 */
+.paper__empty {
+  animation: m-fade var(--t-slow) var(--ease);
+}
+.panel-empty {
+  animation: m-rise var(--t-mid) var(--ease-out);
+}
+
+/* ── 控件：按下有回弹感，切换有底色过渡 ─────────────────── */
+
+.icon-btn,
+.toolbar__btn,
+.side__tabs button,
+.side-row,
+.node,
+.crumb,
+.tb-doc,
+.sb-act,
+.mode-menu__item,
+.ctx__item,
+.seg__item {
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+
+.icon-btn:active,
+.toolbar__btn:active,
+.side__tabs button:active,
+.crumb:active,
+.sb-act:active,
+.mode-menu__item:active,
+.ctx__item:active {
+  transform: scale(0.94);
+}
+
+/* 文件名按钮是靠 translateX(-50%) 居中的，按下时的 scale 必须把它一起写上。
+   只写 scale 会把定位顶掉，按钮先跳到屏幕中线再弹回来——就是那个"左右晃"。 */
+.tb-doc:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+/* 分段控件：选中项从略小处弹回，指明"换了一个视图" */
+.seg__item.is-on {
+  animation: m-shrink var(--t-mid) var(--ease-out);
+}
+
+/* 面包屑展开时箭头翻过来，指哪开哪 */
+.crumb svg {
+  transition: transform var(--t-mid) var(--ease);
+}
+.crumb.is-open svg {
+  transform: rotate(180deg);
+}
+
+/* ── 浮层：命令面板、设置、右键菜单、模式下拉 ───────────── */
+
+.palette {
+  animation: m-fade var(--t-fast) var(--ease);
+}
+.palette__box {
+  animation: m-drop var(--t-mid) var(--ease-out);
+}
+.sheet {
+  animation: m-fade var(--t-mid) var(--ease);
+}
+.sheet__panel {
+  animation: m-drop var(--t-slow) var(--ease-out);
+}
+.ctx {
+  animation: m-drop var(--t-fast) var(--ease-out);
+}
+.mode-menu__pop {
+  animation: m-drop var(--t-mid) var(--ease-out);
+}
+
+/* ── 启动页：文案先到，卡片依次跟上 ─────────────────────── */
+
+.launcher__hero {
+  animation: m-rise var(--t-slow) var(--ease-out);
+}
+/* backwards：延时期间先藏住，结束后把 transform 还给 :hover */
+.resume {
+  animation: m-rise var(--t-slow) var(--ease-out) 40ms backwards;
+}
+.mode-card {
+  animation: m-rise var(--t-slow) var(--ease-out) backwards;
+}
+.mode-card:nth-child(1) {
+  animation-delay: 70ms;
+}
+.mode-card:nth-child(2) {
+  animation-delay: 110ms;
+}
+.mode-card:nth-child(3) {
+  animation-delay: 150ms;
+}
+.mode-card:nth-child(4) {
+  animation-delay: 190ms;
+}
+.mode-card:nth-child(5) {
+  animation-delay: 230ms;
+}

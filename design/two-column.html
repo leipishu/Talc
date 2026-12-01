@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talc · 两栏骨架 demo</title>
+    <style>
+      :root {
+        --font:
+          -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+          "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        --mono: "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, "Sarasa Mono SC", monospace;
+        --h-bar: 52px;
+        --w-side: 268px;
+        --ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --r-win: 10px;
+        --r-ctl: 6px;
+      }
+
+      html[data-theme="dark"] {
+        --bg-win: #1b1b1d;
+        --bg-bar: #232325;
+        --bg-side: #262628;
+        --bg-content: #1c1c1e;
+        --bg-hover: rgba(255, 255, 255, 0.055);
+        --bg-press: rgba(255, 255, 255, 0.09);
+        --bg-inset: rgba(120, 120, 128, 0.18);
+        --bg-raise: #3a3a3c;
+        --ink: #f5f5f7;
+        --ink-body: #e7e7ec;
+        --ink-2: #a1a1a6;
+        --ink-3: #6e6e73;
+        --hair: rgba(255, 255, 255, 0.085);
+        --hair-strong: rgba(255, 255, 255, 0.14);
+        --accent: #0a84ff;
+        --accent-soft: rgba(10, 132, 255, 0.24);
+        --sel: rgba(10, 132, 255, 0.28);
+        --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+      }
+
+      html[data-theme="light"] {
+        --bg-win: #e7e7e9;
+        --bg-bar: #f2f2f4;
+        --bg-side: #f1f1f3;
+        --bg-content: #ffffff;
+        --bg-hover: rgba(0, 0, 0, 0.045);
+        --bg-press: rgba(0, 0, 0, 0.075);
+        --bg-inset: rgba(120, 120, 128, 0.14);
+        --bg-raise: #ffffff;
+        --ink: #1d1d1f;
+        --ink-body: #2b2b2e;
+        --ink-2: #6e6e73;
+        --ink-3: #9a9aa0;
+        --hair: rgba(0, 0, 0, 0.085);
+        --hair-strong: rgba(0, 0, 0, 0.16);
+        --accent: #0071e3;
+        --accent-soft: rgba(0, 113, 227, 0.13);
+        --sel: rgba(0, 113, 227, 0.15);
+        --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+      }
+
+      html[data-theme="sepia"] {
+        --bg-win: #ece2ce;
+        --bg-bar: #f6efe0;
+        --bg-side: #f3ebda;
+        --bg-content: #faf3e2;
+        --bg-hover: rgba(90, 70, 40, 0.055);
+        --bg-press: rgba(90, 70, 40, 0.09);
+        --bg-inset: rgba(120, 95, 55, 0.13);
+        --bg-raise: #fffdf7;
+        --ink: #38301f;
+        --ink-body: #453c2b;
+        --ink-2: #6b5f4a;
+        --ink-3: #9a8c72;
+        --hair: rgba(90, 70, 40, 0.12);
+        --hair-strong: rgba(90, 70, 40, 0.2);
+        --accent: #a8641f;
+        --accent-soft: rgba(168, 100, 31, 0.15);
+        --sel: rgba(168, 100, 31, 0.18);
+        --shadow: 0 0 0 0.5px rgba(90, 70, 40, 0.14);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        font-family: var(--font);
+        font-size: 13px;
+        color: var(--ink);
+        background: var(--bg-win);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        overflow: hidden;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: default;
+      }
+      ::selection {
+        background: var(--sel);
+      }
+      ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--hair-strong);
+        border: 3px solid transparent;
+        background-clip: padding-box;
+        border-radius: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      .win {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-win);
+      }
+
+      /* ── 顶栏：统一工具条 ───────────────────────────── */
+      .bar {
+        position: relative;
+        flex: none;
+        height: var(--h-bar);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 0 0 10px;
+        background: var(--bg-bar);
+        border-bottom: 1px solid var(--hair);
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+      .bar > * {
+        -webkit-app-region: no-drag;
+      }
+      .tb-btn {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: var(--r-ctl);
+        color: var(--ink-2);
+        transition:
+          background 0.12s var(--ease),
+          color 0.12s var(--ease);
+      }
+      .tb-btn:hover {
+        background: var(--bg-hover);
+        color: var(--ink);
+      }
+      .tb-btn.is-on {
+        color: var(--accent);
+      }
+
+      .crumb {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: var(--r-ctl);
+        color: var(--ink-2);
+        transition: background 0.12s var(--ease);
+      }
+      .crumb:hover {
+        background: var(--bg-hover);
+      }
+      .crumb b {
+        font-size: 12.5px;
+        font-weight: 590;
+        color: var(--ink);
+      }
+      .crumb span {
+        font-size: 11.5px;
+        color: var(--ink-3);
+      }
+      .crumb svg {
+        color: var(--ink-3);
+        align-self: center;
+      }
+
+      .bar__title {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 34%;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+        padding: 0 9px;
+        border-radius: var(--r-ctl);
+        font-size: 12.5px;
+        font-weight: 590;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        transition: background 0.12s var(--ease);
+      }
+      .bar__title:hover {
+        background: var(--bg-hover);
+      }
+      .bar__title span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bar__title svg {
+        flex: none;
+        color: var(--ink-3);
+      }
+
+      .grow {
+        flex: 1;
+      }
+
+      /* 分段控件 */
+      .seg {
+        display: flex;
+        gap: 1px;
+        padding: 2px;
+        background: var(--bg-inset);
+        border-radius: 7px;
+      }
+      .seg button {
+        height: 22px;
+        padding: 0 11px;
+        border-radius: 5px;
+        font-size: 12px;
+        color: var(--ink-2);
+        transition:
+          background 0.12s var(--ease),
+          color 0.12s var(--ease);
+      }
+      .seg button:hover {
+        color: var(--ink);
+      }
+      .seg button.on {
+        background: var(--bg-raise);
+        color: var(--ink);
+        box-shadow: var(--shadow);
+      }
+
+      .winbtns {
+        display: flex;
+        margin-left: 6px;
+      }
+      .winbtns button {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: var(--h-bar);
+        color: var(--ink-2);
+        transition:
+          background 0.12s var(--ease),
+          color 0.12s var(--ease);
+      }
+      .winbtns button:hover {
+        background: var(--bg-hover);
+        color: var(--ink);
+      }
+      .winbtns .close:hover {
+        background: #c42b1c;
+        color: #fff;
+      }
+
+      /* ── 主体 ──────────────────────────────────────── */
+      .body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+
+      .side {
+        flex: none;
+        width: var(--w-side);
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-side);
+        border-right: 1px solid var(--hair);
+      }
+      .win.no-side .side {
+        display: none;
+      }
+
+      .search {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        margin: 10px 10px 4px;
+        padding: 0 8px;
+        border-radius: 7px;
+        background: var(--bg-inset);
+        color: var(--ink-3);
+        font-size: 12.5px;
+      }
+      .search svg {
+        flex: none;
+      }
+
+      .tabs {
+        flex: none;
+        display: flex;
+        gap: 2px;
+        padding: 4px 10px 6px;
+      }
+      .tabs button {
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 5px;
+        font-size: 12.5px;
+        color: var(--ink-2);
+        transition:
+          background 0.12s var(--ease),
+          color 0.12s var(--ease);
+      }
+      .tabs button:hover {
+        color: var(--ink);
+      }
+      .tabs button.on {
+        background: var(--bg-press);
+        color: var(--ink);
+      }
+
+      .list {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 2px 8px 12px;
+      }
+      .grp {
+        padding: 12px 8px 5px;
+        font-size: 11px;
+        font-weight: 590;
+        letter-spacing: 0.02em;
+        color: var(--ink-3);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        color: var(--ink-2);
+        text-align: left;
+        transition:
+          background 0.12s var(--ease),
+          color 0.12s var(--ease);
+      }
+      .row:hover {
+        background: var(--bg-hover);
+        color: var(--ink);
+      }
+      .row.on {
+        background: var(--accent-soft);
+        color: var(--ink);
+      }
+      .row .nm {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row .dt {
+        margin-left: auto;
+        flex: none;
+        font-size: 11px;
+        color: var(--ink-3);
+        font-variant-numeric: tabular-nums;
+      }
+      .row.on .dt {
+        color: var(--ink-2);
+      }
+      .row .dot {
+        flex: none;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      .sidefoot {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 36px;
+        padding: 0 10px;
+        border-top: 1px solid var(--hair);
+        font-size: 11.5px;
+        color: var(--ink-2);
+      }
+      .sidefoot .br {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .sidefoot .cnt {
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+      }
+      .sidefoot .act {
+        margin-left: auto;
+        height: 22px;
+        padding: 0 9px;
+        border-radius: 5px;
+        font-size: 11.5px;
+        color: var(--ink);
+        background: var(--bg-press);
+        transition: background 0.12s var(--ease);
+      }
+      .sidefoot .act:hover {
+        background: var(--bg-inset);
+      }
+
+      /* ── 内容区 ────────────────────────────────────── */
+      .main {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        background: var(--bg-content);
+      }
+      .pane {
+        flex: 1;
+        min-width: 0;
+        overflow: auto;
+      }
+      .pane + .pane {
+        border-left: 1px solid var(--hair);
+      }
+      .main.split .pane {
+        flex: 1 1 50%;
+      }
+
+      .doc {
+        max-width: 700px;
+        margin: 0 auto;
+        padding: 56px 64px 140px;
+      }
+      .doc h1 {
+        margin: 0 0 10px;
+        font-size: 28px;
+        line-height: 1.28;
+        font-weight: 600;
+        letter-spacing: -0.021em;
+        color: var(--ink);
+      }
+      .doc .meta {
+        margin: 0 0 34px;
+        font-size: 11.5px;
+        color: var(--ink-3);
+        letter-spacing: 0.01em;
+      }
+      .doc .meta em {
+        font-style: normal;
+        color: var(--ink-2);
+      }
+      .doc p {
+        margin: 0 0 18px;
+        font-size: 15.5px;
+        line-height: 1.78;
+        color: var(--ink-body);
+      }
+      .doc h2 {
+        margin: 38px 0 12px;
+        font-size: 18px;
+        line-height: 1.4;
+        font-weight: 600;
+        letter-spacing: -0.012em;
+        color: var(--ink);
+      }
+      .doc strong {
+        font-weight: 590;
+        color: var(--ink);
+      }
+      .doc blockquote {
+        margin: 22px 0;
+        padding: 2px 0 2px 16px;
+        border-left: 2px solid var(--hair-strong);
+        color: var(--ink-2);
+        font-size: 15.5px;
+        line-height: 1.78;
+      }
+      .doc code {
+        padding: 1.5px 5px;
+        border-radius: 4px;
+        background: var(--bg-inset);
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      .doc ul {
+        margin: 0 0 18px;
+        padding-left: 20px;
+      }
+      .doc li {
+        font-size: 15.5px;
+        line-height: 1.78;
+        color: var(--ink-body);
+        margin-bottom: 6px;
+      }
+
+      /* 源码 / 预览 */
+      .src {
+        margin: 0 auto;
+        max-width: 700px;
+        padding: 52px 64px 140px;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.85;
+        color: var(--ink-2);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .src .k {
+        color: var(--ink-3);
+      }
+      .src .h {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .src .b {
+        color: var(--ink);
+      }
+      .pane .doc {
+        padding-top: 44px;
+      }
+      .pane .doc h1 {
+        font-size: 24px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition-duration: 1ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="win" id="win">
+      <header class="bar">
+        <button class="tb-btn" id="sideToggle" title="显示/隐藏侧栏">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2.4" />
+            <path d="M6.2 2.9v10.2" />
+          </svg>
+        </button>
+        <button class="crumb" id="modeBtn" title="切换模式">
+          <b id="modeName">博客</b>
+          <span id="repoName">leipishu.com</span>
+          <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2.5 4L5 6.5L7.5 4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button class="bar__title" title="切换文档">
+          <span id="docName">为什么我又写了一个编辑器</span>
+          <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2.5 4L5 6.5L7.5 4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <div class="grow"></div>
+
+        <div class="seg" id="viewSeg">
+          <button data-view="write" class="on">写作</button>
+          <button data-view="split">比对</button>
+          <button data-view="source">源码</button>
+        </div>
+
+        <button class="tb-btn" id="themeBtn" title="切换主题">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+            <circle cx="8" cy="8" r="5.6" />
+            <path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+
+        <div class="winbtns">
+          <button title="最小化">
+            <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.1">
+              <path d="M1 5h8" />
+            </svg>
+          </button>
+          <button title="最大化">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.1">
+              <rect x="1.3" y="1.3" width="7.4" height="7.4" rx="1.2" />
+            </svg>
+          </button>
+          <button class="close" title="关闭">
+            <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.1">
+              <path d="M1.6 1.6l6.8 6.8M8.4 1.6L1.6 8.4" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="body">
+        <aside class="side">
+          <div class="search">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="7" cy="7" r="4.6" />
+              <path d="M10.5 10.5L14 14" stroke-linecap="round" />
+            </svg>
+            <span id="searchHint">搜索文章</span>
+          </div>
+          <div class="tabs" id="tabs"></div>
+          <div class="list" id="list"></div>
+          <div class="sidefoot" id="sidefoot"></div>
+        </aside>
+
+        <main class="main" id="main"></main>
+      </div>
+    </div>
+
+    <script>
+      const DOC_BLOG = {
+        title: "为什么我又写了一个编辑器",
+        meta: ["2026-11-30", "工具", "写作", "Rust"],
+        html: `
+          <p>市面上的 Markdown 编辑器已经够多了。Typora、Obsidian、iA Writer、Bear，每一个都比我做得好。</p>
+          <p>但我每次写完一篇文章，仍然要在四个地方之间来回搬：编辑器里写，终端里提交，浏览器里预览，最后再改一遍 front-matter。</p>
+          <p><strong>摩擦不来自功能不够。</strong></p>
+          <h2>摩擦从哪里来</h2>
+          <p>真正打断写作的不是缺少功能，是每一次切换都要重新找到位置：光标在哪、刚才那一段写到哪、这个文件到底改了没有。</p>
+          <blockquote>写作最贵的不是打字速度，是重新进入状态的那三十秒。</blockquote>
+          <h2>三个视图，一份文本</h2>
+          <p>源码、混合、所见即所得共用同一份文档与同一个编辑器实例。切换只换装饰层，撤销栈不丢，也不改写源文件。</p>
+          <ul>
+            <li>源码模式有行号与中文友好的等宽字体</li>
+            <li>所见即所得带格式栏，代码块按语言着色</li>
+            <li>属性是表单，不是 YAML</li>
+          </ul>
+        `,
+        raw: `---
+title: 为什么我又写了一个编辑器
+date: 2026-11-30
+tags: [工具, 写作, Rust]
+---
+
+市面上的 Markdown 编辑器已经够多了。Typora、Obsidian、
+iA Writer、Bear，每一个都比我做得好。
+
+但我每次写完一篇文章，仍然要在四个地方之间来回搬：
+编辑器里写，终端里提交，浏览器里预览，最后再改一遍
+front-matter。
+
+**摩擦不来自功能不够。**
+
+## 摩擦从哪里来
+
+真正打断写作的不是缺少功能，是每一次切换都要重新
+找到位置：光标在哪、刚才那一段写到哪、这个文件到底
+改了没有。
+
+> 写作最贵的不是打字速度，是重新进入状态的那三十秒。
+
+## 三个视图，一份文本
+
+源码、混合、所见即所得共用同一份文档与同一个编辑器
+实例。切换只换装饰层，撤销栈不丢，也不改写源文件。`,
+      };
+
+      const DOC_NOTES = {
+        title: "用 CodeMirror 还是自己写",
+        meta: ["2026-11-29", "项目", "Talc"],
+        html: `
+          <p>结论先放前面：用 CodeMirror 6。自己写一个 contenteditable 的编辑器，前两周很快，第三周开始还债。</p>
+          <h2>它替我解决的四件事</h2>
+          <ul>
+            <li>输入法组合期与光标位置，中文场景下最容易翻车的地方</li>
+            <li>撤销栈与事务模型，改一次文档是一笔原子操作</li>
+            <li>装饰层，所见即所得其实只是给范围加标记</li>
+            <li>虚拟滚动，长文档不掉帧</li>
+          </ul>
+          <p>代价是它要求你把文档当成一棵语法树，而不是一段 HTML。这个心智能转变要花两天，之后就一直受益。</p>
+          <h2>还没想好的</h2>
+          <p>表格的可视化编辑，以及 diff 视图怎么和装饰层共存。这两块先留白。</p>
+        `,
+        raw: `# 用 CodeMirror 还是自己写
+
+结论先放前面：用 CodeMirror 6。自己写一个
+contenteditable 的编辑器，前两周很快，第三周开始还债。
+
+## 它替我解决的四件事
+
+- 输入法组合期与光标位置，中文场景下最容易翻车的地方
+- 撤销栈与事务模型，改一次文档是一笔原子操作
+- 装饰层，所见即所得其实只是给范围加标记
+- 虚拟滚动，长文档不掉帧
+
+代价是它要求你把文档当成一棵语法树，而不是一段 HTML。
+
+## 还没想好的
+
+表格的可视化编辑，以及 diff 视图怎么和装饰层共存。`,
+      };
+
+      const BLOG_LIST = [
+        { grp: "草稿 3" },
+        { nm: "为什么我又写了一个编辑器", dt: "11-30", on: true, dot: true },
+        { nm: "性能预算", dt: "11-28" },
+        { nm: "未命名", dt: "11-27" },
+        { grp: "已发布 12" },
+        { nm: "用 CodeMirror 还是自己写", dt: "11-21" },
+        { nm: "前端设计笔记", dt: "11-18" },
+        { nm: "关于这个站", dt: "11-02" },
+        { nm: "2026 年的写作工具", dt: "10-24" },
+        { nm: "一份文本，三种呈现", dt: "10-11" },
+      ];
+
+      const NOTES_LIST = [
+        { grp: "日记" },
+        { nm: "2026-11-30", dt: "周日" },
+        { nm: "2026-11-29", dt: "周六" },
+        { grp: "项目" },
+        { nm: "Talc", dt: "" },
+        { nm: "用 CodeMirror 还是自己写", dt: "", on: true, dot: true },
+        { nm: "前端设计笔记", dt: "" },
+        { nm: "预览解析的五个层级", dt: "" },
+        { grp: "阅读" },
+        { nm: "《卡片笔记写作法》", dt: "" },
+        { nm: "关于摩擦的一篇长文", dt: "" },
+      ];
+
+      const OUTLINE = [
+        { grp: "本文大纲" },
+        { nm: "摩擦从哪里来", dt: "" },
+        { nm: "三个视图，一份文本", dt: "" },
+        { grp: "其他标题" },
+        { nm: "属性是表单，不是 YAML", dt: "" },
+      ];
+
+      const MODES = {
+        blog: {
+          name: "博客",
+          repo: "leipishu.com",
+          doc: DOC_BLOG,
+          tabs: ["文章", "大纲"],
+          list: BLOG_LIST,
+          hint: "搜索文章",
+          foot: { icon: "branch", label: "main", count: "3 处未提交", act: "提交" },
+        },
+        notes: {
+          name: "笔记",
+          repo: "my-vault",
+          doc: DOC_NOTES,
+          tabs: ["文件", "日记"],
+          list: NOTES_LIST,
+          hint: "搜索笔记",
+          foot: { icon: "branch", label: "my-vault", count: "24 篇", act: "日记" },
+        },
+      };
+
+      const state = { mode: "blog", view: "write", tab: 0, theme: "dark" };
+
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme")) state.theme = params.get("theme");
+      if (params.get("mode")) state.mode = params.get("mode");
+      if (params.get("view")) state.view = params.get("view");
+
+      const $ = (id) => document.getElementById(id);
+
+      function renderList() {
+        const m = MODES[state.mode];
+        const items = state.tab === 1 && state.mode === "blog" ? OUTLINE : m.list;
+        $("list").innerHTML = items
+          .map((it) =>
+            it.grp
+              ? `<div class="grp">${it.grp}</div>`
+              : `<button class="row${it.on ? " on" : ""}">
+                   <span class="nm">${it.nm}</span>
+                   ${it.dot ? '<span class="dot"></span>' : ""}
+                   ${it.dt ? `<span class="dt">${it.dt}</span>` : ""}
+                 </button>`,
+          )
+          .join("");
+      }
+
+      function renderTabs() {
+        const m = MODES[state.mode];
+        $("tabs").innerHTML = m.tabs
+          .map(
+            (t, i) => `<button data-tab="${i}" class="${i === state.tab ? "on" : ""}">${t}</button>`,
+          )
+          .join("");
+      }
+
+      function renderFoot() {
+        const f = MODES[state.mode].foot;
+        $("sidefoot").innerHTML = `
+          <span class="br">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="6" r="1.8"/>
+              <path d="M4.5 5.3v5.4M11.5 7.8c0 2.2-2 2.6-4 3.2" stroke-linecap="round"/>
+            </svg>
+            ${f.label}
+          </span>
+          <span class="cnt">${f.count}</span>
+          <button class="act">${f.act}</button>`;
+      }
+
+      function docHTML(d) {
+        return `<article class="doc">
+            <h1>${d.title}</h1>
+            <div class="meta">${d.meta[0]} · <em>${d.meta.slice(1).join(" · ")}</em></div>
+            ${d.html}
+          </article>`;
+      }
+
+      function srcHTML(d) {
+        const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        const body = esc(d.raw)
+          .split("\n")
+          .map((line) => {
+            if (/^#{1,6}\s/.test(line)) return `<span class="h">${line}</span>`;
+            if (/^(\*\*|---|>)/.test(line)) return `<span class="k">${line}</span>`;
+            return line;
+          })
+          .join("\n");
+        return `<pre class="src">${body}</pre>`;
+      }
+
+      function renderMain() {
+        const d = MODES[state.mode].doc;
+        const main = $("main");
+        main.classList.toggle("split", state.view === "split");
+        if (state.view === "write") {
+          main.innerHTML = `<div class="pane">${docHTML(d)}</div>`;
+        } else if (state.view === "source") {
+          main.innerHTML = `<div class="pane">${srcHTML(d)}</div>`;
+        } else {
+          main.innerHTML = `<div class="pane">${srcHTML(d)}</div><div class="pane">${docHTML(d)}</div>`;
+        }
+      }
+
+      function render() {
+        const m = MODES[state.mode];
+        document.documentElement.dataset.theme = state.theme;
+        $("modeName").textContent = m.name;
+        $("repoName").textContent = m.repo;
+        $("docName").textContent = m.doc.title;
+        $("searchHint").textContent = m.hint;
+        renderTabs();
+        renderList();
+        renderFoot();
+        renderMain();
+        [...$("viewSeg").children].forEach((x) =>
+          x.classList.toggle("on", x.dataset.view === state.view),
+        );
+      }
+
+      $("tabs").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-tab]");
+        if (!b) return;
+        state.tab = Number(b.dataset.tab);
+        renderTabs();
+        renderList();
+      });
+
+      $("viewSeg").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-view]");
+        if (!b) return;
+        state.view = b.dataset.view;
+        [...$("viewSeg").children].forEach((x) => x.classList.toggle("on", x === b));
+        renderMain();
+      });
+
+      $("modeBtn").addEventListener("click", () => {
+        state.mode = state.mode === "blog" ? "notes" : "blog";
+        state.tab = 0;
+        render();
+      });
+
+      $("themeBtn").addEventListener("click", () => {
+        const order = ["dark", "light", "sepia"];
+        state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
+        document.documentElement.dataset.theme = state.theme;
+      });
+
+      $("sideToggle").addEventListener("click", () => {
+        $("win").classList.toggle("no-side");
+      });
+
+      render();
+    </script>
+  </body>
+</html>

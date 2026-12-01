@@ -1,4 +1,5 @@
-/* Talc design tokens — Apple-leaning chrome, Fluent-leaning controls. */
+/* Talc design tokens — Apple-leaning chrome, quiet paper.
+   外壳（顶栏/侧栏/纸）用一套语义变量；内容排版只认 --measure 与 --fs-body。 */
 
 :root {
   --font-ui:
@@ -17,7 +18,7 @@
   --fs-code: 13px;
   --fs-source: 13.5px;
   --lh-source: 1.9;
-  --fs-title: 22px;
+  --fs-title: 26px;
 
   --sp-1: 4px;
   --sp-2: 8px;
@@ -27,89 +28,73 @@
   --sp-8: 32px;
 
   --r-sm: 5px;
-  --r-md: 8px;
-  --r-lg: 12px;
-  --r-xl: 16px;
+  --r-md: 7px;
+  --r-lg: 10px;
+  --r-xl: 14px;
 
-  --h-title: 38px;
-  --h-tab: 34px;
-  --h-status: 26px;
+  /* 外壳尺寸：顶栏 40 / 侧栏 268 / 控件 28 */
+  --h-bar: 40px;
   --h-ctl: 28px;
-  --w-rail: 46px;
-  --w-sidebar: 250px;
-  --measure: 720px;
+  --w-side: 268px;
+  --w-sidebar: 268px;
+  --measure: 700px;
 
+  /* 动效：一条主线（--ease）+ 一条进场线（--ease-out），四档时长 */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --t-fast: 120ms;
   --t-mid: 180ms;
   --t-slow: 240ms;
+  --t-slide: 280ms;
 }
 
+/* ── 深色 ─────────────────────────────────────────────── */
 :root,
-[data-theme="light"] {
-  color-scheme: light;
-  --bg-canvas: #ffffff;
-  --bg-chrome: #f6f6f7;
-  --bg-sidebar: #f1f1f3;
-  --bg-elevated: #ffffff;
-  --bg-hover: rgba(0, 0, 0, 0.045);
-  --bg-active: rgba(0, 0, 0, 0.075);
-  --bg-inset: rgba(0, 0, 0, 0.035);
-  --text-1: #1d1d1f;
-  --text-2: #6e6e73;
-  --text-3: #96969b;
-  --stroke: rgba(0, 0, 0, 0.09);
-  --stroke-strong: rgba(0, 0, 0, 0.16);
-  --accent: #0071e3;
-  --accent-hover: #0077ed;
-  --accent-soft: rgba(0, 113, 227, 0.1);
-  --danger: #d70015;
-  --modified: #b25000;
-  --selection: rgba(0, 113, 227, 0.26);
-  --selection-focused: rgba(0, 113, 227, 0.34);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05);
-  --shadow-2: 0 12px 40px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.07);
-  --titlebar-bg: rgba(246, 246, 247, 0.82);
-
-  --accent-blue: #0071e3;
-  --accent-amber: #d9902f;
-  --accent-green: #2f9e6b;
-  --accent-violet: #8b5cf6;
-  --accent-rose: #e0567a;
-
-  --code-keyword: #a626a4;
-  --code-string: #3f8f4a;
-  --code-number: #986801;
-  --code-comment: #9a9ea6;
-  --code-fn: #3a6fd8;
-  --code-attr: #b06f00;
-  --code-type: #0b7d99;
-}
-
 [data-theme="dark"] {
   color-scheme: dark;
+  --bg-win: #1b1b1d;
+  --bg-bar: #232325;
+  --bg-sidebar: #262628;
   --bg-canvas: #1c1c1e;
-  --bg-chrome: #232325;
-  --bg-sidebar: #202022;
-  --bg-elevated: #2c2c2e;
+  --bg-elevated: #303032;
   --bg-hover: rgba(255, 255, 255, 0.055);
-  --bg-active: rgba(255, 255, 255, 0.095);
-  --bg-inset: rgba(255, 255, 255, 0.04);
+  --bg-active: rgba(255, 255, 255, 0.09);
+  --bg-inset: rgba(120, 120, 128, 0.2);
+  --bg-raise: #3a3a3c;
+
+  --bg-chrome: var(--bg-win);
+  --bg-side: var(--bg-sidebar);
+
   --text-1: #f5f5f7;
+  --text-body: #e7e7ec;
   --text-2: #a1a1a6;
-  --text-3: #7c7c81;
-  --stroke: rgba(255, 255, 255, 0.09);
-  --stroke-strong: rgba(255, 255, 255, 0.16);
-  --accent: #0a84ff;
-  --accent-hover: #3d9bff;
-  --accent-soft: rgba(10, 132, 255, 0.16);
+  --text-3: #6e6e73;
+
+  --stroke: rgba(255, 255, 255, 0.085);
+  --stroke-strong: rgba(255, 255, 255, 0.14);
+
+  /* 滑石灰绿：深色底上提亮一档，保证可读 */
+  --accent: #93b29a;
+  --accent-hover: #a6c3ac;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --accent-ink: #1b1b1d;
+
   --danger: #ff453a;
-  --modified: #ff9f0a;
-  --selection: rgba(10, 132, 255, 0.4);
-  --selection-focused: rgba(10, 132, 255, 0.52);
+  --modified: #d9a15a;
+  --selection: color-mix(in srgb, var(--accent) 32%, transparent);
+  --selection-focused: color-mix(in srgb, var(--accent) 42%, transparent);
+
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --titlebar-bg: rgba(35, 35, 37, 0.78);
+  --shadow-ctl: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --titlebar-bg: var(--bg-bar);
+
+  --accent-talc: #93b29a;
+  --accent-blue: #6ea8f0;
+  --accent-amber: #d9a15a;
+  --accent-green: #93b29a;
+  --accent-violet: #b39ce8;
+  --accent-rose: #e58aa0;
 
   --code-keyword: #c678dd;
   --code-string: #98c379;
@@ -120,57 +105,106 @@
   --code-type: #56b6c2;
 }
 
-/* 主题色：accent 三件套一起换，soft 用 color-mix 跟随 */
-:root[data-accent="amber"] {
-  --accent: #d9902f;
-  --accent-hover: #e6a44a;
-  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-:root[data-accent="green"] {
-  --accent: #2f9e6b;
-  --accent-hover: #3bb47c;
-  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-:root[data-accent="violet"] {
-  --accent: #8b5cf6;
-  --accent-hover: #a078ff;
-  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
-}
-:root[data-accent="rose"] {
-  --accent: #e0567a;
-  --accent-hover: #ec6f90;
-  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+/* ── 浅色 ─────────────────────────────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-win: #e7e7e9;
+  --bg-bar: #f2f2f4;
+  --bg-sidebar: #f1f1f3;
+  --bg-canvas: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(0, 0, 0, 0.045);
+  --bg-active: rgba(0, 0, 0, 0.075);
+  --bg-inset: rgba(120, 120, 128, 0.14);
+  --bg-raise: #ffffff;
+
+  --bg-chrome: var(--bg-win);
+  --bg-side: var(--bg-sidebar);
+
+  --text-1: #1d1d1f;
+  --text-body: #2b2b2e;
+  --text-2: #6e6e73;
+  --text-3: #9a9aa0;
+
+  --stroke: rgba(0, 0, 0, 0.085);
+  --stroke-strong: rgba(0, 0, 0, 0.16);
+
+  /* 默认强调色：滑石灰绿 */
+  --accent: #5e7a66;
+  --accent-hover: #4e6755;
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-ink: #ffffff;
+
+  --danger: #d70015;
+  --modified: #a8620f;
+  --selection: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-focused: color-mix(in srgb, var(--accent) 30%, transparent);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05);
+  --shadow-2: 0 12px 40px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.07);
+  --shadow-ctl: 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+  --titlebar-bg: var(--bg-bar);
+
+  --accent-talc: #5e7a66;
+  --accent-blue: #0071e3;
+  --accent-amber: #b4751f;
+  --accent-green: #5e7a66;
+  --accent-violet: #7b52d3;
+  --accent-rose: #c04a6b;
+
+  --code-keyword: #a626a4;
+  --code-string: #3f8f4a;
+  --code-number: #986801;
+  --code-comment: #9a9ea6;
+  --code-fn: #3a6fd8;
+  --code-attr: #b06f00;
+  --code-type: #0b7d99;
 }
 
-/* 第三个主题：米色纸张（浅色系，暖调） */
+/* ── 米色纸张 ─────────────────────────────────────────── */
 [data-theme="sepia"] {
   color-scheme: light;
-  --bg-canvas: #faf3e3;
-  --bg-chrome: #f3ead8;
-  --bg-sidebar: #efe5d2;
-  --bg-elevated: #fffaf0;
-  --bg-hover: rgba(90, 70, 40, 0.06);
-  --bg-active: rgba(90, 70, 40, 0.1);
-  --bg-inset: rgba(90, 70, 40, 0.05);
-  --text-1: #3a3226;
-  --text-2: #6b5f4c;
-  --text-3: #97896f;
-  --stroke: rgba(90, 70, 40, 0.14);
-  --stroke-strong: rgba(90, 70, 40, 0.24);
-  --accent: #b06f2a;
-  --accent-hover: #c07f36;
-  --accent-soft: rgba(176, 111, 42, 0.14);
+  --bg-win: #ece2ce;
+  --bg-bar: #f6efe0;
+  --bg-sidebar: #f3ebda;
+  --bg-canvas: #faf3e2;
+  --bg-elevated: #fffdf7;
+  --bg-hover: rgba(90, 70, 40, 0.055);
+  --bg-active: rgba(90, 70, 40, 0.09);
+  --bg-inset: rgba(120, 95, 55, 0.13);
+  --bg-raise: #fffdf7;
+
+  --bg-chrome: var(--bg-win);
+  --bg-side: var(--bg-sidebar);
+
+  --text-1: #38301f;
+  --text-body: #453c2b;
+  --text-2: #6b5f4a;
+  --text-3: #9a8c72;
+
+  --stroke: rgba(90, 70, 40, 0.12);
+  --stroke-strong: rgba(90, 70, 40, 0.2);
+
+  /* 暖纸上偏橄榄的绿，和纸色同温 */
+  --accent: #5c7355;
+  --accent-hover: #4c6246;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-ink: #fdf8ec;
+
   --danger: #b3261e;
-  --modified: #a15c00;
-  --selection: rgba(176, 111, 42, 0.2);
-  --selection-focused: rgba(176, 111, 42, 0.3);
+  --modified: #8a5a12;
+  --selection: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-focused: color-mix(in srgb, var(--accent) 30%, transparent);
+
   --shadow-1: 0 1px 2px rgba(90, 70, 40, 0.08), 0 4px 12px rgba(90, 70, 40, 0.06);
   --shadow-2: 0 12px 40px rgba(90, 70, 40, 0.18), 0 2px 6px rgba(90, 70, 40, 0.1);
-  --titlebar-bg: rgba(243, 234, 216, 0.86);
+  --shadow-ctl: 0 0 0 0.5px rgba(90, 70, 40, 0.14);
+  --titlebar-bg: var(--bg-bar);
 
+  --accent-talc: #5c7355;
   --accent-blue: #0071e3;
-  --accent-amber: #b06f2a;
-  --accent-green: #2f7d55;
+  --accent-amber: #a8641f;
+  --accent-green: #5c7355;
   --accent-violet: #7b52d3;
   --accent-rose: #c04a6b;
 
@@ -181,6 +215,44 @@
   --code-fn: #2f5fb0;
   --code-attr: #8a5a12;
   --code-type: #0b6b80;
+}
+
+/* 强调色选项：只换 accent 三件套，soft 自动跟随 */
+:root[data-accent="blue"] {
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+:root[data-accent="amber"] {
+  --accent: #b4751f;
+  --accent-hover: #c8862c;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+:root[data-accent="violet"] {
+  --accent: #7b52d3;
+  --accent-hover: #8b64e0;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:root[data-accent="rose"] {
+  --accent: #c04a6b;
+  --accent-hover: #cf5c7c;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+[data-theme="dark"][data-accent="blue"] {
+  --accent: #6ea8f0;
+  --accent-hover: #85b8f5;
+}
+[data-theme="dark"][data-accent="amber"] {
+  --accent: #d9a15a;
+  --accent-hover: #e5b273;
+}
+[data-theme="dark"][data-accent="violet"] {
+  --accent: #b39ce8;
+  --accent-hover: #c3b0ee;
+}
+[data-theme="dark"][data-accent="rose"] {
+  --accent: #e58aa0;
+  --accent-hover: #eb9db0;
 }
 
 * {
@@ -199,7 +271,7 @@ body {
   font-size: var(--fs-ui);
   line-height: 1.5;
   color: var(--text-1);
-  background: var(--bg-chrome);
+  background: var(--bg-win);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden;
@@ -243,10 +315,10 @@ input {
   --measure: 620px;
 }
 :root[data-width="normal"] {
-  --measure: 720px;
+  --measure: 700px;
 }
 :root[data-width="wide"] {
-  --measure: 840px;
+  --measure: 820px;
 }
 
 :focus-visible {
@@ -256,8 +328,8 @@ input {
 }
 
 ::-webkit-scrollbar {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -273,9 +345,15 @@ input {
   background-clip: padding-box;
 }
 
+/* 系统要求减少动效时：保留状态变化，去掉时间 */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 }

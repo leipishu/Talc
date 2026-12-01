@@ -10,9 +10,8 @@ export const [theme, setTheme] = createSignal<ThemeName>(
 );
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
 export const [toastText, setToastText] = createSignal("");
-export const [vimMode, setVimModeSignal] = createSignal(
-  window.localStorage.getItem("talc.vim") === "1",
-);
+/** 文档属性浮层：点标题栏的文件名打开。 */
+export const [docInfoOpen, setDocInfoOpen] = createSignal(false);
 
 /** 提交或推送之后递增，让状态栏与文章库的变更标记一起刷新。 */
 export const [gitRev, setGitRev] = createSignal(0);
@@ -21,16 +20,19 @@ export function refreshGit(): void {
   setGitRev((value) => value + 1);
 }
 
+/** 磁盘上的文件变了（新建 / 改名 / 删除 / 保存）就递增。
+ *  目录树、文章库、搜索结果都挂在这个计数上，谁也不用去通知谁。 */
+export const [fsRev, setFsRev] = createSignal(0);
+
+export function bumpFs(): void {
+  setFsRev((value) => value + 1);
+}
+
 const THEME_ORDER: ThemeName[] = ["dark", "light", "sepia"];
 
 export function cycleTheme(): void {
   const index = THEME_ORDER.indexOf(theme());
   setTheme(THEME_ORDER[(index + 1) % THEME_ORDER.length]);
-}
-
-export function setVimMode(next: boolean): void {
-  setVimModeSignal(next);
-  window.localStorage.setItem("talc.vim", next ? "1" : "0");
 }
 
 let toastTimer: number | undefined;

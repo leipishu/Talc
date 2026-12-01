@@ -2,8 +2,9 @@ import { Show, createResource, onMount } from "solid-js";
 import { t } from "../../i18n";
 import { useMode } from "../../app/modes/context";
 import { openDoc } from "../../app/modes/store";
+import { refreshVault } from "../../app/vault";
 import { showToast } from "../../app/store";
-import { isDesktop, readDocument, writeDocument } from "../../ipc";
+import { ensureDaily, isDesktop, readDocument } from "../../ipc";
 import { IconCalendar } from "../icons";
 
 function isoToday(): string {
@@ -12,28 +13,18 @@ function isoToday(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function join(root: string, name: string): string {
-  const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
-  return `${root}${separator}${name}`;
-}
-
 export function DailyPanel() {
   const ctx = useMode();
   const today = () => isoToday();
-  const path = () => {
-    const root = ctx.session.root;
-    return root ? join(root, `${today()}.md`) : null;
-  };
 
-  const [exists, { refetch }] = createResource(
-    () => path(),
-    async (target) => {
-      if (!isDesktop || !target) return false;
+  const [path, { refetch }] = createResource(
+    () => ctx.session.root,
+    async (root) => {
+      if (!isDesktop || !root) return null;
       try {
-        await readDocument(target);
-        return true;
+        return await ensureDaily(root, today());
       } catch {
-        return false;
+        return null;
       }
     },
   );
@@ -48,15 +39,8 @@ export function DailyPanel() {
     }
     try {
       openDoc(target, await readDocument(target));
-    } catch {
-      const seed = `# ${today()}\n\n`;
-      try {
-        await writeDocument(target, seed);
-        openDoc(target, seed);
-        await refetch();
-      } catch (error) {
-        showToast(`创建失败：${(error as { code?: string }).code ?? "unknown"}`);
-      }
+    } catch (error) {
+      showToast(`打开失败：${(error as { code?: string }).code ?? "unknown"}`);
     }
   };
 
@@ -67,9 +51,16 @@ export function DailyPanel() {
         <b>{today()}</b>
       </div>
       <Show when={ctx.session.root} fallback={<p class="bl-empty">{t("daily.hint")}</p>}>
-        <p class="daily__hint">{exists() ? t("daily.exists") : t("daily.missing")}</p>
-        <button class="btn btn--primary" onClick={() => void open()}>
-          {exists() ? t("daily.open") : t("daily.create")}
+        <p class="daily__hint">{t("daily.auto")}</p>
+        <button
+          class="btn btn--primary"
+          disabled={!path()}
+          onClick={() => {
+            void open();
+            refreshVault();
+          }}
+        >
+          {t("daily.open")}
         </button>
       </Show>
     </div>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" style="color: #1d1d1f">
+  <title>Talc</title>
+  <desc>单色版：实心轮廓，棱线以镂空细缝表示，深浅底色都能用。</desc>
+  <defs>
+    <mask id="crease">
+      <rect width="24" height="24" fill="#fff" />
+      <path
+        d="M14.2 2.8 13 10.4M3.2 12 13 10.4 21 13"
+        stroke="#000"
+        stroke-width="0.62"
+        stroke-linecap="round"
+        fill="none"
+      />
+    </mask>
+  </defs>
+  <path
+    d="M3.2 12 6.8 5.2 14.2 2.8 20.2 5.6 21 13 16.8 20 9.2 21 4 17.2Z"
+    fill="currentColor"
+    mask="url(#crease)"
+  />
+</svg>

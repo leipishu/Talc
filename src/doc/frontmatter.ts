@@ -110,6 +110,25 @@ export function fromInputValue(v: string): string {
   return v.replace("T", " ").slice(0, 16);
 }
 
+const STAMP = /(\d{4})[-/.\s](\d{1,2})[-/.\s](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2}))?/;
+
+/** 把手上能见到的日期写法统一成 `YYYY-MM-DD HH:mm`。
+ *  认不出来就原样退回，绝不替用户瞎猜一个日期。 */
+export function normalizeStamp(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  const m = STAMP.exec(text);
+  if (!m) return text;
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const month = Math.min(12, Math.max(1, Number(m[2])));
+  const day = Math.min(31, Math.max(1, Number(m[3])));
+  const hour = m[4] === undefined ? 0 : Math.min(23, Number(m[4]));
+  const minute = m[5] === undefined ? 0 : Math.min(59, Number(m[5]));
+
+  return `${m[1]}-${pad(month)}-${pad(day)} ${pad(hour)}:${pad(minute)}`;
+}
+
 export function nowStamp(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");

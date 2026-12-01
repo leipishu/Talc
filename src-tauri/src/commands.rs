@@ -4,7 +4,7 @@
 use talc_core::{normalize, Result};
 use talc_git::RepoStatus;
 use talc_site::{Article, Issue, SiteProfile};
-use talc_vault::{Backlink, Node};
+use talc_vault::{Backlink, Hit, Node};
 
 #[tauri::command]
 pub fn read_document(path: String) -> Result<String> {
@@ -19,9 +19,42 @@ pub fn write_document(path: String, content: String) -> Result<()> {
 }
 
 #[tauri::command]
+pub fn create_note(path: String, content: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_vault::create_note(&target, &content)
+}
+
+#[tauri::command]
+pub fn rename_path(from: String, to: String) -> Result<()> {
+    let source = normalize(&from)?;
+    let target = normalize(&to)?;
+    talc_vault::rename_path(&source, &target)
+}
+
+/// 删除 = 移进 `<root>/.talc/trash/`，返回新位置。
+#[tauri::command]
+pub fn trash_path(root: String, path: String) -> Result<String> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::trash_path(&base, &target)
+}
+
+#[tauri::command]
 pub fn list_tree(path: String, depth: Option<usize>) -> Result<Vec<Node>> {
     let target = normalize(&path)?;
     talc_vault::list_tree(&target, depth.unwrap_or(4))
+}
+
+#[tauri::command]
+pub fn search_text(path: String, query: String, limit: Option<usize>) -> Result<Vec<Hit>> {
+    let root = normalize(&path)?;
+    talc_vault::search_text(&root, &query, limit.unwrap_or(80))
+}
+
+#[tauri::command]
+pub fn ensure_daily(path: String, date: String) -> Result<String> {
+    let root = normalize(&path)?;
+    talc_vault::ensure_daily(&root, &date)
 }
 
 #[tauri::command]
@@ -34,15 +67,6 @@ pub fn detect_site(path: String) -> Result<Option<SiteProfile>> {
 pub fn render_markdown(source: String) -> Result<String> {
     let front = talc_md::split(&source);
     Ok(talc_md::render(&front.body))
-}
-
-#[tauri::command]
-pub fn patch_front_matter(source: String, key: String, value: String) -> Result<String> {
-    Ok(talc_md::set_field(
-        &source,
-        &key,
-        &talc_md::FieldValue::Text(value),
-    ))
 }
 
 #[tauri::command]
@@ -69,7 +93,6 @@ pub fn git_push(path: String) -> Result<()> {
     talc_git::push(&target)
 }
 
-/// 把构建产物跑起来，返回当前文档对应的 URL。静态分析到头了就用这个。
 #[tauri::command]
 pub fn find_backlinks(path: String, target: String) -> Result<Vec<Backlink>> {
     let root = normalize(&path)?;

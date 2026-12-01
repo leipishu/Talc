@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { EditorState } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
+import { setDocInfoOpen } from "../store";
 import { MODE_IDS, type ModeId, type ModeSession, type Route } from "./types";
 
 const KEY = "talc.sessions.v2";
@@ -16,7 +17,6 @@ function blank(): ModeSession {
     view: "wysiwyg",
     tool: "",
     panelOpen: true,
-    panelWidth: 264,
     aside: "",
     asideOpen: true,
     reload: 0,
@@ -124,6 +124,7 @@ export function enterRoute(next: Route): void {
 export function openDoc(path: string | null, content: string): void {
   const id = currentMode();
   if (!id) return;
+  setDocInfoOpen(false);
   dropState(id);
   patch(id, {
     docPath: path,
@@ -147,6 +148,19 @@ export function focusEditor(): void {
 /** 工具栏需要拿到当前视图来改文档。 */
 export function activeView(): EditorView | null {
   return view;
+}
+
+/** 把光标移到第 line 行并滚到视野中间。搜索结果点击后用它。 */
+export function revealLine(line: number): void {
+  const target = view;
+  if (!target) return;
+  const number = Math.min(Math.max(1, Math.round(line)), target.state.doc.lines);
+  const pos = target.state.doc.line(number).from;
+  target.dispatch({
+    selection: { anchor: pos },
+    effects: EditorView.scrollIntoView(pos, { y: "center" }),
+  });
+  target.focus();
 }
 
 /** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。 */

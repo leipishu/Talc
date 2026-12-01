@@ -4,13 +4,13 @@ import { Dynamic } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
 import { Backlinks } from "../Backlinks";
 import { Outline } from "../Outline";
-import { Properties } from "../Properties";
+import { PropsPanel } from "../PropsPanel";
 import { IconChevron } from "../icons";
 
 const TABS = [
   { id: "links", label: t("aside.links"), View: Backlinks },
   { id: "outline", label: t("aside.outline"), View: Outline },
-  { id: "props", label: t("aside.props"), View: Properties },
+  { id: "props", label: t("aside.props"), View: PropsPanel },
 ];
 
 export function Aside() {

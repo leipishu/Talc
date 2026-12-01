@@ -1,6 +1,9 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { trashFile } from "../../app/document";
+import { setRenaming } from "../../app/fileOps";
 import { activeView } from "../../app/modes/store";
 import { runFormat } from "../../editor/format";
+import { t } from "../../i18n";
 
 type MenuState =
   { kind: "file"; x: number; y: number; path: string } | { kind: "editor"; x: number; y: number };
@@ -16,11 +19,26 @@ async function copyText(text: string): Promise<void> {
 function FileMenu(props: { path: string; onDone: () => void }) {
   const name = () => props.path.split(/[\\/]/).pop() ?? props.path;
   const items = [
-    { label: "复制路径", run: () => void copyText(props.path) },
-    { label: "复制文件名", run: () => void copyText(name()) },
     {
-      label: "复制 Markdown 链接",
+      label: t("ctx.rename"),
+      run: () => setRenaming(props.path),
+    },
+    {
+      label: t("ctx.copyPath"),
+      run: () => void copyText(props.path),
+    },
+    {
+      label: t("ctx.copyName"),
+      run: () => void copyText(name()),
+    },
+    {
+      label: t("ctx.copyLink"),
       run: () => void copyText(`[${name().replace(/\.mdx?$/, "")}](${props.path})`),
+    },
+    {
+      label: t("ctx.trash"),
+      danger: true,
+      run: () => void trashFile(props.path),
     },
   ];
 
@@ -31,6 +49,7 @@ function FileMenu(props: { path: string; onDone: () => void }) {
         {(item) => (
           <button
             class="ctx__item"
+            classList={{ "is-danger": "danger" in item && item.danger }}
             onClick={() => {
               item.run();
               props.onDone();
