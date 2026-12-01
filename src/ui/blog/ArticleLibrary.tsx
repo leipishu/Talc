@@ -85,6 +85,8 @@ function Group(props: {
             classList={{ "is-on": props.current?.endsWith(article.path) }}
             onClick={() => props.onOpen(article)}
             title={article.path}
+            data-menu="file"
+            data-path={article.path}
           >
             <span class="art-title">{article.title || "无标题"}</span>
             <Show when={props.changed.has(article.path)}>

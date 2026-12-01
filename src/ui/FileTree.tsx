@@ -49,6 +49,8 @@ export function FileTree() {
                   if (node.kind === "file") void readInto(node.path);
                 }}
                 title={isDesktop ? node.path : undefined}
+                data-menu={node.kind === "file" ? "file" : undefined}
+                data-path={node.kind === "file" ? node.path : undefined}
               >
                 <Show
                   when={node.kind === "dir"}

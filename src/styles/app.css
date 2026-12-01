@@ -1037,3 +1037,65 @@
   opacity: 1;
   color: var(--text-1);
 }
+
+/* ── 自绘 tooltip 与右键菜单 ────────────────────────────── */
+
+.tip {
+  position: fixed;
+  z-index: 90;
+  max-width: 320px;
+  padding: 5px 9px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text-1);
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -2px);
+  transition:
+    opacity var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.tip.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.ctx {
+  position: fixed;
+  z-index: 95;
+  min-width: 176px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+.ctx__title {
+  padding: 4px 8px 6px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--stroke);
+  margin-bottom: 4px;
+}
+.ctx__item {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  text-align: left;
+}
+.ctx__item:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
