@@ -132,6 +132,9 @@ export const enUS: Record<MessageKey, string> = {
   "site.unknown": "Not recognised as a blog; treated as a plain folder.",
 
   "site.custom": "Custom site (inferred from Markdown)",
+  "git.tabChanges": "Changes",
+  "git.tabHistory": "History",
+  "git.historyEmpty": "No commits yet.",
   "cmd.openFile": "Open file",
   "cmd.openFolder": "Open folder",
   "cmd.save": "Save",

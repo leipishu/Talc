@@ -21,6 +21,7 @@ pub fn run() {
             commands::render_markdown,
             commands::patch_front_matter,
             commands::git_status,
+            commands::git_log,
             commands::git_commit,
             commands::git_push,
             commands::find_backlinks,

@@ -95,6 +95,19 @@ export async function gitStatus(path: string): Promise<RepoStatus> {
   return invoke<RepoStatus>("git_status", { path });
 }
 
+export interface Commit {
+  hash: string;
+  short: string;
+  author: string;
+  date: string;
+  subject: string;
+}
+
+export async function gitLog(path: string, limit = 30): Promise<Commit[]> {
+  requireDesktop();
+  return invoke<Commit[]>("git_log", { path, limit });
+}
+
 export async function gitCommit(path: string, message: string): Promise<void> {
   requireDesktop();
   await invoke("git_commit", { path, message });

@@ -52,6 +52,12 @@ pub fn git_status(path: String) -> Result<RepoStatus> {
 }
 
 #[tauri::command]
+pub fn git_log(path: String, limit: Option<usize>) -> Result<Vec<talc_git::Commit>> {
+    let target = normalize(&path)?;
+    talc_git::log(&target, limit.unwrap_or(30))
+}
+
+#[tauri::command]
 pub fn git_commit(path: String, message: String) -> Result<()> {
     let target = normalize(&path)?;
     talc_git::commit(&target, &message)

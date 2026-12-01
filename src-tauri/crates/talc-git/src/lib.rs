@@ -18,6 +18,15 @@ pub struct Change {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct Commit {
+    pub hash: String,
+    pub short: String,
+    pub author: String,
+    pub date: String,
+    pub subject: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct RepoStatus {
     pub branch: String,
     pub ahead: u32,
@@ -103,6 +112,39 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
         behind,
         changes,
     })
+}
+
+/// 最近的提交历史，新到旧。
+pub fn log(root: &Path, limit: usize) -> Result<Vec<Commit>> {
+    let count = format!("-{}", limit.clamp(1, 200));
+    let raw = run(
+        root,
+        &[
+            "log",
+            &count,
+            "--date=short",
+            "--pretty=format:%h%x1f%H%x1f%an%x1f%ad%x1f%s",
+        ],
+    )?;
+
+    Ok(raw
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\u{1f}');
+            let short = parts.next()?.to_string();
+            let hash = parts.next()?.to_string();
+            let author = parts.next()?.to_string();
+            let date = parts.next()?.to_string();
+            let subject = parts.next().unwrap_or("").to_string();
+            Some(Commit {
+                hash,
+                short,
+                author,
+                date,
+                subject,
+            })
+        })
+        .collect())
 }
 
 pub fn commit(root: &Path, message: &str) -> Result<()> {

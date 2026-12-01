@@ -129,6 +129,9 @@ export const zhCN = {
   "site.unknown": "未识别为博客站点，按普通文件夹处理。",
 
   "site.custom": "自定义站点（按 Markdown 目录推断）",
+  "git.tabChanges": "变更",
+  "git.tabHistory": "历史",
+  "git.historyEmpty": "还没有提交记录。",
   "cmd.openFile": "打开文件",
   "cmd.openFolder": "打开文件夹",
   "cmd.save": "保存",
