@@ -1,16 +1,39 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
+import { forgetEol, normalizeEol, restoreEol } from "../doc/eol";
 import { t } from "../i18n";
-import { createNote, isDesktop, readDocument, renamePath, trashPath, writeDocument } from "../ipc";
+import {
+  createNote,
+  fileStamp,
+  isDesktop,
+  readDocument,
+  renamePath,
+  trashPath,
+  writeDocument,
+  type FileStamp,
+} from "../ipc";
 import { currentMode, openDoc, patch, replaceDoc, sessions } from "./modes/store";
+import { absoluteOf } from "./paths";
 import { remember } from "./recent";
-import { refreshGit, showToast } from "./store";
+import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
+import { markSaved, noteStamp } from "./watch";
 
 const MARKDOWN = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
-/** 磁盘上的最后一份内容，用来判断 lastmod 是否该动。 */
+/** 磁盘上的最后一份内容（已归一换行），用来判断 lastmod 是否该动。 */
 const snapshots = new Map<string, string>();
+
+/** 读一篇文档：统一换行，并把指纹记下来交给监视器比对。 */
+export async function loadDocument(path: string): Promise<string> {
+  const raw = await readDocument(path);
+  const text = normalizeEol(path, raw);
+  snapshots.set(path, text);
+  void fileStamp(path)
+    .then((stamp) => noteStamp(path, stamp))
+    .catch(() => undefined);
+  return text;
+}
 
 export async function openFile(): Promise<void> {
   const id = currentMode();
@@ -23,8 +46,7 @@ export async function openFile(): Promise<void> {
   if (typeof picked !== "string") return;
 
   try {
-    const content = await readDocument(picked);
-    snapshots.set(picked, content);
+    const content = await loadDocument(picked);
     openDoc(picked, content);
     remember(id, picked);
     showToast(t("toast.opened"));
@@ -53,12 +75,17 @@ export async function saveFile(): Promise<void> {
   const next = current === previous ? current : touchLastmod(current);
 
   try {
-    await writeDocument(target, next);
+    await writeDocument(target, restoreEol(target, next));
     snapshots.set(target, next);
     if (next !== current) replaceDoc(next);
-    patch(id, { docPath: target, saved: sessions[id].text, dirty: false });
+    patch(id, { docPath: target, saved: next, dirty: false, external: false });
+    markSaved(target);
+    void fileStamp(target)
+      .then((stamp) => noteStamp(target, stamp))
+      .catch(() => undefined);
     // 存盘会改 git 变更列表，也会让「未保存」标记消失
     refreshGit();
+    bumpFs();
     showToast(t("toast.saved"));
   } catch (error) {
     showToast(t("toast.saveFailed", { code: (error as { code?: string }).code ?? "unknown" }));
@@ -78,14 +105,40 @@ export async function openFolder(): Promise<void> {
   patch(id, { root: picked });
 }
 
+/** 面板给过来的路径可能是仓库相对路径（文章库就是），落到文件系统前先补成绝对路径。 */
+export function resolvePath(path: string): string {
+  const id = currentMode();
+  const root = id ? sessions[id].root : null;
+  if (!root) return path;
+  const normalized = path.replace(/\\/g, "/");
+  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  if (normalized === base || normalized.startsWith(`${base}/`)) return path;
+  return absoluteOf(root, path);
+}
+
 /** 面板点开文件时统一走这里，避免每处各写一遍 try/catch。 */
-export async function readInto(path: string): Promise<void> {
+export async function readInto(input: string): Promise<void> {
+  const path = resolvePath(input);
   try {
-    const content = await readDocument(path);
-    snapshots.set(path, content);
+    const content = await loadDocument(path);
     openDoc(path, content);
   } catch (error) {
     showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+  }
+}
+
+/** 外部改动后的重载：保留滚动位置，撤销栈会重置（内容已经是别人的了）。 */
+export async function reloadFromDisk(path: string): Promise<boolean> {
+  try {
+    const content = await loadDocument(path);
+    const id = currentMode();
+    const scroll = id ? sessions[id].scroll : 0;
+    openDoc(path, content);
+    if (id) patch(id, { scroll });
+    return true;
+  } catch (error) {
+    showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    return false;
   }
 }
 
@@ -121,10 +174,11 @@ export async function newNote(name: string): Promise<string | null> {
 }
 
 /** 改名：只换最后一段，目录不动。 */
-export async function renameFile(from: string, nextName: string): Promise<boolean> {
+export async function renameFile(input: string, nextName: string): Promise<boolean> {
   const file = withMd(nextName);
   if (!file) return false;
 
+  const from = resolvePath(input);
   const separator = from.includes("\\") ? "\\" : "/";
   const dir = from.slice(0, from.lastIndexOf(separator) + 1);
   const to = `${dir}${file}`;
@@ -134,6 +188,12 @@ export async function renameFile(from: string, nextName: string): Promise<boolea
     await renamePath(from, to);
     const id = currentMode();
     if (id && sessions[id].docPath === from) patch(id, { docPath: to });
+    const snapshot = snapshots.get(from);
+    if (snapshot !== undefined) {
+      snapshots.set(to, snapshot);
+      snapshots.delete(from);
+    }
+    forgetEol(from);
     refreshVault();
     showToast(t("toast.renamed"));
     return true;
@@ -144,17 +204,22 @@ export async function renameFile(from: string, nextName: string): Promise<boolea
 }
 
 /** 删除 = 移进仓库根的 .talc/trash，随时能捞回来。 */
-export async function trashFile(path: string): Promise<void> {
+export async function trashFile(input: string): Promise<void> {
   const id = currentMode();
   const root = id ? sessions[id].root : null;
   if (!root) return;
 
+  const path = resolvePath(input);
   try {
     await trashPath(root, path);
     if (id && sessions[id].docPath === path) patch(id, { docPath: null });
+    snapshots.delete(path);
+    forgetEol(path);
     refreshVault();
     showToast(t("toast.trashed"));
   } catch (error) {
     showToast(t("toast.deleteFailed", { code: (error as { code?: string }).code ?? "unknown" }));
   }
 }
+
+export type { FileStamp };

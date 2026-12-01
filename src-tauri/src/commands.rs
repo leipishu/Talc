@@ -1,10 +1,10 @@
 //! Thin IPC surface. Everything here validates input, delegates to a crate and
 //! returns a structured error; no business logic lives in this file.
 
-use talc_core::{normalize, Result};
+use talc_core::{normalize, AppError, Result};
 use talc_git::RepoStatus;
 use talc_site::{Article, Issue, SiteProfile};
-use talc_vault::{Backlink, Hit, Node};
+use talc_vault::{Backlink, Hit, Node, Stamp};
 
 #[tauri::command]
 pub fn read_document(path: String) -> Result<String> {
@@ -16,6 +16,13 @@ pub fn read_document(path: String) -> Result<String> {
 pub fn write_document(path: String, content: String) -> Result<()> {
     let target = normalize(&path)?;
     talc_vault::write_text(&target, &content)
+}
+
+/// 文件指纹，前端拿它判断「磁盘上的文件是不是被别人改了」。
+#[tauri::command]
+pub fn file_stamp(path: String) -> Result<Stamp> {
+    let target = normalize(&path)?;
+    talc_vault::stamp(&target)
 }
 
 #[tauri::command]
@@ -69,6 +76,49 @@ pub fn render_markdown(source: String) -> Result<String> {
     Ok(talc_md::render(&front.body))
 }
 
+/// 用系统默认浏览器打开链接。
+///
+/// 只放行 http/https/mailto：这个命令能起进程，白名单之外的协议一律拒绝，
+/// 免得文档里一个 `file://` 或自定义 scheme 就能拉起本机程序。
+#[tauri::command]
+pub fn open_external(url: String) -> Result<()> {
+    let trimmed = url.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let allowed = ["http://", "https://", "mailto:"]
+        .iter()
+        .any(|scheme| lower.starts_with(scheme));
+    if !allowed {
+        return Err(AppError::new("link.blocked", trimmed));
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|err| AppError::io("link.failed", &err))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|err| AppError::io("link.failed", &err))?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|err| AppError::io("link.failed", &err))?;
+    }
+
+    Ok(())
+}
+
 #[tauri::command]
 pub fn git_status(path: String) -> Result<RepoStatus> {
     let target = normalize(&path)?;
@@ -82,9 +132,49 @@ pub fn git_log(path: String, limit: Option<usize>) -> Result<Vec<talc_git::Commi
 }
 
 #[tauri::command]
-pub fn git_commit(path: String, message: String) -> Result<()> {
+pub fn git_diff(
+    path: String,
+    file: Option<String>,
+    staged: Option<bool>,
+    commit: Option<String>,
+) -> Result<String> {
     let target = normalize(&path)?;
-    talc_git::commit(&target, &message)
+    talc_git::diff(
+        &target,
+        file.as_deref(),
+        staged.unwrap_or(false),
+        commit.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn git_blame(path: String, file: String) -> Result<Vec<talc_git::BlameLine>> {
+    let target = normalize(&path)?;
+    talc_git::blame(&target, &file)
+}
+
+#[tauri::command]
+pub fn git_stage(path: String, files: Vec<String>) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::stage(&target, &files)
+}
+
+#[tauri::command]
+pub fn git_unstage(path: String, files: Vec<String>) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::unstage(&target, &files)
+}
+
+#[tauri::command]
+pub fn git_discard(path: String, files: Vec<String>) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::discard(&target, &files)
+}
+
+#[tauri::command]
+pub fn git_commit(path: String, message: String, files: Option<Vec<String>>) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::commit(&target, &message, files.as_deref().unwrap_or(&[]))
 }
 
 #[tauri::command]

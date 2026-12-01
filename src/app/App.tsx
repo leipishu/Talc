@@ -1,4 +1,4 @@
-import { Show, createEffect, onCleanup, onMount } from "solid-js";
+import { Show, createEffect } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
@@ -7,29 +7,21 @@ import { ContextMenu } from "../ui/shell/ContextMenu";
 import { DocInfo } from "../ui/shell/DocInfo";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
-import { currentMode, persist, route } from "./modes";
+import { currentMode, route } from "./modes";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
 import { immersive, settingsOpen, toggleImmersive } from "./settings";
 import { docInfoOpen } from "./store";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
+import { useLifecycle } from "./lifecycle";
 
 export function App() {
   useGlobalKeys();
+  useLifecycle();
 
   createEffect(() => {
     document.documentElement.dataset.theme = theme();
-  });
-
-  onMount(() => {
-    const save = () => persist();
-    window.addEventListener("beforeunload", save);
-    window.addEventListener("pagehide", save);
-    onCleanup(() => {
-      window.removeEventListener("beforeunload", save);
-      window.removeEventListener("pagehide", save);
-    });
   });
 
   const def = () => {

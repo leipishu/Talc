@@ -343,8 +343,8 @@
   color: var(--text-1);
 }
 .win-btn--close:hover {
-  background: #c42b1c;
-  color: #fff;
+  background: var(--danger);
+  color: var(--accent-ink);
 }
 
 /* ── 主体：侧栏 + 内容 ──────────────────────────────────── */
@@ -718,9 +718,61 @@
   pointer-events: none;
 }
 
+/* 预览栏宽度由会话里的 preview 决定（可拖），这里只兜住最小值 */
 .ws > .pane--preview {
-  flex: 0 0 42%;
-  min-width: 280px;
+  flex: none;
+  min-width: 260px;
+}
+
+/* 源码模式的拖拽分隔条：视觉上只有 1px 线，热区 7px */
+.splitter {
+  flex: none;
+  width: 7px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 4;
+  cursor: col-resize;
+  touch-action: none;
+}
+.splitter::before {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: var(--stroke);
+  transition: background var(--t-fast) var(--ease);
+}
+.splitter:hover::before,
+.splitter.is-dragging::before {
+  background: var(--accent);
+}
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* 外部改动提示条：贴正文上方，不遮内容 */
+.conflict {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  margin: 0 auto;
+  max-width: var(--measure);
+  width: calc(100% - 56px);
+  border: 1px solid color-mix(in srgb, var(--modified) 40%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--modified) 12%, transparent);
+  font-size: var(--fs-meta);
+  color: var(--text-1);
+}
+.conflict__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
 }
 
 /* ── 笔记右栏 ───────────────────────────────────────────── */

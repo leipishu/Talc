@@ -4,6 +4,7 @@ import { PaperEmpty } from "../shell/PaperEmpty";
 import { EditorSurface } from "../editor/EditorSurface";
 import { Preview } from "../../preview/Preview";
 import { Sidebar } from "../shell/Sidebar";
+import { Splitter } from "../shell/Splitter";
 
 /** 博客：侧栏 + 纸 + 常驻预览。
  *  侧栏一直挂载，收起时靠 margin 滑出去，所以开合是连贯的。 */
@@ -20,7 +21,11 @@ export function BlogWorkspace() {
       </main>
 
       <Show when={ctx.session.view === "source"}>
-        <Preview />
+        <Splitter
+          width={() => ctx.session.preview}
+          onResize={(width) => ctx.patch({ preview: width })}
+        />
+        <Preview width={() => ctx.session.preview} />
       </Show>
     </div>
   );

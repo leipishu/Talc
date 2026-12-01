@@ -17,6 +17,7 @@ import {
   registerView,
   saveState,
   stateFor,
+  unregisterView,
 } from "../app/modes/store";
 import { saveFile } from "../app/document";
 import { settings } from "../app/settings";
@@ -137,6 +138,7 @@ export function Editor() {
       deco,
       gutter,
       onChange: (text) => {
+        // 改回原样就该自动消失，不做"只要动过就一直脏"的处理
         ctx.patch({ text, dirty: text !== ctx.session.saved });
         if (!settings().autosave) return;
         window.clearTimeout(autosave);
@@ -177,7 +179,7 @@ export function Editor() {
       if (!view) return;
       saveState(ctx.id, view.state);
       ctx.patch({ scroll: view.scrollDOM.scrollTop });
-      registerView(null);
+      unregisterView(view);
       // 不销毁：视图留给下次挂载，切换模式才不会重建
       view.dom.remove();
     });

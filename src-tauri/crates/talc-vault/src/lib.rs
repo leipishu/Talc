@@ -127,6 +127,36 @@ pub fn write_text(path: &Path, content: &str) -> Result<()> {
     fs::rename(&temp, path).map_err(|err| AppError::io("file.unwritable", &err))
 }
 
+/// 文件指纹：外部编辑器改过文件之后，这两项必然有一个变。
+#[derive(Debug, Clone, Serialize)]
+pub struct Stamp {
+    /// 修改时间，毫秒时间戳；文件不存在时为 0。
+    pub mtime: u64,
+    pub size: u64,
+}
+
+pub fn stamp(path: &Path) -> Result<Stamp> {
+    let meta = match fs::metadata(path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Stamp { mtime: 0, size: 0 })
+        }
+        Err(err) => return Err(AppError::io("file.unreadable", &err)),
+    };
+
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|delta| delta.as_millis() as u64)
+        .unwrap_or(0);
+
+    Ok(Stamp {
+        mtime,
+        size: meta.len(),
+    })
+}
+
 /// Find every `[[target` reference under `root`.
 ///
 /// A linear scan is enough here: vaults are thousands of files at most, and the

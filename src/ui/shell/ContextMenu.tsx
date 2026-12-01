@@ -2,11 +2,17 @@ import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { trashFile } from "../../app/document";
 import { setRenaming } from "../../app/fileOps";
 import { activeView } from "../../app/modes/store";
+import { openExternal } from "../../ipc";
 import { runFormat } from "../../editor/format";
 import { t } from "../../i18n";
 
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
 type MenuState =
-  { kind: "file"; x: number; y: number; path: string } | { kind: "editor"; x: number; y: number };
+  | { kind: "file"; x: number; y: number; path: string }
+  | { kind: "editor"; x: number; y: number }
+  | { kind: "field"; x: number; y: number; field: Field }
+  | { kind: "link"; x: number; y: number; href: string };
 
 async function copyText(text: string): Promise<void> {
   try {
@@ -16,30 +22,34 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
+/** 把文本塞回输入框，并补发事件——setRangeText 不会自己触发 input/change。 */
+function writeField(field: Field, text: string): void {
+  const start = field.selectionStart ?? field.value.length;
+  const end = field.selectionEnd ?? start;
+  field.setRangeText(text, start, end, "end");
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function Item(props: { label: string; danger?: boolean; run: () => void }) {
+  return (
+    <button class="ctx__item" classList={{ "is-danger": props.danger }} onClick={() => props.run()}>
+      {props.label}
+    </button>
+  );
+}
+
 function FileMenu(props: { path: string; onDone: () => void }) {
   const name = () => props.path.split(/[\\/]/).pop() ?? props.path;
   const items = [
-    {
-      label: t("ctx.rename"),
-      run: () => setRenaming(props.path),
-    },
-    {
-      label: t("ctx.copyPath"),
-      run: () => void copyText(props.path),
-    },
-    {
-      label: t("ctx.copyName"),
-      run: () => void copyText(name()),
-    },
+    { label: t("ctx.rename"), run: () => setRenaming(props.path) },
+    { label: t("ctx.copyPath"), run: () => void copyText(props.path) },
+    { label: t("ctx.copyName"), run: () => void copyText(name()) },
     {
       label: t("ctx.copyLink"),
       run: () => void copyText(`[${name().replace(/\.mdx?$/, "")}](${props.path})`),
     },
-    {
-      label: t("ctx.trash"),
-      danger: true,
-      run: () => void trashFile(props.path),
-    },
+    { label: t("ctx.trash"), danger: true, run: () => void trashFile(props.path) },
   ];
 
   return (
@@ -47,16 +57,14 @@ function FileMenu(props: { path: string; onDone: () => void }) {
       <div class="ctx__title">{name()}</div>
       <For each={items}>
         {(item) => (
-          <button
-            class="ctx__item"
-            classList={{ "is-danger": "danger" in item && item.danger }}
-            onClick={() => {
+          <Item
+            label={item.label}
+            danger={"danger" in item && item.danger}
+            run={() => {
               item.run();
               props.onDone();
             }}
-          >
-            {item.label}
-          </button>
+          />
         )}
       </For>
     </>
@@ -64,77 +72,151 @@ function FileMenu(props: { path: string; onDone: () => void }) {
 }
 
 function EditorMenu(props: { onDone: () => void }) {
-  const view = activeView();
-
   const selected = () => {
+    const view = activeView();
     const range = view?.state.selection.main;
     return view && range ? view.state.sliceDoc(range.from, range.to) : "";
   };
 
   const items = [
     {
-      label: "剪切",
+      label: t("ctx.cut"),
       run: () => {
+        const view = activeView();
         void copyText(selected());
         view?.dispatch(view.state.replaceSelection(""));
       },
     },
-    { label: "复制", run: () => void copyText(selected()) },
+    { label: t("ctx.copy"), run: () => void copyText(selected()) },
     {
-      label: "粘贴",
+      label: t("ctx.paste"),
       run: () => {
         void navigator.clipboard.readText().then((text) => {
+          const view = activeView();
           if (text && view) view.dispatch(view.state.replaceSelection(text));
         });
       },
     },
     {
-      label: "全选",
-      run: () => view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } }),
+      label: t("ctx.selectAll"),
+      run: () => {
+        const view = activeView();
+        view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+      },
     },
-    { label: "加粗", run: () => runFormat(view, "bold") },
-    { label: "行内代码", run: () => runFormat(view, "code") },
+    { label: t("fmt.bold"), run: () => runFormat(activeView(), "bold") },
+    { label: t("fmt.code"), run: () => runFormat(activeView(), "code") },
   ];
 
   return (
     <For each={items}>
       {(item) => (
-        <button
-          class="ctx__item"
-          onClick={() => {
+        <Item
+          label={item.label}
+          run={() => {
             item.run();
             props.onDone();
           }}
-        >
-          {item.label}
-        </button>
+        />
       )}
     </For>
   );
 }
 
-/** 全局右键菜单：文件项给路径动作，编辑器给剪贴板与格式动作。 */
+function FieldMenu(props: { field: Field; onDone: () => void }) {
+  const selected = () => {
+    const { selectionStart, selectionEnd, value } = props.field;
+    return value.slice(selectionStart ?? 0, selectionEnd ?? 0);
+  };
+
+  const items = [
+    {
+      label: t("ctx.cut"),
+      run: () => {
+        void copyText(selected());
+        writeField(props.field, "");
+      },
+    },
+    { label: t("ctx.copy"), run: () => void copyText(selected()) },
+    {
+      label: t("ctx.paste"),
+      run: () => {
+        void navigator.clipboard.readText().then((text) => {
+          if (text) writeField(props.field, text);
+        });
+      },
+    },
+    { label: t("ctx.selectAll"), run: () => props.field.select() },
+  ];
+
+  return (
+    <For each={items}>
+      {(item) => (
+        <Item
+          label={item.label}
+          run={() => {
+            item.run();
+            props.onDone();
+          }}
+        />
+      )}
+    </For>
+  );
+}
+
+function LinkMenu(props: { href: string; onDone: () => void }) {
+  return (
+    <>
+      <div class="ctx__title">{props.href}</div>
+      <Item
+        label={t("ctx.openLink")}
+        run={() => {
+          void openExternal(props.href);
+          props.onDone();
+        }}
+      />
+      <Item
+        label={t("ctx.copyPath")}
+        run={() => {
+          void copyText(props.href);
+          props.onDone();
+        }}
+      />
+    </>
+  );
+}
+
+/** 按命中的元素决定弹哪一份菜单。 */
+function pickMenu(target: HTMLElement, point: { x: number; y: number }): MenuState | null {
+  const file = target.closest<HTMLElement>('[data-menu="file"]');
+  if (file?.dataset.path) return { kind: "file", ...point, path: file.dataset.path };
+
+  const anchor = target.closest<HTMLAnchorElement>("a[href]");
+  if (anchor) return { kind: "link", ...point, href: anchor.href };
+
+  const field = target.closest<Field>("input, textarea");
+  if (field) return { kind: "field", ...point, field };
+
+  if (target.closest(".cm-editor")) return { kind: "editor", ...point };
+  return null;
+}
+
+/** 全局右键菜单。
+ *
+ *  每个 contextmenu 事件都 preventDefault：只在认识的区域拦截，其余地方就会
+ *  漏出 WebView 的系统菜单，两套菜单混在一起非常突兀。输入框、链接、编辑器、
+ *  文件项各自给自己的那一份。 */
 export function ContextMenu() {
   const [menu, setMenu] = createSignal<MenuState | null>(null);
 
   onMount(() => {
     const open = (event: MouseEvent) => {
-      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-        '[data-menu="file"], .cm-editor',
-      );
+      const target = event.target as HTMLElement | null;
       if (!target) return;
-
-      const path = target.dataset.path;
-      if (target.dataset.menu === "file" && path) {
-        event.preventDefault();
-        setMenu({ kind: "file", x: event.clientX, y: event.clientY, path });
-        return;
-      }
-      if (target.classList.contains("cm-editor")) {
-        event.preventDefault();
-        setMenu({ kind: "editor", x: event.clientX, y: event.clientY });
-      }
+      event.preventDefault();
+      setMenu(pickMenu(target, { x: event.clientX, y: event.clientY }));
     };
+
     const close = () => setMenu(null);
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -152,19 +234,33 @@ export function ContextMenu() {
     });
   });
 
+  const edge = () => {
+    const state = menu();
+    if (!state) return "";
+    const flipX = state.x > window.innerWidth - 210 ? "-100%" : "0";
+    const flipY = state.y > window.innerHeight - 200 ? "-100%" : "0";
+    return `translate(${flipX}, ${flipY})`;
+  };
+
   return (
     <Show when={menu()}>
       {(state) => (
         <div
           class="ctx"
-          style={{ left: `${state().x}px`, top: `${state().y}px` }}
+          style={{ left: `${state().x}px`, top: `${state().y}px`, transform: edge() }}
           onClick={(event) => event.stopPropagation()}
         >
-          <Show
-            when={state().kind === "file"}
-            fallback={<EditorMenu onDone={() => setMenu(null)} />}
-          >
+          <Show when={state().kind === "file"}>
             <FileMenu path={(state() as { path: string }).path} onDone={() => setMenu(null)} />
+          </Show>
+          <Show when={state().kind === "editor"}>
+            <EditorMenu onDone={() => setMenu(null)} />
+          </Show>
+          <Show when={state().kind === "field"}>
+            <FieldMenu field={(state() as { field: Field }).field} onDone={() => setMenu(null)} />
+          </Show>
+          <Show when={state().kind === "link"}>
+            <LinkMenu href={(state() as { href: string }).href} onDone={() => setMenu(null)} />
           </Show>
         </div>
       )}

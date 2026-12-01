@@ -37,7 +37,7 @@
   --h-ctl: 28px;
   --w-side: 268px;
   --w-sidebar: 268px;
-  --measure: 700px;
+  --measure: 820px;
 
   /* 动效：一条主线（--ease）+ 一条进场线（--ease-out），四档时长 */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
@@ -96,6 +96,13 @@
   --accent-violet: #b39ce8;
   --accent-rose: #e58aa0;
 
+  /* diff / 状态色：与强调色同一批基色，主题一换自动跟着走 */
+  --diff-add: #93b29a;
+  --diff-del: #e06c75;
+  --diff-hunk: #6ea8f0;
+  --diff-add-bg: rgba(147, 178, 154, 0.14);
+  --diff-del-bg: rgba(224, 108, 117, 0.14);
+
   --code-keyword: #c678dd;
   --code-string: #98c379;
   --code-number: #d19a66;
@@ -152,6 +159,12 @@
   --accent-violet: #7b52d3;
   --accent-rose: #c04a6b;
 
+  --diff-add: #3f8f4a;
+  --diff-del: #c0392b;
+  --diff-hunk: #0071e3;
+  --diff-add-bg: rgba(63, 143, 74, 0.12);
+  --diff-del-bg: rgba(192, 57, 43, 0.1);
+
   --code-keyword: #a626a4;
   --code-string: #3f8f4a;
   --code-number: #986801;
@@ -207,6 +220,12 @@
   --accent-green: #5c7355;
   --accent-violet: #7b52d3;
   --accent-rose: #c04a6b;
+
+  --diff-add: #3f7a45;
+  --diff-del: #b3261e;
+  --diff-hunk: #2f5fb0;
+  --diff-add-bg: rgba(63, 122, 69, 0.13);
+  --diff-del-bg: rgba(179, 38, 30, 0.1);
 
   --code-keyword: #8b3a8b;
   --code-string: #3f7a45;
@@ -311,14 +330,15 @@ input {
 }
 
 /* 栏宽 */
+/* 三档都比原来宽一截：正文 16px 时 620px 只有 38 个汉字一行，太碎 */
 :root[data-width="narrow"] {
-  --measure: 620px;
+  --measure: 720px;
 }
 :root[data-width="normal"] {
-  --measure: 700px;
+  --measure: 820px;
 }
 :root[data-width="wide"] {
-  --measure: 820px;
+  --measure: 960px;
 }
 
 :focus-visible {

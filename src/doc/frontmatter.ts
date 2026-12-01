@@ -16,16 +16,29 @@ export interface FrontMatter {
 
 const DELIM = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
+/** 单条缓存：属性面板一次渲染要读七八个字段，每次都从头正则扫全文太浪费。 */
+let cachedSource: string | null = null;
+let cachedSplit: FrontMatter | null = null;
+let cachedFields: Field[] | null = null;
+
 export function splitFrontMatter(src: string): FrontMatter {
+  if (src === cachedSource && cachedSplit) return cachedSplit;
+
   const m = DELIM.exec(src);
-  if (!m) return { present: false, inner: "", raw: "", body: src, end: 0 };
-  return {
-    present: true,
-    inner: m[1],
-    raw: m[0],
-    body: src.slice(m[0].length),
-    end: m[0].length,
-  };
+  const result: FrontMatter = m
+    ? {
+        present: true,
+        inner: m[1],
+        raw: m[0],
+        body: src.slice(m[0].length),
+        end: m[0].length,
+      }
+    : { present: false, inner: "", raw: "", body: src, end: 0 };
+
+  cachedSource = src;
+  cachedSplit = result;
+  cachedFields = null;
+  return result;
 }
 
 export type FieldValue = string | string[];
@@ -54,6 +67,15 @@ export function parseFields(inner: string): Field[] {
     if (m) out.push({ key: m[1], value: parseValue(m[2]) });
   }
   return out;
+}
+
+/** 读当前文档的全部字段，命中缓存时不重新解析。 */
+export function fieldsOf(src: string): Field[] {
+  const front = splitFrontMatter(src);
+  if (!front.present) return [];
+  if (cachedFields) return cachedFields;
+  cachedFields = parseFields(front.inner);
+  return cachedFields;
 }
 
 function formatValue(value: FieldValue): string {

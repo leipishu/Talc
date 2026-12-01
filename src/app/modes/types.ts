@@ -33,6 +33,10 @@ export interface ModeSession {
   reload: number;
   /** 切换模式时记住滚动位置 */
   scroll: number;
+  /** 源码模式下预览栏宽度 */
+  preview: number;
+  /** 磁盘上的文件被别的程序改过，等用户决定覆盖还是重载 */
+  external: boolean;
 }
 
 export interface ToolDef {

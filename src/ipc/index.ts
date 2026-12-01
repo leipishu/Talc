@@ -22,8 +22,14 @@ export interface SiteProfile {
 }
 
 export interface GitChange {
+  /** 相对仓库根，`/` 分隔 */
   path: string;
-  status: string;
+  /** 两列 porcelain 原始码，例如 `M `、` M`、`??` */
+  code: string;
+  /** 已暂存的那一列 */
+  staged: string;
+  /** 工作区那一列 */
+  worktree: string;
 }
 
 export interface RepoStatus {
@@ -49,6 +55,22 @@ export interface Issue {
   code: string;
   message: string;
   line: number;
+}
+
+export interface BlameLine {
+  line: number;
+  content: string;
+  hash: string;
+  short: string;
+  author: string;
+  date: string;
+  summary: string;
+}
+
+/** 文件指纹：外部编辑器改过文件之后，这两项至少有一个变。 */
+export interface FileStamp {
+  mtime: number;
+  size: number;
 }
 
 export interface Backlink {
@@ -80,6 +102,17 @@ export async function readDocument(path: string): Promise<string> {
 export async function writeDocument(path: string, content: string): Promise<void> {
   requireDesktop();
   await invoke("write_document", { path, content });
+}
+
+export async function fileStamp(path: string): Promise<FileStamp> {
+  requireDesktop();
+  return invoke<FileStamp>("file_stamp", { path });
+}
+
+/** 交给系统默认浏览器打开，不在 WebView 里跳转。 */
+export async function openExternal(url: string): Promise<void> {
+  requireDesktop();
+  await invoke("open_external", { url });
 }
 
 export async function listTree(path: string, depth = 4): Promise<VaultNode[]> {
@@ -142,9 +175,43 @@ export async function gitLog(path: string, limit = 30): Promise<Commit[]> {
   return invoke<Commit[]>("git_log", { path, limit });
 }
 
-export async function gitCommit(path: string, message: string): Promise<void> {
+export async function gitDiff(
+  path: string,
+  file: string | null,
+  staged = false,
+  commit: string | null = null,
+): Promise<string> {
   requireDesktop();
-  await invoke("git_commit", { path, message });
+  return invoke<string>("git_diff", { path, file, staged, commit });
+}
+
+export async function gitBlame(path: string, file: string): Promise<BlameLine[]> {
+  requireDesktop();
+  return invoke<BlameLine[]>("git_blame", { path, file });
+}
+
+export async function gitStage(path: string, files: string[]): Promise<void> {
+  requireDesktop();
+  await invoke("git_stage", { path, files });
+}
+
+export async function gitUnstage(path: string, files: string[]): Promise<void> {
+  requireDesktop();
+  await invoke("git_unstage", { path, files });
+}
+
+export async function gitDiscard(path: string, files: string[]): Promise<void> {
+  requireDesktop();
+  await invoke("git_discard", { path, files });
+}
+
+export async function gitCommit(
+  path: string,
+  message: string,
+  files: string[] = [],
+): Promise<void> {
+  requireDesktop();
+  await invoke("git_commit", { path, message, files });
 }
 
 export async function gitPush(path: string): Promise<void> {

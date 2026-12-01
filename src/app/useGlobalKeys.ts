@@ -78,8 +78,9 @@ function handleEscape(event: KeyboardEvent): boolean {
 
 /** 编辑器内的 Ctrl+B / Ctrl+I 属于排版动作，不该被侧栏快捷键抢走。 */
 function handleInline(event: KeyboardEvent, key: string, shift: boolean): boolean {
+  // 事件目标是 window 时没有 closest，别让一次合成事件把整条快捷键链打断
   const target = event.target as HTMLElement | null;
-  if (shift || !target?.closest(".cm-editor")) return false;
+  if (shift || typeof target?.closest !== "function" || !target.closest(".cm-editor")) return false;
   const id = currentMode();
   if (!id || sessions[id].view !== "wysiwyg") return false;
   if (key !== "b" && key !== "i") return false;

@@ -236,6 +236,35 @@ export const zhCN = {
   "window.maximize": "最大化",
   "window.close": "关闭",
 
+  "toast.reloaded": "文件已在外部修改，已重新载入",
+  "toast.external": "文件已在外部修改，先决定要不要覆盖",
+  "toast.gitFailed": "Git 操作失败：{code}",
+
+  "editor.external": "磁盘上的文件已被别的程序修改",
+  "editor.externalReload": "载入磁盘版本",
+  "editor.externalKeep": "保留我的修改",
+
+  "git.staged": "已暂存",
+  "git.unstaged": "未暂存",
+  "git.diff": "差异",
+  "git.blame": "追溯",
+  "git.stage": "暂存",
+  "git.unstage": "取消暂存",
+  "git.discard": "丢弃",
+  "git.discardAsk": "丢弃后无法恢复，确定？",
+  "git.noDiff": "没有可显示的差异。",
+  "git.noBlame": "这个文件还没有提交记录。",
+  "git.commitStaged": "提交已暂存",
+  "git.refresh": "刷新",
+  "git.blameHint": "每一行最后一次是谁改的",
+  "git.fileUntracked": "新文件",
+
+  "ctx.cut": "剪切",
+  "ctx.copy": "复制",
+  "ctx.paste": "粘贴",
+  "ctx.selectAll": "全选",
+  "ctx.openLink": "用浏览器打开",
+
   "palette.placeholder": "输入命令",
   "palette.empty": "没有匹配的命令",
 } as const;

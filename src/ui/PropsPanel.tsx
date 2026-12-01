@@ -4,9 +4,9 @@ import { replaceDoc } from "../app/modes/store";
 import { countWords } from "../app/text";
 import { t } from "../i18n";
 import {
+  fieldsOf,
   normalizeStamp,
   nowStamp,
-  parseFields,
   readList,
   readText,
   setField,
@@ -172,6 +172,26 @@ function ExtraFields(props: {
   );
 }
 
+/** 标题行：提交式写入，回车即落。 */
+function TitleField(props: { value: string; write: (value: string) => void }) {
+  return (
+    <label class="props__title">
+      <input
+        value={props.value}
+        placeholder={t("meta.titlePlaceholder")}
+        spellcheck={false}
+        onChange={(event) => props.write(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
 /** front-matter 的唯一编辑器：标题栏浮层和笔记右栏共用这一份。 */
 export function PropsPanel() {
   const ctx = useMode();
@@ -211,24 +231,17 @@ export function PropsPanel() {
       }
     >
       <div class="props">
-        <label class="props__title">
-          <input
-            value={read("title")}
-            placeholder={t("meta.titlePlaceholder")}
-            spellcheck={false}
-            onInput={(event) => write("title", event.currentTarget.value)}
-          />
-        </label>
+        <TitleField value={read("title")} write={(value) => write("title", value)} />
 
         <CommonFields value={read} list={list} write={write} />
 
         <button class="props__more" onClick={() => setShowAll(!showAll())}>
           {showAll() ? t("meta.collapseProps") : t("meta.allProps")}
-          <span class="props__count">{parseFields(front().inner).length}</span>
+          <span class="props__count">{fieldsOf(ctx.text()).length}</span>
         </button>
 
         <Show when={showAll()}>
-          <ExtraFields fields={parseFields(front().inner)} write={write} remove={remove} />
+          <ExtraFields fields={fieldsOf(ctx.text())} write={write} remove={remove} />
         </Show>
 
         <div class="props__foot">{t("status.words", { count: countWords(ctx.text()) })}</div>

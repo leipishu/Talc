@@ -307,7 +307,9 @@ function pluginFor(level: PreviewLevel) {
         this.decorations = buildDecorations(view, level);
       }
       update(update: ViewUpdate): void {
-        if (update.docChanged || update.selectionSet || update.viewportChanged) {
+        // 装饰不依赖光标位置（直观模式恒定隐藏标记），选区变化时整屏重算纯属浪费：
+        // 每次点一下、拖一下选区都要重走一遍语法树。
+        if (update.docChanged || update.viewportChanged) {
           this.decorations = buildDecorations(update.view, level);
         }
       }

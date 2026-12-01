@@ -21,6 +21,8 @@ function blank(): ModeSession {
     asideOpen: true,
     reload: 0,
     scroll: 0,
+    preview: 380,
+    external: false,
   };
 }
 
@@ -141,6 +143,12 @@ export function registerView(next: EditorView | null): void {
   view = next;
 }
 
+/** 卸载时只清掉自己那一份：新视图先挂上、旧视图后清理的顺序很常见，
+ *  无条件置空会把刚注册好的视图抹掉，之后所有 activeView() 调用都拿到 null。 */
+export function unregisterView(candidate: EditorView | null): void {
+  if (view === candidate) view = null;
+}
+
 export function focusEditor(): void {
   view?.focus();
 }
@@ -163,10 +171,17 @@ export function revealLine(line: number): void {
   target.focus();
 }
 
-/** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。 */
+/** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。
+ *  没有挂载视图时（面板在编辑器之外、切换模式的空档）直接改会话文本，
+ *  否则这次写入会静默消失——用户看到的就是"属性面板写了但没生效"。 */
 export function replaceDoc(next: string): void {
   const target = view;
-  if (!target) return;
+  if (!target) {
+    const id = currentMode();
+    if (!id || sessions[id].text === next) return;
+    patch(id, { text: next, dirty: next !== sessions[id].saved });
+    return;
+  }
   const current = target.state.doc.toString();
   if (current === next) return;
 

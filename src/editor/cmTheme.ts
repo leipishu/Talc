@@ -9,16 +9,17 @@ const shell = {
     backgroundColor: "transparent",
     color: "var(--text-1)",
   },
+  // 横向内边距必须放在滚动层上：CodeMirror 画选区时按 .cm-content 的
+  // 边框盒算坐标，内边距留在 content 上会让整段选区向左多涂一条空白。
   ".cm-scroller": {
     overflow: "auto",
-    padding: "18px 0 8vh",
-    justifyContent: "center",
+    padding: "18px 28px 8vh",
   },
   ".cm-content": {
     maxWidth: "var(--measure)",
     margin: "0 auto",
     width: "100%",
-    padding: "0 28px",
+    padding: "0",
     caretColor: "var(--accent)",
   },
   ".cm-line": { padding: "0" },

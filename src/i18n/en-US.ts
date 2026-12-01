@@ -239,6 +239,35 @@ export const enUS: Record<MessageKey, string> = {
   "window.maximize": "Maximize",
   "window.close": "Close",
 
+  "toast.reloaded": "File changed on disk, reloaded",
+  "toast.external": "File changed on disk — decide before saving",
+  "toast.gitFailed": "Git failed: {code}",
+
+  "editor.external": "This file was changed by another program",
+  "editor.externalReload": "Load from disk",
+  "editor.externalKeep": "Keep my edits",
+
+  "git.staged": "Staged",
+  "git.unstaged": "Unstaged",
+  "git.diff": "Diff",
+  "git.blame": "Blame",
+  "git.stage": "Stage",
+  "git.unstage": "Unstage",
+  "git.discard": "Discard",
+  "git.discardAsk": "Discard cannot be undone. Continue?",
+  "git.noDiff": "Nothing to show.",
+  "git.noBlame": "No history for this file yet.",
+  "git.commitStaged": "Commit staged",
+  "git.refresh": "Refresh",
+  "git.blameHint": "Who last touched each line",
+  "git.fileUntracked": "New file",
+
+  "ctx.cut": "Cut",
+  "ctx.copy": "Copy",
+  "ctx.paste": "Paste",
+  "ctx.selectAll": "Select all",
+  "ctx.openLink": "Open in browser",
+
   "palette.placeholder": "Type a command",
   "palette.empty": "No matching command",
 };

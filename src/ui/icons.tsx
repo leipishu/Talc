@@ -102,6 +102,8 @@ export const IconBranch = (p: Props) =>
     </>,
   );
 
+export const IconRefresh = (p: Props) => svg(p, <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.6V5h-2.4" />);
+
 export const IconChevron = (p: Props) => svg(p, <path d="M6 4l4 4-4 4" />);
 
 export const IconChevronDown = (p: Props) => svg(p, <path d="M4 6l4 4 4-4" />);

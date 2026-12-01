@@ -55,6 +55,30 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** 代码高亮缓存：源码模式下每敲一个字都要重排整篇，代码块本身通常没动。
+ *  按「语言 + 原文」做键，够挡住 99% 的重复计算；上限防止长文吃光内存。 */
+const HIGHLIGHT_CACHE = new Map<string, string>();
+const CACHE_LIMIT = 240;
+
+function highlightCached(code: string, lang: string): string | null {
+  const key = `${lang}\u0000${code}`;
+  const hit = HIGHLIGHT_CACHE.get(key);
+  if (hit !== undefined) return hit;
+  if (!hljs.getLanguage(lang)) return null;
+
+  try {
+    const value = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+    if (HIGHLIGHT_CACHE.size >= CACHE_LIMIT) {
+      const oldest = HIGHLIGHT_CACHE.keys().next().value;
+      if (oldest !== undefined) HIGHLIGHT_CACHE.delete(oldest);
+    }
+    HIGHLIGHT_CACHE.set(key, value);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 /** Raw HTML is disabled on purpose: the shipping build renders markdown in Rust
  *  and sanitises against a whitelist. See docs/adr/0002-markdown-pipeline.md */
 const md = new MarkdownIt({
@@ -63,13 +87,9 @@ const md = new MarkdownIt({
   breaks: false,
   typographer: false,
   highlight: (code, lang) => {
-    if (lang && hljs.getLanguage(lang)) {
-      try {
-        const value = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
-        return `<pre class="hljs"><code class="language-${lang}">${value}</code></pre>`;
-      } catch {
-        // 语法解析失败就退回纯文本，不能让整篇渲染挂掉
-      }
+    const value = lang ? highlightCached(code, lang) : null;
+    if (value !== null) {
+      return `<pre class="hljs"><code class="language-${lang}">${value}</code></pre>`;
     }
     return `<pre class="hljs"><code>${escapeHtml(code)}</code></pre>`;
   },
