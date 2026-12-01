@@ -14,6 +14,15 @@ const MAX_DEPTH: usize = 6;
 const MAX_ARTICLES: usize = 2_000;
 const MAX_BYTES: u64 = 512 * 1024;
 
+/// 仓库里的 Markdown 不都是"文章"。分类靠命名、位置、front-matter 与正文形态打分。
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ArticleKind {
+    Post,
+    Page,
+    Meta,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Article {
     /// Path relative to the repository root, with `/` separators.
@@ -22,6 +31,80 @@ pub struct Article {
     pub date: String,
     pub draft: bool,
     pub tags: Vec<String>,
+    pub kind: ArticleKind,
+}
+
+/// 仓库级文档：默认折叠，不混进文章列表。
+const META_STEMS: [&str; 10] = [
+    "readme",
+    "contributing",
+    "agents",
+    "code_of_conduct",
+    "license",
+    "changelog",
+    "security",
+    "support",
+    "notice",
+    "authors",
+];
+
+/// 固定页面：是站点的一部分，但不是时间线文章。
+const PAGE_STEMS: [&str; 8] = [
+    "about", "contact", "links", "friends", "guestbook", "now", "uses", "resume",
+];
+
+const POST_DIRS: [&str; 4] = ["/posts/", "/_posts/", "/blog/", "/articles/"];
+
+fn classify(
+    relative: &str,
+    stem: &str,
+    has_front: bool,
+    has_date: bool,
+    has_tags: bool,
+    body_len: usize,
+) -> ArticleKind {
+    let lower_stem = stem.to_ascii_lowercase();
+    let lower_path = relative.to_ascii_lowercase();
+    let mut post = 0i32;
+    let mut page = 0i32;
+    let mut meta = 0i32;
+
+    if META_STEMS.contains(&lower_stem.as_str()) {
+        meta += 12;
+    }
+    if PAGE_STEMS.contains(&lower_stem.as_str()) {
+        page += 8;
+    }
+    if POST_DIRS.iter().any(|dir| lower_path.contains(dir)) {
+        post += 7;
+    }
+    // content/about.md 这种"内容根下一层"的，通常是页面
+    if lower_path.matches('/').count() == 1 {
+        page += 3;
+    }
+    if has_date {
+        post += 4;
+    }
+    if has_tags {
+        post += 2;
+    }
+    if !has_front {
+        meta += 3;
+    }
+    if body_len < 240 {
+        meta += 2;
+    }
+    if lower_stem.starts_with('_') {
+        meta += 2;
+    }
+
+    if meta >= post && meta >= page {
+        ArticleKind::Meta
+    } else if page >= post {
+        ArticleKind::Page
+    } else {
+        ArticleKind::Post
+    }
 }
 
 fn first_heading(body: &str) -> Option<String> {
@@ -66,14 +149,30 @@ fn read_article(root: &Path, path: &Path) -> Option<Article> {
         .to_string_lossy()
         .replace('\\', "/");
 
+    let date = find("date").unwrap_or_default();
+    let tags = find("tags")
+        .map(|value| list_value(&value))
+        .unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let kind = classify(
+        &relative,
+        &stem,
+        !front.inner.trim().is_empty(),
+        !date.is_empty(),
+        !tags.is_empty(),
+        front.body.trim().len(),
+    );
+
     Some(Article {
         path: relative,
         title,
-        date: find("date").unwrap_or_default(),
+        date,
         draft: find("draft").map(|value| value == "true").unwrap_or(false),
-        tags: find("tags")
-            .map(|value| list_value(&value))
-            .unwrap_or_default(),
+        tags,
+        kind,
     })
 }
 
@@ -123,7 +222,32 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
         }
     }
 
-    out.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| a.title.cmp(&b.title)));
+    // 仓库根目录的 Markdown（README / CONTRIBUTING / AGENTS…）也要收进来，
+    // 它们会被打分归到 Meta，界面上默认折叠。
+    if let Ok(entries) = std::fs::read_dir(root) {
+        for path in entries.flatten().map(|entry| entry.path()) {
+            let name = path
+                .file_name()
+                .map(|value| value.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if !path.is_file() || !(name.ends_with(".md") || name.ends_with(".mdx")) {
+                continue;
+            }
+            if out.iter().any(|article| article.path.ends_with(&name)) {
+                continue;
+            }
+            if let Some(article) = read_article(root, &path) {
+                out.push(article);
+            }
+        }
+    }
+
+    out.sort_by(|a, b| {
+        (a.kind as u8)
+            .cmp(&(b.kind as u8))
+            .then_with(|| b.date.cmp(&a.date))
+            .then_with(|| a.title.cmp(&b.title))
+    });
     out
 }
 
@@ -166,6 +290,29 @@ mod tests {
         let list = list_articles(&dir);
         assert_eq!(list[0].title, "从标题取");
         assert!(!list[0].draft);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn separates_repo_docs_and_pages_from_posts() {
+        let dir = sandbox("kinds");
+        fs::write(dir.join("README.md"), "# 仓库说明\n\n用法见下。\n").unwrap();
+        fs::write(
+            dir.join("source/_posts/about.md"),
+            "---\ntitle: 关于\n---\n\n我是谁。\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("source/_posts/hello.md"),
+            "---\ntitle: 你好\ndate: 2026-01-01\ntags: [a]\n---\n\n正文很长很长。\n",
+        )
+        .unwrap();
+
+        let list = list_articles(&dir);
+        let kinds: Vec<(&str, ArticleKind)> =
+            list.iter().map(|a| (a.title.as_str(), a.kind)).collect();
+        assert!(kinds.iter().any(|(t, k)| *t == "你好" && *k == ArticleKind::Post));
+        assert!(kinds.iter().any(|(_, k)| *k == ArticleKind::Meta));
         let _ = fs::remove_dir_all(&dir);
     }
 
