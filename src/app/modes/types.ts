@@ -19,6 +19,8 @@ export interface ModeSession {
   docPath: string | null;
   /** 编辑器缓冲的镜像，供面板读取 */
   text: string;
+  /** 磁盘上最后一份内容，用来判断是否真的改回去了 */
+  saved: string;
   dirty: boolean;
   view: ViewMode;
   /** 当前工具 id；空串表示用该模式的第一个工具 */

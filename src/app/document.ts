@@ -55,7 +55,7 @@ export async function saveFile(): Promise<void> {
     await writeDocument(target, next);
     snapshots.set(target, next);
     if (next !== current) replaceDoc(next);
-    patch(id, { docPath: target, dirty: false });
+    patch(id, { docPath: target, saved: sessions[id].text, dirty: false });
     showToast(t("toast.saved"));
   } catch (error) {
     showToast(t("toast.saveFailed", { code: (error as { code?: string }).code ?? "unknown" }));

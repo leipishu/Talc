@@ -146,7 +146,7 @@ export function Editor() {
       deco,
       vimC,
       gutter,
-      onChange: (text) => ctx.patch({ text, dirty: true }),
+      onChange: (text) => ctx.patch({ text, dirty: text !== ctx.session.saved }),
     });
 
   onMount(() => {

@@ -11,6 +11,7 @@ function blank(): ModeSession {
     root: null,
     docPath: null,
     text: "",
+    saved: "",
     dirty: false,
     view: "wysiwyg",
     tool: "",
@@ -34,7 +35,9 @@ function restore(): Record<ModeId, ModeSession> {
       if (!item) continue;
       // 旧版本只有 source / live，live 即现在的所见即所得
       const view = (item.view as string) === "live" ? "wysiwyg" : item.view;
-      out[id] = { ...out[id], ...item, view: view ?? out[id].view, dirty: false };
+      const merged = { ...out[id], ...item, view: view ?? out[id].view };
+      // 老数据没有 saved：把恢复出来的文本当成已保存版本
+      out[id] = { ...merged, saved: item.saved ?? merged.text, dirty: false };
     }
   } catch {
     // 载荷损坏时从干净状态起步，不阻塞启动
@@ -125,6 +128,7 @@ export function openDoc(path: string | null, content: string): void {
   patch(id, {
     docPath: path,
     text: content,
+    saved: content,
     dirty: false,
     reload: sessions[id].reload + 1,
   });
