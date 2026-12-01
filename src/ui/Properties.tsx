@@ -1,4 +1,5 @@
 import { Show, createSignal } from "solid-js";
+import { t } from "../i18n";
 import { useMode } from "../app/modes/context";
 import { replaceDoc } from "../app/modes/store";
 import {
@@ -39,14 +40,14 @@ function FieldGrid(props: {
       <span class="props__key">分类</span>
       <ChipInput
         values={props.list("categories")}
-        placeholder="添加"
+        placeholder={t("props.add")}
         onChange={(next) => props.write("categories", next)}
       />
 
       <span class="props__key">标签</span>
       <ChipInput
         values={props.list("tags")}
-        placeholder="添加"
+        placeholder={t("props.add")}
         onChange={(next) => props.write("tags", next)}
       />
 
@@ -57,7 +58,7 @@ function FieldGrid(props: {
           classList={{ "is-on": props.isDraft() }}
           role="switch"
           aria-checked={props.isDraft()}
-          aria-label="草稿状态"
+          aria-label={t("props.draftState")}
           onClick={() => props.write("draft", props.isDraft() ? "false" : "true")}
         />
       </div>
@@ -82,14 +83,14 @@ export function Properties() {
         <header class="props__head">
           <button
             class="props__toggle"
-            aria-label={collapsed() ? "展开属性" : "收起属性"}
+            aria-label={collapsed() ? t("props.expand") : t("props.collapse")}
             onClick={() => setCollapsed(!collapsed())}
           >
             <IconChevron size={11} />
           </button>
           <span class="props__label">属性</span>
           <span class="props__hint">front-matter</span>
-          <span class="props__state">{isDraft() ? "草稿" : "已发布"}</span>
+          <span class="props__state">{isDraft() ? t("props.draft") : t("props.published")}</span>
         </header>
 
         <Show when={!collapsed()}>
@@ -97,7 +98,7 @@ export function Properties() {
             <input
               class="props__title"
               value={value("title")}
-              placeholder="无标题"
+              placeholder={t("props.untitled")}
               onInput={(event) => write("title", event.currentTarget.value)}
             />
             <FieldGrid value={value} list={list} write={write} isDraft={isDraft} />

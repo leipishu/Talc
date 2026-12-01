@@ -1,11 +1,12 @@
 import { For, Show, createEffect, createSignal, on, onMount } from "solid-js";
+import { t } from "../i18n";
 import { useMode } from "../app/modes/context";
 import { checkDocument, isDesktop, type Issue } from "../ipc";
 
 const LEVEL: Record<Issue["level"], string> = {
-  error: "错误",
-  warn: "警告",
-  note: "提示",
+  error: t("check.error"),
+  warn: t("check.warn"),
+  note: t("check.note"),
 };
 
 export function CheckPanel() {
@@ -42,9 +43,13 @@ export function CheckPanel() {
   return (
     <div class="check">
       <div class="check__head">
-        <span>{issues() === null ? "检查中…" : `${issues()?.length ?? 0} 项`}</span>
+        <span>
+          {issues() === null
+            ? t("check.running")
+            : t("check.count", { count: issues()?.length ?? 0 })}
+        </span>
         <button class="check__run" onClick={() => void run()} disabled={busy()}>
-          重新检查
+          {t("check.run")}
         </button>
       </div>
 

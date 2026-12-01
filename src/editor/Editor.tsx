@@ -19,6 +19,7 @@ import {
   saveState,
   stateFor,
 } from "../app/modes/store";
+import { saveFile } from "../app/document";
 import { settings } from "../app/settings";
 import { vimMode } from "../app/store";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
@@ -138,6 +139,8 @@ export function Editor() {
   const vimC = new Compartment();
   const gutter = new Compartment();
 
+  let autosave: number | undefined;
+
   const build = (doc: string) =>
     createState(doc, {
       mode: ctx.session.view,
@@ -146,7 +149,12 @@ export function Editor() {
       deco,
       vimC,
       gutter,
-      onChange: (text) => ctx.patch({ text, dirty: text !== ctx.session.saved }),
+      onChange: (text) => {
+        ctx.patch({ text, dirty: text !== ctx.session.saved });
+        if (!settings().autosave) return;
+        window.clearTimeout(autosave);
+        autosave = window.setTimeout(() => void saveFile(), 2000);
+      },
     });
 
   onMount(() => {
@@ -178,6 +186,7 @@ export function Editor() {
     );
 
     onCleanup(() => {
+      window.clearTimeout(autosave);
       if (!view) return;
       saveState(ctx.id, view.state);
       ctx.patch({ scroll: view.scrollDOM.scrollTop });

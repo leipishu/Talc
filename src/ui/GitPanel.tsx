@@ -106,7 +106,7 @@ function ChangeList(props: { changes: GitChange[] }) {
         )}
       </For>
       <Show when={props.changes.length === 0}>
-        <li class="git-empty">工作区干净</li>
+        <li class="git-empty">{t("git.clean")}</li>
       </Show>
     </ul>
   );
@@ -126,19 +126,19 @@ function CommitForm(props: {
       <textarea
         class="git-input"
         rows={3}
-        placeholder="提交信息"
+        placeholder={t("git.message")}
         value={props.message}
         onInput={(event) => props.onInput(event.currentTarget.value)}
       />
       <div class="git-actions">
         <button class="btn btn--ghost" onClick={props.onSuggest} disabled={props.count === 0}>
-          生成
+          {t("git.suggest")}
         </button>
         <button class="btn" disabled={!ready()} onClick={() => props.onRun(false)}>
-          提交
+          {t("git.commit")}
         </button>
         <button class="btn btn--primary" disabled={!ready()} onClick={() => props.onRun(true)}>
-          提交并推送
+          {t("git.commitPush")}
         </button>
       </div>
     </div>
@@ -162,7 +162,7 @@ export function GitPanel() {
       await gitCommit(root, message());
       if (push) await gitPush(root);
       setMessage("");
-      showToast(push ? "已提交并推送" : "已提交");
+      showToast(push ? t("git.donePushed") : t("git.done"));
       refreshGit();
       await refetch();
     } catch (error) {

@@ -1,4 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
+import { t } from "../i18n";
 import { readInto } from "../app/document";
 import { useMode } from "../app/modes/context";
 import { vault } from "../app/vault";
@@ -22,7 +23,7 @@ export function SearchPanel() {
     <div class="search">
       <input
         class="search__input"
-        placeholder="按文件名搜索"
+        placeholder={t("search.placeholder")}
         autofocus
         value={query()}
         onInput={(event) => setQuery(event.currentTarget.value)}
@@ -32,10 +33,10 @@ export function SearchPanel() {
         fallback={
           <p class="bl-empty">
             {query().trim()
-              ? "没有匹配的文件。"
+              ? t("search.empty")
               : ctx.session.root
-                ? "输入文件名开始搜索。"
-                : "先打开一个文件夹。"}
+                ? t("search.hint")
+                : t("search.noFolder")}
           </p>
         }
       >

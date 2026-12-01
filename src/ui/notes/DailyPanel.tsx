@@ -1,4 +1,5 @@
 import { Show, createResource, onMount } from "solid-js";
+import { t } from "../../i18n";
 import { useMode } from "../../app/modes/context";
 import { openDoc } from "../../app/modes/store";
 import { showToast } from "../../app/store";
@@ -42,7 +43,7 @@ export function DailyPanel() {
   const open = async () => {
     const target = path();
     if (!target) {
-      showToast("先打开一个 vault");
+      showToast(t("daily.noVault"));
       return;
     }
     try {
@@ -65,10 +66,10 @@ export function DailyPanel() {
         <IconCalendar size={14} />
         <b>{today()}</b>
       </div>
-      <Show when={ctx.session.root} fallback={<p class="bl-empty">打开 vault 后可以写日记。</p>}>
-        <p class="daily__hint">{exists() ? "今日日记已存在。" : "今日日记还没创建。"}</p>
+      <Show when={ctx.session.root} fallback={<p class="bl-empty">{t("daily.hint")}</p>}>
+        <p class="daily__hint">{exists() ? t("daily.exists") : t("daily.missing")}</p>
         <button class="btn btn--primary" onClick={() => void open()}>
-          {exists() ? "打开今日日记" : "创建今日日记"}
+          {exists() ? t("daily.open") : t("daily.create")}
         </button>
       </Show>
     </div>

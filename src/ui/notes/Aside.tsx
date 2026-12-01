@@ -1,4 +1,5 @@
 import { For } from "solid-js";
+import { t } from "../../i18n";
 import { Dynamic } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
 import { Backlinks } from "../Backlinks";
@@ -7,9 +8,9 @@ import { Properties } from "../Properties";
 import { IconChevron } from "../icons";
 
 const TABS = [
-  { id: "links", label: "反链", View: Backlinks },
-  { id: "outline", label: "大纲", View: Outline },
-  { id: "props", label: "属性", View: Properties },
+  { id: "links", label: t("aside.links"), View: Backlinks },
+  { id: "outline", label: t("aside.outline"), View: Outline },
+  { id: "props", label: t("aside.props"), View: Properties },
 ];
 
 export function Aside() {
@@ -31,7 +32,7 @@ export function Aside() {
         </For>
         <button
           class="icon-btn"
-          title="收起右栏 Ctrl+Shift+B"
+          title={t("aside.collapse")}
           onClick={() => ctx.patch({ asideOpen: false })}
         >
           <IconChevron size={11} />
