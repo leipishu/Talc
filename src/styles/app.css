@@ -11,6 +11,8 @@
 /* ── Titlebar ───────────────────────────────────────────── */
 
 .titlebar {
+  position: relative;
+  z-index: 30;
   flex: none;
   height: var(--h-title);
   display: flex;
@@ -997,6 +999,14 @@
   border: 1px solid var(--stroke);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-1);
+}
+/* 纸张模式下，工具条与抬头属于这张纸，不该另起底色 */
+:root[data-paper="on"] .toolbar {
+  background: transparent;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+:root[data-paper="on"] .meta {
+  background: transparent;
 }
 :root[data-paper="on"] .app.is-immersive .paper {
   margin: 16px auto;
