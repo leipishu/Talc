@@ -3,7 +3,10 @@
 //! A blog is a set of articles, not a set of files: the sidebar groups by
 //! draft/published state and shows the front-matter title, never the filename.
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::SystemTime;
 
 use serde::Serialize;
 use talc_md::{fields, list_value, split};
@@ -135,8 +138,66 @@ fn first_heading(body: &str) -> Option<String> {
         })
 }
 
-fn read_article(root: &Path, path: &Path) -> Option<Article> {
+/// 文件指纹：mtime + 长度。两者都没变就不必重读、重解析。
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Fingerprint {
+    mtime: u128,
+    size: u64,
+}
+
+struct Cached {
+    stamp: Fingerprint,
+    article: Option<Article>,
+}
+
+/// 文章清单的缓存。清单跟着每一次落盘（fsRev）刷新，但一篇博客里
+/// 绝大多数文件并没有变——每次刷新都重读重解析整站是纯浪费。
+/// 这里按路径存一份"指纹 → 解析结果"，刷新时只 stat，不读文件。
+fn cache() -> &'static Mutex<HashMap<PathBuf, Cached>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, Cached>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn fingerprint(meta: &std::fs::Metadata) -> Fingerprint {
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map(|delta| delta.as_nanos())
+        .unwrap_or(0);
+    Fingerprint {
+        mtime,
+        size: meta.len(),
+    }
+}
+
+fn read_article(root: &Path, path: &Path, seen: &mut HashSet<PathBuf>) -> Option<Article> {
     let meta = path.metadata().ok()?;
+    let stamp = fingerprint(&meta);
+    seen.insert(path.to_path_buf());
+
+    if let Ok(guard) = cache().lock() {
+        if let Some(hit) = guard.get(path) {
+            if hit.stamp == stamp {
+                return hit.article.clone();
+            }
+        }
+    }
+
+    let article = parse_article(root, path, &meta);
+    if let Ok(mut guard) = cache().lock() {
+        guard.insert(
+            path.to_path_buf(),
+            Cached {
+                stamp,
+                article: article.clone(),
+            },
+        );
+    }
+    article
+}
+
+fn parse_article(root: &Path, path: &Path, meta: &std::fs::Metadata) -> Option<Article> {
     if meta.len() > MAX_BYTES {
         return None;
     }
@@ -193,7 +254,13 @@ fn read_article(root: &Path, path: &Path) -> Option<Article> {
     })
 }
 
-fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Article>) {
+fn walk(
+    root: &Path,
+    dir: &Path,
+    depth: usize,
+    out: &mut Vec<Article>,
+    seen: &mut HashSet<PathBuf>,
+) {
     if depth > MAX_DEPTH || out.len() >= MAX_ARTICLES {
         return;
     }
@@ -214,11 +281,11 @@ fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<Article>) {
             if name.starts_with('.') || name == "node_modules" {
                 continue;
             }
-            walk(root, &path, depth + 1, out);
+            walk(root, &path, depth + 1, out, seen);
             continue;
         }
         if name.ends_with(".md") || name.ends_with(".mdx") {
-            if let Some(article) = read_article(root, &path) {
+            if let Some(article) = read_article(root, &path, seen) {
                 out.push(article);
             }
         }
@@ -232,10 +299,11 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
         .unwrap_or_else(|| vec![".".to_string()]);
 
     let mut out = Vec::new();
+    let mut seen: HashSet<PathBuf> = HashSet::new();
     for entry in roots {
         let dir = root.join(&entry);
         if dir.is_dir() {
-            walk(root, &dir, 0, &mut out);
+            walk(root, &dir, 0, &mut out, &mut seen);
         }
     }
 
@@ -253,10 +321,15 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
             if out.iter().any(|article| article.path.ends_with(&name)) {
                 continue;
             }
-            if let Some(article) = read_article(root, &path) {
+            if let Some(article) = read_article(root, &path, &mut seen) {
                 out.push(article);
             }
         }
+    }
+
+    // 这次扫描没见到的文件（改名、删除、移出内容根）从缓存里清掉，内存不会越攒越多
+    if let Ok(mut guard) = cache().lock() {
+        guard.retain(|path, _| seen.contains(path));
     }
 
     out.sort_by(|a, b| {
@@ -370,3 +443,4 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
+
