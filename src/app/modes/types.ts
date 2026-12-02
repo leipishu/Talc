@@ -12,10 +12,26 @@ export type ViewMode = "source" | "hybrid" | "wysiwyg";
 
 export const MODE_IDS: ModeId[] = ["blog", "notes", "simple"];
 
+/** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。 */
+export interface TabState {
+  id: string;
+  path: string | null;
+  text: string;
+  saved: string;
+  dirty: boolean;
+  external: boolean;
+  scroll: number;
+}
+
 /** 一个模式的全部可变状态。模式之间互不共享，切走再切回原样恢复。 */
 export interface ModeSession {
   /** 仓库 / vault 根目录；简单模式为 null */
   root: string | null;
+  /** 打开的全部文件；第一个是启动时恢复的，之后按打开顺序追加 */
+  tabs: TabState[];
+  /** 当前标签的 id；空串表示一个都没开 */
+  activeTab: string;
+  /** 以下是"当前标签"的投影，面板与保存逻辑只认这几个字段 */
   docPath: string | null;
   /** 编辑器缓冲的镜像，供面板读取 */
   text: string;

@@ -156,102 +156,105 @@
   background: var(--stroke);
 }
 
-/* 文档属性浮层：挂在文件名正下方，不改正文布局 */
-.docinfo__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-}
-.docinfo {
-  position: fixed;
-  top: calc(var(--h-bar) + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 46;
-  width: 380px;
-  max-height: min(70vh, 560px);
+/* ── 标签条：一个模式里打开的全部文件 ───────────────────── */
+
+.tabstrip {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke-strong);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
-  animation: m-drop-center var(--t-mid) var(--ease-out);
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+  padding: 0 8px;
+  background: var(--bg-bar);
+  border-bottom: 1px solid var(--stroke);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  user-select: none;
 }
-.docinfo__head {
-  flex: none;
-  padding: 12px 14px 0;
-}
-.docinfo__name {
-  font-size: 12.5px;
-  font-weight: 590;
-  color: var(--text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.docinfo__path {
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-  text-align: left;
-}
-.docinfo__body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding-top: 8px;
-}
-.docinfo__foot {
-  flex: none;
-  padding: 7px 14px;
-  border-top: 1px solid var(--stroke);
-  font-size: 11px;
-  color: var(--modified);
+.tabstrip::-webkit-scrollbar {
+  display: none;
 }
 
-/* 居中文档名 */
-.tb-doc {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 34%;
+.tab {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: var(--h-ctl);
-  padding: 0 9px;
-  border-radius: var(--r-md);
-  font-size: 12.5px;
-  font-weight: 590;
-  color: var(--text-1);
-  white-space: nowrap;
-  transition: background var(--t-fast) var(--ease);
+  gap: 6px;
+  max-width: 190px;
+  height: 27px;
+  margin-bottom: -1px;
+  padding: 0 5px 0 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
-.tb-doc:hover {
+.tab:hover {
   background: var(--bg-hover);
+  color: var(--text-1);
 }
-.tb-doc.is-on {
-  background: var(--bg-active);
+.tab.is-on {
+  background: var(--bg-canvas);
+  border-color: var(--stroke);
+  color: var(--text-1);
+  font-weight: 560;
 }
-.tb-doc__name {
+.tab__name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tb-doc svg {
-  flex: none;
-  color: var(--text-3);
-}
-.tb-doc .tb-dirty {
+.tab__dot {
   flex: none;
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--modified);
+}
+.tab__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--text-3);
+  opacity: 0;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    opacity var(--t-fast) var(--ease);
+}
+.tab:hover .tab__close,
+.tab.is-on .tab__close {
+  opacity: 1;
+}
+.tab__close:hover {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.tabstrip__add {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 0 3px 2px;
+  border-radius: 6px;
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.tabstrip__add:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
 }
 
 /* 兼容旧引用 */
@@ -849,6 +852,8 @@ body.is-resizing {
 /* ── 沉浸写作 ───────────────────────────────────────────── */
 
 .app.is-immersive .titlebar,
+.app.is-immersive .tabstrip,
+.app.is-immersive .propsbar,
 .app.is-immersive .side,
 .app.is-immersive .aside,
 .app.is-immersive .pane--preview,
@@ -1091,6 +1096,93 @@ body.is-resizing {
 }
 
 /* ── Site panel: 预览来源 ───────────────────────────────── */
+
+/* ── 正文顶部属性条 ─────────────────────────────────────── */
+/* 折叠时一行摘要，展开是一张表单；入口常驻在纸上，不再藏进浮层。 */
+
+.propsbar {
+  flex: none;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--stroke);
+}
+.propsbar__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 14px;
+  text-align: left;
+  color: var(--text-2);
+  font-size: 12px;
+  transition: background var(--t-fast) var(--ease);
+}
+.propsbar__summary:hover {
+  background: var(--bg-hover);
+}
+.propsbar__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--text-1);
+}
+.propsbar__title.is-empty {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.propsbar__badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--modified);
+  background: rgba(255, 159, 10, 0.14);
+}
+.propsbar__meta {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.propsbar__tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--text-2);
+  background: var(--bg-inset);
+}
+.propsbar__spacer {
+  flex: 1 1 auto;
+}
+.propsbar__hint {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.propsbar__summary:hover .propsbar__hint,
+.propsbar.is-open .propsbar__hint {
+  opacity: 1;
+}
+.propsbar__summary svg {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+.propsbar.is-open .propsbar__summary svg {
+  transform: rotate(180deg);
+}
+.propsbar__body {
+  max-height: min(52vh, 520px);
+  overflow: auto;
+  border-top: 1px solid var(--stroke);
+  animation: m-fade var(--t-fast) var(--ease);
+}
 
 /* ── 编辑器格式栏（所见即所得） ─────────────────────────── */
 

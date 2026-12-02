@@ -1,0 +1,194 @@
+import { createSignal } from "solid-js";
+import { createStore } from "solid-js/store";
+import type { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { MODE_IDS, type ModeId, type ModeSession, type Route, type TabState } from "./types";
+
+const KEY = "talc.sessions.v3";
+const LEGACY_KEY = "talc.sessions.v2";
+
+function newTabId(): string {
+  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function blank(): ModeSession {
+  return {
+    root: null,
+    tabs: [],
+    activeTab: "",
+    docPath: null,
+    text: "",
+    saved: "",
+    dirty: false,
+    view: "wysiwyg",
+    tool: "",
+    panelOpen: true,
+    aside: "",
+    asideOpen: true,
+    reload: 0,
+    scroll: 0,
+    preview: 380,
+    external: false,
+  };
+}
+
+export function tabOf(path: string | null, text: string): TabState {
+  return {
+    id: newTabId(),
+    path,
+    text,
+    saved: text,
+    dirty: false,
+    external: false,
+    scroll: 0,
+  };
+}
+
+export function project(tab: TabState | null) {
+  return {
+    docPath: tab?.path ?? null,
+    text: tab?.text ?? "",
+    saved: tab?.saved ?? "",
+    dirty: false,
+    external: false,
+    scroll: tab?.scroll ?? 0,
+  };
+}
+
+function sanitizeTab(raw: Partial<TabState>): TabState {
+  const text = raw.text ?? "";
+  return {
+    id: raw.id || newTabId(),
+    path: raw.path ?? null,
+    text,
+    // 老会话可能没存 saved：把恢复出来的文本当成已保存版本
+    saved: raw.saved ?? text,
+    dirty: false,
+    external: false,
+    scroll: raw.scroll ?? 0,
+  };
+}
+
+/** 迁移：单文档会话没有 tabs，按当前文档造一个。 */
+function tabsFrom(item: Partial<ModeSession>): TabState[] {
+  if (Array.isArray(item.tabs) && item.tabs.length > 0) return item.tabs.map(sanitizeTab);
+  if (item.docPath || item.text) return [tabOf(item.docPath ?? null, item.text ?? "")];
+  return [];
+}
+
+function restoreMode(item: Partial<ModeSession>): ModeSession {
+  const base = blank();
+  // 旧版本只有 source / live，live 即现在的所见即所得
+  const view = (item.view as string) === "live" ? "wysiwyg" : item.view;
+  const merged = { ...base, ...item, view: view ?? base.view };
+  const tabs = tabsFrom(item);
+  const active = tabs.find((tab) => tab.id === merged.activeTab) ?? tabs[0] ?? null;
+  return { ...merged, tabs, activeTab: active?.id ?? "", ...project(active), dirty: false };
+}
+
+function restore(): Record<ModeId, ModeSession> {
+  const out = { blog: blank(), notes: blank(), simple: blank() } as Record<ModeId, ModeSession>;
+  try {
+    const raw = window.localStorage.getItem(KEY) ?? window.localStorage.getItem(LEGACY_KEY);
+    if (!raw) return out;
+    const saved = JSON.parse(raw) as Partial<Record<ModeId, Partial<ModeSession>>>;
+    for (const id of MODE_IDS) {
+      const item = saved[id];
+      if (item) out[id] = restoreMode(item);
+    }
+  } catch {
+    // 载荷损坏时从干净状态起步，不阻塞启动
+  }
+  return out;
+}
+
+const params = new URLSearchParams(window.location.search);
+
+function startRoute(): Route {
+  const asked = params.get("route");
+  return asked === "blog" || asked === "notes" || asked === "simple" ? asked : "home";
+}
+
+export const [route, setRoute] = createSignal<Route>(startRoute());
+export const [sessions, setSessions] = createStore<Record<ModeId, ModeSession>>(restore());
+
+/** 每个标签一份 CM6 状态：撤销栈、光标、折叠都在里面。键是 `模式:标签`。 */
+export const states = new Map<string, EditorState>();
+
+/** 常驻视图缓存：切模式只搬 DOM，不重建编辑器。 */
+export const views = new Map<ModeId, EditorView>();
+
+export function docKey(id: ModeId, tabId: string = sessions[id].activeTab): string {
+  return `${id}:${tabId}`;
+}
+
+export function currentMode(): ModeId | null {
+  const now = route();
+  return now === "home" ? null : now;
+}
+
+export function sessionOf(id: ModeId): ModeSession {
+  return sessions[id];
+}
+
+export function activeTab(id: ModeId): TabState | null {
+  return sessions[id].tabs.find((tab) => tab.id === sessions[id].activeTab) ?? null;
+}
+
+let persistTimer: number | undefined;
+
+/** 正文每敲一个字都写盘太重，攒一会儿再落盘；仓库与文档路径必须立刻写。 */
+function schedulePersist(): void {
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(persist, 1200);
+}
+
+/** 把当前标签的投影写回标签记录：切标签、关标签之前都得先做这一步，
+ *  否则面板上的修改会留在会话里，标签一换就丢。 */
+export function syncActiveTab(id: ModeId): void {
+  const index = sessions[id].tabs.findIndex((tab) => tab.id === sessions[id].activeTab);
+  if (index < 0) return;
+  setSessions(id, "tabs", index, {
+    path: sessions[id].docPath,
+    text: sessions[id].text,
+    saved: sessions[id].saved,
+    dirty: sessions[id].dirty,
+    external: sessions[id].external,
+    scroll: sessions[id].scroll,
+  });
+}
+
+export function patch(id: ModeId, next: Partial<ModeSession>): void {
+  setSessions(id, next);
+  syncActiveTab(id);
+  if (next.root !== undefined || next.docPath !== undefined) persist();
+  else schedulePersist();
+}
+
+export function stateFor(key: string): EditorState | null {
+  return states.get(key) ?? null;
+}
+
+export function saveState(key: string, state: EditorState): void {
+  states.set(key, state);
+}
+
+export function dropState(key: string): void {
+  states.delete(key);
+}
+
+export function persist(): void {
+  const out: Record<string, ModeSession> = {};
+  for (const id of MODE_IDS) out[id] = { ...sessions[id] };
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(out));
+  } catch {
+    // 配额不足时放弃持久化，内存中的会话仍然有效
+  }
+}
+
+export function enterRoute(next: Route): void {
+  if (route() === next) return;
+  persist();
+  setRoute(next);
+}

@@ -1,14 +1,14 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { For, Show } from "solid-js";
-import { currentMode, fileName, patch, sessions } from "../../app/modes";
+import { currentMode, patch, sessions } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import type { ModeId } from "../../app/modes/types";
 import { setSettingsOpen } from "../../app/settings";
-import { cycleTheme, docInfoOpen, setDocInfoOpen, theme } from "../../app/store";
+import { cycleTheme, theme } from "../../app/store";
 import { t } from "../../i18n";
 import { isDesktop } from "../../ipc";
 import { TalcMark, TalcWordmark } from "../brand";
-import { IconChevronDown, IconGear, IconMoon, IconSun } from "../icons";
+import { IconGear, IconMoon, IconSun } from "../icons";
 import { ModeMenu } from "./ModeMenu";
 import { WindowControls } from "./WindowControls";
 
@@ -32,25 +32,6 @@ function ViewSwitch(props: { id: ModeId }) {
   );
 }
 
-/** 居中的文档名：点开是文档属性，脏标记跟在名字后面。 */
-function DocTitle(props: { id: ModeId }) {
-  return (
-    <button
-      class="tb-doc"
-      classList={{ "is-on": docInfoOpen() }}
-      title={t("docinfo.open")}
-      aria-expanded={docInfoOpen()}
-      onClick={() => setDocInfoOpen(!docInfoOpen())}
-    >
-      <span class="tb-doc__name">{fileName(props.id)}</span>
-      <Show when={sessions[props.id].dirty}>
-        <span class="tb-dirty" title={t("app.unsaved")} />
-      </Show>
-      <IconChevronDown size={9} />
-    </button>
-  );
-}
-
 /** 顶栏整条都能拖。Tauri 自带的 data-tauri-drag-region 只在"正好点到带属性的那个元素"
  *  时生效——点到品牌字样、留白、右侧空白都不会动，所以这里自己接管：
  *  除了按钮和输入框，按哪儿都能拖。 */
@@ -61,6 +42,8 @@ function startDrag(event: PointerEvent): void {
   void getCurrentWindow().startDragging();
 }
 
+/** 顶栏只放全局的东西：品牌、模式、视图切换、主题与设置。
+ *  文件名与多开标签交给下面的标签条，不再挤这一行。 */
 export function TitleBar() {
   const id = () => currentMode();
 
@@ -76,8 +59,6 @@ export function TitleBar() {
       </span>
 
       <ModeMenu />
-
-      <Show when={id()}>{(mode) => <DocTitle id={mode()} />}</Show>
 
       <div class="tb-right">
         <Show when={id()}>{(mode) => <ViewSwitch id={mode()} />}</Show>

@@ -1,9 +1,17 @@
 import { nowStamp, setField } from "../doc/frontmatter";
 import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
-import { enterRoute, patch, replaceDoc, sessions, type ModeId } from "./modes";
+import {
+  closeActiveTab,
+  cycleTab,
+  enterRoute,
+  patch,
+  replaceDoc,
+  sessions,
+  type ModeId,
+} from "./modes";
 import { setSettingsOpen, toggleImmersive } from "./settings";
-import { cycleTheme, setDocInfoOpen, showToast } from "./store";
+import { cycleTheme, setPropsOpen, showToast } from "./store";
 
 export interface Command {
   label: string;
@@ -58,6 +66,14 @@ function noteCommands(id: ModeId): Command[] {
 export function buildCommands(id: ModeId | null): Command[] {
   const shared: Command[] = [
     { label: t("cmd.save"), hint: "Ctrl S", run: () => void saveFile() },
+    {
+      label: t("cmd.closeTab"),
+      hint: "Ctrl W",
+      run: () => {
+        if (closeActiveTab() === "dirty") showToast(t("tab.closeDirty"));
+      },
+    },
+    { label: t("cmd.nextTab"), hint: "Ctrl Tab", run: () => cycleTab(1) },
     { label: t("cmd.openFile"), hint: "Ctrl O", run: () => void openFile() },
     { label: t("cmd.openFolder"), hint: "Ctrl Shift O", run: () => void openFolder() },
     { label: t("cmd.theme"), hint: "Ctrl Shift L", run: cycleTheme },
@@ -83,7 +99,7 @@ export function buildCommands(id: ModeId | null): Command[] {
     },
     {
       label: t("cmd.docProps"),
-      run: () => setDocInfoOpen(true),
+      run: () => setPropsOpen(true),
     },
     { label: t("cmd.modeWysiwyg"), run: () => setView(id, "wysiwyg") },
     { label: t("cmd.modeHybrid"), run: () => setView(id, "hybrid") },

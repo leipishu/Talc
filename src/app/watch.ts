@@ -1,7 +1,7 @@
 import { normalizeEol } from "../doc/eol";
 import { t } from "../i18n";
 import { fileStamp, isDesktop, readDocument, type FileStamp } from "../ipc";
-import { currentMode, openDoc, patch, sessions } from "./modes/store";
+import { currentMode, patch, reloadDoc, sessions } from "./modes/store";
 import type { ModeId } from "./modes/types";
 import { bumpFs, showToast } from "./store";
 
@@ -71,7 +71,7 @@ function applyDiskChange(id: ModeId, path: string, disk: string): void {
     return;
   }
 
-  openDoc(path, disk);
+  reloadDoc(path, disk);
   patch(id, { scroll: now.scroll });
   bumpFs();
   showToast(t("toast.reloaded"));

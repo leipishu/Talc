@@ -138,7 +138,7 @@
 .side-row,
 .node,
 .crumb,
-.tb-doc,
+.tab,
 .sb-act,
 .mode-menu__item,
 .ctx__item,
@@ -157,12 +157,6 @@
 .mode-menu__item:active,
 .ctx__item:active {
   transform: scale(0.94);
-}
-
-/* 文件名按钮是靠 translateX(-50%) 居中的，按下时的 scale 必须把它一起写上。
-   只写 scale 会把定位顶掉，按钮先跳到屏幕中线再弹回来——就是那个"左右晃"。 */
-.tb-doc:active {
-  transform: translateX(-50%) scale(0.96);
 }
 
 /* 分段控件：选中项从略小处弹回，指明"换了一个视图" */

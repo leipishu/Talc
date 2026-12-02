@@ -12,7 +12,15 @@ import {
   writeDocument,
   type FileStamp,
 } from "../ipc";
-import { currentMode, openDoc, patch, replaceDoc, sessions } from "./modes/store";
+import {
+  currentMode,
+  openDoc,
+  patch,
+  reloadDoc,
+  replaceDoc,
+  retargetPath,
+  sessions,
+} from "./modes/store";
 import { absoluteOf } from "./paths";
 import { remember } from "./recent";
 import { bumpFs, refreshGit, showToast } from "./store";
@@ -42,13 +50,17 @@ export async function openFile(): Promise<void> {
     showToast(t("toast.noFs"));
     return;
   }
-  const picked = await open({ multiple: false, directory: false, filters: [MARKDOWN] });
-  if (typeof picked !== "string") return;
+  // 多选：一次可以开多个标签
+  const picked = await open({ multiple: true, directory: false, filters: [MARKDOWN] });
+  const paths = typeof picked === "string" ? [picked] : Array.isArray(picked) ? picked : [];
+  if (paths.length === 0) return;
 
   try {
-    const content = await loadDocument(picked);
-    openDoc(picked, content);
-    remember(id, picked);
+    for (const path of paths) {
+      const content = await loadDocument(path);
+      openDoc(path, content);
+      remember(id, path);
+    }
     showToast(t("toast.opened"));
   } catch (error) {
     showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
@@ -133,7 +145,7 @@ export async function reloadFromDisk(path: string): Promise<boolean> {
     const content = await loadDocument(path);
     const id = currentMode();
     const scroll = id ? sessions[id].scroll : 0;
-    openDoc(path, content);
+    reloadDoc(path, content);
     if (id) patch(id, { scroll });
     return true;
   } catch (error) {
@@ -186,8 +198,8 @@ export async function renameFile(input: string, nextName: string): Promise<boole
 
   try {
     await renamePath(from, to);
-    const id = currentMode();
-    if (id && sessions[id].docPath === from) patch(id, { docPath: to });
+    // 改名要连标签上的路径一起改，否则那个标签下次保存会写到旧路径
+    retargetPath(from, to);
     const snapshot = snapshots.get(from);
     if (snapshot !== undefined) {
       snapshots.set(to, snapshot);
@@ -212,7 +224,8 @@ export async function trashFile(input: string): Promise<void> {
   const path = resolvePath(input);
   try {
     await trashPath(root, path);
-    if (id && sessions[id].docPath === path) patch(id, { docPath: null });
+    // 文件已经进回收站，对应标签没有继续存在的理由
+    retargetPath(path, null);
     snapshots.delete(path);
     forgetEol(path);
     refreshVault();

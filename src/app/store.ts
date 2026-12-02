@@ -10,8 +10,8 @@ export const [theme, setTheme] = createSignal<ThemeName>(
 );
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
 export const [toastText, setToastText] = createSignal("");
-/** 文档属性浮层：点标题栏的文件名打开。 */
-export const [docInfoOpen, setDocInfoOpen] = createSignal(false);
+/** 正文顶部属性条的展开态：标题栏的文件名按钮、命令面板、Esc 都操作它。 */
+export const [propsOpen, setPropsOpen] = createSignal(false);
 
 /** 提交或推送之后递增，让状态栏与文章库的变更标记一起刷新。 */
 export const [gitRev, setGitRev] = createSignal(0);

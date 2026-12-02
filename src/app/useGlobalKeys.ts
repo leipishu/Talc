@@ -1,10 +1,19 @@
 import { onCleanup, onMount } from "solid-js";
 import { openFile, openFolder, saveFile } from "./document";
 import { runFormat } from "../editor/format";
-import { activeView, currentMode, enterRoute, patch, sessions } from "./modes";
+import {
+  activeView,
+  closeActiveTab,
+  currentMode,
+  cycleTab,
+  enterRoute,
+  patch,
+  sessions,
+} from "./modes";
 import { MODES } from "./modes/registry";
 import { immersive, setSettingsOpen, settingsOpen, toggleImmersive } from "./settings";
-import { docInfoOpen, setDocInfoOpen, setPaletteOpen, setTheme, theme } from "./store";
+import { propsOpen, setPaletteOpen, setPropsOpen, setTheme, showToast, theme } from "./store";
+import { t } from "../i18n";
 
 function togglePanel(): void {
   const id = currentMode();
@@ -61,8 +70,8 @@ function handleChrome(key: string, shift: boolean): boolean {
 /** Esc 先关浮层，再退沉浸。 */
 function handleEscape(event: KeyboardEvent): boolean {
   if (event.key !== "Escape") return false;
-  if (docInfoOpen()) {
-    setDocInfoOpen(false);
+  if (propsOpen()) {
+    setPropsOpen(false);
     return true;
   }
   if (settingsOpen()) {
@@ -88,6 +97,18 @@ function handleInline(event: KeyboardEvent, key: string, shift: boolean): boolea
   return true;
 }
 
+function handleTab(key: string, shift: boolean): boolean {
+  if (key === "tab") {
+    cycleTab(shift ? -1 : 1);
+    return true;
+  }
+  if (key === "w" && !shift) {
+    if (closeActiveTab() === "dirty") showToast(t("tab.closeDirty"));
+    return true;
+  }
+  return false;
+}
+
 function handle(event: KeyboardEvent): void {
   if (handleEscape(event)) {
     event.preventDefault();
@@ -98,6 +119,11 @@ function handle(event: KeyboardEvent): void {
   const shift = event.shiftKey;
 
   if (handleInline(event, key, shift)) {
+    event.preventDefault();
+    return;
+  }
+
+  if (handleTab(key, shift)) {
     event.preventDefault();
     return;
   }
