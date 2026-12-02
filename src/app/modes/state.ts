@@ -173,10 +173,11 @@ export function tabById(id: ModeId, tabId: string): TabState | null {
 }
 
 /** 某一栏当前显示的标签 id。主栏就是会话投影指向的那个。 */
-/** 某一栏的正文：副栏不能借用主栏的投影。 */
+/** 某一栏的正文：只认这一栏自己的标签。
+ *  这一栏空着就返回空串——绝不能退回主栏的投影，否则空窗格会显示成另一篇的内容。 */
 export function paneText(id: ModeId, pane: Pane): string {
   const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, pane));
-  return tab ? tab.text : sessions[id].text;
+  return tab ? tab.text : "";
 }
 
 /** 焦点栏的正文。侧栏里的大纲、检查、反链都跟着它走。 */

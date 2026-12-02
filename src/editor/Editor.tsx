@@ -72,6 +72,8 @@ function applyMode(view: EditorView, mode: ViewMode, comps: Comps): void {
 
 interface StateDeps extends Comps {
   mode: ViewMode;
+  /** 这一栏没有打开任何文件时禁止编辑，免得输入的字没有归属 */
+  editable: boolean;
   onChange: (doc: string) => void;
 }
 
@@ -87,6 +89,7 @@ function createState(doc: string, deps: StateDeps): EditorState {
       markdownHighlight,
       autocompletion({ override: [wikiCompletions] }),
       EditorView.lineWrapping,
+      EditorView.editable.of(deps.editable),
       deps.font.of(themeFor(deps.mode)),
       deps.deco.of(decorationsFor(deps.mode)),
       deps.gutter.of(guttersFor(deps.mode)),
@@ -212,6 +215,7 @@ export function Editor(props: { pane?: Pane }) {
     createState(doc, {
       ...comps,
       mode: ctx.session.view,
+      editable: paneTab(ctx.id, pane()) !== "",
       onChange: (text) => {
         // 副栏里的输入不改会话投影，只写回那一份标签记录
         if (pane() !== "main") {
