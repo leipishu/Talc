@@ -1,5 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import { frontMatterField, frontMatterRange } from "./frontMatterField";
+import { CalloutWidget } from "./callout";
 import { handleInline, INLINE } from "./inline";
 import { silentJump } from "./silent";
 import { parseTable, TableWidget } from "./tableWidget";
@@ -263,20 +264,17 @@ function handleBlock(name: string, from: number, to: number, ctx: BlockCtx): boo
       const kind = calloutKind(state, from);
       const cls = kind ? `cm-quote cm-callout cm-callout--${kind}` : "cm-quote";
       pushLineDecorations(state, from, to, cls, out);
-      if (kind) {
+      if (kind && hideMarks) {
+        // 直观模式把 [!TIP] 换成一个标签，正文里不再出现方括号
         const line = state.doc.lineAt(from);
-        out.push(Decoration.line({ class: "cm-callout-head" }).range(line.from));
-        if (hideMarks) {
-          // 直观模式把 [!TIP] 换成一个标签，正文里不再出现方括号
-          const marker = /^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(line.text);
-          if (marker) {
-            out.push(
-              Decoration.replace({}).range(
-                line.from + marker[0].indexOf("["),
-                line.from + marker[0].length,
-              ),
-            );
-          }
+        const marker = /^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(line.text);
+        if (marker) {
+          out.push(
+            Decoration.replace({ widget: new CalloutWidget(kind) }).range(
+              line.from + marker[0].indexOf("["),
+              line.from + marker[0].length,
+            ),
+          );
         }
       }
       return true;
