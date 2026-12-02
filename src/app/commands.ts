@@ -7,8 +7,9 @@ import {
   cycleTab,
   enterRoute,
   focusPane,
+  paneText,
   patch,
-  replaceDoc,
+  replaceDocIn,
   sessions,
   type ModeId,
 } from "./modes";
@@ -41,14 +42,16 @@ function articleCommands(id: ModeId): Command[] {
     {
       label: t("cmd.lastmod"),
       run: () => {
-        replaceDoc(setField(sessions[id].text, "lastmod", nowStamp()));
+        const pane = focusPane(id);
+        replaceDocIn(pane, setField(paneText(id, pane), "lastmod", nowStamp()));
         showToast(t("toast.lastmod"));
       },
     },
     {
       label: t("cmd.draft"),
       run: () => {
-        replaceDoc(setField(sessions[id].text, "draft", "true"));
+        const pane = focusPane(id);
+        replaceDocIn(pane, setField(paneText(id, pane), "draft", "true"));
         showToast(t("toast.draft"));
       },
     },

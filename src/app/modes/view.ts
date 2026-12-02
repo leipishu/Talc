@@ -1,6 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { silentJump } from "../../editor/silent";
-import { currentMode, patch, sessions, views } from "./state";
+import { currentMode, focusPane, patch, sessions, views } from "./state";
 import type { ModeId, Pane } from "./types";
 
 function viewKey(id: ModeId, pane: Pane): string {
@@ -25,16 +25,12 @@ export function viewFor(pane: Pane): EditorView | null {
   return id ? (views.get(viewKey(id, pane)) ?? null) : null;
 }
 
-/** 属性条、格式栏、面板都长在主栏上，所以它们只认主栏的视图。
- *  副栏是纯编辑器：键盘输入与撤销走 CodeMirror 自己的处理。 */
+/** 键盘动作（Ctrl+B、右键菜单、大纲跳转）跟着焦点栏走；
+ *  属性条与格式栏各自用 viewFor(pane)，不经过这里。 */
 export function activeView(): EditorView | null {
   const id = currentMode();
   if (!id) return null;
-  return views.get(viewKey(id, "main")) ?? null;
-}
-
-export function focusEditor(): void {
-  activeView()?.focus();
+  return views.get(viewKey(id, focusPane(id))) ?? null;
 }
 
 /** 把光标移到第 line 行并滚到视野中间。搜索结果点击后用它。
@@ -55,10 +51,6 @@ export function revealLine(line: number): void {
 /** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。
  *  没有挂载视图时（面板在编辑器之外、切换模式的空档）直接改会话文本，
  *  否则这次写入会静默消失——用户看到的就是"属性面板写了但没生效"。 */
-export function replaceDoc(next: string): void {
-  replaceDocIn("main", next);
-}
-
 /** 指定某一栏写入；存盘回填 lastmod 时要写到副栏那一份上。 */
 export function replaceDocIn(pane: Pane, next: string): void {
   const id = currentMode();
