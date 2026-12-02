@@ -3,6 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { useMode } from "../app/modes/context";
 import { activeView } from "../app/modes/store";
 import { splitFrontMatter } from "../doc/frontmatter";
+import { silentJump } from "../editor/silent";
 import { t } from "../i18n";
 
 interface Heading {
@@ -44,7 +45,8 @@ function headings(source: string): Heading[] {
   return out;
 }
 
-/** 点击标题把光标送过去，并把它滚到视口顶部。 */
+/** 点击标题把光标送过去，并把它滚到视口顶部。
+ *  带 silentJump：跳转不等于编辑，标题的 `##` 不该跟着露出来。 */
 function jumpTo(line: number): void {
   const view = activeView();
   if (!view || line < 0 || line >= view.state.doc.lines) return;
@@ -52,6 +54,7 @@ function jumpTo(line: number): void {
   view.dispatch({
     selection: { anchor: target.from },
     effects: EditorView.scrollIntoView(target.from, { y: "start", yMargin: 24 }),
+    annotations: silentJump.of(true),
   });
   view.focus();
 }

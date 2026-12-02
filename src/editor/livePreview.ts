@@ -1,5 +1,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { frontMatterField, frontMatterRange } from "./frontMatterField";
+import { handleInline, INLINE } from "./inline";
+import { silentJump } from "./silent";
 import { parseTable, TableWidget } from "./tableWidget";
 import { StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import {
@@ -11,17 +13,48 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 
-/** 无序列表的标记换成一个真正的圆点，所见即所得下才像个列表。 */
-class BulletWidget extends WidgetType {
-  override toDOM(): HTMLElement {
-    const span = document.createElement("span");
-    span.className = "cm-bullet";
-    span.textContent = "•";
-    return span;
-  }
-  override ignoreEvent(): boolean {
-    return true;
-  }
+/** 程序化跳转之后进入"抑制显示"状态，直到用户真的开始输入或用鼠标点选。
+ *  没有这一层，大纲跳到 `## 标题` 会立刻把 `##` 露出来。 */
+const revealField = StateField.define<boolean>({
+  // 新文档从"完全隐藏"起步：打开文件不该先把 `#` 或 `**` 摆在眼前
+  create: () => true,
+  update(suppressed, tr) {
+    if (tr.annotation(silentJump)) return true;
+    if (tr.isUserEvent("input") || tr.isUserEvent("select") || tr.isUserEvent("delete")) {
+      return false;
+    }
+    return suppressed;
+  },
+});
+
+function marksVisible(state: EditorState): boolean {
+  return state.field(revealField, false) !== true;
+}
+
+/** 用户正在敲、还没按回车的那一行。`---` 与 ``` 在这一行上先保持源码形态，
+ *  回车或把光标移走之后才算"落定"，这时才变成分割线 / 代码块。 */
+const openLineField = StateField.define<number>({
+  create: () => -1,
+  update(value, tr) {
+    if (tr.annotation(silentJump)) return -1;
+    if (!tr.docChanged) return tr.selection ? -1 : value;
+
+    let newline = false;
+    tr.changes.iterChanges((_from, _to, _fromNew, _toNew, inserted) => {
+      if (inserted.toString().includes("\n")) newline = true;
+    });
+    if (newline) return -1;
+    if (tr.isUserEvent("input.type") || tr.isUserEvent("delete")) {
+      return tr.state.doc.lineAt(tr.newSelection.main.head).number;
+    }
+    return -1;
+  },
+});
+
+/** 这一行还没落定：光标正在这行输入，或者行尾还没换行。 */
+function openBlock(state: EditorState, pos: number): boolean {
+  if (state.field(openLineField, false) === state.doc.lineAt(pos).number) return true;
+  return state.doc.lineAt(pos).to >= state.doc.length;
 }
 
 /** 水平分割线：渲染成真正的线，而不是三个减号。 */
@@ -35,17 +68,6 @@ class RuleWidget extends WidgetType {
     return true;
   }
 }
-
-const HIDDEN_MARKS = new Set([
-  "HeaderMark",
-  "EmphasisMark",
-  "CodeMark",
-  "LinkMark",
-  "StrikethroughMark",
-  "LinkTitle",
-  "QuoteMark",
-  "URL",
-]);
 
 /** 块尾落在文档末尾时，`to - 1` 会指到上一行的换行符上，末尾那个空行就被漏掉了
  *  （刚敲完 ``` 回车，光标那行没有代码块底色）。 */
@@ -79,18 +101,12 @@ function pushLineDecorations(
 
 export type PreviewLevel = "hybrid" | "wysiwyg";
 
-interface InlineCtx {
-  state: EditorState;
-  out: Range<Decoration>[];
-  hideMarks: boolean;
-  /** 光标正贴着这段标记（也就是"正在打这几个字符"），该把它原样露出来 */
-  typing: (from: number, to: number) => boolean;
-}
-
 /** 只有空光标、且光标停在标记本身或紧贴标记末尾时才算"正在输入"。
  *  打完 `##` 光标停在标记末尾 → 露出；再敲一个空格光标就落到标记外面 → 收起并套用样式。
- *  ``` 这类块级标记同理：回车换行后光标离开，围栏才收起来。 */
+ *  ``` 这类块级标记同理：回车换行后光标离开，围栏才收起来。
+ *  程序化跳转后一律不露出：用户还没动手，露出来只会打断阅读。 */
 function typingTest(state: EditorState): (from: number, to: number) => boolean {
+  if (!marksVisible(state)) return () => false;
   const main = state.selection.main;
   if (!main.empty) return () => false;
   const pos = main.head;
@@ -100,45 +116,13 @@ function typingTest(state: EditorState): (from: number, to: number) => boolean {
 /** 比 typingTest 更严：光标必须已经进到标记里面（打在第一个字符之后）。
  *  用来判断"样式要不要先等一等"——点在行首（还没开始打）不算。 */
 function pendingTest(state: EditorState): (from: number, to: number) => boolean {
+  if (!marksVisible(state)) return () => false;
   const main = state.selection.main;
   if (!main.empty) return () => false;
   const pos = main.head;
   return (from, to) => pos > from && pos <= to;
 }
 
-/** 行内标记的处理：混合模式压暗，所见即所得隐藏（正在输入的标记例外）。 */
-function handleInline(name: string, from: number, to: number, ctx: InlineCtx): boolean {
-  // 标记后面那个空格属于标记本身："### " 里的空格不该留在正文里
-  const end = ctx.state.doc.sliceString(to, to + 1) === " " ? to + 1 : to;
-
-  if (name === "ListMark" && ctx.hideMarks) {
-    const source = ctx.state.doc.sliceString(from, to);
-    if (ctx.typing(from, to)) {
-      ctx.out.push(Decoration.mark({ class: "cm-mark-live" }).range(from, end));
-    } else if (/^[-*+]$/.test(source)) {
-      ctx.out.push(Decoration.replace({ widget: new BulletWidget() }).range(from, end));
-    }
-    return true;
-  }
-
-  if (!HIDDEN_MARKS.has(name)) return false;
-
-  if (!ctx.hideMarks) {
-    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, end));
-    return true;
-  }
-
-  // 正在打这几个字符就先原样显示，等触发符（空格 / 回车）把光标推走再收起
-  const style = ctx.typing(from, to) ? "cm-mark-live" : null;
-  if (style) {
-    ctx.out.push(Decoration.mark({ class: style }).range(from, end));
-  } else {
-    ctx.out.push(Decoration.replace({}).range(from, end));
-  }
-  return true;
-}
-
-/** hybrid 保留标记（压暗），wysiwyg 隐藏标记、只在光标所在行露出。 */
 /** 表格按行加底色，一眼能看出边界。直观模式下整块已被替换，不能再加。 */
 function pushTableLines(view: EditorView, out: Range<Decoration>[], hideMarks: boolean): void {
   if (hideMarks) return;
@@ -165,9 +149,12 @@ function buildBlocks(state: EditorState, level: PreviewLevel): DecorationSet {
     enter: (node) => {
       if (front && node.from >= front.from && node.to <= front.to) return;
       if (node.name === "HorizontalRule") {
-        out.push(
-          Decoration.replace({ block: true, widget: new RuleWidget() }).range(node.from, node.to),
-        );
+        // 行尾还没回车：仍然是三个减号，等换行落定再画线
+        if (!openBlock(state, node.from)) {
+          out.push(
+            Decoration.replace({ block: true, widget: new RuleWidget() }).range(node.from, node.to),
+          );
+        }
         return;
       }
       if (node.name === "Table") {
@@ -183,7 +170,13 @@ function buildBlocks(state: EditorState, level: PreviewLevel): DecorationSet {
 function blockField(level: PreviewLevel): StateField<DecorationSet> {
   return StateField.define<DecorationSet>({
     create: (state) => buildBlocks(state, level),
-    update: (value, tr) => (tr.docChanged ? buildBlocks(tr.state, level) : value),
+    // 光标移开意味着那一行落定了，块级装饰要跟着重算一次
+    update: (value, tr) => {
+      const moved =
+        (tr.startState.field(openLineField, false) ?? -1) !==
+        (tr.state.field(openLineField, false) ?? -1);
+      return tr.docChanged || moved ? buildBlocks(tr.state, level) : value;
+    },
     provide: (field) => EditorView.decorations.from(field),
   });
 }
@@ -226,6 +219,9 @@ interface BlockCtx {
 /** 代码块：围栏 ` ``` ` 还在输入时（回车才真正开始），首行先保持普通样式。 */
 function handleCodeBlock(from: number, to: number, ctx: BlockCtx): void {
   const { state, out } = ctx;
+  // 刚敲完三个反引号、还没回车：这一行仍是普通文本，不刷代码底色
+  if (openBlock(state, from)) return;
+
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(lastPos(state, to)).number;
   const typingFence = ctx.hideMarks && ctx.pending(from, from + 3);
@@ -278,19 +274,12 @@ function handleBlock(name: string, from: number, to: number, ctx: BlockCtx): boo
       handleCodeBlock(from, to, ctx);
       return true;
     case "HorizontalRule":
-      if (!hideMarks) pushLineDecorations(state, from, to, "cm-hr", out);
+      if (!hideMarks && !openBlock(state, from)) pushLineDecorations(state, from, to, "cm-hr", out);
       return true;
     default:
       return false;
   }
 }
-
-const INLINE: Record<string, string> = {
-  StrongEmphasis: "cm-strong",
-  Emphasis: "cm-em",
-  InlineCode: "cm-inline-code",
-  Link: "cm-link",
-};
 
 function buildDecorations(view: EditorView, level: PreviewLevel): DecorationSet {
   const { state } = view;
@@ -332,7 +321,9 @@ function pluginFor(level: PreviewLevel) {
       update(update: ViewUpdate): void {
         // 标记要不要露出来取决于光标位置，所以选区变化也得重算——
         // 但只算视口内的行，代价是固定的，不会随文档变长。
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
+        // 程序化跳转即使没移动光标也要重算：它把"抑制露出"打开了。
+        const jumped = update.transactions.some((tr) => tr.annotation(silentJump) !== undefined);
+        if (update.docChanged || update.viewportChanged || update.selectionSet || jumped) {
           this.decorations = buildDecorations(update.view, level);
         }
       }
@@ -346,6 +337,8 @@ export function livePreview(level: PreviewLevel = "wysiwyg"): Extension {
   const blocks = blockField(level);
   return [
     frontMatterField,
+    revealField,
+    openLineField,
     blocks,
     plugin,
     EditorView.atomicRanges.of(
