@@ -900,6 +900,11 @@ body.is-tab-dragging {
   border-left: 0;
   border-top: 1px solid var(--stroke);
 }
+/* 副栏在左侧时，分隔线画在它右边 */
+.stage > .pane-split:first-child {
+  border-left: 0;
+  border-right: 1px solid var(--stroke);
+}
 
 /* 拖动标签到边缘时的落点提示 */
 .dropzone {
