@@ -13,5 +13,6 @@ src-tauri/icons/android/
 src-tauri/icons/ios/
 src-tauri/gen/
 
-# 工作区记忆与本地数据
+# 工作区记忆，设计文件与本地数据
 .workbuddy-ai/
+design/
