@@ -8,8 +8,10 @@ import type { Article } from "./markdown";
 import { loadRenderer } from "./renderer";
 
 /** Debounced so a fast typist does not pay a full re-render per keystroke.
- *  Block-level incremental rendering is tracked in docs/adr/0001. */
-const DEBOUNCE_MS = 200;
+ *  120ms 是"看不出延迟"和"不重复渲染"的交点：再短就开始整篇重排，
+ *  再长预览就跟不上手感了。Block-level incremental rendering is tracked in
+ *  docs/adr/0001. */
+const DEBOUNCE_MS = 120;
 
 const EMPTY: Article = { title: "", date: "", tags: [], html: "" };
 
