@@ -27,9 +27,10 @@
   color: var(--text-3);
 }
 
+/* 标签列要装得下英文 "Categories" 与中文四字，装不下就省略号 */
 .props__row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -75,6 +76,26 @@
   background: var(--bg-canvas);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+.props__control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.props__date {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.props__input--area {
+  height: auto;
+  min-height: 46px;
+  padding: 6px 8px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.props__row--add .props__input {
+  border-style: dashed;
+}
+
 .props__input--date {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;

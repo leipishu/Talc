@@ -3,10 +3,11 @@ import { useMode } from "../../app/modes/context";
 import { reloadFromDisk } from "../../app/document";
 import { Editor } from "../../editor/Editor";
 import { t } from "../../i18n";
+import { PropsBar } from "../props/PropsBar";
 import { Toolbar } from "./Toolbar";
 
-/** 纸的组成：格式栏（所见即所得）→ 冲突提示 → 编辑器。
- *  front-matter 已经搬到标题栏浮层，正文上方不再有横条。 */
+/** 纸的组成：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
+ *  属性条常驻在纸的顶部：折叠时一行摘要，点开就地编辑 front-matter。 */
 export function EditorSurface() {
   const ctx = useMode();
 
@@ -17,6 +18,7 @@ export function EditorSurface() {
 
   return (
     <>
+      <PropsBar />
       <Show when={ctx.session.view === "wysiwyg"}>
         <Toolbar />
       </Show>

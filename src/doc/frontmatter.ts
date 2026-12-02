@@ -48,23 +48,49 @@ export interface Field {
   value: FieldValue;
 }
 
+function unquote(raw: string): string {
+  return raw.trim().replace(/^["']|["']$/g, "");
+}
+
 function parseValue(raw: string): FieldValue {
   const v = raw.trim();
   if (v.startsWith("[") && v.endsWith("]")) {
     return v
       .slice(1, -1)
       .split(",")
-      .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+      .map((s) => unquote(s))
       .filter(Boolean);
   }
-  return v.replace(/^["']|["']$/g, "");
+  return unquote(v);
 }
 
+/** 支持两种写法：`tags: [a, b]` 与 `tags:` 后面跟一组 `- a`。
+ *  Hugo / Hexo 的模板默认吐块列表，只认行内写法的话面板里会显示成空值。 */
 export function parseFields(inner: string): Field[] {
+  const lines = inner.split(/\r?\n/);
   const out: Field[] = [];
-  for (const line of inner.split(/\r?\n/)) {
-    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(line);
-    if (m) out.push({ key: m[1], value: parseValue(m[2]) });
+
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(lines[i]);
+    if (!m) continue;
+
+    if (m[2].trim() === "") {
+      const items: string[] = [];
+      let next = i + 1;
+      while (next < lines.length) {
+        const item = /^\s*-\s+(.*)$/.exec(lines[next]);
+        if (!item) break;
+        items.push(unquote(item[1]));
+        next++;
+      }
+      if (items.length > 0) {
+        out.push({ key: m[1], value: items });
+        i = next - 1;
+        continue;
+      }
+    }
+
+    out.push({ key: m[1], value: parseValue(m[2]) });
   }
   return out;
 }
@@ -83,6 +109,15 @@ function formatValue(value: FieldValue): string {
   return value;
 }
 
+/** 这个键在块里占几行：普通字段一行，块列表要把后面的 `- item` 一起吃掉。 */
+function blockSpan(lines: string[], start: number): number {
+  const head = /^\s*[A-Za-z_][\w-]*\s*:\s*(.*)$/.exec(lines[start]);
+  if (!head || head[1].trim() !== "") return 1;
+  let end = start + 1;
+  while (end < lines.length && /^\s*-\s+/.test(lines[end])) end++;
+  return end - start;
+}
+
 /** Replace one key's value, keeping the rest of the block byte-identical. */
 export function patchField(inner: string, key: string, value: FieldValue): string {
   const lines = inner.split(/\r?\n/);
@@ -91,7 +126,8 @@ export function patchField(inner: string, key: string, value: FieldValue): strin
   for (let i = 0; i < lines.length; i++) {
     const m = re.exec(lines[i]);
     if (m) {
-      lines[i] = `${m[1]}${m[2] || " "}${formatValue(value)}`;
+      const span = blockSpan(lines, i);
+      lines.splice(i, span, `${m[1]}${m[2] || " "}${formatValue(value)}`);
       return lines.join("\n");
     }
   }
@@ -104,6 +140,26 @@ export function setField(src: string, key: string, value: FieldValue): string {
   const fm = splitFrontMatter(src);
   if (!fm.present) return src;
   return `---\n${patchField(fm.inner, key, value)}\n---\n${fm.body}`;
+}
+
+/** 删掉一个键（含它的块列表项），其余行原样保留。 */
+export function removeField(src: string, key: string): string {
+  const fm = splitFrontMatter(src);
+  if (!fm.present) return src;
+
+  const lines = fm.inner.split(/\r?\n/);
+  const re = new RegExp(`^\\s*${key}\\s*:`);
+  const kept: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    if (!re.test(lines[i])) {
+      kept.push(lines[i]);
+      continue;
+    }
+    i += blockSpan(lines, i) - 1;
+  }
+
+  return `---\n${kept.join("\n")}\n---\n${fm.body}`;
 }
 
 export function readField(src: string, key: string): FieldValue | undefined {
