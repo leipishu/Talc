@@ -218,11 +218,42 @@ export function focusPane(id: ModeId): Pane {
 }
 
 let persistTimer: number | undefined;
+/** 上一次真正写进 localStorage 的载荷。序列化之后逐字节比对，
+ *  内容没变就不写盘——光标移动、切模式这类动作不该产生磁盘写。 */
+let lastPayload: string | null = null;
 
-/** 正文每敲一个字都写盘太重，攒一会儿再落盘；仓库与文档路径必须立刻写。 */
+/** 正文每敲一个字都写盘太重，攒一会儿再落盘；仓库与文档路径必须立刻写。
+ *  攒下来的这一次也放到浏览器空闲时做：序列化整份会话是纯 CPU 活，
+ *  不能和输入、绘制抢主线程。 */
 export function schedulePersist(): void {
   window.clearTimeout(persistTimer);
-  persistTimer = window.setTimeout(persist, 1200);
+  persistTimer = window.setTimeout(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(() => write(), { timeout: 1200 });
+    } else {
+      write();
+    }
+  }, 900);
+}
+
+function write(): void {
+  const out: Record<string, ModeSession> = {};
+  for (const id of MODE_IDS) out[id] = { ...sessions[id] };
+
+  let payload: string;
+  try {
+    payload = JSON.stringify(out);
+  } catch {
+    return;
+  }
+  if (payload === lastPayload) return;
+
+  try {
+    window.localStorage.setItem(KEY, payload);
+    lastPayload = payload;
+  } catch {
+    // 配额不足时放弃持久化，内存中的会话仍然有效
+  }
 }
 
 /** 把当前标签的投影写回标签记录：切标签、关标签之前都得先做这一步，
@@ -259,14 +290,10 @@ export function dropState(key: string): void {
   states.delete(key);
 }
 
+/** 立刻落盘：切标签、存盘、关窗之前用。攒着的那一次一并取消，避免重复序列化。 */
 export function persist(): void {
-  const out: Record<string, ModeSession> = {};
-  for (const id of MODE_IDS) out[id] = { ...sessions[id] };
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(out));
-  } catch {
-    // 配额不足时放弃持久化，内存中的会话仍然有效
-  }
+  window.clearTimeout(persistTimer);
+  write();
 }
 
 export function enterRoute(next: Route): void {
