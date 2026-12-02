@@ -1,8 +1,11 @@
 import { createSignal } from "solid-js";
-import { enUS } from "./en-US";
-import { zhCN, type MessageKey } from "./zh-CN";
+import enUS from "./en-US.json";
+import zhCN from "./zh-CN.json";
 
+/** 词典是项目级的：所有模式、面板、命令共用一份，键由中文表推导。
+ *  两份 JSON 必须键完全一致，`Record<MessageKey, string>` 会在编译期拦下缺键与多键。 */
 export type Locale = "zh-CN" | "en-US";
+export type MessageKey = keyof typeof zhCN;
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = {
   "zh-CN": zhCN,

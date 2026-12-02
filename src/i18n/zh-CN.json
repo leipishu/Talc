@@ -1,7 +1,10 @@
-export const zhCN = {
+{
   "app.untitled": "未命名.md",
   "app.unsaved": "有未保存修改",
-
+  "tab.list": "打开的文件",
+  "tab.open": "打开文件",
+  "tab.close": "关闭标签",
+  "tab.closeDirty": "有未保存修改，先保存再关闭",
   "mode.source": "源码",
   "mode.hybrid": "混合",
   "mode.wysiwyg": "直观",
@@ -12,7 +15,6 @@ export const zhCN = {
   "mode.simple": "简单",
   "mode.simpleBlurb": "开一个文件，写完就走",
   "mode.home": "启动台",
-
   "tool.articles": "文章",
   "tool.outline": "大纲",
   "tool.changes": "变更",
@@ -21,7 +23,6 @@ export const zhCN = {
   "tool.files": "文件",
   "tool.search": "搜索",
   "tool.daily": "日记",
-
   "fmt.h1": "一级标题",
   "fmt.h2": "二级标题",
   "fmt.h3": "三级标题",
@@ -37,12 +38,10 @@ export const zhCN = {
   "fmt.table": "表格",
   "fmt.link": "链接",
   "fmt.rule": "分隔线",
-
   "theme.dark": "深色",
   "theme.light": "浅色",
   "theme.sepia": "米色",
   "theme.toggle": "切换主题",
-
   "settings.title": "设置",
   "settings.appearance": "外观",
   "settings.editor": "编辑器",
@@ -68,13 +67,11 @@ export const zhCN = {
   "settings.widthNarrow": "窄",
   "settings.widthNormal": "标准",
   "settings.widthWide": "宽",
-
   "launcher.title": "今天写点什么",
   "launcher.subtitle": "一份纯文本，三种呈现。打开仓库，或者从上次停下的地方继续。",
   "launcher.resume": "继续上次",
   "launcher.open": "打开 →",
   "launcher.never": "还没有打开过",
-
   "status.changed": "{count} 处变更",
   "status.words": "{count} 字",
   "status.minutes": "约 {count} 分钟",
@@ -85,7 +82,6 @@ export const zhCN = {
   "status.files": "{count} 个文件",
   "status.vaultOn": "vault 已挂载",
   "status.vaultOff": "未打开 vault",
-
   "meta.date": "日期",
   "meta.now": "现在",
   "meta.datePlaceholder": "2026-01-01 09:00",
@@ -102,7 +98,24 @@ export const zhCN = {
   "meta.titlePlaceholder": "无标题",
   "meta.newField": "新增",
   "meta.newFieldPlaceholder": "字段名，回车添加",
-
+  "props.title": "标题",
+  "props.updated": "更新时间",
+  "props.description": "描述",
+  "props.summary": "摘要",
+  "props.slug": "短链接",
+  "props.author": "作者",
+  "props.cover": "封面",
+  "props.weight": "权重",
+  "props.series": "系列",
+  "props.keywords": "关键词",
+  "props.expand": "展开属性",
+  "props.collapse": "收起属性",
+  "props.edit": "编辑属性",
+  "props.empty": "还没有 front-matter",
+  "props.addField": "新增",
+  "props.addFieldHint": "字段名，回车添加",
+  "props.on": "开",
+  "props.off": "关",
   "article.drafts": "草稿",
   "article.published": "已发布",
   "article.pages": "页面",
@@ -113,41 +126,34 @@ export const zhCN = {
   "article.openFolder": "打开文件夹",
   "article.noRepo": "还没有打开博客仓库。",
   "article.untitled": "无标题",
-
   "tree.newPlaceholder": "新文件名",
   "tree.create": "新建文件",
   "tree.noVault": "还没有打开文件夹。",
   "tree.empty": "这个文件夹里还没有文件。",
-
   "ctx.rename": "重命名",
   "ctx.copyPath": "复制路径",
   "ctx.copyName": "复制文件名",
   "ctx.copyLink": "复制 Markdown 链接",
   "ctx.trash": "移到回收站",
   "article.changed": "有未提交修改",
-
   "outline.empty": "这一篇还没有标题。",
   "panel.collapsed": "侧栏已收起，Ctrl B 可再打开",
   "panel.expand": "显示侧栏 Ctrl+B",
   "panel.collapse": "收起侧栏 Ctrl+B",
   "side.search": "搜索或跳转",
   "side.searchHint": "打开命令面板",
-
   "preview.title": "预览",
   "preview.builtin": "内置排版",
   "preview.untitled": "无标题",
-
   "paper.hintBlog": "从左侧选一篇文章，或按 Ctrl+O 打开文件",
   "paper.hintNotes": "从左侧选一篇笔记，或按 Ctrl+O 打开文件",
   "paper.hintSimple": "按 Ctrl+O 打开一个文件，或直接开始写",
-
   "site.repo": "仓库",
   "site.framework": "框架",
   "site.roots": "内容根",
   "site.fields": "字段",
   "site.marker": "标记",
   "site.unknown": "未识别为博客站点，按普通文件夹处理。",
-
   "site.custom": "自定义站点（按 Markdown 目录推断）",
   "git.tabChanges": "变更",
   "git.tabHistory": "历史",
@@ -172,8 +178,6 @@ export const zhCN = {
   "daily.create": "创建今日日记",
   "props.add": "添加",
   "props.draftState": "草稿状态",
-  "props.expand": "展开属性",
-  "props.collapse": "收起属性",
   "props.state": "状态",
   "props.remove": "删除这个字段",
   "props.draft": "草稿",
@@ -216,7 +220,8 @@ export const zhCN = {
   "cmd.links": "查看反链",
   "cmd.outline": "查看大纲",
   "cmd.props": "编辑属性",
-
+  "cmd.closeTab": "关闭当前标签",
+  "cmd.nextTab": "切换到下一个标签",
   "toast.lastmod": "已更新 lastmod",
   "toast.draft": "已标记为草稿",
   "toast.saved": "已保存",
@@ -232,19 +237,15 @@ export const zhCN = {
   "toast.createFailed": "新建失败：{code}",
   "toast.noVault": "先打开一个文件夹",
   "toast.windowFailed": "窗口操作失败：{reason}",
-
   "window.minimize": "最小化",
   "window.maximize": "最大化",
   "window.close": "关闭",
-
   "toast.reloaded": "文件已在外部修改，已重新载入",
   "toast.external": "文件已在外部修改，先决定要不要覆盖",
   "toast.gitFailed": "Git 操作失败：{code}",
-
   "editor.external": "磁盘上的文件已被别的程序修改",
   "editor.externalReload": "载入磁盘版本",
   "editor.externalKeep": "保留我的修改",
-
   "git.staged": "已暂存",
   "git.unstaged": "未暂存",
   "git.diff": "差异",
@@ -259,15 +260,11 @@ export const zhCN = {
   "git.refresh": "刷新",
   "git.blameHint": "每一行最后一次是谁改的",
   "git.fileUntracked": "新文件",
-
   "ctx.cut": "剪切",
   "ctx.copy": "复制",
   "ctx.paste": "粘贴",
   "ctx.selectAll": "全选",
   "ctx.openLink": "用浏览器打开",
-
   "palette.placeholder": "输入命令",
-  "palette.empty": "没有匹配的命令",
-} as const;
-
-export type MessageKey = keyof typeof zhCN;
+  "palette.empty": "没有匹配的命令"
+}

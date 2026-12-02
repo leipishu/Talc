@@ -1,9 +1,10 @@
-import type { MessageKey } from "./zh-CN";
-
-export const enUS: Record<MessageKey, string> = {
+{
   "app.untitled": "Untitled.md",
   "app.unsaved": "Unsaved changes",
-
+  "tab.list": "Open files",
+  "tab.open": "Open file",
+  "tab.close": "Close tab",
+  "tab.closeDirty": "Unsaved changes — save before closing",
   "mode.source": "Source",
   "mode.hybrid": "Hybrid",
   "mode.wysiwyg": "Visual",
@@ -14,7 +15,6 @@ export const enUS: Record<MessageKey, string> = {
   "mode.simple": "Plain",
   "mode.simpleBlurb": "Open a file, write, leave",
   "mode.home": "Home",
-
   "tool.articles": "Articles",
   "tool.outline": "Outline",
   "tool.changes": "Changes",
@@ -23,7 +23,6 @@ export const enUS: Record<MessageKey, string> = {
   "tool.files": "Files",
   "tool.search": "Search",
   "tool.daily": "Daily",
-
   "fmt.h1": "Heading 1",
   "fmt.h2": "Heading 2",
   "fmt.h3": "Heading 3",
@@ -39,12 +38,10 @@ export const enUS: Record<MessageKey, string> = {
   "fmt.table": "Table",
   "fmt.link": "Link",
   "fmt.rule": "Divider",
-
   "theme.dark": "Dark",
   "theme.light": "Light",
   "theme.sepia": "Sepia",
   "theme.toggle": "Toggle theme",
-
   "settings.title": "Settings",
   "settings.appearance": "Appearance",
   "settings.editor": "Editor",
@@ -70,14 +67,11 @@ export const enUS: Record<MessageKey, string> = {
   "settings.widthNarrow": "Narrow",
   "settings.widthNormal": "Normal",
   "settings.widthWide": "Wide",
-
   "launcher.title": "What are we writing",
-  "launcher.subtitle":
-    "One plain-text file, three views. Open a repository or pick up where you left off.",
+  "launcher.subtitle": "One plain-text file, three views. Open a repository or pick up where you left off.",
   "launcher.resume": "Continue",
   "launcher.open": "Open →",
   "launcher.never": "Nothing opened yet",
-
   "status.changed": "{count} changed",
   "status.words": "{count} words",
   "status.minutes": "~{count} min",
@@ -88,7 +82,6 @@ export const enUS: Record<MessageKey, string> = {
   "status.files": "{count} files",
   "status.vaultOn": "vault mounted",
   "status.vaultOff": "no vault",
-
   "meta.date": "Date",
   "meta.now": "Now",
   "meta.datePlaceholder": "2026-01-01 09:00",
@@ -105,7 +98,24 @@ export const enUS: Record<MessageKey, string> = {
   "meta.titlePlaceholder": "Untitled",
   "meta.newField": "New",
   "meta.newFieldPlaceholder": "Field name, Enter to add",
-
+  "props.title": "Title",
+  "props.updated": "Updated",
+  "props.description": "Description",
+  "props.summary": "Summary",
+  "props.slug": "Slug",
+  "props.author": "Author",
+  "props.cover": "Cover",
+  "props.weight": "Weight",
+  "props.series": "Series",
+  "props.keywords": "Keywords",
+  "props.expand": "Show fields",
+  "props.collapse": "Hide fields",
+  "props.edit": "Edit properties",
+  "props.empty": "No front-matter yet",
+  "props.addField": "Add",
+  "props.addFieldHint": "Field name, Enter to add",
+  "props.on": "On",
+  "props.off": "Off",
   "article.drafts": "Drafts",
   "article.published": "Published",
   "article.pages": "Pages",
@@ -116,41 +126,34 @@ export const enUS: Record<MessageKey, string> = {
   "article.openFolder": "Open folder",
   "article.noRepo": "No blog repository is open.",
   "article.untitled": "Untitled",
-
   "tree.newPlaceholder": "New file name",
   "tree.create": "New file",
   "tree.noVault": "No folder is open.",
   "tree.empty": "This folder is empty.",
-
   "ctx.rename": "Rename",
   "ctx.copyPath": "Copy path",
   "ctx.copyName": "Copy file name",
   "ctx.copyLink": "Copy Markdown link",
   "ctx.trash": "Move to trash",
   "article.changed": "Uncommitted changes",
-
   "outline.empty": "No headings in this document.",
   "panel.collapsed": "Sidebar hidden — Ctrl B to bring it back",
   "panel.expand": "Show sidebar Ctrl+B",
   "panel.collapse": "Collapse panel Ctrl+B",
   "side.search": "Search or jump to",
   "side.searchHint": "Open command palette",
-
   "preview.title": "Preview",
   "preview.builtin": "Built-in",
   "preview.untitled": "Untitled",
-
   "paper.hintBlog": "Pick an article on the left, or press Ctrl+O",
   "paper.hintNotes": "Pick a note on the left, or press Ctrl+O",
   "paper.hintSimple": "Press Ctrl+O to open a file, or just start typing",
-
   "site.repo": "Repository",
   "site.framework": "Framework",
   "site.roots": "Content roots",
   "site.fields": "Front matter",
   "site.marker": "Marker",
   "site.unknown": "Not recognised as a blog; treated as a plain folder.",
-
   "site.custom": "Custom site (inferred from Markdown)",
   "git.tabChanges": "Changes",
   "git.tabHistory": "History",
@@ -175,8 +178,6 @@ export const enUS: Record<MessageKey, string> = {
   "daily.create": "Create today's note",
   "props.add": "Add",
   "props.draftState": "Draft state",
-  "props.expand": "Show fields",
-  "props.collapse": "Hide fields",
   "props.state": "State",
   "props.remove": "Remove this field",
   "props.draft": "Draft",
@@ -219,7 +220,8 @@ export const enUS: Record<MessageKey, string> = {
   "cmd.links": "Show backlinks",
   "cmd.outline": "Show outline",
   "cmd.props": "Edit fields",
-
+  "cmd.closeTab": "Close current tab",
+  "cmd.nextTab": "Switch to next tab",
   "toast.lastmod": "lastmod updated",
   "toast.draft": "Marked as draft",
   "toast.saved": "Saved",
@@ -235,19 +237,15 @@ export const enUS: Record<MessageKey, string> = {
   "toast.createFailed": "Create failed: {code}",
   "toast.noVault": "Open a folder first",
   "toast.windowFailed": "Window action failed: {reason}",
-
   "window.minimize": "Minimize",
   "window.maximize": "Maximize",
   "window.close": "Close",
-
   "toast.reloaded": "File changed on disk, reloaded",
   "toast.external": "File changed on disk — decide before saving",
   "toast.gitFailed": "Git failed: {code}",
-
   "editor.external": "This file was changed by another program",
   "editor.externalReload": "Load from disk",
   "editor.externalKeep": "Keep my edits",
-
   "git.staged": "Staged",
   "git.unstaged": "Unstaged",
   "git.diff": "Diff",
@@ -262,13 +260,11 @@ export const enUS: Record<MessageKey, string> = {
   "git.refresh": "Refresh",
   "git.blameHint": "Who last touched each line",
   "git.fileUntracked": "New file",
-
   "ctx.cut": "Cut",
   "ctx.copy": "Copy",
   "ctx.paste": "Paste",
   "ctx.selectAll": "Select all",
   "ctx.openLink": "Open in browser",
-
   "palette.placeholder": "Type a command",
-  "palette.empty": "No matching command",
-};
+  "palette.empty": "No matching command"
+}
