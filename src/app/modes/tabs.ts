@@ -260,6 +260,17 @@ export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
   persist();
 }
 
+/** 命令面板用：直接开一个窗格。已经分屏就只换方向。 */
+export function openSplit(id: ModeId, side: SplitSide): void {
+  if (sessions[id].splitOpen) {
+    setSessions(id, "splitSide", side);
+    persist();
+    return;
+  }
+  setSessions(id, { splitOpen: true, splitSide: side, pane: "split" });
+  persist();
+}
+
 /** 拖动排序；拖到另一组就换组。index 是目标组内的插入位置。 */
 export function moveTab(id: ModeId, tabId: string, group: Pane, index: number): void {
   const tabs = [...sessions[id].tabs];

@@ -7,6 +7,7 @@ import {
   cycleTab,
   enterRoute,
   focusPane,
+  openSplit,
   paneText,
   patch,
   replaceDocIn,
@@ -101,6 +102,14 @@ export function buildCommands(id: ModeId | null): Command[] {
       label: t("cmd.sidebar"),
       hint: "Ctrl B",
       run: () => toggleSidebar(id),
+    },
+    {
+      label: t("cmd.splitRight"),
+      run: () => openSplit(id, "right"),
+    },
+    {
+      label: t("cmd.splitDown"),
+      run: () => openSplit(id, "bottom"),
     },
     {
       label: t("cmd.docProps"),

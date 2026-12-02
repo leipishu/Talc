@@ -42,6 +42,8 @@ export function blank(): ModeSession {
     scroll: 0,
     preview: 380,
     previewHeight: 260,
+    splitPreview: 380,
+    splitPreviewHeight: 260,
     previewOpen: true,
     splitPreviewOpen: true,
     external: false,

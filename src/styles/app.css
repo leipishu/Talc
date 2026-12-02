@@ -212,6 +212,7 @@
 /* 拖动排序时的插入位置 */
 .tab.is-drop-before {
   box-shadow: inset 2px 0 0 var(--accent);
+  transition: box-shadow var(--t-fast) var(--ease);
 }
 .tab.is-drop-after {
   box-shadow: inset -2px 0 0 var(--accent);
@@ -224,18 +225,43 @@
 .tab.is-dragging {
   opacity: 0.42;
 }
+/* 拖动时跟着光标的"小标签"：抬起来的感觉，靠独立的 scale 属性做动画，
+   不会和定位用的 transform 打架 */
 .tab-ghost {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 999;
   pointer-events: none;
-  padding: 4px 10px;
-  border: 1px solid var(--stroke-strong);
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  height: 27px;
+  max-width: 220px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
   background: var(--bg-elevated);
   box-shadow: var(--shadow-2);
   font-size: 12px;
+  font-weight: 560;
   color: var(--text-1);
   white-space: nowrap;
+  will-change: transform;
+  animation: m-tab-lift var(--t-fast) var(--ease-out);
+}
+.tab-ghost__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes m-tab-lift {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+  to {
+    opacity: 0.96;
+    scale: 1;
+  }
 }
 body.is-tab-dragging {
   cursor: grabbing;
@@ -245,18 +271,43 @@ body.is-tab-dragging {
 .tab.is-dragging {
   opacity: 0.42;
 }
+/* 拖动时跟着光标的"小标签"：抬起来的感觉，靠独立的 scale 属性做动画，
+   不会和定位用的 transform 打架 */
 .tab-ghost {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 999;
   pointer-events: none;
-  padding: 4px 10px;
-  border: 1px solid var(--stroke-strong);
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  height: 27px;
+  max-width: 220px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
   background: var(--bg-elevated);
   box-shadow: var(--shadow-2);
   font-size: 12px;
+  font-weight: 560;
   color: var(--text-1);
   white-space: nowrap;
+  will-change: transform;
+  animation: m-tab-lift var(--t-fast) var(--ease-out);
+}
+.tab-ghost__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes m-tab-lift {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+  to {
+    opacity: 0.96;
+    scale: 1;
+  }
 }
 body.is-tab-dragging {
   cursor: grabbing;
@@ -906,11 +957,31 @@ body.is-tab-dragging {
   border-right: 1px solid var(--stroke);
 }
 
+/* 拖到另一栏正文上：整栏高亮，松手就搬过去 */
+.paper.is-drop-target {
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-canvas));
+  box-shadow: inset 0 0 0 1px var(--accent);
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+/* 拖到另一栏正文上：整栏高亮，松手就搬过去 */
+.paper.is-drop-target {
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-canvas));
+  box-shadow: inset 0 0 0 1px var(--accent);
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
 /* 拖动标签到边缘时的落点提示 */
 .dropzone {
   position: absolute;
   z-index: 20;
   pointer-events: none;
+  animation: m-fade var(--t-fast) var(--ease-out);
+  animation: m-fade var(--t-fast) var(--ease-out);
   border: 1px solid var(--accent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 16%, transparent);

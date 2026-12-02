@@ -71,6 +71,9 @@ export interface ModeSession {
   preview: number;
   /** 源码模式下预览栏高度（窄窗口时改成上下排布） */
   previewHeight: number;
+  /** 副栏的预览尺寸：两栏各拖各的 */
+  splitPreview: number;
+  splitPreviewHeight: number;
   /** 预览是否展开：两栏各一份 */
   previewOpen: boolean;
   splitPreviewOpen: boolean;

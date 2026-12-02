@@ -231,6 +231,8 @@
   "cmd.props": "Edit fields",
   "cmd.closeTab": "Close current tab",
   "cmd.nextTab": "Switch to next tab",
+  "cmd.splitRight": "Split right",
+  "cmd.splitDown": "Split down",
   "toast.lastmod": "lastmod updated",
   "toast.draft": "Marked as draft",
   "toast.saved": "Saved",

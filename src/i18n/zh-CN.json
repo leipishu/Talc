@@ -231,6 +231,8 @@
   "cmd.props": "编辑属性",
   "cmd.closeTab": "关闭当前标签",
   "cmd.nextTab": "切换到下一个标签",
+  "cmd.splitRight": "向右分屏",
+  "cmd.splitDown": "向下分屏",
   "toast.lastmod": "已更新 lastmod",
   "toast.draft": "已标记为草稿",
   "toast.saved": "已保存",

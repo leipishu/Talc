@@ -14,7 +14,7 @@ import type { ModeId, Pane, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
-import { clickSuppressed, draggingTab, dropIndex, ghost, startTabDrag } from "./tabDrag";
+import { clickSuppressed, draggingTab, dropIndex, startTabDrag } from "./tabDrag";
 
 function close(mode: ModeId, tabId: string): void {
   if (closeTab(mode, tabId) === "dirty") showToast(t("tab.closeDirty"));
@@ -27,12 +27,12 @@ function Tab(props: { mode: ModeId; tab: TabState; index: number; total: number 
       ? now.splitTab === props.tab.id
       : now.activeTab === props.tab.id;
   };
-  // 插入位置：落在某个标签左侧 / 末尾标签的右侧
+  // 插入位置：只看自己这一组，落在某个标签左侧 / 末尾标签的右侧
   const marker = () => {
     const at = dropIndex();
-    if (at === null) return null;
-    if (at === props.index) return "before";
-    if (at === props.index + 1 && at === props.total) return "after";
+    if (!at || at.group !== props.tab.group) return null;
+    if (at.index === props.index) return "before";
+    if (at.index === props.index + 1 && at.index === props.total) return "after";
     return null;
   };
 
@@ -148,14 +148,6 @@ export function TabStrip(props: { pane: Pane }) {
       </Show>
 
       <GroupActions pane={props.pane} count={tabs().length} />
-
-      <Show when={ghost()}>
-        {(g) => (
-          <div class="tab-ghost" style={{ left: `${g().x + 12}px`, top: `${g().y + 10}px` }}>
-            {g().label}
-          </div>
-        )}
-      </Show>
     </div>
   );
 }

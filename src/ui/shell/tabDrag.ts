@@ -1,14 +1,25 @@
 import { createSignal } from "solid-js";
-import { currentMode, groupTabs, moveTab, splitOpen, splitWith } from "../../app/modes/store";
-import type { Pane, SplitSide } from "../../app/modes/types";
+import {
+  currentMode,
+  groupTabs,
+  moveTab,
+  sessions,
+  splitOpen,
+  splitWith,
+} from "../../app/modes/store";
+import type { ModeId, Pane, SplitSide } from "../../app/modes/types";
 
 /** 标签拖拽走指针事件，不用 HTML5 drag-and-drop：
  *  Windows 上 Tauri 的窗口把拖放交给系统处理，页面内的 dragstart/drop 会被判成
  *  "不可投放"，光标显示禁止图标。自己跟踪指针就没有这层干扰。 */
 export const [draggingTab, setDraggingTab] = createSignal<string | null>(null);
+/** 拖到编辑区边缘时的落点（会开出分屏的那一侧） */
 export const [dropSide, setDropSide] = createSignal<SplitSide | null>(null);
-/** 插入位置：0..tabs.length */
-export const [dropIndex, setDropIndex] = createSignal<number | null>(null);
+/** 拖到另一个窗格里：高亮那一栏 */
+export const [dropPane, setDropPane] = createSignal<Pane | null>(null);
+/** 插入位置：哪一组、组内第几个（0..组内标签数） */
+export const [dropIndex, setDropIndex] = createSignal<{ group: Pane; index: number } | null>(null);
+/** 跟着光标的小标签，位置用视口坐标 */
 export const [ghost, setGhost] = createSignal<{ x: number; y: number; label: string } | null>(null);
 
 /** 拖完紧接着的那次 click 要吞掉，否则松手会顺手切标签。 */
@@ -29,7 +40,7 @@ function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
 
 type Target =
   | { kind: "tab"; group: Pane; index: number; after: boolean }
-  | { kind: "editor"; side: SplitSide | null }
+  | { kind: "editor"; pane: Pane; side: SplitSide | null }
   | { kind: "end"; group: Pane }
   | { kind: "none" };
 
@@ -38,8 +49,14 @@ function groupOf(el: Element | null): Pane {
   return strip?.dataset.tabGroup === "split" ? "split" : "main";
 }
 
+function paneOf(el: Element | null): Pane {
+  const pane = el?.closest<HTMLElement>("[data-pane]");
+  return pane?.dataset.pane === "split" ? "split" : "main";
+}
+
 function targetUnder(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
+
   const tab = el?.closest<HTMLElement>("[data-tab-index]");
   if (tab) {
     const box = tab.getBoundingClientRect();
@@ -51,9 +68,9 @@ function targetUnder(x: number, y: number): Target {
   const editor = el?.closest<HTMLElement>("[data-drop='editor']");
   if (editor) {
     const id = currentMode();
-    // 已经分屏就不再接受第二次分屏
+    // 还没分屏时，落在边缘就是"往那一侧开分屏"
     const side = id && !splitOpen(id) ? sideAt(x, y, editor.getBoundingClientRect()) : null;
-    return { kind: "editor", side };
+    return { kind: "editor", pane: paneOf(el), side };
   }
   return { kind: "none" };
 }
@@ -61,9 +78,34 @@ function targetUnder(x: number, y: number): Target {
 function clear(): void {
   setDraggingTab(null);
   setDropSide(null);
+  setDropPane(null);
   setDropIndex(null);
   setGhost(null);
   document.body.classList.remove("is-tab-dragging");
+}
+
+/** 松手时按落点决定动作：开分屏 / 搬到另一栏 / 换位置。 */
+function applyDrop(
+  mode: ModeId,
+  tabId: string,
+  hit: Target,
+  side: SplitSide | null,
+  index: number | null,
+): void {
+  const group = sessions[mode].tabs.find((tab) => tab.id === tabId)?.group;
+
+  if (hit.kind === "editor") {
+    if (!splitOpen(mode) && side) {
+      splitWith(mode, tabId, side);
+      return;
+    }
+    if (group && hit.pane !== group)
+      moveTab(mode, tabId, hit.pane, groupTabs(mode, hit.pane).length);
+    return;
+  }
+
+  if (index === null) return;
+  if (hit.kind === "tab" || hit.kind === "end") moveTab(mode, tabId, hit.group, index);
 }
 
 /** 在标签上按下左键开始跟踪；移动超过 4px 才算拖拽，避免误触。 */
@@ -75,15 +117,15 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
   const mode = currentMode();
   if (!mode) return;
 
-  const origin = { x: event.clientX, y: event.clientY };
   // Solid 对 pointerdown 做了事件委托，currentTarget 是委托根，得从 target 往上找
   const source = (event.target as Element | null)?.closest<HTMLElement>(".tab") ?? null;
-  // 抓住指针：即使松手时鼠标已经移出窗口，也能收到 pointerup
   try {
     source?.setPointerCapture(event.pointerId);
   } catch {
     // 少数环境下不支持，退回普通的 window 监听
   }
+
+  const origin = { x: event.clientX, y: event.clientY };
   let active = false;
 
   const track = (e: PointerEvent) => {
@@ -97,9 +139,18 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
 
     const hit = targetUnder(e.clientX, e.clientY);
     setDropSide(hit.kind === "editor" ? hit.side : null);
-    if (hit.kind === "tab") setDropIndex(hit.after ? hit.index + 1 : hit.index);
-    else if (hit.kind === "end") setDropIndex(groupTabs(mode, hit.group).length);
-    else setDropIndex(null);
+
+    if (hit.kind === "tab") {
+      setDropIndex({ group: hit.group, index: hit.after ? hit.index + 1 : hit.index });
+    } else if (hit.kind === "end") {
+      setDropIndex({ group: hit.group, index: groupTabs(mode, hit.group).length });
+    } else {
+      setDropIndex(null);
+    }
+
+    // 落在另一个窗格的正文上：提示"松手就搬过去"
+    const group = sessions[mode].tabs.find((tab) => tab.id === tabId)?.group;
+    setDropPane(hit.kind === "editor" && group && hit.pane !== group ? hit.pane : null);
   };
 
   const stop = (e: PointerEvent) => {
@@ -115,17 +166,10 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
 
     suppressUntil = Date.now() + 250;
     const side = dropSide();
-    const index = dropIndex();
+    const at = dropIndex();
     const hit = targetUnder(e.clientX, e.clientY);
     clear();
-
-    if (side && hit.kind === "editor") {
-      splitWith(mode, tabId, side);
-      return;
-    }
-    if (index === null) return;
-    if (hit.kind === "tab") moveTab(mode, tabId, hit.group, index);
-    else if (hit.kind === "end") moveTab(mode, tabId, hit.group, index);
+    applyDrop(mode, tabId, hit, side, at?.index ?? null);
   };
 
   window.addEventListener("pointermove", track);
