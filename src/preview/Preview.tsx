@@ -13,13 +13,16 @@ const DEBOUNCE_MS = 200;
 
 const EMPTY: Article = { title: "", date: "", tags: [], html: "" };
 
-function useArticle(source: () => string) {
+function useArticle(source: () => string, active: () => boolean) {
   const [article, setArticle] = createSignal<Article>(EMPTY);
   /** 上一次真正渲染过的原文：只是光标移动、内容没变时不该重排整篇。 */
   let rendered = "";
 
   createEffect(() => {
     const text = source();
+    // 收起来的时候不解析：预览是滑出去藏起来的，没必要为看不见的东西跑 markdown。
+    // 重新展开时 active 一变，这个 effect 会再跑一次，把期间改过的内容补上。
+    if (!active()) return;
     if (text === rendered) return;
     const timer = window.setTimeout(() => {
       rendered = text;
@@ -32,24 +35,32 @@ function useArticle(source: () => string) {
 }
 
 /** 内置排版预览。只在源码模式下出现：另外两种模式编辑器自己就是渲染结果。
- *  够宽时并排（给宽度），窄了改放下边（给高度），可以手动收起。 */
+ *  够宽时并排（给宽度），窄了改放下边（给高度），可以手动收起。
+ *  收起不是卸载：它和侧栏一样靠滑 margin 出场，所以展开时能原路滑回来。 */
 export function Preview(props: {
   pane: Pane;
+  open: () => boolean;
   size: () => number;
   stacked: () => boolean;
   onCollapse: () => void;
 }) {
   const ctx = useMode();
   // 只预览这一栏自己的文档；不能用 ctx.text()（那是焦点栏的）
-  const article = useArticle(() => paneText(ctx.id, props.pane));
-  const style = () =>
-    props.stacked() ? { height: `${props.size()}px` } : { width: `${props.size()}px` };
+  const article = useArticle(() => paneText(ctx.id, props.pane), props.open);
+  // --pv-size 给"收起时滑出去多少"用，和真实尺寸永远同源
+  const style = () => {
+    const size = `${props.size()}px`;
+    return (
+      props.stacked() ? { height: size, "--pv-size": size } : { width: size, "--pv-size": size }
+    ) as Record<string, string>;
+  };
 
   return (
     <section
       class="pane pane--preview"
-      classList={{ "is-stacked": props.stacked() }}
+      classList={{ "is-stacked": props.stacked(), "is-off": !props.open() }}
       style={style()}
+      aria-hidden={props.open() ? undefined : "true"}
     >
       <div class="pv-head">
         <span class="pv-dot" />

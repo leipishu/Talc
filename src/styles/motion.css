@@ -117,6 +117,42 @@
     border-color var(--t-mid) var(--ease);
 }
 
+/* ── 预览栏开合：和侧栏完全同一套做法（滑 margin，不改宽度） ──
+   收起时整栏推出可视区，正文因此平滑变宽；自己的宽度始终不变，
+   所以栏内排版（行宽、图宽）不会跟着重排。
+   --pv-size 由 Preview 内联写死，和真实尺寸永远同源。 */
+.pane--preview {
+  transition:
+    margin-right var(--t-slide) var(--ease),
+    margin-bottom var(--t-slide) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    visibility 0s,
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+.pane--preview.is-off {
+  /* 尺寸被夹到 min-width 时，负 margin 只抵掉 width 会剩一条缝 */
+  min-width: 0;
+  min-height: 0;
+  margin-right: calc(-1 * var(--pv-size, 380px));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  /* 滑完再隐藏，收起的动画才看得见 */
+  transition:
+    margin-right var(--t-slide) var(--ease),
+    margin-bottom var(--t-slide) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    visibility 0s var(--t-slide),
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+/* 上下排布时改成往下滑出去 */
+.pane--preview.is-off.is-stacked {
+  margin-right: 0;
+  margin-bottom: calc(-1 * var(--pv-size, 380px));
+}
+
 /* 格式栏只出现在所见即所得，出现时淡入，不要跳 */
 .toolbar {
   animation: m-fade var(--t-mid) var(--ease);

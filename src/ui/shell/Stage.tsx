@@ -67,12 +67,12 @@ interface PanePreviewProps {
   onResize: (size: number) => void;
 }
 
-/** 一栏自己的源码预览：够宽放右边，窄了放下边，可以单独收起。 */
+/** 一栏自己的源码预览：够宽放右边，窄了放下边，可以单独收起。
+ *  收起时预览栏不卸载，只滑出去——和侧栏开合是同一套动作。 */
 function PanePreview(props: PanePreviewProps) {
   return (
-    <Show
-      when={props.open()}
-      fallback={
+    <>
+      <Show when={!props.open()}>
         <button
           class="preview-restore"
           title={t("preview.expand")}
@@ -81,23 +81,27 @@ function PanePreview(props: PanePreviewProps) {
         >
           <IconChevron size={12} />
         </button>
-      }
-    >
-      <Splitter
-        axis={props.stacked() ? "y" : "x"}
-        invert
-        size={props.size}
-        max={props.stacked() ? undefined : props.max()}
-        onResize={props.onResize}
-        reset={props.stacked() ? 260 : 380}
-      />
+      </Show>
+
+      <Show when={props.open()}>
+        <Splitter
+          axis={props.stacked() ? "y" : "x"}
+          invert
+          size={props.size}
+          max={props.stacked() ? undefined : props.max()}
+          onResize={props.onResize}
+          reset={props.stacked() ? 260 : 380}
+        />
+      </Show>
+
       <Preview
         pane={props.pane}
+        open={props.open}
         size={props.size}
         stacked={props.stacked}
         onCollapse={() => props.setOpen(false)}
       />
-    </Show>
+    </>
   );
 }
 

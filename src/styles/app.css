@@ -874,6 +874,8 @@ body.is-tab-dragging .tip {
   background: var(--bg-elevated);
   color: var(--text-2);
   opacity: 0.62;
+  /* 预览栏滑出去的同时把把手淡进来 */
+  animation: m-fade var(--t-mid) var(--ease);
   transition:
     opacity var(--t-fast) var(--ease),
     color var(--t-fast) var(--ease),
