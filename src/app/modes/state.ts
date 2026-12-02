@@ -119,7 +119,8 @@ function restoreMode(item: Partial<ModeSession>): ModeSession {
     tabs,
     activeTab: active?.id ?? "",
     splitTab: split?.id ?? "",
-    splitOpen: tabs.some((tab) => tab.group === "split") || merged.splitOpen === true,
+    // 没有副栏标签就不该有副栏：空窗格一律不恢复
+    splitOpen: split !== null,
     pane: split && merged.pane === "split" ? "split" : "main",
     ...project(active),
     dirty: false,
