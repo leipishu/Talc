@@ -216,13 +216,26 @@ interface BlockCtx {
   pending: (from: number, to: number) => boolean;
 }
 
-/** 代码块：围栏 ` ``` ` 还在输入时（回车才真正开始），首行先保持普通样式。 */
-function handleCodeBlock(from: number, to: number, ctx: BlockCtx): void {
-  const { state, out } = ctx;
+/** 围栏是否已经闭合：末行必须是围栏行，且不能是开头那一行自己。
+ *  没闭合的围栏在 markdown 里会一路吃到文末——正文立刻变成代码块，
+ *  看起来就像"敲了三个反引号，下文全被吞了"。 */
+function fenceClosed(state: EditorState, from: number, to: number): boolean {
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(lastPos(state, to)).number;
-  // 围栏这一行还没落定（刚敲完三个反引号 / 正在补语言）：先不套代码块样式，
-  // 回车或光标移开之后才算真正开始，这与 `---` 的时机保持一致。
+  if (first === last) return false;
+  return /^\s{0,3}(`{3,}|~{3,})\s*$/.test(state.doc.line(last).text);
+}
+
+/** 代码块：围栏 ` ``` ` 还没闭合时整段按普通文本处理，闭合之后才成块。 */
+function handleCodeBlock(from: number, to: number, ctx: BlockCtx): void {
+  const { state, out } = ctx;
+  // 缩进代码块没有围栏，不受"未闭合"规则影响
+  const fenced = /^\s{0,3}(`{3,}|~{3,})/.test(state.doc.lineAt(from).text);
+  if (fenced && !fenceClosed(state, from, to)) return;
+
+  const first = state.doc.lineAt(from).number;
+  const last = state.doc.lineAt(lastPos(state, to)).number;
+  // 围栏这一行还没落定（刚敲完三个反引号 / 正在补语言）：先不套代码块样式
   const typingFence = ctx.hideMarks && (ctx.pending(from, from + 3) || openBlock(state, from));
 
   // 首行是围栏且还在打：从第二行开始刷底色，圆角也先不加
