@@ -803,17 +803,24 @@ body.is-tab-dragging {
   pointer-events: none;
 }
 
-/* ── 编辑区整体：标签条 + 正文，和侧栏左右并排 ─────────── */
+/* ── 编辑区：一栏或两栏（同级窗格） ───────────────────── */
 
 .stage {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   display: flex;
-  flex-direction: column;
+  overflow: hidden;
   background: var(--bg-canvas);
 }
-.stage__body {
+/* 上下分屏 */
+.stage.is-bottom {
+  flex-direction: column;
+}
+
+/* 一栏内部：标签条在纸顶，下面是正文与预览 */
+.paper__body {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
@@ -821,8 +828,15 @@ body.is-tab-dragging {
   display: flex;
   overflow: hidden;
 }
-/* 窄窗口：正文与预览改成上下排布 */
-.stage__body.is-stacked {
+/* 这一栏不够宽：正文与预览改成上下排布 */
+.paper__body.is-stacked {
+  flex-direction: column;
+}
+.paper__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
   flex-direction: column;
 }
 
@@ -872,17 +886,7 @@ body.is-tab-dragging {
   transform: rotate(180deg);
 }
 
-/* ── 分屏：两栏并排或上下 ─────────────────────────────── */
-
-.panes {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-}
-.panes.is-bottom {
-  flex-direction: column;
-}
+/* 分屏窗格：和主栏同级，只是宽度固定 */
 .pane-split {
   flex: none;
   min-width: 0;
@@ -892,14 +896,11 @@ body.is-tab-dragging {
   background: var(--bg-canvas);
   border-left: 1px solid var(--stroke);
 }
-.panes > .pane-split:first-child {
-  border-left: 0;
-  border-right: 1px solid var(--stroke);
-}
-.panes.is-bottom .pane-split {
+.stage.is-bottom .pane-split {
   border-left: 0;
   border-top: 1px solid var(--stroke);
 }
+
 /* 拖动标签到边缘时的落点提示 */
 .dropzone {
   position: absolute;

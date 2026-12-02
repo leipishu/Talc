@@ -5,6 +5,7 @@
   "tab.open": "打开文件",
   "tab.close": "关闭标签",
   "tab.closeDirty": "有未保存修改，先保存再关闭",
+  "tab.closeGroup": "关闭这一栏",
   "mode.source": "源码",
   "mode.hybrid": "混合",
   "mode.wysiwyg": "直观",

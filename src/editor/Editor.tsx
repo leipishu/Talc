@@ -37,6 +37,15 @@ interface Comps {
   gutter: Compartment;
 }
 
+/** compartment 是全应用共享的"插槽"：同一份文档的状态会在两栏之间搬来搬去，
+ *  必须用同一组 key。否则恢复出来的状态里，旧实例配置的扩展还生效——
+ *  表现就是"切到直观模式了，还是源码样式的文本"。 */
+const COMPS: Comps = {
+  font: new Compartment(),
+  deco: new Compartment(),
+  gutter: new Compartment(),
+};
+
 /** 源码不挂任何装饰；另外两种只差"标记是否隐藏"。 */
 function decorationsFor(mode: ViewMode): Extension {
   return mode === "source" ? [] : livePreview(mode);
@@ -179,7 +188,7 @@ function watchReload(ref: PaneRefs): void {
       () => {
         const view = ref.view();
         if (!view) return;
-        if (pane !== "main") return;
+        if (paneTab(ctx.id, pane) !== ctx.session.reloadTab) return;
         dropState(keyRef.value);
         view.setState(build(paneText(ctx.id, pane)));
       },
@@ -195,11 +204,7 @@ export function Editor(props: { pane?: Pane }) {
   let host: HTMLDivElement | undefined;
   let view: EditorView | undefined;
 
-  const comps: Comps = {
-    font: new Compartment(),
-    deco: new Compartment(),
-    gutter: new Compartment(),
-  };
+  const comps = COMPS;
   const keyRef = { value: docKey(ctx.id, paneTab(ctx.id, pane())) };
   let autosave: number | undefined;
 

@@ -1,7 +1,16 @@
 import { For, Show, createEffect } from "solid-js";
 import { openFile } from "../../app/document";
-import { activateTab, closeTab, currentMode, sessions, tabName } from "../../app/modes/store";
-import type { ModeId, TabState } from "../../app/modes/types";
+import {
+  activateTab,
+  closeGroup,
+  closeTab,
+  currentMode,
+  groupTabs,
+  sessions,
+  setFocusPane,
+  tabName,
+} from "../../app/modes/store";
+import type { ModeId, Pane, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
@@ -12,12 +21,13 @@ function close(mode: ModeId, tabId: string): void {
 }
 
 function Tab(props: { mode: ModeId; tab: TabState; index: number; total: number }) {
-  const state = () => sessions[props.mode];
-  const active = () => state().activeTab === props.tab.id;
-  // 在另一栏里开着：给一条窄边提示，避免"同一个文件怎么有两份"的困惑
-  const other = () => state().splitTab === props.tab.id;
-
-  // 插入位置标记：落在某个标签左侧 / 末尾标签的右侧
+  const active = () => {
+    const now = sessions[props.mode];
+    return props.tab.group === "split"
+      ? now.splitTab === props.tab.id
+      : now.activeTab === props.tab.id;
+  };
+  // 插入位置：落在某个标签左侧 / 末尾标签的右侧
   const marker = () => {
     const at = dropIndex();
     if (at === null) return null;
@@ -31,7 +41,6 @@ function Tab(props: { mode: ModeId; tab: TabState; index: number; total: number 
       class="tab"
       classList={{
         "is-on": active(),
-        "is-other": other(),
         "is-dragging": draggingTab() === props.tab.id,
         "is-drop-before": marker() === "before",
         "is-drop-after": marker() === "after",
@@ -70,13 +79,42 @@ function Tab(props: { mode: ModeId; tab: TabState; index: number; total: number 
   );
 }
 
-/** 标签条：一个模式里打开的全部文件。
- *  拖动换位置；拖到编辑区左右边缘会分屏（落点由编辑区自己接管）。 */
-export function TabStrip() {
+/** 标签条右端：在这一栏新开文件，或整栏关掉。 */
+function GroupActions(props: { pane: Pane; count: number }) {
+  const id = () => currentMode();
+
+  const open = () => {
+    const mode = id();
+    if (mode) setFocusPane(mode, props.pane);
+    void openFile();
+  };
+  const shut = () => {
+    const mode = id();
+    if (!mode) return;
+    if (closeGroup(mode, props.pane) === "dirty") showToast(t("tab.closeDirty"));
+  };
+
+  return (
+    <>
+      <button class="tabstrip__add" title={t("tab.open")} onClick={open}>
+        <IconPlus size={12} />
+      </button>
+      <Show when={props.count > 0}>
+        <button class="tabstrip__add tabstrip__shut" title={t("tab.closeGroup")} onClick={shut}>
+          <IconX size={11} />
+        </button>
+      </Show>
+    </>
+  );
+}
+
+/** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
+ *  两栏各一条，互不影响。 */
+export function TabStrip(props: { pane: Pane }) {
   const id = () => currentMode();
   const tabs = () => {
     const mode = id();
-    return mode ? sessions[mode].tabs : [];
+    return mode ? groupTabs(mode, props.pane) : [];
   };
 
   let strip: HTMLDivElement | undefined;
@@ -84,14 +122,25 @@ export function TabStrip() {
   // 切标签后把当前标签滚进可视区，标签一多也不会"选中了却看不见"
   createEffect(() => {
     const mode = id();
-    void (mode ? sessions[mode].activeTab : "");
+    void tabs().length;
+    void (mode
+      ? props.pane === "split"
+        ? sessions[mode].splitTab
+        : sessions[mode].activeTab
+      : "");
     requestAnimationFrame(() => {
       strip?.querySelector<HTMLElement>(".tab.is-on")?.scrollIntoView({ block: "nearest" });
     });
   });
 
   return (
-    <div class="tabstrip" ref={strip} role="tablist" aria-label={t("tab.list")}>
+    <div
+      class="tabstrip"
+      ref={strip}
+      role="tablist"
+      aria-label={t("tab.list")}
+      data-tab-group={props.pane}
+    >
       <Show when={id()} keyed>
         {(mode) => (
           <For each={tabs()}>
@@ -100,9 +149,7 @@ export function TabStrip() {
         )}
       </Show>
 
-      <button class="tabstrip__add" title={t("tab.open")} onClick={() => void openFile()}>
-        <IconPlus size={12} />
-      </button>
+      <GroupActions pane={props.pane} count={tabs().length} />
 
       <Show when={ghost()}>
         {(g) => (

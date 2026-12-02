@@ -18,7 +18,8 @@ export type Pane = "main" | "split";
 /** 分屏方向：左 / 右 / 下。 */
 export type SplitSide = "left" | "right" | "bottom";
 
-/** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。 */
+/** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。
+ *  group 决定它挂在哪个窗格：两栏是两组独立的标签，各有自己的标签条。 */
 export interface TabState {
   id: string;
   path: string | null;
@@ -27,6 +28,7 @@ export interface TabState {
   dirty: boolean;
   external: boolean;
   scroll: number;
+  group: Pane;
 }
 
 /** 一个模式的全部可变状态。模式之间互不共享，切走再切回原样恢复。 */
@@ -37,12 +39,12 @@ export interface ModeSession {
   tabs: TabState[];
   /** 有焦点的栏：属性条、格式栏、面板都跟着主栏走，只有保存认焦点栏 */
   pane: Pane;
-  /** 副栏显示的标签；空串表示没有分屏 */
+  /** 副栏那一组里选中的标签；空串表示副栏没有标签（也就没有分屏） */
   splitTab: string;
   splitSide: SplitSide;
   /** 副栏尺寸：左右分屏是宽度，上下分屏是高度 */
   splitSize: number;
-  /** 主栏显示的标签（也就是会话投影指向的文档）；空串表示一个都没开 */
+  /** 主栏那一组里选中的标签（会话投影指向它）；空串表示这一组是空的 */
   activeTab: string;
   /** 以下是"当前标签"的投影，面板与保存逻辑只认这几个字段 */
   docPath: string | null;
@@ -58,16 +60,18 @@ export interface ModeSession {
   /** 右栏当前标签；空串表示用第一个 */
   aside: string;
   asideOpen: boolean;
-  /** 递增即要求编辑器用 text 重建状态 */
+  /** 递增即要求编辑器重建状态；reloadTab 指明是哪一篇被外部改写了 */
   reload: number;
+  reloadTab: string;
   /** 切换模式时记住滚动位置 */
   scroll: number;
   /** 源码模式下预览栏宽度 */
   preview: number;
   /** 源码模式下预览栏高度（窄窗口时改成上下排布） */
   previewHeight: number;
-  /** 预览是否展开 */
+  /** 预览是否展开：两栏各一份 */
   previewOpen: boolean;
+  splitPreviewOpen: boolean;
   /** 磁盘上的文件被别的程序改过，等用户决定覆盖还是重载 */
   external: boolean;
 }

@@ -37,15 +37,17 @@ export function blank(): ModeSession {
     aside: "",
     asideOpen: true,
     reload: 0,
+    reloadTab: "",
     scroll: 0,
     preview: 380,
     previewHeight: 260,
     previewOpen: true,
+    splitPreviewOpen: true,
     external: false,
   };
 }
 
-export function tabOf(path: string | null, text: string): TabState {
+export function tabOf(path: string | null, text: string, group: Pane = "main"): TabState {
   return {
     id: newTabId(),
     path,
@@ -54,6 +56,7 @@ export function tabOf(path: string | null, text: string): TabState {
     dirty: false,
     external: false,
     scroll: 0,
+    group,
   };
 }
 
@@ -79,6 +82,7 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
     dirty: false,
     external: false,
     scroll: raw.scroll ?? 0,
+    group: raw.group === "split" ? "split" : "main",
   };
 }
 
@@ -95,15 +99,21 @@ function restoreMode(item: Partial<ModeSession>): ModeSession {
   const view = (item.view as string) === "live" ? "wysiwyg" : item.view;
   const merged = { ...base, ...item, view: view ?? base.view };
   const tabs = tabsFrom(item);
-  const has = (id: string | undefined) => !!id && tabs.some((tab) => tab.id === id);
-  const active = tabs.find((tab) => tab.id === merged.activeTab) ?? tabs[0] ?? null;
-  const splitTab = has(merged.splitTab) && merged.splitTab !== active?.id ? merged.splitTab : "";
+  // 旧数据没有 group：splitTab 指的那一篇归到副栏
+  if (merged.splitTab) {
+    const ref = tabs.find((tab) => tab.id === merged.splitTab);
+    if (ref) ref.group = "split";
+  }
+  const main = tabs.filter((tab) => tab.group === "main");
+  const split = tabs.filter((tab) => tab.group === "split");
+  const active = main.find((tab) => tab.id === merged.activeTab) ?? main[0] ?? null;
+  const splitTab = split.find((tab) => tab.id === merged.splitTab) ?? split[0] ?? null;
   return {
     ...merged,
     tabs,
-    splitTab,
-    pane: splitTab && merged.pane === "split" ? "split" : "main",
     activeTab: active?.id ?? "",
+    splitTab: splitTab?.id ?? "",
+    pane: splitTab && merged.pane === "split" ? "split" : "main",
     ...project(active),
     dirty: false,
   };
@@ -181,6 +191,16 @@ export function tabScroll(id: ModeId, tabId: string): number {
 
 export function paneTab(id: ModeId, pane: Pane): string {
   return pane === "split" ? sessions[id].splitTab : sessions[id].activeTab;
+}
+
+/** 某一栏那一组标签，顺序即标签条顺序。 */
+export function groupTabs(id: ModeId, pane: Pane): TabState[] {
+  return sessions[id].tabs.filter((tab) => tab.group === pane);
+}
+
+/** 副栏只要还有标签就算存在；关掉最后一个标签分屏自然消失。 */
+export function splitOpen(id: ModeId): boolean {
+  return sessions[id].tabs.some((tab) => tab.group === "split");
 }
 
 /** 焦点在哪一栏；副栏不存在时一律算主栏。 */

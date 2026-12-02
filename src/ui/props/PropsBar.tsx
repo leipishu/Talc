@@ -4,7 +4,7 @@ import type { Pane } from "../../app/modes/types";
 import { propsOpen, setPropsOpen, setSplitPropsOpen, splitPropsOpen } from "../../app/store";
 import { t } from "../../i18n";
 import { readList, readText, splitFrontMatter } from "../../doc/frontmatter";
-import { IconChevronDown, IconX } from "../icons";
+import { IconChevronDown } from "../icons";
 import { PropsForm } from "./PropsForm";
 
 interface TitleLineProps {
@@ -13,7 +13,6 @@ interface TitleLineProps {
   draft: boolean;
   open: boolean;
   onToggle: () => void;
-  onClose?: () => void;
 }
 
 /** 第一行：标题 + 草稿徽章 + 展开/收起 + 副栏的关闭按钮。 */
@@ -29,21 +28,6 @@ function TitleLine(props: TitleLineProps) {
       <span class="propsbar__spacer" />
       <span class="propsbar__hint">{props.open ? t("props.collapse") : t("props.edit")}</span>
       <IconChevronDown size={11} />
-      <Show when={props.onClose}>
-        {(close) => (
-          <button
-            class="propsbar__close"
-            title={t("split.close")}
-            aria-label={t("split.close")}
-            onClick={(event) => {
-              event.stopPropagation();
-              close()();
-            }}
-          >
-            <IconX size={10} />
-          </button>
-        )}
-      </Show>
     </span>
   );
 }
@@ -65,7 +49,7 @@ function MetaLine(props: { date: string; tags: string[] }) {
 
 /** 正文顶部的属性条：折叠时两行摘要，点开就地变成表单。
  *  两栏各有一份，各自编辑自己那一篇；展开状态也各自独立。 */
-export function PropsBar(props: { pane?: Pane; onClose?: () => void }) {
+export function PropsBar(props: { pane?: Pane }) {
   const pane = () => props.pane ?? "main";
   const id = () => currentMode();
 
@@ -112,7 +96,6 @@ export function PropsBar(props: { pane?: Pane; onClose?: () => void }) {
           draft={draft()}
           open={open()}
           onToggle={toggle}
-          onClose={props.onClose}
         />
         <Show when={present() && (date() !== "" || tags().length > 0)}>
           <MetaLine date={date()} tags={tags()} />

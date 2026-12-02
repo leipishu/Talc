@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
-import { currentMode, moveTab, sessions, splitWith } from "../../app/modes/store";
-import type { SplitSide } from "../../app/modes/types";
+import { currentMode, groupTabs, moveTab, splitOpen, splitWith } from "../../app/modes/store";
+import type { Pane, SplitSide } from "../../app/modes/types";
 
 /** 标签拖拽走指针事件，不用 HTML5 drag-and-drop：
  *  Windows 上 Tauri 的窗口把拖放交给系统处理，页面内的 dragstart/drop 会被判成
@@ -28,10 +28,15 @@ function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
 }
 
 type Target =
-  | { kind: "tab"; index: number; after: boolean }
+  | { kind: "tab"; group: Pane; index: number; after: boolean }
   | { kind: "editor"; side: SplitSide | null }
-  | { kind: "end" }
+  | { kind: "end"; group: Pane }
   | { kind: "none" };
+
+function groupOf(el: Element | null): Pane {
+  const strip = el?.closest<HTMLElement>("[data-tab-group]");
+  return strip?.dataset.tabGroup === "split" ? "split" : "main";
+}
 
 function targetUnder(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
@@ -39,16 +44,15 @@ function targetUnder(x: number, y: number): Target {
   if (tab) {
     const box = tab.getBoundingClientRect();
     const index = Number(tab.dataset.tabIndex ?? "0");
-    return { kind: "tab", index, after: x > box.left + box.width / 2 };
+    return { kind: "tab", group: groupOf(tab), index, after: x > box.left + box.width / 2 };
   }
-  if (el?.closest(".tabstrip")) return { kind: "end" };
+  if (el?.closest(".tabstrip")) return { kind: "end", group: groupOf(el) };
 
   const editor = el?.closest<HTMLElement>("[data-drop='editor']");
   if (editor) {
     const id = currentMode();
     // 已经分屏就不再接受第二次分屏
-    const side =
-      id && sessions[id].splitTab === "" ? sideAt(x, y, editor.getBoundingClientRect()) : null;
+    const side = id && !splitOpen(id) ? sideAt(x, y, editor.getBoundingClientRect()) : null;
     return { kind: "editor", side };
   }
   return { kind: "none" };
@@ -94,7 +98,7 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
     const hit = targetUnder(e.clientX, e.clientY);
     setDropSide(hit.kind === "editor" ? hit.side : null);
     if (hit.kind === "tab") setDropIndex(hit.after ? hit.index + 1 : hit.index);
-    else if (hit.kind === "end") setDropIndex(sessions[mode].tabs.length);
+    else if (hit.kind === "end") setDropIndex(groupTabs(mode, hit.group).length);
     else setDropIndex(null);
   };
 
@@ -119,7 +123,9 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
       splitWith(mode, tabId, side);
       return;
     }
-    if (index !== null) moveTab(mode, tabId, index);
+    if (index === null) return;
+    if (hit.kind === "tab") moveTab(mode, tabId, hit.group, index);
+    else if (hit.kind === "end") moveTab(mode, tabId, hit.group, index);
   };
 
   window.addEventListener("pointermove", track);

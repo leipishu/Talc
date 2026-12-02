@@ -9,7 +9,7 @@ import { Toolbar } from "./Toolbar";
 
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
-export function EditorSurface(props: { pane?: Pane; onClose?: () => void }) {
+export function EditorSurface(props: { pane?: Pane }) {
   const ctx = useMode();
   const pane = () => props.pane ?? "main";
 
@@ -20,7 +20,7 @@ export function EditorSurface(props: { pane?: Pane; onClose?: () => void }) {
 
   return (
     <>
-      <PropsBar pane={pane()} onClose={props.onClose} />
+      <PropsBar pane={pane()} />
       <Show when={ctx.session.view === "wysiwyg"}>
         <Toolbar pane={pane()} />
       </Show>

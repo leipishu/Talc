@@ -5,6 +5,7 @@
   "tab.open": "Open file",
   "tab.close": "Close tab",
   "tab.closeDirty": "Unsaved changes — save before closing",
+  "tab.closeGroup": "Close this pane",
   "mode.source": "Source",
   "mode.hybrid": "Hybrid",
   "mode.wysiwyg": "Visual",
