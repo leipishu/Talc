@@ -23,6 +23,7 @@ export function blank(): ModeSession {
     root: null,
     tabs: [],
     pane: "main",
+    splitOpen: false,
     splitTab: "",
     splitSide: "right",
     splitSize: 420,
@@ -93,6 +94,12 @@ function tabsFrom(item: Partial<ModeSession>): TabState[] {
   return [];
 }
 
+/** 某一组里"选中的那一篇"：优先用记下来的 id，失效了就取第一项。 */
+function pick(tabs: TabState[], group: Pane, id: string | undefined): TabState | null {
+  const pool = tabs.filter((tab) => tab.group === group);
+  return pool.find((tab) => tab.id === id) ?? pool[0] ?? null;
+}
+
 function restoreMode(item: Partial<ModeSession>): ModeSession {
   const base = blank();
   // 旧版本只有 source / live，live 即现在的所见即所得
@@ -100,20 +107,18 @@ function restoreMode(item: Partial<ModeSession>): ModeSession {
   const merged = { ...base, ...item, view: view ?? base.view };
   const tabs = tabsFrom(item);
   // 旧数据没有 group：splitTab 指的那一篇归到副栏
-  if (merged.splitTab) {
-    const ref = tabs.find((tab) => tab.id === merged.splitTab);
-    if (ref) ref.group = "split";
-  }
-  const main = tabs.filter((tab) => tab.group === "main");
-  const split = tabs.filter((tab) => tab.group === "split");
-  const active = main.find((tab) => tab.id === merged.activeTab) ?? main[0] ?? null;
-  const splitTab = split.find((tab) => tab.id === merged.splitTab) ?? split[0] ?? null;
+  const legacy = merged.splitTab ? tabs.find((tab) => tab.id === merged.splitTab) : undefined;
+  if (legacy) legacy.group = "split";
+
+  const active = pick(tabs, "main", merged.activeTab);
+  const split = pick(tabs, "split", merged.splitTab);
   return {
     ...merged,
     tabs,
     activeTab: active?.id ?? "",
-    splitTab: splitTab?.id ?? "",
-    pane: splitTab && merged.pane === "split" ? "split" : "main",
+    splitTab: split?.id ?? "",
+    splitOpen: tabs.some((tab) => tab.group === "split") || merged.splitOpen === true,
+    pane: split && merged.pane === "split" ? "split" : "main",
     ...project(active),
     dirty: false,
   };
@@ -199,14 +204,14 @@ export function groupTabs(id: ModeId, pane: Pane): TabState[] {
   return sessions[id].tabs.filter((tab) => tab.group === pane);
 }
 
-/** 副栏只要还有标签就算存在；关掉最后一个标签分屏自然消失。 */
+/** 副栏是否存在。空窗格也算：用户可能正要在那边开新文件。 */
 export function splitOpen(id: ModeId): boolean {
-  return sessions[id].tabs.some((tab) => tab.group === "split");
+  return sessions[id].splitOpen;
 }
 
 /** 焦点在哪一栏；副栏不存在时一律算主栏。 */
 export function focusPane(id: ModeId): Pane {
-  return sessions[id].splitTab !== "" && sessions[id].pane === "split" ? "split" : "main";
+  return sessions[id].splitOpen && sessions[id].pane === "split" ? "split" : "main";
 }
 
 let persistTimer: number | undefined;

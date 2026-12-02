@@ -39,7 +39,9 @@ export interface ModeSession {
   tabs: TabState[];
   /** 有焦点的栏：属性条、格式栏、面板都跟着主栏走，只有保存认焦点栏 */
   pane: Pane;
-  /** 副栏那一组里选中的标签；空串表示副栏没有标签（也就没有分屏） */
+  /** 副栏是否存在：空窗格也算存在，用来在那边继续开文件 */
+  splitOpen: boolean;
+  /** 副栏那一组里选中的标签；空串表示副栏还没开文件 */
   splitTab: string;
   splitSide: SplitSide;
   /** 副栏尺寸：左右分屏是宽度，上下分屏是高度 */

@@ -99,11 +99,9 @@ function GroupActions(props: { pane: Pane; count: number }) {
       <button class="tabstrip__add" title={t("tab.open")} onClick={open}>
         <IconPlus size={12} />
       </button>
-      <Show when={props.count > 0}>
-        <button class="tabstrip__add tabstrip__shut" title={t("tab.closeGroup")} onClick={shut}>
-          <IconX size={11} />
-        </button>
-      </Show>
+      <button class="tabstrip__add tabstrip__shut" title={t("tab.closeGroup")} onClick={shut}>
+        <IconX size={11} />
+      </button>
     </>
   );
 }
