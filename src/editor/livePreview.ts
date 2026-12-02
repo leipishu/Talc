@@ -219,12 +219,11 @@ interface BlockCtx {
 /** 代码块：围栏 ` ``` ` 还在输入时（回车才真正开始），首行先保持普通样式。 */
 function handleCodeBlock(from: number, to: number, ctx: BlockCtx): void {
   const { state, out } = ctx;
-  // 刚敲完三个反引号、还没回车：这一行仍是普通文本，不刷代码底色
-  if (openBlock(state, from)) return;
-
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(lastPos(state, to)).number;
-  const typingFence = ctx.hideMarks && ctx.pending(from, from + 3);
+  // 围栏这一行还没落定（刚敲完三个反引号 / 正在补语言）：先不套代码块样式，
+  // 回车或光标移开之后才算真正开始，这与 `---` 的时机保持一致。
+  const typingFence = ctx.hideMarks && (ctx.pending(from, from + 3) || openBlock(state, from));
 
   // 首行是围栏且还在打：从第二行开始刷底色，圆角也先不加
   pushLines(state, typingFence ? first + 1 : first, last, "cm-code-line", out);
