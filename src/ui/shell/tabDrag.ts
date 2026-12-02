@@ -1,18 +1,128 @@
 import { createSignal } from "solid-js";
+import { currentMode, moveTab, sessions, splitWith } from "../../app/modes/store";
 import type { SplitSide } from "../../app/modes/types";
 
-/** 正在拖的标签 id；标签条与编辑区都要读它，所以放在模块级。 */
+/** 标签拖拽走指针事件，不用 HTML5 drag-and-drop：
+ *  Windows 上 Tauri 的窗口把拖放交给系统处理，页面内的 dragstart/drop 会被判成
+ *  "不可投放"，光标显示禁止图标。自己跟踪指针就没有这层干扰。 */
 export const [draggingTab, setDraggingTab] = createSignal<string | null>(null);
-
-/** 拖到编辑区边缘时预判的落点，用来画高亮。 */
 export const [dropSide, setDropSide] = createSignal<SplitSide | null>(null);
+/** 插入位置：0..tabs.length */
+export const [dropIndex, setDropIndex] = createSignal<number | null>(null);
+export const [ghost, setGhost] = createSignal<{ x: number; y: number; label: string } | null>(null);
 
-/** 指针落在编辑区的哪一侧；中间区域不算落点。 */
-export function sideAt(event: DragEvent, box: DOMRect): SplitSide | null {
-  const x = (event.clientX - box.left) / Math.max(1, box.width);
-  const y = (event.clientY - box.top) / Math.max(1, box.height);
-  if (x < 0.24) return "left";
-  if (x > 0.76) return "right";
-  if (y > 0.82) return "bottom";
+/** 拖完紧接着的那次 click 要吞掉，否则松手会顺手切标签。 */
+let suppressUntil = 0;
+
+export function clickSuppressed(): boolean {
+  return Date.now() < suppressUntil;
+}
+
+function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
+  const px = (x - box.left) / Math.max(1, box.width);
+  const py = (y - box.top) / Math.max(1, box.height);
+  if (px < 0.24) return "left";
+  if (px > 0.76) return "right";
+  if (py > 0.82) return "bottom";
   return null;
+}
+
+type Target =
+  | { kind: "tab"; index: number; after: boolean }
+  | { kind: "editor"; side: SplitSide | null }
+  | { kind: "end" }
+  | { kind: "none" };
+
+function targetUnder(x: number, y: number): Target {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const tab = el?.closest<HTMLElement>("[data-tab-index]");
+  if (tab) {
+    const box = tab.getBoundingClientRect();
+    const index = Number(tab.dataset.tabIndex ?? "0");
+    return { kind: "tab", index, after: x > box.left + box.width / 2 };
+  }
+  if (el?.closest(".tabstrip")) return { kind: "end" };
+
+  const editor = el?.closest<HTMLElement>("[data-drop='editor']");
+  if (editor) {
+    const id = currentMode();
+    // 已经分屏就不再接受第二次分屏
+    const side =
+      id && sessions[id].splitTab === "" ? sideAt(x, y, editor.getBoundingClientRect()) : null;
+    return { kind: "editor", side };
+  }
+  return { kind: "none" };
+}
+
+function clear(): void {
+  setDraggingTab(null);
+  setDropSide(null);
+  setDropIndex(null);
+  setGhost(null);
+  document.body.classList.remove("is-tab-dragging");
+}
+
+/** 在标签上按下左键开始跟踪；移动超过 4px 才算拖拽，避免误触。 */
+export function startTabDrag(event: PointerEvent, tabId: string, label: string): void {
+  if (event.button !== 0) return;
+  const target = event.target as Element | null;
+  if (target?.closest(".tab__close")) return;
+
+  const mode = currentMode();
+  if (!mode) return;
+
+  const origin = { x: event.clientX, y: event.clientY };
+  // Solid 对 pointerdown 做了事件委托，currentTarget 是委托根，得从 target 往上找
+  const source = (event.target as Element | null)?.closest<HTMLElement>(".tab") ?? null;
+  // 抓住指针：即使松手时鼠标已经移出窗口，也能收到 pointerup
+  try {
+    source?.setPointerCapture(event.pointerId);
+  } catch {
+    // 少数环境下不支持，退回普通的 window 监听
+  }
+  let active = false;
+
+  const track = (e: PointerEvent) => {
+    if (!active) {
+      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 4) return;
+      active = true;
+      setDraggingTab(tabId);
+      document.body.classList.add("is-tab-dragging");
+    }
+    setGhost({ x: e.clientX, y: e.clientY, label });
+
+    const hit = targetUnder(e.clientX, e.clientY);
+    setDropSide(hit.kind === "editor" ? hit.side : null);
+    if (hit.kind === "tab") setDropIndex(hit.after ? hit.index + 1 : hit.index);
+    else if (hit.kind === "end") setDropIndex(sessions[mode].tabs.length);
+    else setDropIndex(null);
+  };
+
+  const stop = (e: PointerEvent) => {
+    window.removeEventListener("pointermove", track);
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+    try {
+      source?.releasePointerCapture(event.pointerId);
+    } catch {
+      // 已经释放过就算了
+    }
+    if (!active) return;
+
+    suppressUntil = Date.now() + 250;
+    const side = dropSide();
+    const index = dropIndex();
+    const hit = targetUnder(e.clientX, e.clientY);
+    clear();
+
+    if (side && hit.kind === "editor") {
+      splitWith(mode, tabId, side);
+      return;
+    }
+    if (index !== null) moveTab(mode, tabId, index);
+  };
+
+  window.addEventListener("pointermove", track);
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
 }

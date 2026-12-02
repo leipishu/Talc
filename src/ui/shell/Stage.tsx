@@ -1,7 +1,7 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { Editor } from "../../editor/Editor";
 import { useMode } from "../../app/modes/context";
-import { closeSplit, sessions, splitWith, tabName } from "../../app/modes/store";
+import { closeSplit, sessions, tabName } from "../../app/modes/store";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
 import { EditorSurface } from "../editor/EditorSurface";
@@ -9,8 +9,7 @@ import { IconChevron, IconX } from "../icons";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
-import { draggingTab, dropSide, setDraggingTab, setDropSide, sideAt } from "./tabDrag";
-import type { ModeId } from "../../app/modes/types";
+import { draggingTab, dropSide } from "./tabDrag";
 
 /** 副栏：只有编辑器，不重复属性条与格式栏，把宽度留给正文。 */
 function SplitPane() {
@@ -121,32 +120,6 @@ function PreviewArea(props: { stacked: () => boolean; max: () => number }) {
   );
 }
 
-/** 拖标签到编辑区边缘：dragover 时预判落点，drop 时把标签放进副栏。 */
-function zoneHandlers(ctx: { id: ModeId }, split: () => boolean) {
-  const over = (event: DragEvent) => {
-    if (!draggingTab() || split()) return;
-    event.preventDefault();
-    const side = sideAt(event, (event.currentTarget as HTMLElement).getBoundingClientRect());
-    // 只有落在左右/下边缘才接受投放，中间区域如实显示"不能放"
-    if (event.dataTransfer) event.dataTransfer.dropEffect = side ? "move" : "none";
-    setDropSide(side);
-  };
-  const leave = (event: DragEvent) => {
-    const next = event.relatedTarget as Node | null;
-    if (!(event.currentTarget as HTMLElement).contains(next)) setDropSide(null);
-  };
-  const drop = (event: DragEvent) => {
-    const tabId = draggingTab();
-    const side = dropSide();
-    setDropSide(null);
-    setDraggingTab(null);
-    if (!tabId || !side) return;
-    event.preventDefault();
-    splitWith(ctx.id, tabId, side);
-  };
-  return { over, leave, drop };
-}
-
 /** 编辑区整体：标签条 + 正文（可带预览、可分屏）。
  *  标签条和正文竖排成一个整体，再和侧栏左右并排。 */
 export function Stage(props: { preview?: boolean }) {
@@ -171,7 +144,6 @@ export function Stage(props: { preview?: boolean }) {
   const splitMax = () => Math.max(280, width() - 420);
   const split = () => ctx.session.splitTab !== "";
   const zone = () => (draggingTab() ? dropSide() : null);
-  const drag = zoneHandlers(ctx, split);
 
   // 很窄时默认收起预览；用户仍可手动展开
   createEffect(() => {
@@ -186,9 +158,7 @@ export function Stage(props: { preview?: boolean }) {
         class="stage__body"
         ref={body}
         classList={{ "is-stacked": stacked() }}
-        onDragOver={drag.over}
-        onDragLeave={drag.leave}
-        onDrop={drag.drop}
+        data-drop="editor"
       >
         <Show
           when={split()}

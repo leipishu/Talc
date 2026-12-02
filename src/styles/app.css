@@ -220,6 +220,48 @@
 .tab.is-other .tab__name {
   color: var(--accent);
 }
+/* 拖动中的原标签变淡，光标位置跟着一个浮起的小标签 */
+.tab.is-dragging {
+  opacity: 0.42;
+}
+.tab-ghost {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  padding: 4px 10px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+  font-size: 12px;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+body.is-tab-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+/* 拖动中的原标签变淡，光标位置跟着一个浮起的小标签 */
+.tab.is-dragging {
+  opacity: 0.42;
+}
+.tab-ghost {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  padding: 4px 10px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+  font-size: 12px;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+body.is-tab-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
 .tab__dot {
   flex: none;
   width: 5px;
