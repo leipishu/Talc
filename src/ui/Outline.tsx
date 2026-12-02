@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { EditorView } from "@codemirror/view";
 import { useMode } from "../app/modes/context";
 import { activeView } from "../app/modes/store";
@@ -14,6 +14,7 @@ interface Heading {
 
 const ATX = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/;
+const INDENT = /^ {4,}/;
 
 /** 只认真正的标题：跳过 front-matter、围栏代码块与缩进代码块。 */
 function headings(source: string): Heading[] {
@@ -24,26 +25,32 @@ function headings(source: string): Heading[] {
   const out: Heading[] = [];
   let fence: string | null = null;
 
-  body.split("\n").forEach((line, index) => {
+  const lines = body.split("\n");
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     const marker = FENCE.exec(line);
     if (marker) {
       const token = marker[1][0];
       if (fence === null) fence = token;
       else if (fence === token) fence = null;
-      return;
+      continue;
     }
-    if (fence !== null) return;
+    if (fence !== null) continue;
     // 四空格缩进是代码块，不是标题
-    if (/^ {4,}/.test(line)) return;
+    if (INDENT.test(line)) continue;
 
     const match = ATX.exec(line);
     if (match) {
       out.push({ level: match[1].length, title: match[2].trim(), line: offset + index });
     }
-  });
+  }
 
   return out;
 }
+
+/** 输入停下来再重扫标题：正文每敲一个字都扫全文，长文里就是实打实的输入延迟。
+ *  120ms 足够短，看上去仍然是"跟着打字在动"。 */
+const DEBOUNCE_MS = 120;
 
 /** 点击标题把光标送过去，并把它滚到视口顶部。
  *  带 silentJump：跳转不等于编辑，标题的 `##` 不该跟着露出来。 */
@@ -61,7 +68,20 @@ function jumpTo(line: number): void {
 
 export function Outline() {
   const ctx = useMode();
-  const items = () => headings(ctx.text());
+  const [source, setSource] = createSignal(ctx.text());
+
+  createEffect(
+    on(
+      () => ctx.text(),
+      (next) => {
+        const timer = window.setTimeout(() => setSource(next), DEBOUNCE_MS);
+        onCleanup(() => window.clearTimeout(timer));
+      },
+      { defer: true },
+    ),
+  );
+
+  const items = createMemo(() => headings(source()));
 
   return (
     <Show when={items().length > 0} fallback={<p class="bl-empty">{t("outline.empty")}</p>}>

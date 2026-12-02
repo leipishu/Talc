@@ -3,7 +3,7 @@ import { currentMode, paneTab, paneText, sessions, tabName } from "../../app/mod
 import type { Pane } from "../../app/modes/types";
 import { propsOpen, setPropsOpen, setSplitPropsOpen, splitPropsOpen } from "../../app/store";
 import { t } from "../../i18n";
-import { readList, readText, splitFrontMatter } from "../../doc/frontmatter";
+import { fieldsOf, splitFrontMatter, type FieldValue } from "../../doc/frontmatter";
 import { IconChevronDown } from "../icons";
 import { PropsForm } from "./PropsForm";
 
@@ -47,6 +47,41 @@ function MetaLine(props: { date: string; tags: string[] }) {
   );
 }
 
+interface Meta {
+  present: boolean;
+  title: string;
+  date: string;
+  tags: string[];
+  draft: boolean;
+}
+
+/** 一次把属性条要的字段全取出来。
+ *  以前是每个字段各调一次 readText/readList，正文一变就要扫七八遍
+ *  front-matter；现在一个 memo 只解析一次，其余都是读缓存。 */
+function readMeta(source: string): Meta {
+  const fields = fieldsOf(source);
+  const value = (key: string): FieldValue | undefined =>
+    fields.find((field) => field.key === key)?.value;
+  const textOf = (key: string): string => {
+    const item = value(key);
+    return typeof item === "string" ? item : "";
+  };
+  const listOf = (key: string): string[] => {
+    const item = value(key);
+    if (Array.isArray(item)) return item;
+    return typeof item === "string" && item ? [item] : [];
+  };
+
+  const tags = listOf("tags");
+  return {
+    present: splitFrontMatter(source).present,
+    title: textOf("title"),
+    date: textOf("date") || textOf("pubDate"),
+    tags: tags.length > 0 ? tags : listOf("categories"),
+    draft: /^(true|yes|1)$/i.test(textOf("draft")),
+  };
+}
+
 /** 正文顶部的属性条：折叠时两行摘要，点开就地变成表单。
  *  两栏各有一份，各自编辑自己那一篇；展开状态也各自独立。 */
 export function PropsBar(props: { pane?: Pane }) {
@@ -60,20 +95,16 @@ export function PropsBar(props: { pane?: Pane }) {
   const open = () => (pane() === "split" ? splitPropsOpen() : propsOpen());
   const toggle = () => (pane() === "split" ? setSplitPropsOpen(!open()) : setPropsOpen(!open()));
 
-  const present = createMemo(() => splitFrontMatter(text()).present);
-  const title = () => {
-    if (readText(text(), "title")) return readText(text(), "title");
+  const meta = createMemo(() => readMeta(text()));
+
+  /** 没有 title 字段时退回文件名：文件名不随正文变化，所以单独算。 */
+  const fallbackTitle = () => {
     const mode = id();
     if (!mode) return "";
     const tab = sessions[mode].tabs.find((item) => item.id === paneTab(mode, pane()));
     return tab ? tabName(tab).replace(/\.mdx?$/i, "") : "";
   };
-  const date = () => readText(text(), "date") || readText(text(), "pubDate");
-  const tags = () => {
-    const list = readList(text(), "tags");
-    return list.length > 0 ? list : readList(text(), "categories");
-  };
-  const draft = () => /^(true|yes|1)$/i.test(readText(text(), "draft"));
+  const title = () => meta().title || fallbackTitle();
 
   return (
     <div class="propsbar" classList={{ "is-open": open() }}>
@@ -91,14 +122,14 @@ export function PropsBar(props: { pane?: Pane }) {
         }}
       >
         <TitleLine
-          title={present() ? title() || t("meta.titlePlaceholder") : t("props.empty")}
-          empty={!present()}
-          draft={draft()}
+          title={meta().present ? title() || t("meta.titlePlaceholder") : t("props.empty")}
+          empty={!meta().present}
+          draft={meta().draft}
           open={open()}
           onToggle={toggle}
         />
-        <Show when={present() && (date() !== "" || tags().length > 0)}>
-          <MetaLine date={date()} tags={tags()} />
+        <Show when={meta().present && (meta().date !== "" || meta().tags.length > 0)}>
+          <MetaLine date={meta().date} tags={meta().tags} />
         </Show>
       </div>
 

@@ -162,10 +162,10 @@ export function removeField(src: string, key: string): string {
   return `---\n${kept.join("\n")}\n---\n${fm.body}`;
 }
 
+/** 读单个字段。走 fieldsOf 的单条缓存：属性条一次渲染要读七八个键，
+ *  每次都重新解析一遍 front-matter 是纯浪费。 */
 export function readField(src: string, key: string): FieldValue | undefined {
-  const fm = splitFrontMatter(src);
-  if (!fm.present) return undefined;
-  return parseFields(fm.inner).find((field) => field.key === key)?.value;
+  return fieldsOf(src).find((field) => field.key === key)?.value;
 }
 
 export function readText(src: string, key: string): string {
