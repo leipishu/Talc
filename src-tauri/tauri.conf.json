@@ -20,7 +20,10 @@
         "minHeight": 600,
         "decorations": false,
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "center": true,
+        "visible": false,
+        "backgroundColor": "#1b1b1d"
       }
     ],
     "security": {

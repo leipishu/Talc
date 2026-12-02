@@ -1,19 +1,38 @@
 mod commands;
 
+use std::time::Duration;
 use tauri::Manager;
+
+/// 前端画完第一帧后调用：到这时窗口才露面，用户看到的第一眼就是排好版的界面，
+/// 不会经历「白底 → 界面」的闪烁。
+#[tauri::command]
+fn app_ready(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.show().map_err(|error| error.to_string())?;
+    let _ = window.set_focus();
+    Ok(())
+}
 
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            // Undecorated windows are easy to lose behind the editor that
-            // launched them, so take focus once on startup.
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-            }
+            // 窗口默认是隐藏的（见 tauri.conf.json），由前端画完再叫醒。
+            // 但前端也可能加载失败：脚本异常、资源缺失都会让它永远不叫。
+            // 所以留一个兜底：2.5 秒后无论如何都显示窗口，让用户看到界面或报错，
+            // 而不是一个没有窗口、也没有提示的进程。
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(2500));
+                if let Some(window) = handle.get_webview_window("main") {
+                    if !window.is_visible().unwrap_or(false) {
+                        let _ = window.show();
+                    }
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            app_ready,
             commands::read_document,
             commands::write_document,
             commands::file_stamp,
