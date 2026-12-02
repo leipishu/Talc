@@ -1,41 +1,39 @@
 import { EditorView } from "@codemirror/view";
 import { silentJump } from "../../editor/silent";
-import { currentMode, patch, sessions, views } from "./state";
-import type { ModeId } from "./types";
+import { currentMode, focusPane, patch, sessions, views } from "./state";
+import type { ModeId, Pane } from "./types";
 
-export function cachedView(id: ModeId): EditorView | null {
-  return views.get(id) ?? null;
+function viewKey(id: ModeId, pane: Pane): string {
+  return `${id}:${pane}`;
 }
 
-export function cacheView(id: ModeId, view: EditorView): void {
-  views.set(id, view);
+export function cachedView(id: ModeId, pane: Pane): EditorView | null {
+  return views.get(viewKey(id, pane)) ?? null;
 }
 
-let view: EditorView | null = null;
-
-export function registerView(next: EditorView | null): void {
-  view = next;
+export function cacheView(id: ModeId, pane: Pane, view: EditorView): void {
+  views.set(viewKey(id, pane), view);
 }
 
-/** 卸载时只清掉自己那一份：新视图先挂上、旧视图后清理的顺序很常见，
- *  无条件置空会把刚注册好的视图抹掉，之后所有 activeView() 调用都拿到 null。 */
-export function unregisterView(candidate: EditorView | null): void {
-  if (view === candidate) view = null;
+export function forgetView(id: ModeId, pane: Pane, candidate: EditorView): void {
+  if (views.get(viewKey(id, pane)) === candidate) views.delete(viewKey(id, pane));
+}
+
+/** 工具栏、格式命令、属性区的撤销都只作用于"有焦点的那一栏"。 */
+export function activeView(): EditorView | null {
+  const id = currentMode();
+  if (!id) return null;
+  return views.get(viewKey(id, focusPane(id))) ?? null;
 }
 
 export function focusEditor(): void {
-  view?.focus();
-}
-
-/** 工具栏需要拿到当前视图来改文档。 */
-export function activeView(): EditorView | null {
-  return view;
+  activeView()?.focus();
 }
 
 /** 把光标移到第 line 行并滚到视野中间。搜索结果点击后用它。
  *  带上 silentJump：跳过去只看位置，不把这一行的 markdown 标记翻出来。 */
 export function revealLine(line: number): void {
-  const target = view;
+  const target = activeView();
   if (!target) return;
   const number = Math.min(Math.max(1, Math.round(line)), target.state.doc.lines);
   const pos = target.state.doc.line(number).from;
@@ -51,7 +49,7 @@ export function revealLine(line: number): void {
  *  没有挂载视图时（面板在编辑器之外、切换模式的空档）直接改会话文本，
  *  否则这次写入会静默消失——用户看到的就是"属性面板写了但没生效"。 */
 export function replaceDoc(next: string): void {
-  const target = view;
+  const target = activeView();
   if (!target) {
     const id = currentMode();
     if (!id || sessions[id].text === next) return;

@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { useMode } from "../app/modes/context";
 import { t } from "../i18n";
+import { IconChevron } from "../ui/icons";
 import type { Article } from "./markdown";
 
 /** 渲染器按需加载：markdown-it + highlight.js 加起来四百多 KB，
@@ -42,17 +43,35 @@ function useArticle(source: () => string) {
   return article;
 }
 
-/** 内置排版预览。只在源码模式下出现：另外两种模式编辑器自己就是渲染结果。 */
-export function Preview(props: { width: () => number }) {
+/** 内置排版预览。只在源码模式下出现：另外两种模式编辑器自己就是渲染结果。
+ *  够宽时并排（给宽度），窄了改放下边（给高度），可以手动收起。 */
+export function Preview(props: {
+  size: () => number;
+  stacked: () => boolean;
+  onCollapse: () => void;
+}) {
   const ctx = useMode();
   const article = useArticle(ctx.text);
+  const style = () =>
+    props.stacked() ? { height: `${props.size()}px` } : { width: `${props.size()}px` };
 
   return (
-    <section class="pane pane--preview" style={{ width: `${props.width()}px` }}>
+    <section
+      class="pane pane--preview"
+      classList={{ "is-stacked": props.stacked() }}
+      style={style()}
+    >
       <div class="pv-head">
         <span class="pv-dot" />
         <span>{t("preview.title")}</span>
         <span>{t("preview.builtin")}</span>
+        <button
+          class="icon-btn pv-collapse"
+          title={t("preview.collapse")}
+          onClick={props.onCollapse}
+        >
+          <IconChevron size={11} />
+        </button>
       </div>
 
       <div class="pv-scroll">

@@ -2,16 +2,18 @@ import { setPropsOpen } from "../store";
 import {
   currentMode,
   docKey,
+  focusPane,
   patch,
   persist,
   project,
+  schedulePersist,
   sessions,
   setSessions,
   states,
   syncActiveTab,
   tabOf,
 } from "./state";
-import { MODE_IDS, type ModeId, type TabState } from "./types";
+import { MODE_IDS, type ModeId, type SplitSide, type TabState } from "./types";
 
 /** 标签不是越多越好：持久化进 localStorage，留太多会把配额吃穿。 */
 const MAX_TABS = 12;
@@ -29,13 +31,24 @@ function load(id: ModeId, tab: TabState): void {
   });
 }
 
-/** 切换标签：先把当前标签的改动落回记录，再换投影。
+function has(id: ModeId, tabId: string): boolean {
+  return sessions[id].tabs.some((tab) => tab.id === tabId);
+}
+
+/** 切换标签：已经在某一栏里就只换焦点，否则换掉聚焦栏的文件。
  *  编辑器状态由 Editor 按 docKey 存取，所以撤销栈跟着标签走。 */
 export function activateTab(id: ModeId, tabId: string): void {
-  if (sessions[id].activeTab === tabId) return;
-  syncActiveTab(id);
-  const tab = sessions[id].tabs.find((item) => item.id === tabId);
+  const now = sessions[id];
+  if (tabId === now.activeTab) return;
+  const tab = now.tabs.find((item) => item.id === tabId);
   if (!tab) return;
+
+  syncActiveTab(id);
+  const shown = tabId === now.paneMain || (now.splitTab !== "" && tabId === now.splitTab);
+  if (!shown) {
+    if (focusPane(id) === "split") setSessions(id, "splitTab", tabId);
+    else setSessions(id, "paneMain", tabId);
+  }
   load(id, tab);
   persist();
 }
@@ -67,8 +80,16 @@ export function openDoc(path: string | null, content: string): void {
   syncActiveTab(id);
   const tab = tabOf(path, content);
   setSessions(id, "tabs", trim(id, [...sessions[id].tabs, tab]));
-  load(id, tab);
-  persist();
+  activateTab(id, tab.id);
+}
+
+/** 非焦点栏里的输入：只改标签记录，不动会话投影。 */
+export function setTabText(id: ModeId, tabId: string, text: string): void {
+  const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
+  if (index < 0) return;
+  const saved = sessions[id].tabs[index].saved;
+  setSessions(id, "tabs", index, { text, dirty: text !== saved });
+  schedulePersist();
 }
 
 /** 磁盘上的内容变了：替换当前标签的内容并重建编辑器状态（撤销栈作废）。 */
@@ -88,27 +109,33 @@ export function reloadDoc(path: string, content: string): void {
 
 export type CloseResult = "closed" | "dirty" | "missing";
 
-/** 关标签。有未保存修改时拒绝关闭，由调用方提示用户先保存。 */
+/** 关标签。有未保存修改时拒绝关闭，由调用方提示用户先保存。
+ *  关掉分屏栏的文件等于收起分屏；主栏空了就把副栏提上来。 */
 export function closeTab(id: ModeId, tabId: string, force = false): CloseResult {
-  const tabs = sessions[id].tabs;
-  const index = tabs.findIndex((tab) => tab.id === tabId);
+  const now = sessions[id];
+  const index = now.tabs.findIndex((tab) => tab.id === tabId);
   if (index < 0) return "missing";
-  if (tabs[index].dirty && !force) return "dirty";
+  if (now.tabs[index].dirty && !force) return "dirty";
 
-  const wasActive = sessions[id].activeTab === tabId;
-  if (wasActive) syncActiveTab(id);
-
+  if (now.activeTab === tabId) syncActiveTab(id);
   states.delete(docKey(id, tabId));
-  const rest = tabs.filter((tab) => tab.id !== tabId);
-  setSessions(id, "tabs", rest);
 
-  if (!wasActive) {
-    persist();
-    return "closed";
+  const rest = now.tabs.filter((tab) => tab.id !== tabId);
+  let paneMain = now.paneMain === tabId ? "" : now.paneMain;
+  let splitTab = now.splitTab === tabId ? "" : now.splitTab;
+
+  if (paneMain === "" && rest.length > 0) {
+    const fallback = splitTab || rest[Math.min(index, rest.length - 1)].id;
+    paneMain = fallback;
+    if (splitTab === fallback) splitTab = "";
   }
 
-  const next = rest[Math.min(index, rest.length - 1)];
-  if (next) load(id, next);
+  const active = [paneMain, splitTab].includes(now.activeTab) ? now.activeTab : paneMain;
+  setSessions(id, "tabs", rest);
+  setSessions(id, { paneMain, splitTab });
+
+  const tab = rest.find((item) => item.id === active);
+  if (tab) load(id, tab);
   else setSessions(id, { activeTab: "", ...project(null) });
   persist();
   return "closed";
@@ -118,6 +145,56 @@ export function closeActiveTab(force = false): CloseResult {
   const id = currentMode();
   if (!id) return "missing";
   return closeTab(id, sessions[id].activeTab, force);
+}
+
+/** 拖到编辑区边缘：把标签放进副栏，形成分屏。
+ *  拖的正好是主栏自己的文件时，主栏换一篇顶上，被拖的那篇进副栏。 */
+export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
+  const now = sessions[id];
+  if (!has(id, tabId)) return;
+  syncActiveTab(id);
+
+  let paneMain = now.paneMain;
+  if (tabId === paneMain) {
+    const other = now.tabs.find((tab) => tab.id !== tabId);
+    // 只有一篇文档时没法跟自己分屏
+    if (!other) return;
+    paneMain = other.id;
+  }
+
+  // 上下分屏给一个不占满屏的高度
+  const size = side === "bottom" ? Math.min(now.splitSize, 320) : now.splitSize;
+  setSessions(id, { paneMain, splitTab: tabId, splitSide: side, splitSize: size });
+  const shown = (value: string) => value === paneMain || value === tabId;
+  const target = shown(now.activeTab) ? now.activeTab : paneMain;
+  const tab = now.tabs.find((item) => item.id === target);
+  if (tab) load(id, tab);
+  persist();
+}
+
+/** 收起分屏：副栏的标签回到普通标签列表，焦点回到主栏。 */
+export function closeSplit(id: ModeId): void {
+  const now = sessions[id];
+  if (!now.splitTab) return;
+  const splitTab = now.splitTab;
+  setSessions(id, "splitTab", "");
+  if (now.activeTab === splitTab) {
+    const tab = now.tabs.find((item) => item.id === now.paneMain);
+    if (tab) load(id, tab);
+  }
+  persist();
+}
+
+/** 拖动排序：toIndex 是"插到原数组的第几个位置之前"。 */
+export function moveTab(id: ModeId, tabId: string, toIndex: number): void {
+  const tabs = [...sessions[id].tabs];
+  const from = tabs.findIndex((tab) => tab.id === tabId);
+  if (from < 0) return;
+  const [tab] = tabs.splice(from, 1);
+  const target = Math.max(0, Math.min(toIndex > from ? toIndex - 1 : toIndex, tabs.length));
+  tabs.splice(target, 0, tab);
+  setSessions(id, "tabs", tabs);
+  persist();
 }
 
 /** 文件改名 / 删除之后同步标签上的路径。 */

@@ -4,7 +4,6 @@ import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
 import { SettingsDialog } from "../ui/settings/SettingsDialog";
 import { ContextMenu } from "../ui/shell/ContextMenu";
-import { TabStrip } from "../ui/shell/TabStrip";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
 import { currentMode, route } from "./modes";
@@ -43,7 +42,6 @@ export function App() {
         {(mode) => (
           <ModeProvider def={mode}>
             <TitleBar />
-            <TabStrip />
             <Dynamic component={mode.Workspace} />
           </ModeProvider>
         )}

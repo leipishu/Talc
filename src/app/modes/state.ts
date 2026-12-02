@@ -2,7 +2,14 @@ import { createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { MODE_IDS, type ModeId, type ModeSession, type Route, type TabState } from "./types";
+import {
+  MODE_IDS,
+  type ModeId,
+  type ModeSession,
+  type Pane,
+  type Route,
+  type TabState,
+} from "./types";
 
 const KEY = "talc.sessions.v3";
 const LEGACY_KEY = "talc.sessions.v2";
@@ -15,6 +22,10 @@ export function blank(): ModeSession {
   return {
     root: null,
     tabs: [],
+    paneMain: "",
+    splitTab: "",
+    splitSide: "right",
+    splitSize: 420,
     activeTab: "",
     docPath: null,
     text: "",
@@ -28,6 +39,8 @@ export function blank(): ModeSession {
     reload: 0,
     scroll: 0,
     preview: 380,
+    previewHeight: 260,
+    previewOpen: true,
     external: false,
   };
 }
@@ -82,8 +95,19 @@ function restoreMode(item: Partial<ModeSession>): ModeSession {
   const view = (item.view as string) === "live" ? "wysiwyg" : item.view;
   const merged = { ...base, ...item, view: view ?? base.view };
   const tabs = tabsFrom(item);
+  const has = (id: string | undefined) => !!id && tabs.some((tab) => tab.id === id);
   const active = tabs.find((tab) => tab.id === merged.activeTab) ?? tabs[0] ?? null;
-  return { ...merged, tabs, activeTab: active?.id ?? "", ...project(active), dirty: false };
+  const paneMain = has(merged.paneMain) ? merged.paneMain : (active?.id ?? "");
+  const splitTab = has(merged.splitTab) && merged.splitTab !== paneMain ? merged.splitTab : "";
+  return {
+    ...merged,
+    tabs,
+    paneMain,
+    splitTab,
+    activeTab: active?.id ?? "",
+    ...project(active),
+    dirty: false,
+  };
 }
 
 function restore(): Record<ModeId, ModeSession> {
@@ -115,8 +139,8 @@ export const [sessions, setSessions] = createStore<Record<ModeId, ModeSession>>(
 /** 每个标签一份 CM6 状态：撤销栈、光标、折叠都在里面。键是 `模式:标签`。 */
 export const states = new Map<string, EditorState>();
 
-/** 常驻视图缓存：切模式只搬 DOM，不重建编辑器。 */
-export const views = new Map<ModeId, EditorView>();
+/** 常驻视图缓存：一栏一个，键是 `模式:栏`。切模式只搬 DOM，不重建编辑器。 */
+export const views = new Map<string, EditorView>();
 
 export function docKey(id: ModeId, tabId: string = sessions[id].activeTab): string {
   return `${id}:${tabId}`;
@@ -135,10 +159,25 @@ export function activeTab(id: ModeId): TabState | null {
   return sessions[id].tabs.find((tab) => tab.id === sessions[id].activeTab) ?? null;
 }
 
+export function tabById(id: ModeId, tabId: string): TabState | null {
+  return sessions[id].tabs.find((tab) => tab.id === tabId) ?? null;
+}
+
+/** 某一栏当前显示的标签 id。 */
+export function paneTab(id: ModeId, pane: Pane): string {
+  return pane === "split" ? sessions[id].splitTab : sessions[id].paneMain;
+}
+
+/** 焦点在哪一栏：由 activeTab 落在哪一栏推出来，不额外存状态。 */
+export function focusPane(id: ModeId): Pane {
+  const s = sessions[id];
+  return s.splitTab !== "" && s.activeTab === s.splitTab ? "split" : "main";
+}
+
 let persistTimer: number | undefined;
 
 /** 正文每敲一个字都写盘太重，攒一会儿再落盘；仓库与文档路径必须立刻写。 */
-function schedulePersist(): void {
+export function schedulePersist(): void {
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(persist, 1200);
 }

@@ -7,18 +7,21 @@ import { bracketMatching } from "@codemirror/language";
 import { autocompletion } from "@codemirror/autocomplete";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import type { Extension } from "@codemirror/state";
-import type { ViewMode } from "../app/modes/types";
+import type { Pane, ViewMode } from "../app/modes/types";
 import { useMode } from "../app/modes/context";
 import type { ModeContextValue } from "../app/modes/context";
 import {
+  activateTab,
   cacheView,
   cachedView,
   docKey,
   dropState,
-  registerView,
+  forgetView,
+  paneTab,
   saveState,
+  sessions,
+  setTabText,
   stateFor,
-  unregisterView,
 } from "../app/modes/store";
 import { saveFile } from "../app/document";
 import { settings } from "../app/settings";
@@ -110,44 +113,48 @@ function scrollTo(view: EditorView, scroll: number): void {
   });
 }
 
-/** 复用缓存的视图；同一模式的视图会在多个标签之间复用，状态由调用方按 key 换。 */
+/** 复用缓存的视图：同一栏在切模式时只搬 DOM，不重建编辑器。 */
 function mountView(
   host: HTMLDivElement,
   ctx: ModeContextValue,
+  pane: Pane,
   key: string,
   build: (doc: string) => EditorState,
 ): EditorView {
-  const existing = cachedView(ctx.id);
+  const existing = cachedView(ctx.id, pane);
   if (existing) {
     host.appendChild(existing.dom);
     const saved = stateFor(key);
     if (saved) {
       if (existing.state !== saved) existing.setState(saved);
     } else if (existing.state.doc.toString() !== ctx.session.text) {
-      // 停用期间文档可能被换掉（比如从面板打开另一篇）
       existing.setState(build(ctx.session.text));
     }
     return existing;
   }
 
   const created = new EditorView({ parent: host, state: stateFor(key) ?? build(ctx.session.text) });
-  cacheView(ctx.id, created);
+  cacheView(ctx.id, pane, created);
   return created;
 }
 
+interface PaneRefs {
+  ctx: ModeContextValue;
+  pane: Pane;
+  comps: Comps;
+  view: () => EditorView | undefined;
+  keyRef: { value: string };
+  build: (doc: string) => EditorState;
+}
+
 /** 换标签：把当前状态存档，再取出目标标签的状态（没有就按文本新建）。 */
-function watchTabs(
-  ctx: ModeContextValue,
-  comps: Comps,
-  current: () => EditorView | undefined,
-  keyRef: { value: string },
-  build: (doc: string) => EditorState,
-): void {
+function watchTabs(ref: PaneRefs): void {
+  const { ctx, pane, comps, keyRef, build } = ref;
   createEffect(
     on(
-      () => docKey(ctx.id),
+      () => docKey(ctx.id, paneTab(ctx.id, pane)),
       (next) => {
-        const view = current();
+        const view = ref.view();
         if (!view || next === keyRef.value) return;
         saveState(keyRef.value, view.state);
         keyRef.value = next;
@@ -162,19 +169,16 @@ function watchTabs(
   );
 }
 
-/** 同一篇文档被外部改写：丢弃撤销栈，按新文本重建。 */
-function watchReload(
-  ctx: ModeContextValue,
-  current: () => EditorView | undefined,
-  keyRef: { value: string },
-  build: (doc: string) => EditorState,
-): void {
+/** 同一篇文档被外部改写：丢弃撤销栈，按新文本重建（只重建显示它的那一栏）。 */
+function watchReload(ref: PaneRefs): void {
+  const { ctx, pane, keyRef, build } = ref;
   createEffect(
     on(
       () => ctx.session.reload,
       () => {
-        const view = current();
+        const view = ref.view();
         if (!view) return;
+        if (paneTab(ctx.id, pane) !== ctx.session.activeTab) return;
         dropState(keyRef.value);
         view.setState(build(ctx.session.text));
       },
@@ -183,11 +187,10 @@ function watchReload(
   );
 }
 
-/** 每个模式一个常驻视图：切模式只是把 DOM 挪回挂载点，
- *  不重建编辑器、不重新解析文档，所以切换没有卡顿。
- *  标签切换换的是 EditorState，撤销栈按标签各自保留。 */
-export function Editor() {
+/** 一栏编辑器。主栏与副栏各一个实例，状态按 `模式:标签` 存取。 */
+export function Editor(props: { pane?: Pane }) {
   const ctx = useMode();
+  const pane = () => props.pane ?? "main";
   let host: HTMLDivElement | undefined;
   let view: EditorView | undefined;
 
@@ -196,7 +199,7 @@ export function Editor() {
     deco: new Compartment(),
     gutter: new Compartment(),
   };
-  const keyRef = { value: docKey(ctx.id) };
+  const keyRef = { value: docKey(ctx.id, paneTab(ctx.id, pane())) };
   let autosave: number | undefined;
 
   const build = (doc: string) =>
@@ -204,36 +207,48 @@ export function Editor() {
       ...comps,
       mode: ctx.session.view,
       onChange: (text) => {
-        // 改回原样就该自动消失，不做"只要动过就一直脏"的处理
-        ctx.patch({ text, dirty: text !== ctx.session.saved });
-        if (!settings().autosave) return;
-        window.clearTimeout(autosave);
-        autosave = window.setTimeout(() => void saveFile(), 2000);
+        const tabId = paneTab(ctx.id, pane());
+        // 副栏里的输入不改会话投影，只写回那一份标签记录
+        if (tabId && tabId === sessions[ctx.id].activeTab) {
+          ctx.patch({ text, dirty: text !== ctx.session.saved });
+          if (!settings().autosave) return;
+          window.clearTimeout(autosave);
+          autosave = window.setTimeout(() => void saveFile(), 2000);
+          return;
+        }
+        if (tabId) setTabText(ctx.id, tabId, text);
       },
     });
+
+  const focus = () => {
+    const tabId = paneTab(ctx.id, pane());
+    if (tabId && tabId !== sessions[ctx.id].activeTab) activateTab(ctx.id, tabId);
+  };
 
   onMount(() => {
     if (!host) return;
 
-    view = mountView(host, ctx, keyRef.value, build);
-    registerView(view);
+    view = mountView(host, ctx, pane(), keyRef.value, build);
     view.requestMeasure();
     scrollTo(view, ctx.session.scroll);
 
     syncExtensions(() => view, ctx, comps);
-    watchTabs(ctx, comps, () => view, keyRef, build);
-    watchReload(ctx, () => view, keyRef, build);
+    const refs: PaneRefs = { ctx, pane: pane(), comps, view: () => view, keyRef, build };
+    watchTabs(refs);
+    watchReload(refs);
 
     onCleanup(() => {
       window.clearTimeout(autosave);
       if (!view) return;
       saveState(keyRef.value, view.state);
-      ctx.patch({ scroll: view.scrollDOM.scrollTop });
-      unregisterView(view);
+      if (paneTab(ctx.id, pane()) === ctx.session.activeTab) {
+        ctx.patch({ scroll: view.scrollDOM.scrollTop });
+      }
+      forgetView(ctx.id, pane(), view);
       // 不销毁：视图留给下次挂载，切换模式才不会重建
       view.dom.remove();
     });
   });
 
-  return <div class="editor-host" ref={host} />;
+  return <div class="editor-host" ref={host} onFocusIn={focus} />;
 }

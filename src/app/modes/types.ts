@@ -12,6 +12,12 @@ export type ViewMode = "source" | "hybrid" | "wysiwyg";
 
 export const MODE_IDS: ModeId[] = ["blog", "notes", "simple"];
 
+/** 一栏：主栏常驻，副栏只在分屏时存在。 */
+export type Pane = "main" | "split";
+
+/** 分屏方向：左 / 右 / 下。 */
+export type SplitSide = "left" | "right" | "bottom";
+
 /** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。 */
 export interface TabState {
   id: string;
@@ -29,7 +35,14 @@ export interface ModeSession {
   root: string | null;
   /** 打开的全部文件；第一个是启动时恢复的，之后按打开顺序追加 */
   tabs: TabState[];
-  /** 当前标签的 id；空串表示一个都没开 */
+  /** 主栏显示的标签 */
+  paneMain: string;
+  /** 副栏显示的标签；空串表示没有分屏 */
+  splitTab: string;
+  splitSide: SplitSide;
+  /** 副栏尺寸：左右分屏是宽度，上下分屏是高度 */
+  splitSize: number;
+  /** 有焦点的标签（主栏或副栏之一）；空串表示一个都没开 */
   activeTab: string;
   /** 以下是"当前标签"的投影，面板与保存逻辑只认这几个字段 */
   docPath: string | null;
@@ -51,6 +64,10 @@ export interface ModeSession {
   scroll: number;
   /** 源码模式下预览栏宽度 */
   preview: number;
+  /** 源码模式下预览栏高度（窄窗口时改成上下排布） */
+  previewHeight: number;
+  /** 预览是否展开 */
+  previewOpen: boolean;
   /** 磁盘上的文件被别的程序改过，等用户决定覆盖还是重载 */
   external: boolean;
 }

@@ -6,7 +6,7 @@ import { readList, readText, splitFrontMatter } from "../../doc/frontmatter";
 import { IconChevronDown } from "../icons";
 import { PropsForm } from "./PropsForm";
 
-/** 正文顶部的属性条：折叠时一行摘要，点开就地变成表单。
+/** 正文顶部的属性条：折叠时两行摘要（标题一行、日期与标签一行），点开就地变成表单。
  *  入口常驻在纸上，所以不需要记"属性藏在标题栏文件名后面"。 */
 export function PropsBar() {
   const id = () => currentMode();
@@ -26,6 +26,7 @@ export function PropsBar() {
     return list.length > 0 ? list : readList(text(), "categories");
   };
   const draft = () => /^(true|yes|1)$/i.test(readText(text(), "draft"));
+  const hasMeta = () => present() && (date() !== "" || tags().length > 0);
 
   return (
     <div class="propsbar" classList={{ "is-open": propsOpen() }}>
@@ -35,26 +36,29 @@ export function PropsBar() {
         title={propsOpen() ? t("props.collapse") : t("props.expand")}
         onClick={() => setPropsOpen(!propsOpen())}
       >
-        <span class="propsbar__title" classList={{ "is-empty": !title() }}>
-          {present() ? title() || t("meta.titlePlaceholder") : t("props.empty")}
-        </span>
-
-        <Show when={present()}>
+        <span class="propsbar__line">
+          <span class="propsbar__title" classList={{ "is-empty": !present() }}>
+            {present() ? title() || t("meta.titlePlaceholder") : t("props.empty")}
+          </span>
           <Show when={draft()}>
             <span class="propsbar__badge">{t("meta.draft")}</span>
           </Show>
-          <Show when={date()}>
-            <span class="propsbar__meta">{date()}</span>
-          </Show>
-          <For each={tags().slice(0, 3)}>{(tag) => <span class="propsbar__tag">{tag}</span>}</For>
-          <Show when={tags().length > 3}>
-            <span class="propsbar__meta">+{tags().length - 3}</span>
-          </Show>
-        </Show>
+          <span class="propsbar__spacer" />
+          <span class="propsbar__hint">{propsOpen() ? t("props.collapse") : t("props.edit")}</span>
+          <IconChevronDown size={11} />
+        </span>
 
-        <span class="propsbar__spacer" />
-        <span class="propsbar__hint">{propsOpen() ? t("props.collapse") : t("props.edit")}</span>
-        <IconChevronDown size={11} />
+        <Show when={hasMeta()}>
+          <span class="propsbar__line propsbar__line--meta">
+            <Show when={date()}>
+              <span class="propsbar__meta">{date()}</span>
+            </Show>
+            <For each={tags().slice(0, 4)}>{(tag) => <span class="propsbar__tag">{tag}</span>}</For>
+            <Show when={tags().length > 4}>
+              <span class="propsbar__meta">+{tags().length - 4}</span>
+            </Show>
+          </span>
+        </Show>
       </button>
 
       <Show when={propsOpen()}>

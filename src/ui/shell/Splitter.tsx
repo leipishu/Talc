@@ -1,28 +1,40 @@
 import { createSignal, onCleanup } from "solid-js";
 
-/** 源码模式下编辑器与预览之间的分隔条。
- *  拖动只改会话里的宽度，样式由内联 width 驱动，不触发重新布局以外的开销。 */
-export function Splitter(props: { width: () => number; onResize: (width: number) => void }) {
+/** 可拖的分隔条。axis=x 是竖直的（左右分栏），axis=y 是水平的（上下分栏）。
+ *  invert：副栏在右侧 / 下侧，往左 / 往上拖是变大。 */
+export function Splitter(props: {
+  axis?: "x" | "y";
+  size: () => number;
+  min?: number;
+  max?: number;
+  invert?: boolean;
+  reset?: number;
+  onResize: (size: number) => void;
+}) {
   const [dragging, setDragging] = createSignal(false);
 
   const clamp = (value: number) => {
-    const max = Math.round(window.innerWidth * 0.7);
-    return Math.min(Math.max(260, value), Math.max(280, max));
+    const min = props.min ?? 220;
+    const limit = props.axis === "y" ? window.innerHeight : window.innerWidth;
+    const max = props.max ?? Math.round(limit * 0.7);
+    return Math.min(Math.max(min, value), Math.max(min + 40, max));
   };
 
   const start = (event: PointerEvent) => {
     event.preventDefault();
-    const originX = event.clientX;
-    const originWidth = props.width();
+    const vertical = props.axis === "y";
+    const origin = vertical ? event.clientY : event.clientX;
+    const startSize = props.size();
     setDragging(true);
-    document.body.classList.add("is-resizing");
+    document.body.classList.add(vertical ? "is-resizing-row" : "is-resizing");
 
     const move = (moveEvent: PointerEvent) => {
-      props.onResize(clamp(originWidth - (moveEvent.clientX - originX)));
+      const delta = (vertical ? moveEvent.clientY : moveEvent.clientX) - origin;
+      props.onResize(clamp(startSize + (props.invert ? -delta : delta)));
     };
     const stop = () => {
       setDragging(false);
-      document.body.classList.remove("is-resizing");
+      document.body.classList.remove("is-resizing-row", "is-resizing");
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
     };
@@ -35,11 +47,14 @@ export function Splitter(props: { width: () => number; onResize: (width: number)
   return (
     <div
       class="splitter"
-      classList={{ "is-dragging": dragging() }}
+      classList={{
+        "splitter--y": props.axis === "y",
+        "is-dragging": dragging(),
+      }}
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={props.axis === "y" ? "horizontal" : "vertical"}
       onPointerDown={start}
-      onDblClick={() => props.onResize(380)}
+      onDblClick={() => props.onResize(props.reset ?? props.size())}
     />
   );
 }
