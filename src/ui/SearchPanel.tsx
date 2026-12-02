@@ -1,6 +1,6 @@
 import { For, Show, createResource, createSignal } from "solid-js";
 import { readInto } from "../app/document";
-import { revealLine } from "../app/modes/store";
+import { revealLine } from "../app/modes/scroll";
 import { useMode } from "../app/modes/context";
 import { t } from "../i18n";
 import { isDesktop, searchText, type Hit } from "../ipc";

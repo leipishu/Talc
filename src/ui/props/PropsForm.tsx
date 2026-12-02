@@ -1,5 +1,4 @@
 import { For, Show, createSignal, type JSX } from "solid-js";
-import { redo, undo } from "@codemirror/commands";
 import { useMode } from "../../app/modes/context";
 import { focusPane, paneText, replaceDocIn, viewFor } from "../../app/modes/store";
 import { countWords } from "../../app/text";
@@ -182,19 +181,22 @@ function AddField(props: { keys: string[]; onAdd: (key: string) => void }) {
 }
 
 /** 属性区里的 Ctrl+Z 交给这一栏的编辑器：文本真相源在 CodeMirror，
- *  输入框自己的撤销栈只管一个 DOM 节点，撤了也不会写回文档。 */
+ *  输入框自己的撤销栈只管一个 DOM 节点，撤了也不会写回文档。
+ *  撤销命令按需取：属性条要在编辑器之前画出来，不该替它先把 CodeMirror 拉下来。 */
 function undoKey(pane: Pane, event: KeyboardEvent): void {
   if (!(event.ctrlKey || event.metaKey)) return;
   const key = event.key.toLowerCase();
-  const view = viewFor(pane);
-  if (!view) return;
-  if (key === "z" && !event.shiftKey) {
-    event.preventDefault();
-    undo(view);
-  } else if ((key === "z" && event.shiftKey) || key === "y") {
-    event.preventDefault();
-    redo(view);
-  }
+  const redoStep = key === "y" || (key === "z" && event.shiftKey);
+  if (key !== "z" && key !== "y") return;
+  if (!viewFor(pane)) return;
+
+  event.preventDefault();
+  void import("@codemirror/commands").then((module) => {
+    const view = viewFor(pane);
+    if (!view) return;
+    if (redoStep) module.redo(view);
+    else module.undo(view);
+  });
 }
 
 interface FieldWriter {

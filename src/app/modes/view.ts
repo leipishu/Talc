@@ -1,6 +1,5 @@
-import { EditorView } from "@codemirror/view";
-import { silentJump } from "../../editor/silent";
 import { currentMode, focusPane, patch, sessions, views } from "./state";
+import type { EditorView } from "@codemirror/view";
 import type { ModeId, Pane } from "./types";
 
 function viewKey(id: ModeId, pane: Pane): string {
@@ -31,21 +30,6 @@ export function activeView(): EditorView | null {
   const id = currentMode();
   if (!id) return null;
   return views.get(viewKey(id, focusPane(id))) ?? null;
-}
-
-/** 把光标移到第 line 行并滚到视野中间。搜索结果点击后用它。
- *  带上 silentJump：跳过去只看位置，不把这一行的 markdown 标记翻出来。 */
-export function revealLine(line: number): void {
-  const target = activeView();
-  if (!target) return;
-  const number = Math.min(Math.max(1, Math.round(line)), target.state.doc.lines);
-  const pos = target.state.doc.line(number).from;
-  target.dispatch({
-    selection: { anchor: pos },
-    effects: EditorView.scrollIntoView(pos, { y: "center" }),
-    annotations: silentJump.of(true),
-  });
-  target.focus();
 }
 
 /** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。
