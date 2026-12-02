@@ -246,6 +246,11 @@ export function Editor(props: { pane?: Pane }) {
       pane() === "main" ? ctx.session.scroll : tabScroll(ctx.id, paneTab(ctx.id, pane())),
     );
 
+    // 容器尺寸一变（分屏、预览开合、窗口缩放）就让 CodeMirror 重新折行
+    const resize = new ResizeObserver(() => view?.requestMeasure());
+    resize.observe(host);
+    onCleanup(() => resize.disconnect());
+
     syncExtensions(() => view, ctx, comps);
     const refs: PaneRefs = { ctx, pane: pane(), comps, view: () => view, keyRef, build };
     watchTabs(refs);

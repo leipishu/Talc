@@ -4,6 +4,7 @@ import {
   groupTabs,
   moveTab,
   sessions,
+  setSplitSide,
   splitOpen,
   splitWith,
 } from "../../app/modes/store";
@@ -111,10 +112,17 @@ function applyDrop(
   const group = sessions[mode].tabs.find((tab) => tab.id === tabId)?.group;
 
   if (hit.kind === "editor") {
-    if (!splitOpen(mode) && side) {
+    // 还没分屏：落在边缘就开分屏
+    if (side && !splitOpen(mode)) {
       splitWith(mode, tabId, side);
       return;
     }
+    // 已经是副栏里的标签：落在别的边缘就换方向
+    if (side && group === "split") {
+      setSplitSide(mode, side);
+      return;
+    }
+    // 落在另一栏的正文上：搬过去
     if (group && hit.pane !== group)
       moveTab(mode, tabId, hit.pane, groupTabs(mode, hit.pane).length);
     return;
@@ -156,12 +164,13 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
     setGhost({ x: e.clientX, y: e.clientY, label });
 
     const hit = targetUnder(e.clientX, e.clientY);
-    setDropSide(hit.kind === "editor" ? hit.side : null);
-
-    setDropIndex(hit.kind === "strip" ? { group: hit.group, index: hit.index } : null);
-
-    // 落在另一个窗格的正文上：提示"松手就搬过去"
     const group = sessions[mode].tabs.find((tab) => tab.id === tabId)?.group;
+
+    // 没分屏时边缘=开分屏；已经在副栏里时边缘=换方向
+    const allowSide = !splitOpen(mode) || group === "split";
+    setDropSide(hit.kind === "editor" && allowSide ? hit.side : null);
+    setDropIndex(hit.kind === "strip" ? { group: hit.group, index: hit.index } : null);
+    // 落在另一个窗格的正文上：提示"松手就搬过去"
     setDropPane(hit.kind === "editor" && group && hit.pane !== group ? hit.pane : null);
   };
 

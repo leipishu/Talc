@@ -10,7 +10,7 @@ import { IconChevron } from "../icons";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
-import { draggingTab, dropPane, dropSide, ghost } from "./tabDrag";
+import { dragWidth, draggingTab, dropPane, dropSide, ghost } from "./tabDrag";
 
 /** 量元素宽度：窗格与编辑区都靠它决定"并排还是上下"。 */
 function useWidth(ref: () => HTMLElement | undefined) {
@@ -103,7 +103,7 @@ function PanePreview(props: PanePreviewProps) {
 
 /** 一栏：自己的标签条 + 属性条 + 格式栏 + 编辑器，源码模式下还能带自己的预览。
  *  两栏完全对称，谁都可以单独关掉。 */
-function PaneSurface(props: { pane: Pane; preview?: boolean }) {
+function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => number }) {
   const ctx = useMode();
   let host: HTMLDivElement | undefined;
   const width = useWidth(() => host);
@@ -113,11 +113,15 @@ function PaneSurface(props: { pane: Pane; preview?: boolean }) {
   const hasDoc = () => paneTab(ctx.id, props.pane) !== "";
   const view = usePanePreview(props.pane, () => width(), props.preview);
 
+  // 尺寸按可用空间夹紧：窗口变小以后旧尺寸不会把另一栏挤没
   const style = () => {
     if (!split()) return undefined;
-    return ctx.session.splitSide === "bottom"
-      ? { height: `${ctx.session.splitSize}px` }
-      : { width: `${ctx.session.splitSize}px` };
+    if (ctx.session.splitSide === "bottom") {
+      const cap = Math.max(200, Math.round(window.innerHeight * 0.55));
+      return { height: `${Math.min(ctx.session.splitSize, cap)}px` };
+    }
+    const cap = props.maxWidth?.() ?? Number.POSITIVE_INFINITY;
+    return { width: `${Math.min(ctx.session.splitSize, cap)}px` };
   };
 
   return (
@@ -162,7 +166,10 @@ function DragGhost() {
         <Portal>
           <div
             class="tab-ghost"
-            style={{ transform: `translate3d(${g().x + 12}px, ${g().y + 10}px, 0)` }}
+            style={{
+              width: `${dragWidth()}px`,
+              transform: `translate3d(${g().x + 12}px, ${g().y + 10}px, 0)`,
+            }}
           >
             <span class="tab-ghost__name">{g().label}</span>
           </div>
@@ -193,7 +200,7 @@ export function Stage(props: { preview?: boolean }) {
       data-drop="editor"
     >
       <Show when={split() && left()}>
-        <PaneSurface pane="split" preview={props.preview} />
+        <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
         <Splitter
           axis="x"
           size={() => ctx.session.splitSize}
@@ -214,7 +221,7 @@ export function Stage(props: { preview?: boolean }) {
           onResize={resize}
           reset={bottom() ? 260 : 420}
         />
-        <PaneSurface pane="split" preview={props.preview} />
+        <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
       </Show>
 
       <Show when={zone()}>{(side) => <div class={`dropzone dropzone--${side()}`} />}</Show>

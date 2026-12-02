@@ -244,6 +244,13 @@ export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
   persist();
 }
 
+/** 切换分屏方向（拖副栏的标签到别的边缘时用）。 */
+export function setSplitSide(id: ModeId, side: SplitSide): void {
+  if (!sessions[id].splitOpen || sessions[id].splitSide === side) return;
+  setSessions(id, "splitSide", side);
+  persist();
+}
+
 /** 命令面板用：把当前这一篇分屏到指定方向。已经分屏就只换方向。
  *  只有一篇文章时做不到（另一栏会立刻因为"空窗格自动关闭"而消失），返回 false。 */
 export function openSplit(id: ModeId, side: SplitSide): boolean {
