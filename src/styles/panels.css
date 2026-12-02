@@ -391,6 +391,11 @@
   color: var(--text-3);
   user-select: none;
 }
+.pv-head .pv-collapse {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+}
 .pv-dot {
   width: 5px;
   height: 5px;
@@ -1480,18 +1485,18 @@
 
 /* ── 编辑器内的 GitHub 提示块 ──────────────────────────── */
 
-/* 提示块自带底色，左边留一点内边距让竖线贴着底色，不会显得悬空 */
+/* 提示块自带底色。竖线用 border 画：首行同时挂着 .cm-callout 与 .cm-callout-head，
+   它的 ::before 必须留给标签——两套 ::before 抢同一个伪元素，标签就会继承
+   引用块竖线的绝对定位，被压成 3px 宽、逐字换行、盖住正文。 */
 .cm-callout {
   background: var(--callout-bg);
+  border-left: 3px solid var(--callout);
+  border-radius: 6px;
   padding-left: 10px !important;
   padding-right: 10px !important;
-  border-radius: 6px;
 }
 .cm-callout::before {
-  left: 0;
-  width: 3px;
-  border-radius: 3px 0 0 3px;
-  background: var(--callout);
+  content: none;
 }
 .cm-callout--note,
 .cm-callout--tip,
@@ -1500,7 +1505,16 @@
 .cm-callout--caution {
   --callout-bg: color-mix(in srgb, var(--callout) 12%, transparent);
 }
+/* 标签：老老实实跟着行内流走，位置/宽度/背景全部重置掉 */
 .cm-callout-head::before {
+  content: "";
+  position: static;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  width: auto;
+  height: auto;
+  background: none;
   display: inline-block;
   margin-right: 8px;
   font-size: 0.76em;
