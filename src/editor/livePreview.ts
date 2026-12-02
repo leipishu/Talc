@@ -3,6 +3,7 @@ import { frontMatterField, frontMatterRange } from "./frontMatterField";
 import { CalloutWidget } from "./callout";
 import { handleInline, INLINE } from "./inline";
 import { silentJump } from "./silent";
+import { mayCreateBlock } from "./structural";
 import { parseTable, TableWidget } from "./tableWidget";
 import { StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import {
@@ -168,6 +169,7 @@ function buildBlocks(state: EditorState, level: PreviewLevel): DecorationSet {
   return Decoration.set(out, true);
 }
 
+/** 块级装饰：表格整块换成可编辑的表格，分割线画成线。 */
 function blockField(level: PreviewLevel): StateField<DecorationSet> {
   return StateField.define<DecorationSet>({
     create: (state) => buildBlocks(state, level),
@@ -176,7 +178,12 @@ function blockField(level: PreviewLevel): StateField<DecorationSet> {
       const moved =
         (tr.startState.field(openLineField, false) ?? -1) !==
         (tr.state.field(openLineField, false) ?? -1);
-      return tr.docChanged || moved ? buildBlocks(tr.state, level) : value;
+
+      if (!tr.docChanged) return moved ? buildBlocks(tr.state, level) : value;
+      // 这篇里没有表格也没有分割线，改动里又凑不出它们：重扫全文只会得到空集合。
+      // 普通打字走的就是这条路，省掉一次整篇语法树遍历。
+      if (value.size === 0 && !mayCreateBlock(tr)) return value;
+      return buildBlocks(tr.state, level);
     },
     provide: (field) => EditorView.decorations.from(field),
   });
