@@ -280,6 +280,10 @@ export function moveTab(id: ModeId, tabId: string, group: Pane, index: number): 
       loadProjection(id, tabId);
     }
   }
+  // 把副栏最后一篇拖回主栏：那一栏没有存在的必要了
+  if (tab.group === "split" && group !== "split" && groupTabs(id, "split").length === 0) {
+    setSessions(id, { splitOpen: false, splitTab: "", pane: "main" });
+  }
   normalize(id);
   persist();
 }
