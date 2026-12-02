@@ -171,6 +171,8 @@ pub fn find_backlinks(root: &Path, target: &str) -> Result<Vec<Backlink>> {
 
     let mut out = Vec::new();
     let nodes = list_tree(root, 8)?;
+    // 探针只造一次：原来在每行循环里 format!，等于给全文每一行都分配一个字符串
+    let probe = format!("[[{needle}");
 
     for node in nodes {
         if out.len() >= MAX_BACKLINKS {
@@ -199,8 +201,12 @@ pub fn find_backlinks(root: &Path, target: &str) -> Result<Vec<Backlink>> {
             if out.len() >= MAX_BACKLINKS {
                 break;
             }
-            let lower = line.to_lowercase();
-            if lower.contains(&format!("[[{needle}")) {
+            // 正文里绝大多数行没有 `[[`，先做一次零分配的字符判断，
+            // 省掉每行一次 to_lowercase 分配
+            if !line.contains('[') {
+                continue;
+            }
+            if line.to_lowercase().contains(&probe) {
                 out.push(Backlink {
                     path: relative.clone(),
                     line: index + 1,
@@ -301,11 +307,14 @@ pub fn search_text(root: &Path, query: &str, limit: usize) -> Result<Vec<Hit>> {
             .to_string_lossy()
             .replace('\\', "/");
 
-        for (index, line) in content.lines().enumerate() {
+        // 整篇只小写一次再按行比对：原来是每行一次 to_lowercase 分配，
+        // 一篇长文就是几千次分配。两个视图的行数一致，zip 起来行号不会错。
+        let lowered = content.to_lowercase();
+        for (index, (line, lower)) in content.lines().zip(lowered.lines()).enumerate() {
             if out.len() >= cap {
                 break;
             }
-            if line.to_lowercase().contains(&needle) {
+            if lower.contains(&needle) {
                 out.push(Hit {
                     path: relative.clone(),
                     line: index + 1,
