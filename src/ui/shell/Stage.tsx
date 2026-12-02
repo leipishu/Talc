@@ -1,6 +1,6 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { setFocusPane, splitOpen } from "../../app/modes/store";
+import { paneTab, setFocusPane, splitOpen } from "../../app/modes/store";
 import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
@@ -69,6 +69,8 @@ function PaneSurface(props: { pane: Pane; preview?: boolean }) {
   });
 
   const split = () => props.pane === "split";
+  // 空窗格只留提示：没有文档就没有属性条、格式栏和编辑器
+  const hasDoc = () => paneTab(ctx.id, props.pane) !== "";
   const open = () => (split() ? ctx.session.splitPreviewOpen : ctx.session.previewOpen);
   const setOpen = (value: boolean) =>
     ctx.patch(split() ? { splitPreviewOpen: value } : { previewOpen: value });
@@ -101,11 +103,13 @@ function PaneSurface(props: { pane: Pane; preview?: boolean }) {
 
       <div class="paper__body" classList={{ "is-stacked": stacked() }} ref={host}>
         <div class="paper__main">
-          <EditorSurface pane={props.pane} />
+          <Show when={hasDoc()}>
+            <EditorSurface pane={props.pane} />
+          </Show>
           <PaperEmpty pane={props.pane} />
         </div>
 
-        <Show when={props.preview && ctx.session.view === "source"}>
+        <Show when={props.preview && hasDoc() && ctx.session.view === "source"}>
           <PanePreview open={open} setOpen={setOpen} stacked={stacked} size={size} max={max} />
         </Show>
       </div>
