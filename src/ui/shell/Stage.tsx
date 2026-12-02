@@ -126,8 +126,10 @@ function zoneHandlers(ctx: { id: ModeId }, split: () => boolean) {
   const over = (event: DragEvent) => {
     if (!draggingTab() || split()) return;
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    setDropSide(sideAt(event, (event.currentTarget as HTMLElement).getBoundingClientRect()));
+    const side = sideAt(event, (event.currentTarget as HTMLElement).getBoundingClientRect());
+    // 只有落在左右/下边缘才接受投放，中间区域如实显示"不能放"
+    if (event.dataTransfer) event.dataTransfer.dropEffect = side ? "move" : "none";
+    setDropSide(side);
   };
   const leave = (event: DragEvent) => {
     const next = event.relatedTarget as Node | null;
