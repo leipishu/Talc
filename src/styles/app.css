@@ -209,23 +209,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 落点替身：和被拖的标签同形同尺寸，只是半透明，占住最终位置 */
+/* 落点替身：就是那个标签本身，只是半透明地"预演"在最终位置上 */
 .tab--ghost {
-  opacity: 0.55;
-  border: 1px dashed var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  opacity: 0.45;
+  border-color: var(--stroke);
+  background: var(--bg-canvas);
   pointer-events: none;
   animation: m-ghost-in var(--t-fast) var(--ease-out);
 }
 .tab--ghost .tab__name {
-  color: var(--text-2);
+  color: var(--text-1);
 }
 @keyframes m-ghost-in {
   from {
     opacity: 0;
   }
   to {
-    opacity: 0.55;
+    opacity: 0.45;
   }
 }
 /* 这个文件同时开在另一栏：名字换成强调色 */
