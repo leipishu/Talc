@@ -19,6 +19,8 @@ export const [dropSide, setDropSide] = createSignal<SplitSide | null>(null);
 export const [dropPane, setDropPane] = createSignal<Pane | null>(null);
 /** 插入位置：哪一组、组内第几个（0..组内标签数） */
 export const [dropIndex, setDropIndex] = createSignal<{ group: Pane; index: number } | null>(null);
+/** 被拖标签的宽度：占位块按这个宽度撑开，其它标签才会真实让位 */
+export const [dragWidth, setDragWidth] = createSignal(0);
 /** 跟着光标的小标签，位置用视口坐标 */
 export const [ghost, setGhost] = createSignal<{ x: number; y: number; label: string } | null>(null);
 
@@ -39,10 +41,24 @@ function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
 }
 
 type Target =
-  | { kind: "tab"; group: Pane; index: number; after: boolean }
+  | { kind: "strip"; group: Pane; index: number }
   | { kind: "editor"; pane: Pane; side: SplitSide | null }
-  | { kind: "end"; group: Pane }
   | { kind: "none" };
+
+/** 按标签的实际盒模型算插入位置：被拖的那一篇已经不在条上了，
+ *  所以算出来的下标正好是 moveTab 要的"组内第几个"。 */
+function stripIndex(strip: HTMLElement, x: number, dragId: string | null): number {
+  const tabs = [...strip.querySelectorAll<HTMLElement>("[data-tab-index]")].filter(
+    (el) => el.dataset.tabId !== dragId,
+  );
+  let index = 0;
+  for (const el of tabs) {
+    const box = el.getBoundingClientRect();
+    if (x > box.left + box.width / 2) index = Number(el.dataset.tabIndex) + 1;
+    else break;
+  }
+  return index;
+}
 
 function groupOf(el: Element | null): Pane {
   const strip = el?.closest<HTMLElement>("[data-tab-group]");
@@ -57,13 +73,10 @@ function paneOf(el: Element | null): Pane {
 function targetUnder(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
 
-  const tab = el?.closest<HTMLElement>("[data-tab-index]");
-  if (tab) {
-    const box = tab.getBoundingClientRect();
-    const index = Number(tab.dataset.tabIndex ?? "0");
-    return { kind: "tab", group: groupOf(tab), index, after: x > box.left + box.width / 2 };
+  const strip = el?.closest<HTMLElement>(".tabstrip");
+  if (strip) {
+    return { kind: "strip", group: groupOf(strip), index: stripIndex(strip, x, draggingTab()) };
   }
-  if (el?.closest(".tabstrip")) return { kind: "end", group: groupOf(el) };
 
   const editor = el?.closest<HTMLElement>("[data-drop='editor']");
   if (editor) {
@@ -77,6 +90,7 @@ function targetUnder(x: number, y: number): Target {
 
 function clear(): void {
   setDraggingTab(null);
+  setDragWidth(0);
   setDropSide(null);
   setDropPane(null);
   setDropIndex(null);
@@ -105,7 +119,7 @@ function applyDrop(
   }
 
   if (index === null) return;
-  if (hit.kind === "tab" || hit.kind === "end") moveTab(mode, tabId, hit.group, index);
+  if (hit.kind === "strip") moveTab(mode, tabId, hit.group, index);
 }
 
 /** 在标签上按下左键开始跟踪；移动超过 4px 才算拖拽，避免误触。 */
@@ -133,6 +147,7 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
       if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 4) return;
       active = true;
       setDraggingTab(tabId);
+      setDragWidth(source?.getBoundingClientRect().width ?? 120);
       document.body.classList.add("is-tab-dragging");
     }
     setGhost({ x: e.clientX, y: e.clientY, label });
@@ -140,13 +155,7 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
     const hit = targetUnder(e.clientX, e.clientY);
     setDropSide(hit.kind === "editor" ? hit.side : null);
 
-    if (hit.kind === "tab") {
-      setDropIndex({ group: hit.group, index: hit.after ? hit.index + 1 : hit.index });
-    } else if (hit.kind === "end") {
-      setDropIndex({ group: hit.group, index: groupTabs(mode, hit.group).length });
-    } else {
-      setDropIndex(null);
-    }
+    setDropIndex(hit.kind === "strip" ? { group: hit.group, index: hit.index } : null);
 
     // 落在另一个窗格的正文上：提示"松手就搬过去"
     const group = sessions[mode].tabs.find((tab) => tab.id === tabId)?.group;

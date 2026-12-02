@@ -14,41 +14,30 @@ import type { ModeId, Pane, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
-import { clickSuppressed, draggingTab, dropIndex, startTabDrag } from "./tabDrag";
+import { clickSuppressed, dragWidth, draggingTab, dropIndex, startTabDrag } from "./tabDrag";
 
 function close(mode: ModeId, tabId: string): void {
   if (closeTab(mode, tabId) === "dirty") showToast(t("tab.closeDirty"));
 }
 
-function Tab(props: { mode: ModeId; tab: TabState; index: number; total: number }) {
+/** 一个标签。index 是"去掉被拖那一篇之后"的组内序号，拖放计算直接用它。 */
+function Tab(props: { mode: ModeId; tab: TabState; index: number }) {
   const active = () => {
     const now = sessions[props.mode];
     return props.tab.group === "split"
       ? now.splitTab === props.tab.id
       : now.activeTab === props.tab.id;
   };
-  // 插入位置：只看自己这一组，落在某个标签左侧 / 末尾标签的右侧
-  const marker = () => {
-    const at = dropIndex();
-    if (!at || at.group !== props.tab.group) return null;
-    if (at.index === props.index) return "before";
-    if (at.index === props.index + 1 && at.index === props.total) return "after";
-    return null;
-  };
 
   return (
     <div
       class="tab"
-      classList={{
-        "is-on": active(),
-        "is-dragging": draggingTab() === props.tab.id,
-        "is-drop-before": marker() === "before",
-        "is-drop-after": marker() === "after",
-      }}
+      classList={{ "is-on": active() }}
       role="tab"
       aria-selected={active()}
       title={props.tab.path ?? t("app.untitled")}
       data-tab-index={props.index}
+      data-tab-id={props.tab.id}
       onPointerDown={(event) => startTabDrag(event, props.tab.id, tabName(props.tab))}
       onClick={() => {
         if (clickSuppressed()) return;
@@ -80,7 +69,7 @@ function Tab(props: { mode: ModeId; tab: TabState; index: number; total: number 
 }
 
 /** 标签条右端：在这一栏新开文件，或整栏关掉。 */
-function GroupActions(props: { pane: Pane; count: number }) {
+function GroupActions(props: { pane: Pane }) {
   const id = () => currentMode();
 
   const open = () => {
@@ -107,12 +96,22 @@ function GroupActions(props: { pane: Pane; count: number }) {
 }
 
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
- *  两栏各一条，互不影响。 */
+ *  拖动时被拖的那一篇从条上摘下，落点位置撑出一个占位块，其它标签真实让位。 */
 export function TabStrip(props: { pane: Pane }) {
   const id = () => currentMode();
-  const tabs = () => {
+
+  // 去掉被拖那一篇之后的列表：元素还是同一批 store 对象，For 不会重建 DOM
+  const list = () => {
     const mode = id();
-    return mode ? groupTabs(mode, props.pane) : [];
+    if (!mode) return [];
+    const drag = draggingTab();
+    return groupTabs(mode, props.pane).filter((tab) => tab.id !== drag);
+  };
+
+  // 占位块插在第几个之前；null 表示不显示
+  const insert = () => {
+    const at = dropIndex();
+    return at && at.group === props.pane && draggingTab() ? at.index : null;
   };
 
   let strip: HTMLDivElement | undefined;
@@ -120,7 +119,7 @@ export function TabStrip(props: { pane: Pane }) {
   // 切标签后把当前标签滚进可视区，标签一多也不会"选中了却看不见"
   createEffect(() => {
     const mode = id();
-    void tabs().length;
+    void list().length;
     void (mode
       ? props.pane === "split"
         ? sessions[mode].splitTab
@@ -141,13 +140,25 @@ export function TabStrip(props: { pane: Pane }) {
     >
       <Show when={id()} keyed>
         {(mode) => (
-          <For each={tabs()}>
-            {(tab, index) => <Tab mode={mode} tab={tab} index={index()} total={tabs().length} />}
-          </For>
+          <>
+            <For each={list()}>
+              {(tab, index) => (
+                <>
+                  <Show when={insert() === index()}>
+                    <div class="tab-placeholder" style={{ width: `${dragWidth()}px` }} />
+                  </Show>
+                  <Tab mode={mode} tab={tab} index={index()} />
+                </>
+              )}
+            </For>
+            <Show when={insert() === list().length}>
+              <div class="tab-placeholder" style={{ width: `${dragWidth()}px` }} />
+            </Show>
+          </>
         )}
       </Show>
 
-      <GroupActions pane={props.pane} count={tabs().length} />
+      <GroupActions pane={props.pane} />
     </div>
   );
 }

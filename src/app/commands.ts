@@ -105,11 +105,15 @@ export function buildCommands(id: ModeId | null): Command[] {
     },
     {
       label: t("cmd.splitRight"),
-      run: () => openSplit(id, "right"),
+      run: () => {
+        if (!openSplit(id, "right")) showToast(t("split.needTwo"));
+      },
     },
     {
       label: t("cmd.splitDown"),
-      run: () => openSplit(id, "bottom"),
+      run: () => {
+        if (!openSplit(id, "bottom")) showToast(t("split.needTwo"));
+      },
     },
     {
       label: t("cmd.docProps"),

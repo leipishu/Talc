@@ -154,6 +154,7 @@
   "preview.collapse": "收起预览",
   "preview.expand": "展开预览",
   "split.close": "收起分屏",
+  "split.needTwo": "先打开第二篇文章再分屏",
   "paper.hintBlog": "从左侧选一篇文章，或按 Ctrl+O 打开文件",
   "paper.hintNotes": "从左侧选一篇笔记，或按 Ctrl+O 打开文件",
   "paper.hintSimple": "按 Ctrl+O 打开一个文件，或直接开始写",

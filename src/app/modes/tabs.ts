@@ -36,28 +36,45 @@ function loadProjection(id: ModeId, tabId: string): void {
   });
 }
 
-/** 关掉 / 搬走标签之后，把两组各自的"选中项"修正到还存在的标签上。 */
-function normalize(id: ModeId): void {
+/** 空窗格没有存在的意义：副栏空了就收起；主栏空了就把副栏整组提上来。
+ *  顺便把两组各自的"选中项"修正到还存在的标签上。 */
+function rebalance(id: ModeId): void {
   const now = sessions[id];
   const main = now.tabs.filter((tab) => tab.group === "main");
   const split = now.tabs.filter((tab) => tab.group === "split");
 
-  const activeTab = main.some((tab) => tab.id === now.activeTab)
-    ? now.activeTab
-    : (main[0]?.id ?? "");
-  const splitTab = split.some((tab) => tab.id === now.splitTab)
-    ? now.splitTab
-    : (split[0]?.id ?? "");
+  if (split.length === 0) {
+    if (now.splitOpen) {
+      setSessions(id, { splitOpen: false, splitTab: "" });
+      if (now.pane === "split") setSessions(id, "pane", "main");
+    }
+    if (main.length === 0) {
+      if (now.activeTab !== "") {
+        setSessions(id, "activeTab", "");
+        loadProjection(id, "");
+      }
+    } else if (!main.some((tab) => tab.id === now.activeTab)) {
+      setSessions(id, "activeTab", main[0].id);
+      loadProjection(id, main[0].id);
+    }
+    return;
+  }
 
-  if (activeTab !== now.activeTab) {
-    setSessions(id, "activeTab", activeTab);
-    loadProjection(id, activeTab);
+  if (main.length > 0) {
+    if (!split.some((tab) => tab.id === now.splitTab)) setSessions(id, "splitTab", split[0].id);
+    if (!main.some((tab) => tab.id === now.activeTab)) {
+      setSessions(id, "activeTab", main[0].id);
+      loadProjection(id, main[0].id);
+    }
+    return;
   }
-  if (splitTab !== now.splitTab) setSessions(id, "splitTab", splitTab);
-  if (!now.splitOpen) {
-    if (now.splitTab !== "") setSessions(id, "splitTab", "");
-    if (now.pane === "split") setSessions(id, "pane", "main");
-  }
+
+  // 主栏空了：副栏整组提上来，分屏自然消失
+  const moved = now.tabs.map((tab) => ({ ...tab, group: "main" as const }));
+  setSessions(id, "tabs", moved);
+  const next = moved.find((tab) => tab.id === now.splitTab) ?? moved[0];
+  setSessions(id, { activeTab: next.id, splitTab: "", splitOpen: false, pane: "main" });
+  loadProjection(id, next.id);
 }
 
 /** 焦点换到某一栏。只影响"保存哪一篇"和键盘动作。 */
@@ -163,42 +180,19 @@ export function closeTab(id: ModeId, tabId: string, force = false): CloseResult 
   const rest = now.tabs.filter((item) => item.id !== tabId);
   setSessions(id, "tabs", rest);
 
-  if (tab.group === "split") {
-    const left = rest.filter((item) => item.group === "split");
-    if (left.length === 0) {
-      setSessions(id, { splitTab: "", splitOpen: false });
-      if (sessions[id].pane === "split") setSessions(id, "pane", "main");
-    } else if (now.splitTab === tabId) {
-      setSessions(id, "splitTab", left[Math.min(at, left.length - 1)].id);
-    }
-    persist();
-    return "closed";
-  }
-
-  const main = rest.filter((item) => item.group === "main");
-  if (main.length > 0) {
-    if (now.activeTab === tabId) {
-      const next = main[Math.min(at, main.length - 1)];
+  // 先在本组里挑个邻居顶上；组空了交给 rebalance 收窗格
+  const left = rest.filter((item) => item.group === tab.group);
+  if (left.length > 0) {
+    const next = left[Math.min(at, left.length - 1)];
+    if (tab.group === "split") {
+      if (now.splitTab === tabId) setSessions(id, "splitTab", next.id);
+    } else if (now.activeTab === tabId) {
       setSessions(id, "activeTab", next.id);
       loadProjection(id, next.id);
     }
-    persist();
-    return "closed";
   }
 
-  // 主栏空了：副栏整组提上来，分屏自然消失
-  const split = rest.filter((item) => item.group === "split");
-  if (split.length === 0) {
-    setSessions(id, { activeTab: "", splitTab: "", splitOpen: false, pane: "main" });
-    loadProjection(id, "");
-    persist();
-    return "closed";
-  }
-  const moved = rest.map((item) => ({ ...item, group: "main" as const }));
-  setSessions(id, "tabs", moved);
-  const next = moved.find((item) => item.id === now.splitTab) ?? moved[0];
-  setSessions(id, { activeTab: next.id, splitTab: "", splitOpen: false, pane: "main" });
-  loadProjection(id, next.id);
+  rebalance(id);
   persist();
   return "closed";
 }
@@ -238,13 +232,7 @@ export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
     return;
   }
 
-  // 主栏只剩这一篇：不搬走，只在那边开一个空窗格
-  if (groupTabs(id, "main").length <= 1) {
-    setSessions(id, { splitOpen: true, splitSide: side });
-    persist();
-    return;
-  }
-
+  // 只有一篇时搬过去会把主栏搬空，rebalance 会再把它提回来，等于不动作
   setSessions(
     id,
     "tabs",
@@ -252,23 +240,22 @@ export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
   );
   setSessions(id, { splitTab: tabId, splitOpen: true, splitSide: side, pane: "split" });
 
-  if (now.activeTab === tabId) {
-    const next = sessions[id].tabs.find((item) => item.group === "main") ?? null;
-    setSessions(id, "activeTab", next?.id ?? "");
-    loadProjection(id, next?.id ?? "");
-  }
+  rebalance(id);
   persist();
 }
 
-/** 命令面板用：直接开一个窗格。已经分屏就只换方向。 */
-export function openSplit(id: ModeId, side: SplitSide): void {
+/** 命令面板用：把当前这一篇分屏到指定方向。已经分屏就只换方向。
+ *  只有一篇文章时做不到（另一栏会立刻因为"空窗格自动关闭"而消失），返回 false。 */
+export function openSplit(id: ModeId, side: SplitSide): boolean {
   if (sessions[id].splitOpen) {
     setSessions(id, "splitSide", side);
     persist();
-    return;
+    return true;
   }
-  setSessions(id, { splitOpen: true, splitSide: side, pane: "split" });
-  persist();
+  const focused = paneTab(id, "main");
+  if (!focused || groupTabs(id, "main").length < 2) return false;
+  splitWith(id, focused, side);
+  return true;
 }
 
 /** 拖动排序；拖到另一组就换组。index 是目标组内的插入位置。 */
@@ -291,11 +278,7 @@ export function moveTab(id: ModeId, tabId: string, group: Pane, index: number): 
       loadProjection(id, tabId);
     }
   }
-  // 把副栏最后一篇拖回主栏：那一栏没有存在的必要了
-  if (tab.group === "split" && group !== "split" && groupTabs(id, "split").length === 0) {
-    setSessions(id, { splitOpen: false, splitTab: "", pane: "main" });
-  }
-  normalize(id);
+  rebalance(id);
   persist();
 }
 

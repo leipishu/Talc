@@ -209,13 +209,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 拖动排序时的插入位置 */
-.tab.is-drop-before {
-  box-shadow: inset 2px 0 0 var(--accent);
-  transition: box-shadow var(--t-fast) var(--ease);
+/* 拖动时的占位块：真实撑开一条标签的宽度，其它标签随之让位 */
+.tab-placeholder {
+  flex: none;
+  height: 27px;
+  margin-bottom: -1px;
+  border: 1px dashed var(--accent);
+  border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: m-tab-open var(--t-fast) var(--ease-out);
 }
-.tab.is-drop-after {
-  box-shadow: inset -2px 0 0 var(--accent);
+@keyframes m-tab-open {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 /* 这个文件同时开在另一栏：名字换成强调色 */
 .tab.is-other .tab__name {
