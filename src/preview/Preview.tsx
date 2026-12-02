@@ -5,21 +5,7 @@ import type { Pane } from "../app/modes/types";
 import { t } from "../i18n";
 import { IconChevron } from "../ui/icons";
 import type { Article } from "./markdown";
-
-/** 渲染器按需加载：markdown-it + highlight.js 加起来四百多 KB，
- *  只在源码模式（也就是要用预览时）才值得下载，不该拖慢启动。 */
-type Renderer = typeof import("./markdown");
-let renderer: Renderer | null = null;
-let loading: Promise<Renderer> | null = null;
-
-function loadRenderer(): Promise<Renderer> {
-  if (renderer) return Promise.resolve(renderer);
-  loading ??= import("./markdown").then((module) => {
-    renderer = module;
-    return module;
-  });
-  return loading;
-}
+import { loadRenderer } from "./renderer";
 
 /** Debounced so a fast typist does not pay a full re-render per keystroke.
  *  Block-level incremental rendering is tracked in docs/adr/0001. */

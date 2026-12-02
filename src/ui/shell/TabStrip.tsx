@@ -1,4 +1,4 @@
-import { For, Show, createEffect, on } from "solid-js";
+import { For, Show, createEffect, on, onCleanup, onMount } from "solid-js";
 import { openFile } from "../../app/document";
 import {
   activateTab,
@@ -23,8 +23,9 @@ import {
   startTabDrag,
 } from "./tabDrag";
 
-/** 落点上的替身：和被拖的标签同形同尺寸，只是半透明。
- *  它占住最终位置，其它标签才会真的"让到"那个位置。 */
+/** 落点轮廓：和被拖的标签同宽，只画一个虚线框。
+ *  实体在光标上（那是真标签的克隆），条上留的是"它会插在这里"的位置，
+ *  其它标签因此真的让开。 */
 function TabGhost() {
   return (
     <div class="tab tab--ghost" style={{ width: `${dragWidth()}px` }} aria-hidden="true">
@@ -127,6 +128,27 @@ function useFlip(strip: () => HTMLElement | undefined, track: () => unknown): vo
     }
   };
 
+  /** 横向滚动会把整条标签一起推走，那不是"换位"，不该做位移动画：
+   *  滚动时掐掉在跑的动画，再把基准重新量一遍。
+   *  （打开文章时标签条会自动滚到新标签，不重新量的话下一次变化
+   *  会把滚动距离当成位移，整条标签滑出去几百像素。） */
+  const resync = () => {
+    const el = strip();
+    if (el) {
+      for (const node of el.querySelectorAll<HTMLElement>("[data-tab-id]")) {
+        for (const anim of node.getAnimations()) anim.cancel();
+      }
+    }
+    snapshot();
+  };
+
+  onMount(() => {
+    snapshot();
+    const el = strip();
+    el?.addEventListener("scroll", resync, { passive: true });
+    onCleanup(() => el?.removeEventListener("scroll", resync));
+  });
+
   createEffect(
     on(
       track,
@@ -137,7 +159,8 @@ function useFlip(strip: () => HTMLElement | undefined, track: () => unknown): vo
             const before = last.get(node.dataset.tabId ?? "");
             if (!before) continue;
             const dx = before.left - node.getBoundingClientRect().left;
-            if (Math.abs(dx) < 1) continue;
+            // 超过一个标签宽的位移只可能是滚动或换栏，不做横向滑行
+            if (Math.abs(dx) < 1 || Math.abs(dx) > node.offsetWidth + 32) continue;
             node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0)" }], {
               duration: 150,
               easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",

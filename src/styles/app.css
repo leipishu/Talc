@@ -209,119 +209,61 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 落点替身：就是那个标签本身，只是半透明地"预演"在最终位置上 */
+/* 落点轮廓：标签会插在这里，所以只画框，不画实体——实体还在光标上 */
 .tab--ghost {
-  opacity: 0.45;
-  border-color: var(--stroke);
-  background: var(--bg-canvas);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
   pointer-events: none;
-  animation: m-ghost-in var(--t-fast) var(--ease-out);
+  animation: m-fade var(--t-fast) var(--ease-out);
 }
 .tab--ghost .tab__name {
-  color: var(--text-1);
-}
-@keyframes m-ghost-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 0.45;
-  }
+  color: var(--accent);
+  opacity: 0.55;
 }
 /* 这个文件同时开在另一栏：名字换成强调色 */
 .tab.is-other .tab__name {
   color: var(--accent);
 }
-/* 拖动中的原标签变淡，光标位置跟着一个浮起的小标签 */
-.tab.is-dragging {
-  opacity: 0.42;
+/* 松手后的落位：真标签先让位，等跟手的那块飞回来再显形 */
+.tab.is-settling {
+  opacity: 0;
 }
-/* 拖动时跟着光标的"小标签"：抬起来的感觉，靠独立的 scale 属性做动画，
-   不会和定位用的 transform 打架 */
-.tab-ghost {
+/* 拿在手上的那块：真标签的克隆，抬起来跟着指针走。
+   位置只由 transform 决定；抬起感用独立的 scale 属性做，两者不打架。 */
+.tab-drag-ghost {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 999;
+  margin: 0;
   pointer-events: none;
-  display: flex;
-  align-items: center;
-  height: 27px;
-  padding: 0 5px 0 10px;
-  border: 1px solid var(--accent);
-  border-radius: 7px 7px 0 0;
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-2);
-  font-size: 12px;
-  font-weight: 560;
-  color: var(--text-1);
-  white-space: nowrap;
-  will-change: transform;
-  animation: m-tab-lift var(--t-fast) var(--ease-out);
-}
-.tab-ghost__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@keyframes m-tab-lift {
-  from {
-    opacity: 0;
-    scale: 0.92;
-  }
-  to {
-    opacity: 0.96;
-    scale: 1;
-  }
-}
-body.is-tab-dragging {
-  cursor: grabbing;
-  user-select: none;
-}
-/* 拖动中的原标签变淡，光标位置跟着一个浮起的小标签 */
-.tab.is-dragging {
-  opacity: 0.42;
-}
-/* 拖动时跟着光标的"小标签"：抬起来的感觉，靠独立的 scale 属性做动画，
-   不会和定位用的 transform 打架 */
-.tab-ghost {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 999;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  height: 27px;
-  max-width: 220px;
-  padding: 0 12px;
-  border: 1px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--stroke));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 26%, var(--stroke));
   border-radius: 7px;
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-2);
-  font-size: 12px;
-  font-weight: 560;
   color: var(--text-1);
-  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
   will-change: transform;
-  animation: m-tab-lift var(--t-fast) var(--ease-out);
+  scale: 1;
+  transition:
+    scale 150ms var(--ease),
+    box-shadow 150ms var(--ease);
 }
-.tab-ghost__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@keyframes m-tab-lift {
-  from {
-    opacity: 0;
-    scale: 0.92;
-  }
-  to {
-    opacity: 0.96;
-    scale: 1;
-  }
+.tab-drag-ghost.is-lifted {
+  scale: 1.04;
+  box-shadow: var(--shadow-2);
 }
 body.is-tab-dragging {
   cursor: grabbing;
   user-select: none;
+}
+body.is-tab-dragging * {
+  cursor: grabbing !important;
+}
+/* 拖动时气泡只会挡路：指针扫过标签条时不该弹出文件名 */
+body.is-tab-dragging .tip {
+  display: none;
 }
 .tab__dot {
   flex: none;
@@ -977,37 +919,64 @@ body.is-tab-dragging {
     box-shadow var(--t-fast) var(--ease);
 }
 
-/* 拖到另一栏正文上：整栏高亮，松手就搬过去 */
-.paper.is-drop-target {
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg-canvas));
-  box-shadow: inset 0 0 0 1px var(--accent);
-  transition:
-    background var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
-}
+/* ── 拖动落点：只盖一层区域轮廓 ─────────────────────────── */
 
-/* 拖动标签到边缘时的落点提示 */
-.dropzone {
+/* 松手后那一栏会落在哪。它是叠在布局之上的一层示意：
+   尺寸与 splitWith 之后完全一致，但不参与排版、不参与命中检测，
+   所以拖动过程中窗格归属和边缘判定都还按真实布局算。 */
+.drop-region {
+  --drop-size: 420px;
   position: absolute;
-  z-index: 20;
+  z-index: 12;
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  /* 底下的正文退到"隔着玻璃"的位置：轮廓里不该有可读的内容，
+     否则会被误当成"这一栏里已经有文章了" */
+  backdrop-filter: blur(2px) saturate(0.85);
   animation: m-fade var(--t-fast) var(--ease-out);
-  animation: m-fade var(--t-fast) var(--ease-out);
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
-.dropzone--left {
-  inset: 8px auto 8px 8px;
-  width: 46%;
+.drop-region--left {
+  inset: 0 auto 0 0;
+  width: min(var(--drop-size), max(280px, calc(100% - 420px)));
 }
-.dropzone--right {
-  inset: 8px 8px 8px auto;
-  width: 46%;
+.drop-region--right {
+  inset: 0 0 0 auto;
+  width: min(var(--drop-size), max(280px, calc(100% - 420px)));
 }
-.dropzone--bottom {
-  inset: auto 8px 8px;
-  height: 42%;
+.drop-region--bottom {
+  inset: auto 0 0 0;
+  height: min(var(--drop-size), 55vh);
+}
+/* 顶部那条只是"这一栏的标签条会长这样"，不画任何正文 */
+.drop-region__bar {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+  padding: 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--bg-bar) 62%, transparent);
+}
+.drop-region__tab {
+  display: flex;
+  align-items: center;
+  max-width: 190px;
+  height: 27px;
+  margin-bottom: -1px;
+  padding: 0 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  font-size: 12px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
 }
 
 /* 源码模式的拖拽分隔条：视觉上只有 1px 线，热区 7px */

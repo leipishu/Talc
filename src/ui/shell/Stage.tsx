@@ -1,5 +1,4 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
-import { Portal } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
 import { paneTab, setFocusPane, splitOpen } from "../../app/modes/store";
 import type { Pane } from "../../app/modes/types";
@@ -7,10 +6,11 @@ import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
 import { EditorSurface } from "../editor/EditorSurface";
 import { IconChevron } from "../icons";
+import { DropRegion } from "./DropRegion";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
-import { dragWidth, draggingTab, dropPane, dropSide, ghost } from "./tabDrag";
+import { draggingTab, dropPane, dropSide } from "./tabDrag";
 
 /** 量元素宽度：窗格与编辑区都靠它决定"并排还是上下"。 */
 function useWidth(ref: () => HTMLElement | undefined) {
@@ -158,47 +158,17 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
   );
 }
 
-/** 拖动中的小标签：挂在 body 上，不会被窗格的 overflow 裁掉。 */
-function DragGhost() {
-  return (
-    <Show when={ghost()}>
-      {(g) => (
-        <Portal>
-          <div
-            class="tab-ghost"
-            style={{
-              width: `${dragWidth()}px`,
-              transform: `translate3d(${g().x + 12}px, ${g().y + 10}px, 0)`,
-            }}
-          >
-            <span class="tab-ghost__name">{g().label}</span>
-          </div>
-        </Portal>
-      )}
-    </Show>
-  );
-}
-
-/** 编辑区：一栏或两栏。两栏是同级窗格，各有自己的标签条与预览。 */
-export function Stage(props: { preview?: boolean }) {
+/** 两栏的骨架：左右 / 上下由会话里的 splitSide 决定。 */
+function StageLayout(props: { preview?: boolean; width: () => number }) {
   const ctx = useMode();
-  let host: HTMLDivElement | undefined;
-  const width = useWidth(() => host);
-
   const split = () => splitOpen(ctx.id);
   const left = () => ctx.session.splitSide === "left";
   const bottom = () => ctx.session.splitSide === "bottom";
-  const splitMax = () => Math.max(280, width() - 420);
-  const zone = () => (draggingTab() ? dropSide() : null);
+  const splitMax = () => Math.max(280, props.width() - 420);
   const resize = (size: number) => ctx.patch({ splitSize: size });
 
   return (
-    <div
-      class="stage"
-      ref={host}
-      classList={{ "is-split": split(), "is-bottom": split() && bottom() }}
-      data-drop="editor"
-    >
+    <>
       <Show when={split() && left()}>
         <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
         <Splitter
@@ -223,9 +193,32 @@ export function Stage(props: { preview?: boolean }) {
         />
         <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
       </Show>
+    </>
+  );
+}
 
-      <Show when={zone()}>{(side) => <div class={`dropzone dropzone--${side()}`} />}</Show>
-      <DragGhost />
+/** 编辑区：一栏或两栏。两栏是同级窗格，各有自己的标签条与预览。
+ *  拖动标签到边缘时只盖一层落点轮廓，真正的排版一动不动。 */
+export function Stage(props: { preview?: boolean }) {
+  const ctx = useMode();
+  let host: HTMLDivElement | undefined;
+  const width = useWidth(() => host);
+
+  const split = () => splitOpen(ctx.id);
+  const side = () => (draggingTab() ? dropSide() : null);
+
+  return (
+    <div
+      class="stage"
+      ref={host}
+      classList={{
+        "is-split": split(),
+        "is-bottom": split() && ctx.session.splitSide === "bottom",
+      }}
+      data-drop="editor"
+    >
+      <StageLayout preview={props.preview} width={width} />
+      <Show when={side()}>{(at) => <DropRegion side={at()} />}</Show>
     </div>
   );
 }
