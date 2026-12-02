@@ -1,4 +1,4 @@
-import { For, Show, createEffect } from "solid-js";
+import { For, Show, createEffect, on } from "solid-js";
 import { openFile } from "../../app/document";
 import {
   activateTab,
@@ -14,7 +14,24 @@ import type { ModeId, Pane, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
-import { clickSuppressed, dragWidth, draggingTab, dropIndex, startTabDrag } from "./tabDrag";
+import {
+  clickSuppressed,
+  dragLabel,
+  dragWidth,
+  draggingTab,
+  dropIndex,
+  startTabDrag,
+} from "./tabDrag";
+
+/** 落点上的替身：和被拖的标签同形同尺寸，只是半透明。
+ *  它占住最终位置，其它标签才会真的"让到"那个位置。 */
+function TabGhost() {
+  return (
+    <div class="tab tab--ghost" style={{ width: `${dragWidth()}px` }} aria-hidden="true">
+      <span class="tab__name">{dragLabel()}</span>
+    </div>
+  );
+}
 
 function close(mode: ModeId, tabId: string): void {
   if (closeTab(mode, tabId) === "dirty") showToast(t("tab.closeDirty"));
@@ -95,8 +112,47 @@ function GroupActions(props: { pane: Pane }) {
   );
 }
 
+/** FLIP：状态一变，先按旧位置算位移，再用 WAAPI 滑到新位置。
+ *  这样"替身插进来"时，其它标签是真的挪过去，而不是瞬移。 */
+function useFlip(strip: () => HTMLElement | undefined, track: () => unknown): void {
+  const last = new Map<string, DOMRect>();
+
+  const snapshot = () => {
+    last.clear();
+    const el = strip();
+    if (!el) return;
+    for (const node of el.querySelectorAll<HTMLElement>("[data-tab-id]")) {
+      const id = node.dataset.tabId;
+      if (id) last.set(id, node.getBoundingClientRect());
+    }
+  };
+
+  createEffect(
+    on(
+      track,
+      () => {
+        const el = strip();
+        if (el) {
+          for (const node of el.querySelectorAll<HTMLElement>("[data-tab-id]")) {
+            const before = last.get(node.dataset.tabId ?? "");
+            if (!before) continue;
+            const dx = before.left - node.getBoundingClientRect().left;
+            if (Math.abs(dx) < 1) continue;
+            node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0)" }], {
+              duration: 150,
+              easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+            });
+          }
+        }
+        snapshot();
+      },
+      { defer: true },
+    ),
+  );
+}
+
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
- *  拖动时被拖的那一篇从条上摘下，落点位置撑出一个占位块，其它标签真实让位。 */
+ *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。 */
 export function TabStrip(props: { pane: Pane }) {
   const id = () => currentMode();
 
@@ -115,6 +171,10 @@ export function TabStrip(props: { pane: Pane }) {
   };
 
   let strip: HTMLDivElement | undefined;
+  useFlip(
+    () => strip,
+    () => [list().length, insert()],
+  );
 
   // 切标签后把当前标签滚进可视区，标签一多也不会"选中了却看不见"
   createEffect(() => {
@@ -145,14 +205,14 @@ export function TabStrip(props: { pane: Pane }) {
               {(tab, index) => (
                 <>
                   <Show when={insert() === index()}>
-                    <div class="tab-placeholder" style={{ width: `${dragWidth()}px` }} />
+                    <TabGhost />
                   </Show>
                   <Tab mode={mode} tab={tab} index={index()} />
                 </>
               )}
             </For>
             <Show when={insert() === list().length}>
-              <div class="tab-placeholder" style={{ width: `${dragWidth()}px` }} />
+              <TabGhost />
             </Show>
           </>
         )}

@@ -19,8 +19,9 @@ export const [dropSide, setDropSide] = createSignal<SplitSide | null>(null);
 export const [dropPane, setDropPane] = createSignal<Pane | null>(null);
 /** 插入位置：哪一组、组内第几个（0..组内标签数） */
 export const [dropIndex, setDropIndex] = createSignal<{ group: Pane; index: number } | null>(null);
-/** 被拖标签的宽度：占位块按这个宽度撑开，其它标签才会真实让位 */
+/** 被拖标签的宽度与名字：占位块要和它同形同尺寸 */
 export const [dragWidth, setDragWidth] = createSignal(0);
+export const [dragLabel, setDragLabel] = createSignal("");
 /** 跟着光标的小标签，位置用视口坐标 */
 export const [ghost, setGhost] = createSignal<{ x: number; y: number; label: string } | null>(null);
 
@@ -91,6 +92,7 @@ function targetUnder(x: number, y: number): Target {
 function clear(): void {
   setDraggingTab(null);
   setDragWidth(0);
+  setDragLabel("");
   setDropSide(null);
   setDropPane(null);
   setDropIndex(null);
@@ -148,6 +150,7 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
       active = true;
       setDraggingTab(tabId);
       setDragWidth(source?.getBoundingClientRect().width ?? 120);
+      setDragLabel(label);
       document.body.classList.add("is-tab-dragging");
     }
     setGhost({ x: e.clientX, y: e.clientY, label });
