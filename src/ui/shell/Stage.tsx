@@ -1,42 +1,34 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
-import { Editor } from "../../editor/Editor";
 import { useMode } from "../../app/modes/context";
-import { closeSplit, sessions, tabName } from "../../app/modes/store";
+import { closeSplit, setFocusPane } from "../../app/modes/store";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
 import { EditorSurface } from "../editor/EditorSurface";
-import { IconChevron, IconX } from "../icons";
+import { IconChevron } from "../icons";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
 import { draggingTab, dropSide } from "./tabDrag";
 
-/** 副栏：只有编辑器，不重复属性条与格式栏，把宽度留给正文。 */
+/** 副栏：和主栏一样是完整编辑面（属性条 + 格式栏 + 编辑器），
+ *  只是多一个收起按钮。 */
 function SplitPane() {
   const ctx = useMode();
   const bottom = () => ctx.session.splitSide === "bottom";
-  const name = () => {
-    const tab = sessions[ctx.id].tabs.find((item) => item.id === ctx.session.splitTab);
-    return tab ? tabName(tab) : "";
-  };
 
   return (
     <section
       class="pane-split"
       classList={{ "is-bottom": bottom() }}
+      onPointerDown={() => setFocusPane(ctx.id, "split")}
       style={
         bottom()
           ? { height: `${ctx.session.splitSize}px` }
           : { width: `${ctx.session.splitSize}px` }
       }
     >
-      <header class="pane-split__head">
-        <span class="pane-split__name">{name()}</span>
-        <button class="icon-btn" title={t("split.close")} onClick={() => closeSplit(ctx.id)}>
-          <IconX size={10} />
-        </button>
-      </header>
-      <Editor pane="split" />
+      <EditorSurface pane="split" onClose={() => closeSplit(ctx.id)} />
+      <PaperEmpty pane="split" />
     </section>
   );
 }
@@ -60,7 +52,7 @@ function SplitView(props: { max: () => number }) {
         />
       </Show>
 
-      <main class="paper">
+      <main class="paper" onPointerDown={() => setFocusPane(ctx.id, "main")}>
         <EditorSurface />
         <PaperEmpty />
       </main>
@@ -164,7 +156,7 @@ export function Stage(props: { preview?: boolean }) {
           when={split()}
           fallback={
             <>
-              <main class="paper">
+              <main class="paper" onPointerDown={() => setFocusPane(ctx.id, "main")}>
                 <EditorSurface />
                 <PaperEmpty />
               </main>

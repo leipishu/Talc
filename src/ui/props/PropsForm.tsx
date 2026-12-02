@@ -1,7 +1,7 @@
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { redo, undo } from "@codemirror/commands";
 import { useMode } from "../../app/modes/context";
-import { activeView, replaceDoc } from "../../app/modes/store";
+import { focusPane, paneText, replaceDocIn, viewFor } from "../../app/modes/store";
 import { countWords } from "../../app/text";
 import { vault } from "../../app/vault";
 import {
@@ -15,6 +15,7 @@ import {
   type FieldValue,
 } from "../../doc/frontmatter";
 import { fieldsForSite, type FieldSpec } from "../../doc/fields";
+import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { ChipInput } from "../ChipInput";
 import { IconPlus, IconX } from "../icons";
@@ -31,22 +32,6 @@ function asList(value: FieldValue | undefined): string[] {
 
 function isOn(value: FieldValue | undefined): boolean {
   return typeof value === "string" && /^(true|yes|1)$/i.test(value.trim());
-}
-
-/** 属性区里的 Ctrl+Z 交给编辑器：文本真相源在 CodeMirror，
- *  输入框自己的撤销栈只管一个 DOM 节点，撤了也不会写回文档。 */
-function handleUndoKey(event: KeyboardEvent): void {
-  if (!(event.ctrlKey || event.metaKey)) return;
-  const key = event.key.toLowerCase();
-  const view = activeView();
-  if (!view) return;
-  if (key === "z" && !event.shiftKey) {
-    event.preventDefault();
-    undo(view);
-  } else if ((key === "z" && event.shiftKey) || key === "y") {
-    event.preventDefault();
-    redo(view);
-  }
 }
 
 interface RowProps {
@@ -196,6 +181,22 @@ function AddField(props: { keys: string[]; onAdd: (key: string) => void }) {
   );
 }
 
+/** 属性区里的 Ctrl+Z 交给这一栏的编辑器：文本真相源在 CodeMirror，
+ *  输入框自己的撤销栈只管一个 DOM 节点，撤了也不会写回文档。 */
+function undoKey(pane: Pane, event: KeyboardEvent): void {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  const key = event.key.toLowerCase();
+  const view = viewFor(pane);
+  if (!view) return;
+  if (key === "z" && !event.shiftKey) {
+    event.preventDefault();
+    undo(view);
+  } else if ((key === "z" && event.shiftKey) || key === "y") {
+    event.preventDefault();
+    redo(view);
+  }
+}
+
 interface FieldWriter {
   read: (key: string) => FieldValue | undefined;
   write: (key: string, next: FieldValue) => void;
@@ -234,20 +235,35 @@ function ExtraRows(props: { keys: string[]; writer: FieldWriter }) {
   );
 }
 
-/** front-matter 的表单本体：属性条展开态与笔记右栏共用这一份。 */
-export function PropsForm() {
+/** 还没有 front-matter 时的提示：按正文的一级标题建一份最小属性。 */
+function EmptyState(props: { onCreate: () => void }) {
+  return (
+    <div class="props__empty">
+      <p>{t("meta.empty")}</p>
+      <button class="btn btn--tiny" onClick={props.onCreate}>
+        {t("meta.addFront")}
+      </button>
+    </div>
+  );
+}
+
+/** front-matter 的表单本体：两栏属性条与笔记右栏共用这一份。
+ *  pane 决定改哪一篇：副栏的表单不能写到主栏去。 */
+export function PropsForm(props: { pane?: Pane }) {
   const ctx = useMode();
+  const pane = () => props.pane ?? focusPane(ctx.id);
+  const text = () => paneText(ctx.id, pane());
   const site = () => vault()?.site?.id ?? null;
-  const front = () => splitFrontMatter(ctx.text());
+  const front = () => splitFrontMatter(text());
 
   const writer: FieldWriter = {
-    read: (key) => readField(ctx.text(), key),
-    write: (key, next) => replaceDoc(setField(ctx.text(), key, next)),
-    drop: (key) => replaceDoc(removeField(ctx.text(), key)),
+    read: (key) => readField(text(), key),
+    write: (key, next) => replaceDocIn(pane(), setField(text(), key, next)),
+    drop: (key) => replaceDocIn(pane(), removeField(text(), key)),
   };
 
   const specs = () => fieldsForSite(site());
-  const fields = () => fieldsOf(ctx.text());
+  const fields = () => fieldsOf(text());
   const known = () => new Set(specs().map((spec) => spec.key));
   const present = () => new Set(fields().map((field) => field.key));
   const core = () => specs().filter((spec) => spec.core);
@@ -263,24 +279,15 @@ export function PropsForm() {
 
   const create = () => {
     const heading = /^#\s+(.+)$/m.exec(front().body)?.[1]?.trim();
-    replaceDoc(
+    replaceDocIn(
+      pane(),
       `---\ntitle: ${heading ?? t("meta.titlePlaceholder")}\ndate: ${nowStamp()}\n---\n\n${front().body.trimStart()}`,
     );
   };
 
   return (
-    <div class="props" onKeyDown={handleUndoKey}>
-      <Show
-        when={front().present}
-        fallback={
-          <div class="props__empty">
-            <p>{t("meta.empty")}</p>
-            <button class="btn btn--tiny" onClick={create}>
-              {t("meta.addFront")}
-            </button>
-          </div>
-        }
-      >
+    <div class="props" onKeyDown={(event) => undoKey(pane(), event)}>
+      <Show when={front().present} fallback={<EmptyState onCreate={create} />}>
         <For each={core()}>
           {(spec) => <FieldRow spec={spec} writer={writer} removable={spec.key !== "title"} />}
         </For>
@@ -295,7 +302,7 @@ export function PropsForm() {
 
         <AddField keys={addable()} onAdd={(key) => writer.write(key, "")} />
 
-        <div class="props__foot">{t("status.words", { count: countWords(ctx.text()) })}</div>
+        <div class="props__foot">{t("status.words", { count: countWords(text()) })}</div>
       </Show>
     </div>
   );

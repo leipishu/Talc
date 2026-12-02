@@ -1,4 +1,4 @@
-import { setPropsOpen } from "../store";
+import { setPropsOpen, setSplitPropsOpen } from "../store";
 import {
   currentMode,
   docKey,
@@ -87,6 +87,7 @@ export function openDoc(path: string | null, content: string): void {
   const id = currentMode();
   if (!id) return;
   setPropsOpen(false);
+  setSplitPropsOpen(false);
 
   const existing = path ? sessions[id].tabs.find((tab) => tab.path === path) : null;
   if (existing) {
@@ -173,7 +174,9 @@ export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
 
   let activeTab = now.activeTab;
   if (tabId === activeTab) {
-    const other = now.tabs.find((tab) => tab.id !== tabId);
+    // 拖的是主栏自己那一篇：取相邻的标签顶上，比"列表第一篇"更符合直觉
+    const at = now.tabs.findIndex((tab) => tab.id === tabId);
+    const other = now.tabs[at + 1] ?? now.tabs[at - 1];
     // 只有一篇文档时没法跟自己分屏
     if (!other) return;
     activeTab = other.id;

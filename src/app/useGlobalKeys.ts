@@ -12,7 +12,16 @@ import {
 } from "./modes";
 import { MODES } from "./modes/registry";
 import { immersive, setSettingsOpen, settingsOpen, toggleImmersive } from "./settings";
-import { propsOpen, setPaletteOpen, setPropsOpen, setTheme, showToast, theme } from "./store";
+import {
+  propsOpen,
+  setPaletteOpen,
+  setPropsOpen,
+  setSplitPropsOpen,
+  setTheme,
+  showToast,
+  splitPropsOpen,
+  theme,
+} from "./store";
 import { t } from "../i18n";
 
 function togglePanel(): void {
@@ -70,8 +79,9 @@ function handleChrome(key: string, shift: boolean): boolean {
 /** Esc 先关浮层，再退沉浸。 */
 function handleEscape(event: KeyboardEvent): boolean {
   if (event.key !== "Escape") return false;
-  if (propsOpen()) {
+  if (propsOpen() || splitPropsOpen()) {
     setPropsOpen(false);
+    setSplitPropsOpen(false);
     return true;
   }
   if (settingsOpen()) {

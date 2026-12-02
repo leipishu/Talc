@@ -169,6 +169,11 @@ export function paneText(id: ModeId, pane: Pane): string {
   return tab ? tab.text : sessions[id].text;
 }
 
+/** 焦点栏的正文。侧栏里的大纲、检查、反链都跟着它走。 */
+export function focusedText(id: ModeId): string {
+  return paneText(id, focusPane(id));
+}
+
 /** 某一篇自己的滚动位置：副栏不能借用主栏的。 */
 export function tabScroll(id: ModeId, tabId: string): number {
   return sessions[id].tabs.find((tab) => tab.id === tabId)?.scroll ?? 0;

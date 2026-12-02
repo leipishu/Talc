@@ -3,15 +3,17 @@ import { t } from "../i18n";
 import { openFile, openFolder, saveFile } from "./document";
 import {
   closeActiveTab,
+  currentMode,
   cycleTab,
   enterRoute,
+  focusPane,
   patch,
   replaceDoc,
   sessions,
   type ModeId,
 } from "./modes";
 import { setSettingsOpen, toggleImmersive } from "./settings";
-import { cycleTheme, setPropsOpen, showToast } from "./store";
+import { cycleTheme, setPropsOpen, setSplitPropsOpen, showToast } from "./store";
 
 export interface Command {
   label: string;
@@ -99,7 +101,11 @@ export function buildCommands(id: ModeId | null): Command[] {
     },
     {
       label: t("cmd.docProps"),
-      run: () => setPropsOpen(true),
+      run: () => {
+        const id = currentMode();
+        if (id && focusPane(id) === "split") setSplitPropsOpen(true);
+        else setPropsOpen(true);
+      },
     },
     { label: t("cmd.modeWysiwyg"), run: () => setView(id, "wysiwyg") },
     { label: t("cmd.modeHybrid"), run: () => setView(id, "hybrid") },

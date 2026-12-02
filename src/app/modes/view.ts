@@ -19,6 +19,12 @@ export function forgetView(id: ModeId, pane: Pane, candidate: EditorView): void 
   if (views.get(viewKey(id, pane)) === candidate) views.delete(viewKey(id, pane));
 }
 
+/** 指定栏的编辑器实例；格式栏要改的是自己那一栏。 */
+export function viewFor(pane: Pane): EditorView | null {
+  const id = currentMode();
+  return id ? (views.get(viewKey(id, pane)) ?? null) : null;
+}
+
 /** 属性条、格式栏、面板都长在主栏上，所以它们只认主栏的视图。
  *  副栏是纯编辑器：键盘输入与撤销走 CodeMirror 自己的处理。 */
 export function activeView(): EditorView | null {

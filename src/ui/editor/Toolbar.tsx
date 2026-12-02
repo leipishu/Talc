@@ -1,7 +1,8 @@
 import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import type { Component } from "solid-js";
-import { activeView } from "../../app/modes/store";
+import { viewFor } from "../../app/modes/store";
+import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { runFormat, type FormatAction } from "../../editor/format";
 import {
@@ -48,8 +49,9 @@ const GROUPS: Item[][] = [
   ],
 ];
 
-/** 所见即所得模式的格式栏。按钮不抢焦点，选区不会丢。 */
-export function Toolbar() {
+/** 所见即所得模式的格式栏。按钮不抢焦点，选区不会丢。
+ *  两栏各有自己的格式栏，改的是自己那一栏的文档。 */
+export function Toolbar(props: { pane?: Pane }) {
   return (
     <div class="toolbar" role="toolbar" aria-label="格式">
       <For each={GROUPS}>
@@ -62,7 +64,7 @@ export function Toolbar() {
                   title={item.title}
                   aria-label={item.title}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => runFormat(activeView(), item.action)}
+                  onClick={() => runFormat(viewFor(props.pane ?? "main"), item.action)}
                 >
                   <Show
                     when={item.icon}

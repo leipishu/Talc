@@ -1,5 +1,13 @@
 import { createContext, useContext, type JSX } from "solid-js";
-import { openDoc, patch, sessions, type ModeDef, type ModeId, type ModeSession } from "./index";
+import {
+  focusedText,
+  openDoc,
+  patch,
+  sessions,
+  type ModeDef,
+  type ModeId,
+  type ModeSession,
+} from "./index";
 
 export interface ModeContextValue {
   id: ModeId;
@@ -24,7 +32,8 @@ export function ModeProvider(props: { def: ModeDef; children: JSX.Element }) {
       return sessions[id];
     },
     patch: (next) => patch(id, next),
-    text: () => sessions[id].text,
+    // 面板跟着焦点栏：分屏时大纲/检查/反链要显示你正在写的那一篇
+    text: () => focusedText(id),
     openDoc,
   };
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
