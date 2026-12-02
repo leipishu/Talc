@@ -178,10 +178,28 @@ function paneOf(el: Element | null): Pane {
   return pane?.dataset.pane === "split" ? "split" : "main";
 }
 
+/** 标签条下沿再往下放这么多像素，仍然算"在条上"。
+ *  指针压着条底边走的时候手一抖就掉到下面的编辑器里：轻则占位块消失、
+ *  看着像拖不稳；重则落进左右投放带，本来只想换个顺序却变成了开分屏。
+ *  所以判定区比视觉边界低一截，条下面这一条窄带仍按"换顺序"处理。 */
+const STRIP_GRAB = 20;
+
+/** 指针是否在某条标签条上（含下沿那条容差带）。
+ *  这一段不能靠 elementFromPoint：容差带里命中的是编辑器，不是条。 */
+function stripNear(x: number, y: number): HTMLElement | null {
+  for (const strip of document.querySelectorAll<HTMLElement>(".tabstrip")) {
+    const box = strip.getBoundingClientRect();
+    if (x < box.left || x > box.right) continue;
+    if (y < box.top || y > box.bottom + STRIP_GRAB) continue;
+    return strip;
+  }
+  return null;
+}
+
 function targetUnder(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
 
-  const strip = el?.closest<HTMLElement>(".tabstrip");
+  const strip = el?.closest<HTMLElement>(".tabstrip") ?? stripNear(x, y);
   if (strip) {
     return { kind: "strip", group: groupOf(strip), index: stripIndex(strip, x, draggingTab()) };
   }
