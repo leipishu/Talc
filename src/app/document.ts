@@ -14,12 +14,15 @@ import {
 } from "../ipc";
 import {
   currentMode,
+  focusPane,
   openDoc,
+  paneTab,
   patch,
   reloadDoc,
-  replaceDoc,
+  replaceDocIn,
   retargetPath,
   sessions,
+  setTabSaved,
 } from "./modes/store";
 import { absoluteOf } from "./paths";
 import { remember } from "./recent";
@@ -75,22 +78,28 @@ export async function saveFile(): Promise<void> {
     return;
   }
 
-  let target = sessions[id].docPath;
+  // 保存跟着焦点栏：在主栏写就存主栏那一篇，在副栏写就存副栏那一篇
+  const pane = focusPane(id);
+  const tabId = paneTab(id, pane);
+  const tab = tabId ? sessions[id].tabs.find((item) => item.id === tabId) : null;
+  if (!tab) return;
+
+  let target = tab.path;
   if (!target) {
     const picked = await save({ filters: [MARKDOWN], defaultPath: "未命名.md" });
     if (!picked) return;
     target = picked;
   }
 
-  const current = sessions[id].text;
+  const current = tab.text;
   const previous = snapshots.get(target) ?? current;
   const next = current === previous ? current : touchLastmod(current);
 
   try {
     await writeDocument(target, restoreEol(target, next));
     snapshots.set(target, next);
-    if (next !== current) replaceDoc(next);
-    patch(id, { docPath: target, saved: next, dirty: false, external: false });
+    if (next !== current) replaceDocIn(pane, next);
+    setTabSaved(id, tabId, { path: target, text: next });
     markSaved(target);
     void fileStamp(target)
       .then((stamp) => noteStamp(target, stamp))

@@ -1,6 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { silentJump } from "../../editor/silent";
-import { currentMode, focusPane, patch, sessions, views } from "./state";
+import { currentMode, patch, sessions, views } from "./state";
 import type { ModeId, Pane } from "./types";
 
 function viewKey(id: ModeId, pane: Pane): string {
@@ -19,11 +19,12 @@ export function forgetView(id: ModeId, pane: Pane, candidate: EditorView): void 
   if (views.get(viewKey(id, pane)) === candidate) views.delete(viewKey(id, pane));
 }
 
-/** 工具栏、格式命令、属性区的撤销都只作用于"有焦点的那一栏"。 */
+/** 属性条、格式栏、面板都长在主栏上，所以它们只认主栏的视图。
+ *  副栏是纯编辑器：键盘输入与撤销走 CodeMirror 自己的处理。 */
 export function activeView(): EditorView | null {
   const id = currentMode();
   if (!id) return null;
-  return views.get(viewKey(id, focusPane(id))) ?? null;
+  return views.get(viewKey(id, "main")) ?? null;
 }
 
 export function focusEditor(): void {
@@ -49,10 +50,15 @@ export function revealLine(line: number): void {
  *  没有挂载视图时（面板在编辑器之外、切换模式的空档）直接改会话文本，
  *  否则这次写入会静默消失——用户看到的就是"属性面板写了但没生效"。 */
 export function replaceDoc(next: string): void {
-  const target = activeView();
+  replaceDocIn("main", next);
+}
+
+/** 指定某一栏写入；存盘回填 lastmod 时要写到副栏那一份上。 */
+export function replaceDocIn(pane: Pane, next: string): void {
+  const id = currentMode();
+  const target = id ? views.get(viewKey(id, pane)) : null;
   if (!target) {
-    const id = currentMode();
-    if (!id || sessions[id].text === next) return;
+    if (!id || pane !== "main" || sessions[id].text === next) return;
     patch(id, { text: next, dirty: next !== sessions[id].saved });
     return;
   }

@@ -7,20 +7,22 @@ import { bracketMatching } from "@codemirror/language";
 import { autocompletion } from "@codemirror/autocomplete";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import type { Extension } from "@codemirror/state";
-import type { Pane, ViewMode } from "../app/modes/types";
+import type { ModeId, Pane, ViewMode } from "../app/modes/types";
 import { useMode } from "../app/modes/context";
 import type { ModeContextValue } from "../app/modes/context";
 import {
-  activateTab,
   cacheView,
   cachedView,
   docKey,
   dropState,
   forgetView,
   paneTab,
+  paneText,
   saveState,
-  sessions,
+  setFocusPane,
+  setTabScroll,
   setTabText,
+  tabScroll,
   stateFor,
 } from "../app/modes/store";
 import { saveFile } from "../app/document";
@@ -113,28 +115,27 @@ function scrollTo(view: EditorView, scroll: number): void {
   });
 }
 
-/** 复用缓存的视图：同一栏在切模式时只搬 DOM，不重建编辑器。 */
+/** 复用缓存的视图：同一栏在切模式时只搬 DOM，不重建编辑器。
+ *  文档内容取"这一栏的标签"，不是会话投影——副栏看到的可能是另一篇。 */
 function mountView(
   host: HTMLDivElement,
-  ctx: ModeContextValue,
-  pane: Pane,
-  key: string,
+  where: { id: ModeId; pane: Pane; key: string; text: string },
   build: (doc: string) => EditorState,
 ): EditorView {
-  const existing = cachedView(ctx.id, pane);
+  const existing = cachedView(where.id, where.pane);
   if (existing) {
     host.appendChild(existing.dom);
-    const saved = stateFor(key);
+    const saved = stateFor(where.key);
     if (saved) {
       if (existing.state !== saved) existing.setState(saved);
-    } else if (existing.state.doc.toString() !== ctx.session.text) {
-      existing.setState(build(ctx.session.text));
+    } else if (existing.state.doc.toString() !== where.text) {
+      existing.setState(build(where.text));
     }
     return existing;
   }
 
-  const created = new EditorView({ parent: host, state: stateFor(key) ?? build(ctx.session.text) });
-  cacheView(ctx.id, pane, created);
+  const created = new EditorView({ parent: host, state: stateFor(where.key) ?? build(where.text) });
+  cacheView(where.id, where.pane, created);
   return created;
 }
 
@@ -158,11 +159,11 @@ function watchTabs(ref: PaneRefs): void {
         if (!view || next === keyRef.value) return;
         saveState(keyRef.value, view.state);
         keyRef.value = next;
-        view.setState(stateFor(next) ?? build(ctx.session.text));
+        view.setState(stateFor(next) ?? build(paneText(ctx.id, pane)));
         // 每个标签的状态里各存了一份视图模式，恢复后要按当前模式重配一次
         applyMode(view, ctx.session.view, comps);
         view.requestMeasure();
-        scrollTo(view, ctx.session.scroll);
+        scrollTo(view, tabScroll(ctx.id, paneTab(ctx.id, pane)));
       },
       { defer: true },
     ),
@@ -178,9 +179,9 @@ function watchReload(ref: PaneRefs): void {
       () => {
         const view = ref.view();
         if (!view) return;
-        if (paneTab(ctx.id, pane) !== ctx.session.activeTab) return;
+        if (pane !== "main") return;
         dropState(keyRef.value);
-        view.setState(build(ctx.session.text));
+        view.setState(build(paneText(ctx.id, pane)));
       },
       { defer: true },
     ),
@@ -207,30 +208,34 @@ export function Editor(props: { pane?: Pane }) {
       ...comps,
       mode: ctx.session.view,
       onChange: (text) => {
-        const tabId = paneTab(ctx.id, pane());
         // 副栏里的输入不改会话投影，只写回那一份标签记录
-        if (tabId && tabId === sessions[ctx.id].activeTab) {
-          ctx.patch({ text, dirty: text !== ctx.session.saved });
-          if (!settings().autosave) return;
-          window.clearTimeout(autosave);
-          autosave = window.setTimeout(() => void saveFile(), 2000);
+        if (pane() !== "main") {
+          const tabId = paneTab(ctx.id, "split");
+          if (tabId) setTabText(ctx.id, tabId, text);
           return;
         }
-        if (tabId) setTabText(ctx.id, tabId, text);
+        ctx.patch({ text, dirty: text !== ctx.session.saved });
+        if (!settings().autosave) return;
+        window.clearTimeout(autosave);
+        autosave = window.setTimeout(() => void saveFile(), 2000);
       },
     });
 
-  const focus = () => {
-    const tabId = paneTab(ctx.id, pane());
-    if (tabId && tabId !== sessions[ctx.id].activeTab) activateTab(ctx.id, tabId);
-  };
+  const focus = () => setFocusPane(ctx.id, pane());
 
   onMount(() => {
     if (!host) return;
 
-    view = mountView(host, ctx, pane(), keyRef.value, build);
+    view = mountView(
+      host,
+      { id: ctx.id, pane: pane(), key: keyRef.value, text: paneText(ctx.id, pane()) },
+      build,
+    );
     view.requestMeasure();
-    scrollTo(view, ctx.session.scroll);
+    scrollTo(
+      view,
+      pane() === "main" ? ctx.session.scroll : tabScroll(ctx.id, paneTab(ctx.id, pane())),
+    );
 
     syncExtensions(() => view, ctx, comps);
     const refs: PaneRefs = { ctx, pane: pane(), comps, view: () => view, keyRef, build };
@@ -241,9 +246,9 @@ export function Editor(props: { pane?: Pane }) {
       window.clearTimeout(autosave);
       if (!view) return;
       saveState(keyRef.value, view.state);
-      if (paneTab(ctx.id, pane()) === ctx.session.activeTab) {
-        ctx.patch({ scroll: view.scrollDOM.scrollTop });
-      }
+      const tabId = paneTab(ctx.id, pane());
+      if (pane() === "main") ctx.patch({ scroll: view.scrollDOM.scrollTop });
+      else if (tabId) setTabScroll(ctx.id, tabId, view.scrollDOM.scrollTop);
       forgetView(ctx.id, pane(), view);
       // 不销毁：视图留给下次挂载，切换模式才不会重建
       view.dom.remove();

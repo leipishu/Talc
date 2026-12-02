@@ -35,14 +35,14 @@ export interface ModeSession {
   root: string | null;
   /** 打开的全部文件；第一个是启动时恢复的，之后按打开顺序追加 */
   tabs: TabState[];
-  /** 主栏显示的标签 */
-  paneMain: string;
+  /** 有焦点的栏：属性条、格式栏、面板都跟着主栏走，只有保存认焦点栏 */
+  pane: Pane;
   /** 副栏显示的标签；空串表示没有分屏 */
   splitTab: string;
   splitSide: SplitSide;
   /** 副栏尺寸：左右分屏是宽度，上下分屏是高度 */
   splitSize: number;
-  /** 有焦点的标签（主栏或副栏之一）；空串表示一个都没开 */
+  /** 主栏显示的标签（也就是会话投影指向的文档）；空串表示一个都没开 */
   activeTab: string;
   /** 以下是"当前标签"的投影，面板与保存逻辑只认这几个字段 */
   docPath: string | null;

@@ -22,7 +22,7 @@ export function blank(): ModeSession {
   return {
     root: null,
     tabs: [],
-    paneMain: "",
+    pane: "main",
     splitTab: "",
     splitSide: "right",
     splitSize: 420,
@@ -97,13 +97,12 @@ function restoreMode(item: Partial<ModeSession>): ModeSession {
   const tabs = tabsFrom(item);
   const has = (id: string | undefined) => !!id && tabs.some((tab) => tab.id === id);
   const active = tabs.find((tab) => tab.id === merged.activeTab) ?? tabs[0] ?? null;
-  const paneMain = has(merged.paneMain) ? merged.paneMain : (active?.id ?? "");
-  const splitTab = has(merged.splitTab) && merged.splitTab !== paneMain ? merged.splitTab : "";
+  const splitTab = has(merged.splitTab) && merged.splitTab !== active?.id ? merged.splitTab : "";
   return {
     ...merged,
     tabs,
-    paneMain,
     splitTab,
+    pane: splitTab && merged.pane === "split" ? "split" : "main",
     activeTab: active?.id ?? "",
     ...project(active),
     dirty: false,
@@ -163,15 +162,25 @@ export function tabById(id: ModeId, tabId: string): TabState | null {
   return sessions[id].tabs.find((tab) => tab.id === tabId) ?? null;
 }
 
-/** 某一栏当前显示的标签 id。 */
-export function paneTab(id: ModeId, pane: Pane): string {
-  return pane === "split" ? sessions[id].splitTab : sessions[id].paneMain;
+/** 某一栏当前显示的标签 id。主栏就是会话投影指向的那个。 */
+/** 某一栏的正文：副栏不能借用主栏的投影。 */
+export function paneText(id: ModeId, pane: Pane): string {
+  const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, pane));
+  return tab ? tab.text : sessions[id].text;
 }
 
-/** 焦点在哪一栏：由 activeTab 落在哪一栏推出来，不额外存状态。 */
+/** 某一篇自己的滚动位置：副栏不能借用主栏的。 */
+export function tabScroll(id: ModeId, tabId: string): number {
+  return sessions[id].tabs.find((tab) => tab.id === tabId)?.scroll ?? 0;
+}
+
+export function paneTab(id: ModeId, pane: Pane): string {
+  return pane === "split" ? sessions[id].splitTab : sessions[id].activeTab;
+}
+
+/** 焦点在哪一栏；副栏不存在时一律算主栏。 */
 export function focusPane(id: ModeId): Pane {
-  const s = sessions[id];
-  return s.splitTab !== "" && s.activeTab === s.splitTab ? "split" : "main";
+  return sessions[id].splitTab !== "" && sessions[id].pane === "split" ? "split" : "main";
 }
 
 let persistTimer: number | undefined;
