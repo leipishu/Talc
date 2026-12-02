@@ -1,7 +1,8 @@
-import { For, Show } from "solid-js";
+import { For, Show, Suspense } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
 import { pickTool } from "../../app/modes/tool";
+import type { ToolDef } from "../../app/modes/types";
 import { setPaletteOpen, showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconSearch, IconSidebarToggle } from "../icons";
@@ -20,6 +21,16 @@ function RestoreHandle(props: { onOpen: () => void }) {
     >
       <IconSidebarToggle size={14} />
     </button>
+  );
+}
+
+/** 当前工具的面板。每个面板各自一个 chunk：换工具时先把侧栏留住，
+ *  面板就位再填进来，不必为一次切换把整条侧栏重建一遍。 */
+function PanelSlot(props: { tool: () => ToolDef | undefined }) {
+  return (
+    <Suspense fallback={null}>
+      <Show when={props.tool()}>{(item) => <Dynamic component={item().Panel} />}</Show>
+    </Suspense>
   );
 }
 
@@ -65,7 +76,7 @@ export function Sidebar() {
         </Show>
 
         <div class="side__body">
-          <Show when={tool()}>{(item) => <Dynamic component={item().Panel} />}</Show>
+          <PanelSlot tool={tool} />
         </div>
 
         {/* 模式自己的脚注 + 收起按钮：开关就长在侧栏上，不再占标题栏的位置 */}

@@ -1,4 +1,4 @@
-import { Show, createEffect } from "solid-js";
+import { Show, Suspense, createEffect } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
@@ -13,6 +13,19 @@ import { immersive, settingsOpen, toggleImmersive } from "./settings";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 import { useLifecycle } from "./lifecycle";
+
+/** 工作区是按需加载的（见 modes/registry）：chunk 在路上时先撑住外壳，
+ *  免得整条顶栏跟着闪一下。窗口此时已经画好，用户看到的只是「纸还没铺开」。 */
+function WorkspaceFallback() {
+  return (
+    <>
+      <TitleBar />
+      <div class="ws">
+        <div class="stage" />
+      </div>
+    </>
+  );
+}
 
 export function App() {
   useGlobalKeys();
@@ -29,23 +42,25 @@ export function App() {
 
   return (
     <div class="app" classList={{ "app--home": route() === "home", "is-immersive": immersive() }}>
-      <Show
-        keyed
-        when={def()}
-        fallback={
-          <>
-            <TitleBar />
-            <Launcher />
-          </>
-        }
-      >
-        {(mode) => (
-          <ModeProvider def={mode}>
-            <TitleBar />
-            <Dynamic component={mode.Workspace} />
-          </ModeProvider>
-        )}
-      </Show>
+      <Suspense fallback={<WorkspaceFallback />}>
+        <Show
+          keyed
+          when={def()}
+          fallback={
+            <>
+              <TitleBar />
+              <Launcher />
+            </>
+          }
+        >
+          {(mode) => (
+            <ModeProvider def={mode}>
+              <TitleBar />
+              <Dynamic component={mode.Workspace} />
+            </ModeProvider>
+          )}
+        </Show>
+      </Suspense>
 
       <Show when={immersive()}>
         <button class="immersive-exit" title="退出沉浸写作 Esc" onClick={toggleImmersive}>
