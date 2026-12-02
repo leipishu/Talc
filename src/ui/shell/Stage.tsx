@@ -5,7 +5,7 @@ import { closeSplit, sessions, splitWith, tabName } from "../../app/modes/store"
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
 import { EditorSurface } from "../editor/EditorSurface";
-import { IconX } from "../icons";
+import { IconChevron, IconX } from "../icons";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
@@ -42,7 +42,7 @@ function SplitPane() {
   );
 }
 
-function SplitView() {
+function SplitView(props: { max: () => number }) {
   const ctx = useMode();
   const left = () => ctx.session.splitSide === "left";
   const bottom = () => ctx.session.splitSide === "bottom";
@@ -52,7 +52,13 @@ function SplitView() {
     <div class="panes" classList={{ "is-bottom": bottom() }}>
       <Show when={left()}>
         <SplitPane />
-        <Splitter axis="x" size={() => ctx.session.splitSize} onResize={resize} reset={420} />
+        <Splitter
+          axis="x"
+          size={() => ctx.session.splitSize}
+          max={props.max()}
+          onResize={resize}
+          reset={420}
+        />
       </Show>
 
       <main class="paper">
@@ -65,6 +71,7 @@ function SplitView() {
           axis={bottom() ? "y" : "x"}
           invert
           size={() => ctx.session.splitSize}
+          max={bottom() ? undefined : props.max()}
           onResize={resize}
           reset={bottom() ? 260 : 420}
         />
@@ -75,7 +82,7 @@ function SplitView() {
 }
 
 /** 源码模式的预览：够宽就放右边，窄了改放下边，很窄时默认收起。 */
-function PreviewArea(props: { stacked: () => boolean }) {
+function PreviewArea(props: { stacked: () => boolean; max: () => number }) {
   const ctx = useMode();
   const size = () => (props.stacked() ? ctx.session.previewHeight : ctx.session.preview);
 
@@ -87,9 +94,10 @@ function PreviewArea(props: { stacked: () => boolean }) {
           <button
             class="preview-restore"
             title={t("preview.expand")}
+            aria-label={t("preview.expand")}
             onClick={() => ctx.patch({ previewOpen: true })}
           >
-            {t("preview.title")}
+            <IconChevron size={12} />
           </button>
         }
       >
@@ -97,6 +105,7 @@ function PreviewArea(props: { stacked: () => boolean }) {
           axis={props.stacked() ? "y" : "x"}
           invert
           size={size}
+          max={props.stacked() ? undefined : props.max()}
           onResize={(next) =>
             ctx.patch(props.stacked() ? { previewHeight: next } : { preview: next })
           }
@@ -117,6 +126,7 @@ function zoneHandlers(ctx: { id: ModeId }, split: () => boolean) {
   const over = (event: DragEvent) => {
     if (!draggingTab() || split()) return;
     event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     setDropSide(sideAt(event, (event.currentTarget as HTMLElement).getBoundingClientRect()));
   };
   const leave = (event: DragEvent) => {
@@ -152,8 +162,11 @@ export function Stage(props: { preview?: boolean }) {
     onCleanup(() => observer.disconnect());
   });
 
-  const stacked = () => width() < 900;
+  // 预览不再"绝对宽度"：编辑区剩不到 520px 就改放下边，宽度上限也留出这个余量
+  const stacked = () => width() < 900 || width() - ctx.session.preview < 520;
   const tiny = () => width() < 620;
+  const previewMax = () => Math.max(280, width() - 520);
+  const splitMax = () => Math.max(280, width() - 420);
   const split = () => ctx.session.splitTab !== "";
   const zone = () => (draggingTab() ? dropSide() : null);
   const drag = zoneHandlers(ctx, split);
@@ -184,12 +197,12 @@ export function Stage(props: { preview?: boolean }) {
                 <PaperEmpty />
               </main>
               <Show when={props.preview}>
-                <PreviewArea stacked={stacked} />
+                <PreviewArea stacked={stacked} max={previewMax} />
               </Show>
             </>
           }
         >
-          <SplitView />
+          <SplitView max={splitMax} />
         </Show>
 
         <Show when={zone()}>{(side) => <div class={`dropzone dropzone--${side()}`} />}</Show>

@@ -23,6 +23,26 @@ function close(mode: ModeId, tabId: string): void {
   if (closeTab(mode, tabId) === "dirty") showToast(t("tab.closeDirty"));
 }
 
+/** 拖动相关的属性单独抽出来，Tab 组件就不会越写越长。 */
+function dragProps(tab: TabState, index: number, hover: (at: DropAt) => void) {
+  return {
+    start: (event: DragEvent) => {
+      setDraggingTab(tab.id);
+      // 自定义类型：别让编辑器把自己的 drop 处理当成"插入文本"
+      event.dataTransfer?.setData("application/x-talc-tab", tab.id);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+    },
+    end: () => setDraggingTab(null),
+    over: (event: DragEvent) => {
+      event.preventDefault();
+      // 不设 dropEffect 的话浏览器判定为"禁止投放"，光标变成禁止图标
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      hover({ index, after: event.clientX > box.left + box.width / 2 });
+    },
+  };
+}
+
 function Tab(props: {
   mode: ModeId;
   tab: TabState;
@@ -35,6 +55,7 @@ function Tab(props: {
   // 在另一栏里开着：给一条窄边提示，避免"同一个文件怎么有两份"的困惑
   const other = () => state().splitTab === props.tab.id && !active();
   const marker = () => (props.drop()?.index === props.index ? props.drop()?.after : null);
+  const drag = dragProps(props.tab, props.index, props.hover);
 
   return (
     <div
@@ -49,18 +70,9 @@ function Tab(props: {
       aria-selected={active()}
       title={props.tab.path ?? t("app.untitled")}
       draggable={true}
-      onDragStart={(event) => {
-        setDraggingTab(props.tab.id);
-        // 自定义类型：别让编辑器把自己的 drop 处理当成"插入文本"
-        event.dataTransfer?.setData("application/x-talc-tab", props.tab.id);
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-      }}
-      onDragEnd={() => setDraggingTab(null)}
-      onDragOver={(event) => {
-        event.preventDefault();
-        const box = event.currentTarget.getBoundingClientRect();
-        props.hover({ index: props.index, after: event.clientX > box.left + box.width / 2 });
-      }}
+      onDragStart={drag.start}
+      onDragEnd={drag.end}
+      onDragOver={drag.over}
       onClick={() => activateTab(props.mode, props.tab.id)}
       onAuxClick={(event) => {
         if (event.button !== 1) return;
@@ -114,7 +126,12 @@ export function TabStrip() {
     const at = drop();
     setDrop(null);
     setDraggingTab(null);
-    if (!mode || !from || !at) return;
+    if (!mode || !from) return;
+    // 落在标签条空白处就当作"移到末尾"
+    if (!at) {
+      moveTab(mode, from, sessions[mode].tabs.length);
+      return;
+    }
     moveTab(mode, from, at.after ? at.index + 1 : at.index);
   };
 
@@ -124,7 +141,10 @@ export function TabStrip() {
       ref={strip}
       role="tablist"
       aria-label={t("tab.list")}
-      onDragOver={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      }}
       onDrop={(event) => {
         event.preventDefault();
         commit();

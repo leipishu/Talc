@@ -798,33 +798,36 @@
   animation-name: m-rise;
 }
 
-/* 收起预览后的竖条：贴右边缘，点一下再展开 */
+/* 收起预览后的把手：和侧栏收起时那块同款，只占 20×56 */
 .preview-restore {
-  flex: none;
-  width: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 1px solid var(--stroke);
-  background: var(--bg-chrome);
-  color: var(--text-3);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  writing-mode: vertical-rl;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  width: 20px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--stroke);
+  border-right: 0;
+  border-radius: var(--r-md) 0 0 var(--r-md);
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  opacity: 0.62;
   transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+    opacity var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
 }
 .preview-restore:hover {
-  background: var(--bg-hover);
+  opacity: 1;
   color: var(--text-1);
+  background: var(--bg-raise);
 }
-.stage__body.is-stacked .preview-restore {
-  width: auto;
-  height: 26px;
-  writing-mode: horizontal-tb;
-  border-left: 0;
-  border-top: 1px solid var(--stroke);
+/* 箭头朝左：从右边把预览拉出来 */
+.preview-restore svg {
+  transform: rotate(180deg);
 }
 
 /* ── 分屏：两栏并排或上下 ─────────────────────────────── */
