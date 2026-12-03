@@ -1,0 +1,93 @@
+# AGENTS.md · Talc 工作约定
+
+本文件面向在本仓库内工作的 AI 代理与开发者。事实源优先级：**代码与配置 > `docs/` > `README.md`**。
+README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为准，并在改动中顺手修正文档漂移。
+
+## 项目形态
+
+- Tauri 2 桌面应用。前端 SolidJS + TypeScript + Vite + CodeMirror 6；Rust workspace
+  （`src-tauri` 应用壳 + `talc-core` / `talc-md` / `talc-vault` / `talc-site` / `talc-git`）。
+- 主分支为 `main`。
+- `pnpm dev` 在浏览器中运行，使用内存样例数据；真实文件与 Git 操作只在桌面 shell 中可用。
+  浏览器模式是 UI 开发环境，不是功能降级版的产品。
+
+## 目录职责（以代码为准）
+
+| 路径                                   | 职责                                                   |
+| -------------------------------------- | ------------------------------------------------------ |
+| `src/app/`                             | 应用装配、全局状态、快捷键、文档打开文件流程           |
+| `src/app/modes/`                       | 模式注册表与会话：blog / notes / simple 三套独立状态   |
+| `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览          |
+| `src/preview/`                         | Markdown 渲染与预览容器                                |
+| `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件  |
+| `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方 |
+| `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                       |
+| `src-tauri/src/`                       | Tauri 命令层：参数校验 + 转发 + 注册，不写业务逻辑     |
+| `src-tauri/crates/`                    | 全部业务逻辑；可独立编译、可单测                       |
+
+## 不可绕过的架构约束
+
+1. **模式隔离。** `src/app/modes/types.ts` 中每个 `ModeId` 拥有一份 `ModeSession`；
+   标签按 `Pane`（`main` / `split`）分组。不要引入跨模式的共享可变状态，不要在
+   simple 模式挂侧栏工具（其 `tools` 为空数组）。
+2. **IPC 单一出口。** 新增后端能力必须同时做三件事：在 `src/ipc/` 定义类型化封装并在
+   每个函数首行调用 `requireDesktop()`；在 `src-tauri/src/commands.rs` 增加命令；在
+   `src-tauri/src/lib.rs` 的 `generate_handler!` 注册。禁止在组件里直接 `invoke`。
+3. **命令层保持薄。** Rust 命令只做路径规范化与参数校验，业务放进 crate。错误用
+   `talc_core::AppError { code, detail }`：`code` 是稳定的点分标识，`detail` 仅供开发者，
+   永不直接呈现给用户。
+4. **文件系统只走自有命令。** `capabilities/default.json` 明确未启用 fs 插件；不要为图
+   方便加权限。`open_external` 只放行 `http://`、`https://`、`mailto:`，不要放宽白名单。
+5. **边界按性能实测划分。** 每键/每帧路径（文档状态、装饰、光标、字数、diff）留在
+   TypeScript；I/O、进程、目录遍历、批量扫描（Git、文件树、全文搜索、文章库、发布检查）
+   留在 Rust。跨进程只做“一次交互一次往返”，不做每键 IPC。依据见 `docs/adr/0008`。
+6. **三种视图共用文档。** `source` / `hybrid` / `wysiwyg` 只切换装饰层，不改写源文件、
+   不重建编辑器状态；撤销栈与光标必须保留。
+7. **文案走 i18n。** 面向用户的字符串一律 `t("key")`；键由 `src/i18n/zh-CN.json` 推导，
+   `en-US.json` 必须键完全一致，缺键在编译期失败。现存少量硬编码中文是遗留债，不要新增。
+8. **按需加载。** 工作区与面板通过 `lazy` 注册，首帧后由 `preload.ts` 预取；新增重量级
+   组件时沿用 `modes/registry.ts` 的模式，不要塞进启动包。
+
+## 编码规范（工具强制）
+
+- TypeScript：`strict`、`noUnusedLocals`、`noUnusedParameters`、`verbatimModuleSyntax`
+  （类型导入必须写 `import type`）。ESLint：复杂度 ≤ 15、文件 ≤ 300 行、函数 ≤ 60 行、
+  参数 ≤ 5、嵌套 ≤ 4，禁用 `any` 与非空断言；`console` 仅允许 `warn` / `error`。
+- Prettier：行宽 100、双引号、分号、尾逗号、`arrowParens: always`。
+  `.editorconfig` 规定 2 空格缩进（Rust 4 空格）、LF、文件末尾换行；格式冲突时以
+  Prettier / rustfmt 的实际输出为准。
+- Rust：workspace 级 `unsafe_code = forbid`，clippy 级 `unwrap_used` / `expect_used` /
+  `panic` 为 `deny`。测试模块可用 `#[allow(clippy::unwrap_used)]` 局部豁免（见
+  `talc-core/src/lib.rs`）。CI 执行 `cargo fmt --all -- --check` 与
+  `cargo clippy --workspace --all-targets -- -D warnings`。
+- 校验命令：`pnpm check`（typecheck + lint + format:check）。提交前 lefthook 会检查暂存文件的
+  Prettier 格式并运行 typecheck；commit-msg 运行 commitlint。
+
+## Git 与 CI
+
+- 提交信息遵循 Conventional Commits，**scope 必填**且取模块名（`editor`、`preview`、
+  `doc`、`git`、`vault` 等），header ≤ 72 字符：`feat(editor): 表格支持 Tab 导航`。
+- 分支：trunk-based，`main` 保持可发布；工作分支 `feat/<scope>-<slug>`、`fix/`、
+  `refactor/`、`docs/`，合并用 squash。
+- CI 三个 job：`web`（Ubuntu：typecheck / lint / format / build）、`rust`（Windows：
+  fmt / clippy / 四个 crate 的单测 / `pnpm build` / `cargo check -p talc`）、`commits`
+  （仅 PR：commitlint）。
+- 前端当前没有测试框架；测试写在 Rust crate 内的 `#[cfg(test)]` 模块。
+- 由于 `generate_context!` 会嵌入 `dist`，`cargo check -p talc` 前必须先 `pnpm build`。
+  `talc-git` 的测试不在 CI 列表内，改动它时本地应显式运行 `cargo test -p talc-git`。
+
+## 常见变更的 checklist
+
+- 新增 IPC 命令：类型化封装 + `requireDesktop()` + Rust 命令 + handler 注册 + i18n 文案。
+- 新增依赖：许可限 MIT / Apache-2.0 / BSD / ISC，PR 中说明用途，更新锁文件与 `NOTICE.md`。
+- 调整布局或状态：确认三种模式各自恢复、两栏分组互不串扰、会话持久化字段兼容。
+- 修改错误路径：保持 `code` 稳定，前端用 `t()` 映射，不要把 `detail` 暴露给用户。
+
+## 已知文档漂移（不要照抄）
+
+- `src-tauri/crates/talc-core/src/lib.rs` 头注释称错误码映射到 `.ftl` 消息；实际使用
+  `src/i18n/` 的 JSON 字典与 toast 插值，仓库中没有 `.ftl` 文件。
+- README 称笔记搜索“只匹配文件名”，但 `src/ui/SearchPanel.tsx` 已调用全文 `searchText`。
+- README 的“快捷键”一节重复出现两次。
+- README 给出 Rust 单文件 ≤ 400 行的约定，但没有工具强制；`talc-git/src/lib.rs` 已超过
+  1000 行，属于遗留技术债，不要以此为新代码的尺度。
