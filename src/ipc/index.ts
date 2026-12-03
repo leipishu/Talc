@@ -1,10 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import { requireDesktop } from "./desktop";
 
-/** True only inside the desktop shell. The browser build keeps working with
- *  in-memory sample data so `pnpm dev` stays usable for UI work. */
-export const isDesktop =
-  typeof window !== "undefined" &&
-  "__TAURI_INTERNALS__" in (window as unknown as Record<string, unknown>);
+export { isDesktop, DesktopOnlyError } from "./desktop";
+export * from "./git";
 
 export interface VaultNode {
   name: string;
@@ -19,24 +17,6 @@ export interface SiteProfile {
   content_roots: string[];
   front_matter: string;
   marker: string;
-}
-
-export interface GitChange {
-  /** 相对仓库根，`/` 分隔 */
-  path: string;
-  /** 两列 porcelain 原始码，例如 `M `、` M`、`??` */
-  code: string;
-  /** 已暂存的那一列 */
-  staged: string;
-  /** 工作区那一列 */
-  worktree: string;
-}
-
-export interface RepoStatus {
-  branch: string;
-  ahead: number;
-  behind: number;
-  changes: GitChange[];
 }
 
 export type ArticleKind = "post" | "page" | "meta";
@@ -57,16 +37,6 @@ export interface Issue {
   line: number;
 }
 
-export interface BlameLine {
-  line: number;
-  content: string;
-  hash: string;
-  short: string;
-  author: string;
-  date: string;
-  summary: string;
-}
-
 /** 文件指纹：外部编辑器改过文件之后，这两项至少有一个变。 */
 export interface FileStamp {
   mtime: number;
@@ -84,14 +54,6 @@ export interface Hit {
   path: string;
   line: number;
   text: string;
-}
-
-export class DesktopOnlyError extends Error {
-  readonly code = "desktop.only";
-}
-
-function requireDesktop(): void {
-  if (!isDesktop) throw new DesktopOnlyError("此操作仅在桌面版可用");
 }
 
 export async function readDocument(path: string): Promise<string> {
@@ -155,68 +117,6 @@ export async function detectSite(path: string): Promise<SiteProfile | null> {
 export async function renderMarkdown(source: string): Promise<string> {
   requireDesktop();
   return invoke<string>("render_markdown", { source });
-}
-
-export async function gitStatus(path: string): Promise<RepoStatus> {
-  requireDesktop();
-  return invoke<RepoStatus>("git_status", { path });
-}
-
-export interface Commit {
-  hash: string;
-  short: string;
-  author: string;
-  date: string;
-  subject: string;
-}
-
-export async function gitLog(path: string, limit = 30): Promise<Commit[]> {
-  requireDesktop();
-  return invoke<Commit[]>("git_log", { path, limit });
-}
-
-export async function gitDiff(
-  path: string,
-  file: string | null,
-  staged = false,
-  commit: string | null = null,
-): Promise<string> {
-  requireDesktop();
-  return invoke<string>("git_diff", { path, file, staged, commit });
-}
-
-export async function gitBlame(path: string, file: string): Promise<BlameLine[]> {
-  requireDesktop();
-  return invoke<BlameLine[]>("git_blame", { path, file });
-}
-
-export async function gitStage(path: string, files: string[]): Promise<void> {
-  requireDesktop();
-  await invoke("git_stage", { path, files });
-}
-
-export async function gitUnstage(path: string, files: string[]): Promise<void> {
-  requireDesktop();
-  await invoke("git_unstage", { path, files });
-}
-
-export async function gitDiscard(path: string, files: string[]): Promise<void> {
-  requireDesktop();
-  await invoke("git_discard", { path, files });
-}
-
-export async function gitCommit(
-  path: string,
-  message: string,
-  files: string[] = [],
-): Promise<void> {
-  requireDesktop();
-  await invoke("git_commit", { path, message, files });
-}
-
-export async function gitPush(path: string): Promise<void> {
-  requireDesktop();
-  await invoke("git_push", { path });
 }
 
 export async function findBacklinks(path: string, target: string): Promise<Backlink[]> {

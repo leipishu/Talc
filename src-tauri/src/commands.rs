@@ -125,10 +125,21 @@ pub fn git_status(path: String) -> Result<RepoStatus> {
     talc_git::status(&target)
 }
 
+/// 面板首屏：状态与历史一次拿回，两个 git 进程并行。
 #[tauri::command]
-pub fn git_log(path: String, limit: Option<usize>) -> Result<Vec<talc_git::Commit>> {
+pub fn git_snapshot(path: String, limit: Option<usize>) -> Result<talc_git::Snapshot> {
     let target = normalize(&path)?;
-    talc_git::log(&target, limit.unwrap_or(30))
+    talc_git::snapshot(&target, limit.unwrap_or(60))
+}
+
+#[tauri::command]
+pub fn git_log(
+    path: String,
+    limit: Option<usize>,
+    skip: Option<usize>,
+) -> Result<Vec<talc_git::Commit>> {
+    let target = normalize(&path)?;
+    talc_git::log_cached(&target, limit.unwrap_or(60), skip.unwrap_or(0))
 }
 
 #[tauri::command]
@@ -145,6 +156,77 @@ pub fn git_diff(
         staged.unwrap_or(false),
         commit.as_deref(),
     )
+}
+
+/// 结构化 diff：行号、hunk 边界、文件状态都在 Rust 侧算好。
+#[tauri::command]
+pub fn git_diff_structured(
+    path: String,
+    file: Option<String>,
+    staged: Option<bool>,
+    commit: Option<String>,
+) -> Result<talc_git::Diff> {
+    let target = normalize(&path)?;
+    talc_git::diff_parsed(
+        &target,
+        file.as_deref(),
+        staged.unwrap_or(false),
+        commit.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn git_commit_detail(path: String, hash: String) -> Result<talc_git::CommitDetail> {
+    let target = normalize(&path)?;
+    talc_git::commit_detail(&target, &hash)
+}
+
+#[tauri::command]
+pub fn git_branches(path: String) -> Result<Vec<talc_git::Branch>> {
+    let target = normalize(&path)?;
+    talc_git::branches(&target)
+}
+
+#[tauri::command]
+pub fn git_checkout(path: String, reference: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::checkout(&target, &reference)
+}
+
+#[tauri::command]
+pub fn git_create_branch(path: String, name: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::create_branch(&target, &name)
+}
+
+#[tauri::command]
+pub fn git_fetch(path: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::fetch(&target)
+}
+
+#[tauri::command]
+pub fn git_merge(path: String, reference: String) -> Result<talc_git::MergeOutcome> {
+    let target = normalize(&path)?;
+    talc_git::merge(&target, &reference)
+}
+
+#[tauri::command]
+pub fn git_merge_abort(path: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::merge_abort(&target)
+}
+
+#[tauri::command]
+pub fn git_conflicts(path: String) -> Result<Vec<String>> {
+    let target = normalize(&path)?;
+    talc_git::conflicts(&target)
+}
+
+#[tauri::command]
+pub fn git_resolve(path: String, file: String, side: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_git::resolve(&target, &file, &side)
 }
 
 #[tauri::command]

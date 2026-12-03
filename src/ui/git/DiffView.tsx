@@ -1,92 +1,90 @@
-import { For, Show, createMemo } from "solid-js";
+import { Show, onCleanup, onMount } from "solid-js";
+import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
+import { IconX } from "../icons";
+import { DiffBody } from "./DiffBody";
+import { CommitBody } from "./CommitBody";
+import type { CommitSheetState, DiffSheetState, SheetState } from "./sheet";
 
-export interface DiffLine {
-  kind: "add" | "del" | "ctx" | "hunk" | "meta";
-  text: string;
+export type { CommitSheetState, DiffSheetState, SheetState } from "./sheet";
+
+function SheetHead(props: { state: SheetState; onClose: () => void; onBack: () => void }) {
+  const title = () =>
+    props.state.kind === "commit" ? props.state.detail.subject : props.state.title;
+  const stats = () =>
+    props.state.kind === "diff"
+      ? { add: props.state.diff.add, del: props.state.diff.del }
+      : {
+          add: props.state.detail.files.reduce((sum, file) => sum + file.add, 0),
+          del: props.state.detail.files.reduce((sum, file) => sum + file.del, 0),
+        };
+
+  return (
+    <header class="gitsheet__head">
+      <Show when={props.state.kind === "diff" && props.state.back}>
+        <button class="gitsheet__back" onClick={props.onBack} title={t("git.back")}>
+          ←
+        </button>
+      </Show>
+      <span class="gitsheet__kind">
+        {props.state.kind === "commit" ? t("git.commitDetail") : t("git.diff")}
+      </span>
+      <span class="gitsheet__title" title={title()}>
+        {title()}
+      </span>
+      <span class="gitsheet__stat">
+        <b>+{stats().add}</b>
+        <i>−{stats().del}</i>
+      </span>
+      <button class="gitsheet__close" onClick={props.onClose} title={t("git.close")}>
+        <IconX size={13} />
+      </button>
+    </header>
+  );
 }
 
-const MAX_LINES = 1500;
-
-/** 把 unified diff 拆成可着色的行。
- *  只看首字符就够：`+++`/`---` 是文件头，要先于 `+`/`-` 判掉。 */
-export function parseDiff(raw: string): DiffLine[] {
-  const out: DiffLine[] = [];
-
-  for (const line of raw.split("\n")) {
-    if (out.length >= MAX_LINES) break;
-    if (
-      line.startsWith("diff --git") ||
-      line.startsWith("index ") ||
-      line.startsWith("--- ") ||
-      line.startsWith("+++ ") ||
-      line.startsWith("new file") ||
-      line.startsWith("deleted file") ||
-      line.startsWith("similarity index") ||
-      line.startsWith("rename ")
-    ) {
-      out.push({ kind: "meta", text: line });
-      continue;
-    }
-    if (line.startsWith("@@")) {
-      out.push({ kind: "hunk", text: line });
-      continue;
-    }
-    if (line.startsWith("+")) {
-      out.push({ kind: "add", text: line.slice(1) });
-      continue;
-    }
-    if (line.startsWith("-")) {
-      out.push({ kind: "del", text: line.slice(1) });
-      continue;
-    }
-    out.push({ kind: "ctx", text: line.replace(/^ /, "") });
-  }
-
-  return out;
-}
-
-export function DiffView(props: { raw: string; title: string; onBack: () => void }) {
-  const lines = createMemo(() => parseDiff(props.raw));
-  const counts = createMemo(() => {
-    let add = 0;
-    let del = 0;
-    for (const line of lines()) {
-      if (line.kind === "add") add++;
-      else if (line.kind === "del") del++;
-    }
-    return { add, del };
+/** 全宽差异面板：从侧栏点开后浮在整个工作区上，不再挤在 268px 里。 */
+export function DiffSheet(props: {
+  state: SheetState;
+  onClose: () => void;
+  onFile: (path: string) => void;
+  onBack: () => void;
+}) {
+  onMount(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      props.onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => window.removeEventListener("keydown", onKey));
   });
 
   return (
-    <div class="diff">
-      <div class="diff__head">
-        <button class="diff__back" onClick={props.onBack} title={t("git.diff")}>
-          ←
-        </button>
-        <span class="diff__title" title={props.title}>
-          {props.title}
-        </span>
-        <span class="diff__stat">
-          <span class="is-add">+{counts().add}</span>
-          <span class="is-del">−{counts().del}</span>
-        </span>
+    <Portal>
+      <div class="gitsheet" onClick={props.onClose}>
+        <div
+          class="gitsheet__panel"
+          role="dialog"
+          aria-modal="true"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <SheetHead state={props.state} onClose={props.onClose} onBack={props.onBack} />
+          <div class="gitsheet__body">
+            <Show
+              when={props.state.kind === "diff"}
+              fallback={
+                <CommitBody
+                  detail={(props.state as CommitSheetState).detail}
+                  onFile={props.onFile}
+                />
+              }
+            >
+              <DiffBody state={props.state as DiffSheetState} />
+            </Show>
+          </div>
+        </div>
       </div>
-      <Show
-        when={lines().length > 0}
-        fallback={<p class="git-empty diff__empty">{t("git.noDiff")}</p>}
-      >
-        <pre class="diff__body">
-          <For each={lines()}>
-            {(line) => (
-              <span class={`diff__line is-${line.kind}`}>
-                {line.text}
-                {"\n"}
-              </span>
-            )}
-          </For>
-        </pre>
-      </Show>
-    </div>
+    </Portal>
   );
 }

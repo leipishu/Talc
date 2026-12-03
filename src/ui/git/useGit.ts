@@ -1,194 +1,172 @@
-import { createResource, createSignal, type Setter } from "solid-js";
-import { confirm } from "@tauri-apps/plugin-dialog";
+import { createEffect, createSignal, on } from "solid-js";
 import { useMode } from "../../app/modes/context";
 import { relativeTo } from "../../app/paths";
-import { refreshGit, showToast } from "../../app/store";
+import { gitRev } from "../../app/store";
 import {
-  gitBlame,
-  gitCommit,
-  gitDiff,
-  gitDiscard,
+  gitBranches,
   gitLog,
-  gitPush,
-  gitStage,
-  gitStatus,
-  gitUnstage,
+  gitSnapshot,
   isDesktop,
   type BlameLine,
-  type GitChange,
+  type Branch,
+  type Commit,
+  type RepoStatus,
 } from "../../ipc";
-import { t } from "../../i18n";
+import { createSheetActions } from "./gitActions";
+import { createRunner } from "./gitRun";
+import { createTasks } from "./gitTasks";
+import type { SheetState } from "./DiffView";
 
-export type Tab = "changes" | "history" | "blame";
-export interface DiffState {
-  raw: string;
-  title: string;
+export type Tab = "changes" | "history" | "branches" | "blame";
+
+/** 一页历史。滚动到底部时按同样的条数往后取。 */
+export const PAGE = 60;
+
+/** 未跟踪文件两列都是 `?`，它不属于"已暂存"。 */
+function isStaged(staged: string): boolean {
+  return staged !== "" && staged !== "?";
 }
 
-interface Ctx {
-  root: () => string | null;
-  busy: () => boolean;
-  setBusy: Setter<boolean>;
-  refresh: () => Promise<void>;
-  setDiff: Setter<DiffState | null>;
-  setBlame: Setter<BlameLine[] | null>;
-}
+/** 状态 + 首页历史。刷新请求会合并：进行中再来一次，只补跑一次。 */
+function createFeed(root: () => string | null) {
+  const [status, setStatus] = createSignal<RepoStatus | null>(null);
+  const [log, setLog] = createSignal<Commit[]>([]);
+  const [more, setMore] = createSignal(false);
+  const [exhausted, setExhausted] = createSignal(false);
+  let inFlight = false;
+  let queued = false;
 
-function useStatus(root: () => string | null, rev: () => number) {
-  return createResource(
-    () => ({ path: root(), rev: rev() }),
-    async (input) => {
-      if (!isDesktop || !input.path) return null;
-      try {
-        return await gitStatus(input.path);
-      } catch {
-        return null;
+  const refresh = async (): Promise<void> => {
+    const target = root();
+    if (!isDesktop || !target) {
+      setStatus(null);
+      setLog([]);
+      return;
+    }
+    if (inFlight) {
+      queued = true;
+      return;
+    }
+    inFlight = true;
+    try {
+      const snapshot = await gitSnapshot(target, PAGE);
+      setStatus(snapshot.status);
+      setLog(snapshot.log);
+      setExhausted(snapshot.log.length < PAGE);
+    } catch {
+      setStatus(null);
+    } finally {
+      inFlight = false;
+      if (queued) {
+        queued = false;
+        void refresh();
       }
-    },
+    }
+  };
+
+  const loadMore = async (): Promise<void> => {
+    const target = root();
+    if (!target || more() || exhausted()) return;
+    setMore(true);
+    try {
+      const next = await gitLog(target, PAGE, log().length);
+      if (next.length < PAGE) setExhausted(true);
+      setLog((previous) => [...previous, ...next]);
+    } catch {
+      setExhausted(true);
+    } finally {
+      setMore(false);
+    }
+  };
+
+  return { status, log, more, exhausted, refresh, loadMore };
+}
+
+/** 分支列表：只在切到分支页时取一次。 */
+function createBranches(root: () => string | null, tab: () => Tab) {
+  const [branches, setBranches] = createSignal<Branch[]>([]);
+
+  const loadBranches = async (): Promise<void> => {
+    const target = root();
+    if (!target) return;
+    try {
+      setBranches(await gitBranches(target));
+    } catch {
+      setBranches([]);
+    }
+  };
+
+  createEffect(
+    on(tab, (current) => {
+      if (current === "branches") void loadBranches();
+    }),
   );
-}
 
-function useHistory(root: () => string | null, tab: () => Tab, rev: () => number) {
-  return createResource(
-    () => ({ path: root(), rev: rev(), on: tab() === "history" }),
-    async (input) => {
-      if (!input.on || !isDesktop || !input.path) return [];
-      try {
-        return await gitLog(input.path, 40);
-      } catch {
-        return [];
-      }
-    },
-  );
-}
-
-async function showDiff(
-  ctx: Ctx,
-  file: string,
-  staged: boolean,
-  commit: string | null = null,
-): Promise<void> {
-  const root = ctx.root();
-  if (!root) return;
-  const raw = await gitDiff(root, commit ? null : file, staged, commit);
-  ctx.setDiff({ raw, title: commit ? commit.slice(0, 7) : file });
-}
-
-async function toggleStage(ctx: Ctx, change: GitChange, stagedRow: boolean): Promise<void> {
-  const root = ctx.root();
-  if (!root) return;
-  if (stagedRow) await gitUnstage(root, [change.path]);
-  else await gitStage(root, [change.path]);
-}
-
-async function discardFile(ctx: Ctx, change: GitChange): Promise<void> {
-  const root = ctx.root();
-  if (!root) return;
-  const ok = await confirm(t("git.discardAsk"), { title: t("git.discard"), kind: "warning" });
-  if (!ok) return;
-  await gitDiscard(root, [change.path]);
-}
-
-async function commitAll(
-  ctx: Ctx,
-  message: string,
-  staged: string[],
-  push: boolean,
-): Promise<void> {
-  const root = ctx.root();
-  if (!root) return;
-  // 有暂存内容就只提交暂存的，否则提交全部改动
-  await gitCommit(root, message, staged);
-  if (push) await gitPush(root);
-  ctx.setDiff(null);
-  showToast(push ? t("git.donePushed") : t("git.done"));
-}
-
-async function readBlame(ctx: Ctx, file: string): Promise<void> {
-  const root = ctx.root();
-  if (!root) return;
-  try {
-    ctx.setBlame(await gitBlame(root, file));
-  } catch {
-    ctx.setBlame([]);
-  }
-}
-
-/** 统一包一层：忙碌标记 + 失败提示 + 完成后刷新状态。 */
-async function runGuarded(ctx: Ctx, action: () => Promise<void>): Promise<void> {
-  if (ctx.busy()) return;
-  ctx.setBusy(true);
-  try {
-    await action();
-    await ctx.refresh();
-  } catch (error) {
-    showToast(t("toast.gitFailed", { code: (error as { code?: string }).code ?? "git.failed" }));
-  } finally {
-    ctx.setBusy(false);
-  }
+  return { branches, loadBranches };
 }
 
 export function useGit(tab: () => Tab) {
   const ctx = useMode();
-  const [rev, setRev] = createSignal(0);
+  const root = () => ctx.session.root;
+
+  const feed = createFeed(root);
+  const { branches, loadBranches } = createBranches(root, tab);
+  const [sheet, setSheet] = createSignal<SheetState | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
-  const [diff, setDiff] = createSignal<DiffState | null>(null);
   const [blame, setBlame] = createSignal<BlameLine[] | null>(null);
 
-  const root = () => ctx.session.root;
-  const [status, { refetch }] = useStatus(root, rev);
-  const [history] = useHistory(root, tab, rev);
+  // 仓库变化、存盘、提交、切分支都会 bump 全局计数，这里只认这一个来源
+  createEffect(
+    on(
+      () => [root(), gitRev()] as const,
+      () => void feed.refresh(),
+      { defer: false },
+    ),
+  );
 
-  const refresh = async () => {
-    refreshGit();
-    setRev((value) => value + 1);
-    await refetch();
-  };
-
-  const deps: Ctx = { root, busy, setBusy, refresh, setDiff, setBlame };
-  const run = (action: () => Promise<void>) => void runGuarded(deps, action);
-
-  const changes = () => status()?.changes ?? [];
+  const changes = () => feed.status()?.changes ?? [];
+  const staged = () => changes().filter((change) => isStaged(change.staged));
   const currentFile = () => {
     const path = ctx.session.docPath;
-    return root() && path ? relativeTo(root() ?? "", path) : null;
+    const base = root();
+    return base && path ? relativeTo(base, path) : null;
   };
+
+  const deps = {
+    root,
+    busy,
+    setBusy,
+    sheet,
+    setSheet,
+    changes,
+    staged,
+    message,
+    setMessage,
+    loadBranches,
+    setBlame,
+    currentFile,
+  };
+  const runner = createRunner(deps);
 
   return {
     root,
-    status,
-    history,
-    changes,
+    sheet,
     busy,
     message,
     setMessage,
-    diff,
     blame,
+    changes,
+    staged,
     currentFile,
-    refresh,
-    // 未跟踪文件两列都是 `?`，它不属于"已暂存"
-    staged: () => changes().filter((change) => change.staged !== "" && change.staged !== "?"),
+    ...feed,
+    branches,
+    loadBranches,
     unstaged: () => changes().filter((change) => change.worktree !== "" || change.code === "??"),
-    closeDiff: () => setDiff(null),
-    showDiff: (file: string, staged: boolean, commit?: string | null) =>
-      run(() => showDiff(deps, file, staged, commit ?? null)),
-    toggle: (change: GitChange, stagedRow: boolean) =>
-      run(() => toggleStage(deps, change, stagedRow)),
-    discard: (change: GitChange) => run(() => discardFile(deps, change)),
-    commit: (push: boolean) => {
-      const files = changes()
-        .filter((change) => change.staged !== "" && change.staged !== "?")
-        .map((change) => change.path);
-      run(async () => {
-        await commitAll(deps, message(), files, push);
-        setMessage("");
-      });
-    },
-    loadBlame: () => {
-      const file = currentFile();
-      if (file) run(() => readBlame(deps, file));
-    },
+    conflicted: () => changes().filter((change) => change.conflicted),
+    merging: () => feed.status()?.merging === true,
+    ...createSheetActions(deps, runner),
+    ...createTasks(deps, runner),
   };
 }
 

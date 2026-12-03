@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import { readInto } from "../../app/document";
 import { t } from "../../i18n";
 import type { GitChange } from "../../ipc";
 import type { Git } from "./useGit";
@@ -22,12 +23,17 @@ function Row(props: { change: GitChange; staged: boolean; git: Git }) {
       <button
         class="git-row"
         title={props.change.path}
-        onClick={() => props.git.showDiff(props.change.path, props.staged)}
+        onClick={() => props.git.openDiff(props.change.path, props.staged)}
       >
         <span class="git-flag" data-kind={letter(props.change.code)}>
           {letter(props.change.code)}
         </span>
-        <span class="git-path">{props.change.path}</span>
+        <span class="git-path">
+          <Show when={props.change.origin}>
+            <span class="git-path__origin">{props.change.origin} → </span>
+          </Show>
+          {props.change.path}
+        </span>
       </button>
       <button
         class="git-mini"
@@ -46,6 +52,41 @@ function Row(props: { change: GitChange; staged: boolean; git: Git }) {
         </button>
       </Show>
     </li>
+  );
+}
+
+function MergeBar(props: { git: Git }) {
+  const files = () => props.git.conflicted();
+
+  return (
+    <div class="git-merge">
+      <div class="git-merge__head">
+        <span class="git-merge__title">{t("git.conflicts", { n: files().length })}</span>
+        <button class="git-mini is-wide" onClick={() => props.git.abortMerge()}>
+          {t("git.abortMerge")}
+        </button>
+      </div>
+      <p class="git-merge__hint">{t("git.conflictHint")}</p>
+      <For each={files()}>
+        {(file) => (
+          <div class="git-conflict">
+            <button
+              class="git-conflict__path"
+              title={file.path}
+              onClick={() => void readInto(file.path)}
+            >
+              {file.path}
+            </button>
+            <button class="git-mini is-wide" onClick={() => props.git.resolve(file.path, "ours")}>
+              {t("git.takeOurs")}
+            </button>
+            <button class="git-mini is-wide" onClick={() => props.git.resolve(file.path, "theirs")}>
+              {t("git.takeTheirs")}
+            </button>
+          </div>
+        )}
+      </For>
+    </div>
   );
 }
 
@@ -84,24 +125,30 @@ function CommitForm(props: { git: Git }) {
 export function ChangesTab(props: { git: Git }) {
   return (
     <>
-      <Show when={props.git.staged().length > 0}>
-        <div class="git-group">{t("git.staged")}</div>
-        <ul class="git-list">
-          <For each={props.git.staged()}>
-            {(change) => <Row change={change} staged git={props.git} />}
-          </For>
-        </ul>
-      </Show>
-
-      <div class="git-group">{t("git.unstaged")}</div>
-      <ul class="git-list">
-        <For each={props.git.unstaged()}>
-          {(change) => <Row change={change} staged={false} git={props.git} />}
-        </For>
-        <Show when={props.git.unstaged().length === 0}>
-          <li class="git-empty">{t("git.clean")}</li>
+      <div class="git-scroll">
+        <Show when={props.git.merging() || props.git.conflicted().length > 0}>
+          <MergeBar git={props.git} />
         </Show>
-      </ul>
+
+        <Show when={props.git.staged().length > 0}>
+          <div class="git-group">{t("git.staged")}</div>
+          <ul class="git-list">
+            <For each={props.git.staged()}>
+              {(change) => <Row change={change} staged git={props.git} />}
+            </For>
+          </ul>
+        </Show>
+
+        <div class="git-group">{t("git.unstaged")}</div>
+        <ul class="git-list">
+          <For each={props.git.unstaged()}>
+            {(change) => <Row change={change} staged={false} git={props.git} />}
+          </For>
+          <Show when={props.git.unstaged().length === 0}>
+            <li class="git-empty git-pad">{t("git.clean")}</li>
+          </Show>
+        </ul>
+      </div>
 
       <CommitForm git={props.git} />
     </>

@@ -16,21 +16,23 @@ export function BlameTab(props: { git: Git }) {
       </div>
       <Show
         when={(props.git.blame() ?? []).length > 0}
-        fallback={<p class="bl-empty">{t("git.noBlame")}</p>}
+        fallback={<p class="git-empty git-pad">{t("git.noBlame")}</p>}
       >
-        <ul class="blame">
-          <For each={props.git.blame() ?? []}>
-            {(line) => (
-              <li title={`${line.hash} · ${line.summary}`}>
-                <span class="blame__line">{line.line}</span>
-                <span class="blame__who">{line.author}</span>
-                <span class="blame__date">{line.date}</span>
-                <span class="blame__hash">{line.short}</span>
-                <span class="blame__text">{line.content.trim() || " "}</span>
-              </li>
-            )}
-          </For>
-        </ul>
+        <div class="git-scroll">
+          <ul class="blame">
+            <For each={props.git.blame() ?? []}>
+              {(line) => (
+                <li title={`${line.hash} · ${line.summary}`}>
+                  <span class="blame__line">{line.line}</span>
+                  <span class="blame__who">{line.author}</span>
+                  <span class="blame__date">{line.date}</span>
+                  <span class="blame__hash">{line.short}</span>
+                  <span class="blame__text">{line.content.trim() || " "}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
       </Show>
     </>
   );
