@@ -121,19 +121,6 @@ pub struct MergeOutcome {
     pub message: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct BlameLine {
-    /// 1-based line number in the current file.
-    pub line: usize,
-    /// 这一行的原文（已去掉 diff 前缀）
-    pub content: String,
-    pub hash: String,
-    pub short: String,
-    pub author: String,
-    pub date: String,
-    pub summary: String,
-}
-
 // ── process plumbing ──────────────────────────────────────────────────────
 
 /// Run git with the flags that keep it quiet and out of the index lock path.
@@ -478,58 +465,6 @@ pub fn diff_parsed(
     commit: Option<&str>,
 ) -> Result<Diff> {
     Ok(diff::parse(&diff(root, path, staged, commit)?))
-}
-
-/// Line-by-line attribution for one file, newest format kept simple: only the
-/// fields the panel renders are parsed.
-pub fn blame(root: &Path, path: &str) -> Result<Vec<BlameLine>> {
-    let raw = run(
-        root,
-        &["blame", "--line-porcelain", "--date=short", "--", path],
-    )?;
-
-    let mut out = Vec::new();
-    let mut hash = String::new();
-    let mut author = String::new();
-    let mut date = String::new();
-    let mut summary = String::new();
-    let mut line = 0usize;
-
-    for raw_line in raw.lines() {
-        if let Some(text) = raw_line.strip_prefix('\t') {
-            out.push(BlameLine {
-                line,
-                content: text.to_string(),
-                short: hash.chars().take(7).collect(),
-                hash: hash.clone(),
-                author: author.clone(),
-                date: date.clone(),
-                summary: summary.clone(),
-            });
-            continue;
-        }
-
-        if raw_line.len() >= 40 && raw_line.chars().take(40).all(|c| c.is_ascii_hexdigit()) {
-            let mut fields = raw_line.split(' ');
-            hash = fields.next().unwrap_or_default().to_string();
-            let _ = fields.next();
-            line = fields
-                .next()
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(0);
-            continue;
-        }
-
-        if let Some(value) = raw_line.strip_prefix("author ") {
-            author = value.to_string();
-        } else if let Some(value) = raw_line.strip_prefix("author-time ") {
-            date = value.to_string();
-        } else if let Some(value) = raw_line.strip_prefix("summary ") {
-            summary = value.to_string();
-        }
-    }
-
-    Ok(out)
 }
 
 // ── commit detail ─────────────────────────────────────────────────────────
@@ -908,17 +843,6 @@ mod tests {
         fs::write(dir.join("fresh.md"), "a\nb\n").unwrap();
         let added = diff(&dir, Some("fresh.md"), false, None).unwrap();
         assert!(added.contains("+a") && added.contains("+b"));
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn blames_every_line() {
-        let dir = seeded("blame");
-        let lines = blame(&dir, "note.md").unwrap();
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].author, "Talc");
-        assert_eq!(lines[0].content, "# hi");
-        assert_eq!(lines[0].short.len(), 7);
         let _ = fs::remove_dir_all(&dir);
     }
 

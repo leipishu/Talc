@@ -230,12 +230,6 @@ pub fn git_resolve(path: String, file: String, side: String) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn git_blame(path: String, file: String) -> Result<Vec<talc_git::BlameLine>> {
-    let target = normalize(&path)?;
-    talc_git::blame(&target, &file)
-}
-
-#[tauri::command]
 pub fn git_stage(path: String, files: Vec<String>) -> Result<()> {
     let target = normalize(&path)?;
     talc_git::stage(&target, &files)

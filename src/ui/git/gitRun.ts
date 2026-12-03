@@ -1,7 +1,7 @@
 import { refreshGit, showToast } from "../../app/store";
 import { t } from "../../i18n";
 import type { Setter } from "solid-js";
-import type { BlameLine, GitChange } from "../../ipc";
+import type { GitChange } from "../../ipc";
 import type { SheetState } from "./DiffView";
 
 /** 动作层只认这几个口子，不直接摸信号。 */
@@ -16,8 +16,6 @@ export interface GitDeps {
   message: () => string;
   setMessage: Setter<string>;
   loadBranches: () => Promise<void>;
-  setBlame: Setter<BlameLine[] | null>;
-  currentFile: () => string | null;
 }
 
 /** 每个动作都要"忙碌标记 + 失败提示 + 完成后刷新"，这里统一包一次。 */

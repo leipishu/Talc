@@ -2,7 +2,6 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import {
-  gitBlame,
   gitCheckout,
   gitCommit,
   gitCreateBranch,
@@ -45,21 +44,6 @@ async function commitAll(deps: GitDeps, push: boolean): Promise<void> {
   if (push) await gitPush(root);
   deps.setSheet(null);
   showToast(push ? t("git.donePushed") : t("git.done"));
-}
-
-/** 当前文件逐行追责。 */
-function blameAction(deps: GitDeps, runner: Runner): () => void {
-  return () => {
-    const file = deps.currentFile();
-    if (!file) return;
-    runner.onRoot(async (root) => {
-      try {
-        deps.setBlame(await gitBlame(root, file));
-      } catch {
-        deps.setBlame([]);
-      }
-    });
-  };
 }
 
 /** 合并结果 → 一句人话。 */
@@ -129,7 +113,5 @@ export function createTasks(deps: GitDeps, runner: Runner) {
         showToast(t("git.fetched"));
         await deps.loadBranches();
       }),
-
-    loadBlame: blameAction(deps, runner),
   };
 }

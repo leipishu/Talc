@@ -1,7 +1,6 @@
 import { For, Show, createSignal } from "solid-js";
 import { useMode } from "../app/modes/context";
 import { t } from "../i18n";
-import { BlameTab } from "./git/BlameTab";
 import { BranchTab } from "./git/BranchTab";
 import { ChangesTab } from "./git/ChangesTab";
 import { DiffSheet } from "./git/DiffView";
@@ -13,7 +12,6 @@ const TABS: { id: Tab; label: () => string }[] = [
   { id: "changes", label: () => t("git.tabChanges") },
   { id: "history", label: () => t("git.tabHistory") },
   { id: "branches", label: () => t("git.tabBranches") },
-  { id: "blame", label: () => t("git.blame") },
 ];
 
 function Head(props: { git: ReturnType<typeof useGit> }) {
@@ -46,11 +44,6 @@ export function GitPanel() {
   const [tab, setTab] = createSignal<Tab>("changes");
   const git = useGit(tab);
 
-  const pick = (next: Tab) => {
-    setTab(next);
-    if (next === "blame" && git.blame() === null) git.loadBlame();
-  };
-
   const conflicts = () => git.conflicted().length;
 
   return (
@@ -59,7 +52,7 @@ export function GitPanel() {
         <div class="git-tabs">
           <For each={TABS}>
             {(item) => (
-              <button classList={{ "is-on": tab() === item.id }} onClick={() => pick(item.id)}>
+              <button classList={{ "is-on": tab() === item.id }} onClick={() => setTab(item.id)}>
                 {item.label()}
                 <Show when={item.id === "changes" && conflicts() > 0}>
                   <span class="git-tabs__badge">{conflicts()}</span>
@@ -69,9 +62,7 @@ export function GitPanel() {
           </For>
         </div>
 
-        <Show when={tab() !== "blame"}>
-          <Head git={git} />
-        </Show>
+        <Head git={git} />
 
         <div class="git__pane">
           <Show when={tab() === "changes"}>
@@ -82,9 +73,6 @@ export function GitPanel() {
           </Show>
           <Show when={tab() === "branches"}>
             <BranchTab git={git} />
-          </Show>
-          <Show when={tab() === "blame"}>
-            <BlameTab git={git} />
           </Show>
         </div>
       </div>

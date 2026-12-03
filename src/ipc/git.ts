@@ -120,16 +120,6 @@ export interface StructuredDiff {
   del: number;
 }
 
-export interface BlameLine {
-  line: number;
-  content: string;
-  hash: string;
-  short: string;
-  author: string;
-  date: string;
-  summary: string;
-}
-
 export async function gitStatus(path: string): Promise<RepoStatus> {
   requireDesktop();
   return invoke<RepoStatus>("git_status", { path });
@@ -214,11 +204,6 @@ export async function gitResolve(
 ): Promise<void> {
   requireDesktop();
   await invoke("git_resolve", { path, file, side });
-}
-
-export async function gitBlame(path: string, file: string): Promise<BlameLine[]> {
-  requireDesktop();
-  return invoke<BlameLine[]>("git_blame", { path, file });
 }
 
 export async function gitStage(path: string, files: string[]): Promise<void> {

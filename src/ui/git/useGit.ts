@@ -1,13 +1,11 @@
 import { createEffect, createSignal, on } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { relativeTo } from "../../app/paths";
 import { gitRev } from "../../app/store";
 import {
   gitBranches,
   gitLog,
   gitSnapshot,
   isDesktop,
-  type BlameLine,
   type Branch,
   type Commit,
   type RepoStatus,
@@ -17,7 +15,7 @@ import { createRunner } from "./gitRun";
 import { createTasks } from "./gitTasks";
 import type { SheetState } from "./DiffView";
 
-export type Tab = "changes" | "history" | "branches" | "blame";
+export type Tab = "changes" | "history" | "branches";
 
 /** 一页历史。滚动到底部时按同样的条数往后取。 */
 export const PAGE = 60;
@@ -114,7 +112,6 @@ export function useGit(tab: () => Tab) {
   const [sheet, setSheet] = createSignal<SheetState | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
-  const [blame, setBlame] = createSignal<BlameLine[] | null>(null);
 
   // 仓库变化、存盘、提交、切分支都会 bump 全局计数，这里只认这一个来源
   createEffect(
@@ -127,11 +124,6 @@ export function useGit(tab: () => Tab) {
 
   const changes = () => feed.status()?.changes ?? [];
   const staged = () => changes().filter((change) => isStaged(change.staged));
-  const currentFile = () => {
-    const path = ctx.session.docPath;
-    const base = root();
-    return base && path ? relativeTo(base, path) : null;
-  };
 
   const deps = {
     root,
@@ -144,8 +136,6 @@ export function useGit(tab: () => Tab) {
     message,
     setMessage,
     loadBranches,
-    setBlame,
-    currentFile,
   };
   const runner = createRunner(deps);
 
@@ -155,10 +145,8 @@ export function useGit(tab: () => Tab) {
     busy,
     message,
     setMessage,
-    blame,
     changes,
     staged,
-    currentFile,
     ...feed,
     branches,
     loadBranches,
