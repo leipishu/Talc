@@ -1,6 +1,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { syntaxTree } from "@codemirror/language";
 import { WidgetType } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { isDesktop } from "../ipc/desktop";
@@ -127,7 +128,7 @@ export class EmbedWidget extends WidgetType {
     return other.src === this.src && other.alt === this.alt;
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement("span");
     wrap.className = "cm-embed";
 
@@ -135,8 +136,11 @@ export class EmbedWidget extends WidgetType {
     img.alt = this.alt;
     img.loading = "lazy";
     img.src = resolveAsset(this.src);
+    // 图片解码完才知道自己多高，高度图必须重算，否则后面的行全部偏位
+    img.addEventListener("load", () => view.requestMeasure());
     img.addEventListener("error", () => {
       wrap.replaceChildren(missing(this.alt || this.src));
+      view.requestMeasure();
     });
 
     wrap.appendChild(img);

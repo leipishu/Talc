@@ -274,7 +274,11 @@ export class TableWidget extends WidgetType {
     const body = document.createElement("tbody");
     this.data.rows.slice(1).forEach((cells) => body.appendChild(build(cells, false)));
     table.append(head, body);
-    wrap.appendChild(table);
+    // 横向滚动交给内层：外层要留纵向 padding 当间距，滚动条不能被推到间距下面
+    const scroll = document.createElement("div");
+    scroll.className = "cm-table__scroll";
+    scroll.appendChild(table);
+    wrap.appendChild(scroll);
 
     const ctx: Ctx = {
       view,

@@ -31,6 +31,7 @@ import { countWords } from "../app/text";
 import { settings } from "../app/settings";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { fenceClickGuard } from "./fenceClick";
+import { heightAudit } from "./heightAudit";
 import { livePreview } from "./livePreview";
 import { createMirror } from "./mirror";
 import { setAssetRoot } from "./embed";
@@ -92,6 +93,7 @@ function createState(doc: string, deps: StateDeps): EditorState {
       // 中间几行会被合成一整块（标题下选中，选区就从文字上"飘开"），
       // 行内代码的底色也会把选区盖住。原生选区贴着文字走，两头都省了。
       fenceClickGuard,
+      heightAudit(),
       bracketMatching(),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),

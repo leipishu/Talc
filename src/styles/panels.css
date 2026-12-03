@@ -1832,14 +1832,19 @@
   color: var(--modified);
 }
 
+/* 块级 widget 的纵向间距只能用 padding：CM 的高度图是各块 border-box 高度之和，
+   纵向 margin 它看不见，累积起来就是光标落点和鼠标位置对不上。
+   线本身画在 content-box 上，所以 37px 的盒子看起来仍然是 1px 的线。 */
 .cm-rule {
-  height: 1px;
-  margin: 18px 0;
-  background: var(--stroke-strong);
+  height: 37px;
+  padding: 18px 0;
+  background: var(--stroke-strong) content-box;
 }
 
 .cm-table {
-  margin: 8px 0 18px;
+  padding: 8px 0 18px;
+}
+.cm-table__scroll {
   overflow-x: auto;
 }
 .cm-table table {
