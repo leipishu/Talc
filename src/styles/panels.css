@@ -429,9 +429,19 @@
   color: var(--accent);
 }
 .cm-inline-code {
+  position: relative;
   font-family: var(--font-mono);
   font-size: 0.88em;
   color: var(--accent);
+}
+/* 底色画在伪元素上、压到选区层下面：选区是画在正文底下的独立图层，
+   span 自己的 background 会盖住它，整段选中时行内代码就成了一块块斑马纹。
+   代价是行内代码长到换行时伪元素量不出宽度，那一行就没有底色——比斑马纹轻。 */
+.cm-inline-code::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
   background: var(--accent-soft);
   border-radius: 3px;
 }
