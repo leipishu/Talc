@@ -30,6 +30,7 @@ import { saveFile } from "../app/document";
 import { countWords } from "../app/text";
 import { settings } from "../app/settings";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
+import { fenceClickGuard } from "./fenceClick";
 import { livePreview } from "./livePreview";
 import { createMirror } from "./mirror";
 import { setAssetRoot } from "./embed";
@@ -90,6 +91,7 @@ function createState(doc: string, deps: StateDeps): EditorState {
       // 不用 drawSelection：它把选区画在正文底下的一层里，行高不一致时
       // 中间几行会被合成一整块（标题下选中，选区就从文字上"飘开"），
       // 行内代码的底色也会把选区盖住。原生选区贴着文字走，两头都省了。
+      fenceClickGuard,
       bracketMatching(),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),

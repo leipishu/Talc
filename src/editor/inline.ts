@@ -39,10 +39,14 @@ export interface InlineCtx {
   hideMarks: boolean;
   /** 光标正贴着这段标记（也就是"正在打这几个字符"），该把它原样露出来 */
   typing: (from: number, to: number) => boolean;
+  /** 已经被块级逻辑整段收起的起点（围栏）：这里不能再盖一层 */
+  hidden: Set<number>;
 }
 
 /** 行内标记的处理：混合模式压暗，所见即所得隐藏（正在输入的标记例外）。 */
 export function handleInline(name: string, from: number, to: number, ctx: InlineCtx): boolean {
+  if (ctx.hidden.has(from)) return true;
+
   // 标记后面那个空格属于标记本身："### " 里的空格不该留在正文里
   const end = ctx.state.doc.sliceString(to, to + 1) === " " ? to + 1 : to;
 

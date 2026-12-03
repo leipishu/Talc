@@ -71,6 +71,9 @@ function collect(
   const inEmbed = (from: number, to: number) =>
     embeds.some((embed) => from >= embed.from && to <= embed.to);
 
+  // 块级逻辑整段收起的标记（围栏）登记在这里，行内那套跳过它们
+  const hidden = new Set<number>();
+
   syntaxTree(state).iterate({
     from: clip.from,
     to: clip.to,
@@ -79,7 +82,7 @@ function collect(
       // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
       if (front && node.from >= front.from && node.to <= front.to) return;
       if (embeds.length > 0 && inEmbed(node.from, node.to)) return;
-      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, pending })) return;
+      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, pending, hidden })) return;
 
       if (name === "TaskMarker") {
         pushTask(sink, hideMarks, node.from, node.to);
@@ -91,7 +94,7 @@ function collect(
         out.push(markOf(inline).range(node.from, node.to));
         return;
       }
-      handleInline(name, node.from, node.to, { state, out, hideMarks, typing });
+      handleInline(name, node.from, node.to, { state, out, hideMarks, typing, hidden });
     },
   });
 }

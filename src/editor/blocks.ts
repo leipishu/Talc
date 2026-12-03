@@ -1,7 +1,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { frontMatterRange } from "./frontMatterField";
 import { CalloutWidget } from "./callout";
-import { lineOf } from "./deco";
+import { HIDE, lineOf } from "./deco";
 import { mayCreateBlock } from "./structural";
 import { parseTable, TableWidget } from "./tableWidget";
 import { EditorView, Decoration, WidgetType, type DecorationSet } from "@codemirror/view";
@@ -180,6 +180,8 @@ interface BlockCtx extends Sink {
   hideMarks: boolean;
   /** 光标正停在标记里（正在打这几个字符），块级样式先别套上去 */
   pending: (from: number, to: number) => boolean;
+  /** 已经被块级逻辑整段收起的起点：行内那套别再处理一遍 */
+  hidden: Set<number>;
 }
 
 function handleHeading(name: string, from: number, ctx: BlockCtx): boolean {
@@ -211,13 +213,19 @@ function fenceClosed(state: EditorState, from: number, to: number): boolean {
   return /^\s{0,3}(`{3,}|~{3,})\s*$/.test(state.doc.line(last).text);
 }
 
-/** 光标是否落在这一行上（含行尾）。用来决定围栏行要不要展开。 */
-function cursorOn(state: EditorState, line: { from: number; to: number }): boolean {
-  const head = state.selection.main.head;
-  return head >= line.from && head <= line.to;
+/** 围栏整段（含缩进后的三个反引号）换成零宽 widget，并登记起点：
+ *  行内那套逻辑看到登记过的位置就不再自己处理，免得同一段叠两个替换装饰。
+ *  光标停在围栏后面时也不露出来——删掉语言之后冒出来的 ``` 就是这么来的。 */
+function hideFence(ctx: BlockCtx, line: { from: number; text: string }): void {
+  const match = /^(\s{0,3})(`{3,}|~{3,})/.exec(line.text);
+  if (!match) return;
+  const start = line.from + match[1].length;
+  ctx.out.push(HIDE.range(start, start + match[2].length));
+  ctx.hidden.add(start);
 }
 
-/** 代码块：围栏 ` ``` ` 还没闭合时整段按普通文本处理，闭合之后才成块。 */
+/** 代码块：围栏 ` ``` ` 还没闭合时整段按普通文本处理，闭合之后才成块。
+ *  闭合之后围栏本身一个字符都不显示：它只是卡片的顶边和底边。 */
 function handleCodeBlock(from: number, to: number, ctx: BlockCtx): boolean {
   const { state } = ctx;
   // 缩进代码块没有围栏，不受"未闭合"规则影响
@@ -226,31 +234,24 @@ function handleCodeBlock(from: number, to: number, ctx: BlockCtx): boolean {
 
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(lastPos(state, to)).number;
+  pushLines(ctx, first, last, "cm-code-line");
+
   const openLine = state.doc.line(first);
-  // 光秃秃的一行 ``` 是"已经有语言栏但没写语言"，不是"正在敲围栏"。
-  // 把它当成未落定，光标一停上去整块就散架：围栏那行掉到卡片外面，
-  // 底下还是一张完整的代码卡——删掉语言标记后看到的就是这个。
-  const bare = /^\s{0,3}(?:`{3,}|~{3,})\s*$/.test(openLine.text);
-  // 围栏这一行还没落定（刚敲完三个反引号 / 正在补语言）：先不套代码块样式
-  const typingFence =
-    ctx.hideMarks && !bare && (ctx.pending(from, from + 3) || openBlock(state, from));
-
-  // 首行是围栏且还在打：从第二行开始刷底色，圆角也先不加
-  pushLines(ctx, typingFence ? first + 1 : first, last, "cm-code-line");
-  if (typingFence) return true;
-
   const closeLine = state.doc.line(last);
-  // 围栏行本身没有内容：收成卡片的一条边，别多占一整行空白。
-  // 光标落上去时再展开，不然就没法编辑那一行了。
-  const shutOpen = bare && !cursorOn(state, openLine);
-  const shutClose = last > first && !cursorOn(state, closeLine);
+  // 混合模式要留着源码（只压暗），只有直观模式才把围栏收掉
+  if (ctx.hideMarks) {
+    hideFence(ctx, openLine);
+    if (last > first) hideFence(ctx, closeLine);
+  }
 
+  // 没有语言的那一行只剩一条边：给它留 8px 高度，圆角才画得出来
+  const bare = ctx.hideMarks && /^\s{0,3}(?:`{3,}|~{3,})\s*$/.test(openLine.text);
   if (inside(openLine.from, ctx.clip)) {
-    ctx.out.push(lineOf(shutOpen ? "cm-code-open is-shut" : "cm-code-open").range(openLine.from));
+    ctx.out.push(lineOf(bare ? "cm-code-open is-shut" : "cm-code-open").range(openLine.from));
   }
   if (last > first && inside(closeLine.from, ctx.clip)) {
     ctx.out.push(
-      lineOf(shutClose ? "cm-code-close is-shut" : "cm-code-close").range(closeLine.from),
+      lineOf(ctx.hideMarks ? "cm-code-close is-shut" : "cm-code-close").range(closeLine.from),
     );
   }
   return true;

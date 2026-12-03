@@ -429,18 +429,9 @@
   color: var(--accent);
 }
 .cm-inline-code {
-  position: relative;
   font-family: var(--font-mono);
   font-size: 0.88em;
   color: var(--accent);
-}
-/* 底色画在伪元素上、压到选区层下面：选区是画在正文底下的独立图层，
-   span 自己的 background 会盖住它，整段选中时行内代码就成了一块块斑马纹。 */
-.cm-inline-code::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
   background: var(--accent-soft);
   border-radius: 3px;
 }
@@ -1415,18 +1406,21 @@
   border-bottom: 2px solid var(--stroke-strong);
   padding: 0 10px 6px !important;
 }
-/* 围栏行本身没有内容，收成卡片的一条边就行。
-   以前它按整行渲染，代码块底下永远多出一条空白，点一下还会露出 ```。 */
+/* 围栏行本身没有内容：收成卡片的一条边。
+   高度不能是 0——0 高的盒子画不出圆角，顶部会像被切掉一块。 */
 .cm-code-open.is-shut,
 .cm-code-close.is-shut {
   font-size: 0 !important;
   line-height: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 6px !important;
   overflow: hidden;
 }
 .cm-code-open.is-shut {
+  padding-top: 8px !important;
   padding-bottom: 0 !important;
+}
+.cm-code-close.is-shut {
+  padding-top: 0 !important;
+  padding-bottom: 8px !important;
 }
 .cm-table-line {
   background: var(--bg-inset);
