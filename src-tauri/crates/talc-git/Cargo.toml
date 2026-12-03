@@ -11,3 +11,7 @@ workspace = true
 [dependencies]
 talc-core = { path = "../talc-core" }
 serde.workspace = true
+# 只读路径走 libgit2：读状态、读历史、算 diff 都不需要起进程。
+# 关掉默认特性，不引入 TLS/SSH —— 网络与写入操作仍然交给系统 git，
+# 这样凭据助手、钩子、LFS、insteadOf 的行为与用户配置完全一致。
+git2 = { version = "0.20", default-features = false }

@@ -1,19 +1,17 @@
 //! Git integration.
 //!
-//! Everything goes through the system `git` binary rather than libgit2. That
-//! keeps credential helpers, hooks, SSH agents, LFS and `insteadOf` working
-//! exactly as the user configured them. See docs/adr/0003-git-strategy.md
+//! Reads (status, history, diffs, commit detail) go through libgit2 in-process:
+//! spawning `git` costs 45–55 ms on Windows before it does any work, and the
+//! panel asks for a snapshot after every save. Writes and network operations
+//! still go through the system binary, which keeps credential helpers, hooks,
+//! SSH agents, LFS and `insteadOf` working exactly as the user configured them.
+//! See docs/adr/0003-git-strategy.md and docs/adr/0009-git-read-path.md.
 //!
-//! Two things matter for responsiveness here:
-//!
-//! * every spawn is expensive on Windows (~35-50 ms of process creation before
-//!   git does any work), so the panel-facing calls batch independent commands
-//!   into one round trip and run them on separate threads;
-//! * `git log` output only changes when HEAD moves, so it is cached against the
-//!   mtime of `.git/HEAD` — opening the history tab a second time spawns
-//!   nothing at all.
+//! `git log` output only changes when HEAD moves, so it is cached against the
+//! mtime of `.git/HEAD` — opening the history tab a second time does no work.
 
 pub mod diff;
+mod fast;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -119,6 +117,28 @@ pub struct MergeOutcome {
     pub conflicts: Vec<String>,
     /// git's own summary text, shown when there is nothing more specific.
     pub message: String,
+}
+
+// ── public reads ──────────────────────────────────────────────────────────
+//
+// Every read tries libgit2 first (no process spawn, ~50 ms cheaper) and falls
+// back to the porcelain parser when libgit2 cannot open the repository. The
+// fallback is deliberately silent: it is a correctness net, not a feature.
+
+pub fn status(root: &Path) -> Result<RepoStatus> {
+    fast::status(root).or_else(|_| status_cli(root))
+}
+
+pub fn log(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
+    fast::log(root, limit.clamp(1, 500), skip).or_else(|_| log_cli(root, limit, skip))
+}
+
+pub fn branches(root: &Path) -> Result<Vec<Branch>> {
+    fast::branches(root).or_else(|_| branches_cli(root))
+}
+
+pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>) -> Result<String> {
+    fast::diff(root, path, staged, commit).or_else(|_| diff_cli(root, path, staged, commit))
 }
 
 // ── process plumbing ──────────────────────────────────────────────────────
@@ -229,7 +249,8 @@ fn unquote_path(raw: &str) -> String {
     }
 }
 
-pub fn status(root: &Path) -> Result<RepoStatus> {
+/// Porcelain-parsing status, kept as the fallback path.
+fn status_cli(root: &Path) -> Result<RepoStatus> {
     let parts = run_z(root, &["status", "--porcelain=v1", "-b", "-z"])?;
 
     let mut branch = String::from("—");
@@ -299,8 +320,8 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
     })
 }
 
-/// 最近的提交历史，新到旧。
-pub fn log(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
+/// `git log --pretty=...` parsing, kept as the fallback path.
+fn log_cli(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
     let count = format!("-{}", limit.clamp(1, 500));
     let skip = format!("--skip={skip}");
     let raw = run(
@@ -410,7 +431,7 @@ pub fn snapshot(root: &Path, limit: usize) -> Result<Snapshot> {
 ///
 /// `staged` compares HEAD with the index, otherwise the index with the
 /// worktree — the same split `git status` shows in its two columns.
-pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>) -> Result<String> {
+fn diff_cli(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>) -> Result<String> {
     let mut args: Vec<&str> = vec!["diff", "--no-color", "--no-ext-diff", "-U3", "-M"];
     if staged {
         args.push("--cached");
@@ -507,19 +528,26 @@ fn split_numstat(raw: &str) -> Vec<(String, u32, u32, bool)> {
     out
 }
 
-/// Full metadata, message body and per-file stats for one commit.
+/// 一次 `git show` 同时拿到元数据、每个文件的增删行数与状态。
+///
+/// 三次进程调用（元数据 / numstat / name-status）在这台机器上是 150ms；
+/// 而 libgit2 逐文件算行数在 600 个文件的首次提交上要 700ms 以上——两边都不合适。
+/// `--numstat --summary` 可以共存：numstat 给行数，summary 给 create/delete/rename。
 pub fn commit_detail(root: &Path, hash: &str) -> Result<CommitDetail> {
-    let meta = run(
+    let raw = run(
         root,
         &[
             "show",
-            "--no-patch",
             "--date=short",
-            "--pretty=format:%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%s%x1f%b%x1f%P%x1f%D",
+            "--numstat",
+            "--summary",
+            "-M",
+            "--format=%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%s%x1f%b%x1f%P%x1f%D%x1e",
             hash,
         ],
     )?;
 
+    let (meta, stats) = raw.split_once('\u{1e}').unwrap_or((raw.as_str(), ""));
     let mut fields = meta.split('\u{1f}');
     let full = fields.next().unwrap_or(hash).to_string();
     let short = fields.next().unwrap_or("").to_string();
@@ -537,36 +565,19 @@ pub fn commit_detail(root: &Path, hash: &str) -> Result<CommitDetail> {
         .collect();
     let refs = fields.next().unwrap_or("").to_string();
 
-    // `--root` makes the first commit list its files too; `-M` keeps renames
-    // as one row instead of a delete plus an add.
-    let numstat = run(
-        root,
-        &["diff-tree", "--no-commit-id", "--numstat", "-r", "-M", "--root", &full],
-    )?;
-    let names = run(
-        root,
-        &[
-            "diff-tree",
-            "--no-commit-id",
-            "--name-status",
-            "-r",
-            "-M",
-            "--root",
-            &full,
-        ],
-    )?;
-
-    let statuses: HashMap<String, String> = names
-        .lines()
-        .filter_map(|line| {
-            let mut fields = line.splitn(2, '\t');
-            let code = fields.next()?;
-            let path = unquote_path(fields.next()?);
-            // Renames print `R100\told\tnew`; keep the destination path.
-            let path = path.rsplit('\t').next().unwrap_or(&path).to_string();
-            Some((path, code.chars().next().unwrap_or('M').to_string()))
-        })
-        .collect();
+    // summary 行以空格开头（` create mode 100644 path`），numstat 行以数字或 `-` 开头
+    let mut statuses: HashMap<String, String> = HashMap::new();
+    let mut numstat = String::new();
+    for line in stats.lines() {
+        if line.starts_with(' ') {
+            if let Some((letter, path)) = summary_status(line) {
+                statuses.insert(path, letter);
+            }
+        } else if !line.trim().is_empty() {
+            numstat.push_str(line);
+            numstat.push('\n');
+        }
+    }
 
     let files = split_numstat(&numstat)
         .into_iter()
@@ -593,9 +604,29 @@ pub fn commit_detail(root: &Path, hash: &str) -> Result<CommitDetail> {
     })
 }
 
+/// ` create mode 100644 a/b.md` / ` rename old => new (90%)` → (状态字母, 新路径)
+fn summary_status(line: &str) -> Option<(String, String)> {
+    let rest = line.trim_start();
+    if let Some(path) = rest.strip_prefix("create mode ") {
+        return Some(("A".to_string(), unquote_path(&final_segment(path.split_once(' ')?.1))));
+    }
+    if let Some(path) = rest.strip_prefix("delete mode ") {
+        return Some(("D".to_string(), unquote_path(&final_segment(path.split_once(' ')?.1))));
+    }
+    if let Some(path) = rest.strip_prefix("rename ") {
+        let target = path.split(" (").next().unwrap_or(path);
+        return Some(("R".to_string(), unquote_path(&final_segment(target))));
+    }
+    if let Some(path) = rest.strip_prefix("copy ") {
+        let target = path.split(" (").next().unwrap_or(path);
+        return Some(("C".to_string(), unquote_path(&final_segment(target))));
+    }
+    None
+}
+
 // ── branches, checkout, merge ─────────────────────────────────────────────
 
-pub fn branches(root: &Path) -> Result<Vec<Branch>> {
+fn branches_cli(root: &Path) -> Result<Vec<Branch>> {
     let raw = run(
         root,
         &[
@@ -922,4 +953,93 @@ mod tests {
         assert!(conflicts(&dir).unwrap().is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
+
+    /// 混合改动（工作区修改、暂存新增、重命名、未跟踪、删除）下，
+    /// libgit2 给出的两列状态必须和 porcelain 完全一致。
+    fn messy(tag: &str) -> std::path::PathBuf {
+        let dir = seeded(tag);
+        fs::write(dir.join("old.md"), "# old\n").unwrap();
+        commit(&dir, "old", &[]).unwrap();
+
+        fs::write(dir.join("note.md"), "# hi\nedited\n").unwrap();
+        fs::write(dir.join("staged.md"), "a\n").unwrap();
+        run(&dir, &["add", "staged.md"]).unwrap();
+        run(&dir, &["mv", "old.md", "new.md"]).unwrap();
+        fs::write(dir.join("loose.md"), "b\n").unwrap();
+        dir
+    }
+
+    #[test]
+    fn fast_status_matches_porcelain() {
+        let dir = messy("parity-status");
+        let expected = status_cli(&dir).unwrap();
+        let actual = fast::status(&dir).unwrap();
+
+        let mut want: Vec<(String, String)> = expected
+            .changes
+            .iter()
+            .map(|change| (change.path.clone(), change.code.clone()))
+            .collect();
+        let mut got: Vec<(String, String)> = actual
+            .changes
+            .iter()
+            .map(|change| (change.path.clone(), change.code.clone()))
+            .collect();
+        want.sort();
+        got.sort();
+
+        assert_eq!(want, got);
+        assert_eq!(expected.branch, actual.branch);
+        assert_eq!(expected.conflicted, actual.conflicted);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fast_log_matches_cli() {
+        let dir = messy("parity-log");
+        let expected = log_cli(&dir, 10, 0).unwrap();
+        let actual = fast::log(&dir, 10, 0).unwrap();
+
+        let want: Vec<&str> = expected.iter().map(|commit| commit.hash.as_str()).collect();
+        let got: Vec<&str> = actual.iter().map(|commit| commit.hash.as_str()).collect();
+        assert_eq!(want, got);
+        assert_eq!(expected[0].subject, actual[0].subject);
+        assert_eq!(expected[0].author, actual[0].author);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fast_diff_matches_cli() {
+        let dir = messy("parity-diff");
+        let expected = diff_cli(&dir, Some("note.md"), false, None).unwrap();
+        let actual = fast::diff(&dir, Some("note.md"), false, None).unwrap();
+
+        // 头部行（index 行、文件模式行）两边写法不同，只比正文改动
+        let changes = |patch: &str| -> Vec<String> {
+            patch
+                .lines()
+                .filter(|line| line.starts_with('+') || line.starts_with('-'))
+                .filter(|line| !line.starts_with("+++") && !line.starts_with("---"))
+                .map(str::to_string)
+                .collect()
+        };
+        assert_eq!(changes(&expected), changes(&actual));
+
+        // 暂存区 vs HEAD
+        let staged_expected = diff_cli(&dir, Some("staged.md"), true, None).unwrap();
+        let staged_actual = fast::diff(&dir, Some("staged.md"), true, None).unwrap();
+        assert_eq!(changes(&staged_expected), changes(&staged_actual));
+
+        // 指定提交：`git show <hash> --format=` 等价于与第一父提交比较
+        let head = rev_parse(&dir, "HEAD").unwrap();
+        let commit_expected = diff_cli(&dir, None, false, Some(&head)).unwrap();
+        let commit_actual = fast::diff(&dir, None, false, Some(&head)).unwrap();
+        assert_eq!(changes(&commit_expected), changes(&commit_actual));
+
+        // 未跟踪文件没有 diff，两边都要合成一份全新增的补丁
+        let added = fast::diff(&dir, Some("loose.md"), false, None).unwrap();
+        assert!(added.contains("+b"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
 }
