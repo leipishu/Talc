@@ -14,6 +14,7 @@ import type { ModeId, Pane, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
+import { attachStrip } from "./stripScroll";
 import {
   clickSuppressed,
   dragLabel,
@@ -174,6 +175,22 @@ function useFlip(strip: () => HTMLElement | undefined, track: () => unknown): vo
   );
 }
 
+/** 这一栏当前选中的标签 id（跟随响应式）。 */
+function activeId(mode: ModeId | null, pane: Pane): string {
+  if (!mode) return "";
+  return pane === "split" ? sessions[mode].splitTab : sessions[mode].activeTab;
+}
+
+/** 切标签后把当前标签滚进可视区，标签一多也不会"选中了却看不见"。 */
+function useReveal(strip: () => HTMLElement | undefined, track: () => unknown): void {
+  createEffect(() => {
+    void track();
+    requestAnimationFrame(() => {
+      strip()?.querySelector<HTMLElement>(".tab.is-on")?.scrollIntoView({ block: "nearest" });
+    });
+  });
+}
+
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
  *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。 */
 export function TabStrip(props: { pane: Pane }) {
@@ -199,24 +216,18 @@ export function TabStrip(props: { pane: Pane }) {
     () => [list().length, insert()],
   );
 
-  // 切标签后把当前标签滚进可视区，标签一多也不会"选中了却看不见"
-  createEffect(() => {
-    const mode = id();
-    void list().length;
-    void (mode
-      ? props.pane === "split"
-        ? sessions[mode].splitTab
-        : sessions[mode].activeTab
-      : "");
-    requestAnimationFrame(() => {
-      strip?.querySelector<HTMLElement>(".tab.is-on")?.scrollIntoView({ block: "nearest" });
-    });
-  });
+  useReveal(
+    () => strip,
+    () => [list().length, activeId(id(), props.pane)],
+  );
 
   return (
     <div
       class="tabstrip"
-      ref={strip}
+      ref={(el) => {
+        strip = el;
+        attachStrip(el);
+      }}
       role="tablist"
       aria-label={t("tab.list")}
       data-tab-group={props.pane}

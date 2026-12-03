@@ -175,6 +175,10 @@
 .tabstrip::-webkit-scrollbar {
   display: none;
 }
+/* 按住空白处拖动时的抓手 */
+.tabstrip.is-panning {
+  cursor: grabbing;
+}
 
 .tab {
   flex: none;
