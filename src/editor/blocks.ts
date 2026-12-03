@@ -98,6 +98,12 @@ function touchesBlocks(set: DecorationSet, state: EditorState, line: number): bo
   return hit;
 }
 
+/** 这一行的源码是不是一条分割线（`---`、`***`、`___`）。 */
+function looksLikeRule(state: EditorState, line: number): boolean {
+  if (line < 1 || line > state.doc.lines) return false;
+  return /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(state.doc.line(line).text);
+}
+
 /** 光标离开的那一行 / 刚进入的那一行有没有块级装饰。 */
 function blockAtCursor(
   value: DecorationSet,
@@ -108,9 +114,10 @@ function blockAtCursor(
   if (touchesBlocks(value, tr.startState, before) || touchesBlocks(value, tr.state, after)) {
     return true;
   }
-  // 集合是空的：只有刚离开的那一行长得像块级结构，才可能刚长出一个块
-  if (value.size !== 0 || before < 1 || before > tr.startState.doc.lines) return false;
-  return /^\s*(\|.*\||-{3,}\s*$)/.test(tr.startState.doc.line(before).text);
+  // 分割线的装饰和光标有关：光标停在这一行上时线是被撤掉的（露出 --- 好让人改），
+  // 集合里自然查不到它。所以还得按源码再看一眼——否则光标移开也不会把线画回来，
+  // 非要在这一行再敲一次回车才行。
+  return looksLikeRule(tr.startState, before) || looksLikeRule(tr.state, after);
 }
 
 /** 块级装饰：表格整块换成可编辑的表格，分割线画成线。 */
