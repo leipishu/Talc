@@ -102,6 +102,25 @@
   --diff-hunk: #6ea8f0;
   --diff-add-bg: rgba(147, 178, 154, 0.14);
   --diff-del-bg: rgba(224, 108, 117, 0.14);
+  --diff-add-mark: rgba(147, 178, 154, 0.36);
+  --diff-del-mark: rgba(224, 108, 117, 0.34);
+
+  /* 引用块：书页边注。竖线用强调色，底色只是极淡的一层水洗 */
+  --quote-rule: color-mix(in srgb, var(--accent) 55%, transparent);
+  --quote-wash: color-mix(in srgb, var(--accent) 8%, transparent);
+  --quote-ink: color-mix(in srgb, var(--text-body) 86%, var(--accent));
+  --quote-glyph: color-mix(in srgb, var(--accent) 42%, transparent);
+
+  /* 源码模式：每一种包裹符号一个颜色，靠色相区分而不是靠深浅 */
+  --md-hash: #e58aa0;
+  --md-quote: #6ea8f0;
+  --md-list: #d9a15a;
+  --md-em: #b39ce8;
+  --md-code: #98c379;
+  --md-link: #56b6c2;
+  --md-url: #8b949e;
+  --md-info: #d19a66;
+  --md-escape: #c678dd;
 
   --code-keyword: #c678dd;
   --code-string: #98c379;
@@ -164,6 +183,23 @@
   --diff-hunk: #0071e3;
   --diff-add-bg: rgba(63, 143, 74, 0.12);
   --diff-del-bg: rgba(192, 57, 43, 0.1);
+  --diff-add-mark: rgba(63, 143, 74, 0.28);
+  --diff-del-mark: rgba(192, 57, 43, 0.24);
+
+  --quote-rule: color-mix(in srgb, var(--accent) 62%, transparent);
+  --quote-wash: color-mix(in srgb, var(--accent) 9%, transparent);
+  --quote-ink: color-mix(in srgb, var(--text-body) 84%, var(--accent));
+  --quote-glyph: color-mix(in srgb, var(--accent) 34%, transparent);
+
+  --md-hash: #c04a6b;
+  --md-quote: #0071e3;
+  --md-list: #a8620f;
+  --md-em: #7b52d3;
+  --md-code: #3f8f4a;
+  --md-link: #0b7d99;
+  --md-url: #8a8a90;
+  --md-info: #986801;
+  --md-escape: #a626a4;
 
   --code-keyword: #a626a4;
   --code-string: #3f8f4a;
@@ -226,6 +262,23 @@
   --diff-hunk: #2f5fb0;
   --diff-add-bg: rgba(63, 122, 69, 0.13);
   --diff-del-bg: rgba(179, 38, 30, 0.1);
+  --diff-add-mark: rgba(63, 122, 69, 0.3);
+  --diff-del-mark: rgba(179, 38, 30, 0.24);
+
+  --quote-rule: color-mix(in srgb, var(--accent) 62%, transparent);
+  --quote-wash: color-mix(in srgb, var(--accent) 10%, transparent);
+  --quote-ink: color-mix(in srgb, var(--text-body) 84%, var(--accent));
+  --quote-glyph: color-mix(in srgb, var(--accent) 34%, transparent);
+
+  --md-hash: #b3455f;
+  --md-quote: #2f5fb0;
+  --md-list: #8a5a12;
+  --md-em: #6b45bd;
+  --md-code: #3f7a45;
+  --md-link: #0b6b80;
+  --md-url: #8f8268;
+  --md-info: #8a5a12;
+  --md-escape: #8b3a8b;
 
   --code-keyword: #8b3a8b;
   --code-string: #3f7a45;

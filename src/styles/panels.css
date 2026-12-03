@@ -327,11 +327,13 @@
 }
 /* 引用块：竖线挂在行外留白里，正文位置不动。
    行上留 margin/padding 都会让选区矩形从行盒左边缘起算，整段选中时
-   正文左边就多出一条空白——竖线画在 gutter 里才是没有副作用的做法。 */
+   正文左边就多出一条空白——竖线画在 gutter 里才是没有副作用的做法。
+   底色只加一层极淡的水洗，读起来像书页边上的一段摘抄。 */
 .cm-quote {
   position: relative;
   padding-left: 0 !important;
-  color: var(--text-2);
+  color: var(--quote-ink);
+  background: var(--quote-wash);
 }
 .cm-quote::before {
   content: "";
@@ -340,12 +342,60 @@
   top: 0;
   bottom: 0;
   width: 2px;
-  background: var(--stroke-strong);
+  background: var(--quote-rule);
+}
+/* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行 */
+.cm-quote.cm-quote-first {
+  border-radius: 6px 6px 0 0;
+  padding-top: 2px !important;
+}
+.cm-quote.cm-quote-last {
+  border-radius: 0 0 6px 6px;
+  padding-bottom: 2px !important;
+}
+.cm-quote.cm-quote-first.cm-quote-last {
+  border-radius: 6px;
 }
 .cm-code-line {
   background: var(--bg-inset);
   font-family: var(--font-mono);
   font-size: 0.86em;
+}
+/* 任务列表：方框画在标记原来的位置上，点一下就勾。
+   完成的行压暗一档，一眼能看出还剩什么没做。 */
+.cm-task {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  margin-right: 6px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 4px;
+  vertical-align: -1px;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+.cm-task:hover {
+  border-color: var(--accent);
+}
+.cm-task.is-done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.cm-task.is-done::after {
+  content: "";
+  width: 3px;
+  height: 6px;
+  margin-top: -2px;
+  border: solid var(--accent-ink);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.cm-task-line.is-done {
+  color: var(--text-3);
 }
 .cm-strong {
   font-weight: 650;
@@ -371,6 +421,70 @@
    颜色比压暗态亮一档，否则刚敲的东西看着像已经生效了。 */
 .cm-mark-live {
   color: var(--text-2);
+}
+
+/* ── 源码模式：按语法分色 ─────────────────────────────────
+   语法树里所有包裹符号都是同一个 tag（processingInstruction），
+   只靠 HighlightStyle 分不出来。这里按节点名逐个上色，
+   每一种符号一个色相：标题井号、引用尖角、列表符号、强调星号、
+   行内代码反引号、链接方括号、URL、围栏语言名各不相干。 */
+.cm-tok-hash {
+  color: var(--md-hash);
+  font-weight: 600;
+}
+.cm-tok-quote {
+  color: var(--md-quote);
+}
+.cm-tok-list {
+  color: var(--md-list);
+}
+.cm-tok-em {
+  color: var(--md-em);
+}
+.cm-tok-strike {
+  color: var(--md-em);
+  text-decoration: line-through;
+}
+.cm-tok-code {
+  color: var(--md-code);
+}
+.cm-tok-link {
+  color: var(--md-link);
+}
+.cm-tok-url {
+  color: var(--md-url);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--md-url) 45%, transparent);
+  text-underline-offset: 2px;
+}
+.cm-tok-title {
+  color: var(--md-url);
+  font-style: italic;
+}
+.cm-tok-info {
+  color: var(--md-info);
+}
+.cm-tok-escape {
+  color: var(--md-escape);
+}
+.cm-tok-table {
+  color: var(--md-list);
+}
+.cm-tok-html {
+  color: var(--md-info);
+}
+/* 围栏块在源码模式下也有底色，和直观模式的代码块对得上 */
+.cm-src-code {
+  background: var(--bg-inset);
+}
+.cm-src-code-open {
+  border-radius: 6px 6px 0 0;
+}
+.cm-src-code-close {
+  border-radius: 0 0 6px 6px;
+}
+.cm-src-rule {
+  color: var(--md-list);
 }
 
 /* ── Preview ────────────────────────────────────────────── */
@@ -498,11 +612,47 @@
   padding: 0;
   color: var(--text-2);
 }
-.pv blockquote {
-  margin: 1.3em 0;
-  padding-left: 14px;
-  border-left: 2px solid var(--stroke-strong);
-  color: var(--text-2);
+/* 引用块：书页边注。竖线是强调色，底色只是一层水洗，
+   开头挂一个衬线引号——比加粗边框更像"读到一段别人的话"。 */
+.pv blockquote:not(.callout) {
+  position: relative;
+  margin: 1.5em 0;
+  padding: 6px 4px 6px 34px;
+  border-left: 2px solid var(--quote-rule);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  background: linear-gradient(to right, var(--quote-wash), transparent 76%);
+  color: var(--quote-ink);
+}
+.pv blockquote:not(.callout)::before {
+  content: "\201C";
+  position: absolute;
+  left: 8px;
+  top: 2px;
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--quote-glyph);
+  user-select: none;
+}
+.pv blockquote:not(.callout) p {
+  margin-bottom: 0.6em;
+}
+.pv blockquote:not(.callout) p:last-child {
+  margin-bottom: 0;
+}
+.pv blockquote:not(.callout) blockquote:not(.callout) {
+  margin: 0.6em 0;
+  padding-left: 26px;
+}
+.pv blockquote:not(.callout) cite {
+  display: block;
+  margin-top: 0.5em;
+  font-size: 0.86em;
+  font-style: normal;
+  color: var(--text-3);
+}
+.pv blockquote:not(.callout) cite::before {
+  content: "— ";
 }
 .pv ul,
 .pv ol {
@@ -660,13 +810,38 @@
 }
 
 .git {
-  padding: 4px 8px 8px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* 页签 / 分支头固定，只有中间那块滚动。
+   之前整块面板直接挂在 .side__body 下（overflow:hidden）又没有 flex:1，
+   历史列表一长就被裁掉，滚也滚不动。 */
+.git__pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.git-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 8px 10px;
+}
+.git-pad {
+  display: block;
+  padding: 10px 6px;
 }
 .git-head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: 28px;
+  padding: 0 10px;
   font-size: var(--fs-meta);
   color: var(--text-3);
 }
@@ -1375,16 +1550,19 @@
 /* ── Git 历史 ───────────────────────────────────────────── */
 
 .git-tabs {
+  flex: none;
   display: flex;
   gap: 2px;
-  padding: 6px 8px 0;
+  padding: 6px 8px 4px;
 }
 .git-tabs button {
+  position: relative;
   height: 24px;
-  padding: 0 10px;
+  padding: 0 9px;
   border-radius: var(--r-sm);
   font-size: var(--fs-ui);
   color: var(--text-3);
+  white-space: nowrap;
 }
 .git-tabs button:hover {
   color: var(--text-1);
@@ -1393,18 +1571,50 @@
   color: var(--text-1);
   background: var(--bg-inset);
 }
+.git-tabs__badge {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 9.5px;
+  line-height: 14px;
+}
+.git-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 8px 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  background: linear-gradient(var(--bg-sidebar) 72%, transparent);
+}
 .git-history {
   list-style: none;
   margin: 0;
-  padding: 4px 8px 12px;
-  overflow: auto;
+  padding: 0 0 2px;
 }
 .git-history li {
-  padding: 6px 8px;
-  border-radius: var(--r-sm);
+  padding: 0;
 }
-.git-history li:hover {
-  background: var(--bg-hover);
+.git-badge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 9.5px;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 96px;
+}
+.git-more {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 14px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
 }
 .git-history__subject {
   display: block;
@@ -1415,10 +1625,160 @@
   white-space: nowrap;
 }
 .git-history__meta {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 2px;
   font-size: var(--fs-meta);
   color: var(--text-3);
+  min-width: 0;
+}
+.git-history__hash {
+  font-family: var(--font-mono);
+}
+.git-history__author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 分支与冲突 ─────────────────────────────────────────── */
+
+.git-branch__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px 4px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.git-branch__label {
+  flex: none;
+}
+.git-branch__now {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-weight: 500;
+}
+.git-newbranch {
+  display: flex;
+  gap: 6px;
+  padding: 2px 4px 6px;
+}
+.git-input--line {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  resize: none;
+}
+.git-branches li {
+  height: auto;
+  min-height: 26px;
+}
+.git-branch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.git-branch__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 4px;
+  text-align: left;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+}
+.git-branch__main:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.git-branch__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.git-branch__date {
+  flex: none;
+  font-size: 10px;
+  color: var(--text-3);
+}
+.git-mini.is-wide {
+  width: auto;
+  padding: 0 7px;
+  font-size: 10.5px;
+  opacity: 0;
+}
+.git-branch:hover .git-mini.is-wide,
+.git-conflict:hover .git-mini.is-wide {
+  opacity: 1;
+}
+.git-merge {
+  margin: 6px 2px 10px;
+  padding: 8px 9px 9px;
+  border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.git-merge__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.git-merge__title {
+  flex: 1;
+  font-size: var(--fs-ui);
+  font-weight: 550;
+  color: var(--danger);
+}
+.git-merge__head .git-mini.is-wide {
+  opacity: 1;
+}
+.git-merge__hint {
+  margin: 4px 0 6px;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.git-conflict {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+}
+.git-conflict__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: var(--fs-ui);
+  color: var(--text-1);
+}
+.git-conflict__path:hover {
+  background: var(--bg-hover);
+}
+.git-path__origin {
+  color: var(--text-3);
+}
+.git-merging {
+  display: inline-flex;
+  vertical-align: -2px;
+  color: var(--modified);
 }
 
 .cm-rule {
@@ -1591,34 +1951,205 @@
   background: none;
 }
 
-/* 差异视图 */
-.diff {
+/* ── 全宽差异面板 ───────────────────────────────────────────
+   侧栏只有 268px，任何 diff 挤在里面都读不下去。点开之后整块浮在
+   工作区上：左边文件清单，右边逐行差异，并排 / 统一两种视图。
+   行高固定 20px，大 patch 走虚拟滚动（见 DiffView.tsx）。 */
+
+.gitsheet {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--h-bar) + 18px) 32px 32px;
+  background: rgba(0, 0, 0, 0.36);
+  animation: m-fade var(--t-fast) var(--ease);
+}
+.gitsheet__panel {
   display: flex;
   flex-direction: column;
+  width: min(1180px, 100%);
+  height: min(880px, 100%);
   min-height: 0;
-  margin-top: 4px;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-2);
+  animation: m-rise var(--t-mid) var(--ease-out);
 }
-.diff__head {
+.gitsheet__head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 2px;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
+  gap: 10px;
+  height: 46px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--stroke);
+  background: var(--bg-chrome);
+  user-select: none;
 }
-.diff__back {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
+.gitsheet__back {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
   color: var(--text-2);
+  transition: background var(--t-fast) var(--ease);
 }
-.diff__back:hover {
+.gitsheet__back:hover {
   background: var(--bg-active);
   color: var(--text-1);
 }
-.diff__title {
+.gitsheet__kind {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+.gitsheet__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-ui-lg);
+  font-weight: 550;
+  color: var(--text-1);
+}
+.gitsheet__stat {
+  display: flex;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.gitsheet__stat b {
+  font-weight: 500;
+  color: var(--diff-add);
+}
+.gitsheet__stat i {
+  font-style: normal;
+  color: var(--diff-del);
+}
+.gitsheet__close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.gitsheet__close:hover {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+.gitsheet__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* 文件清单 */
+.dvs__rail {
+  flex: none;
+  width: 236px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  border-right: 1px solid var(--stroke);
+  background: var(--bg-side);
+}
+.dvs__railrow {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.dvs__railrow:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.dvs__railrow.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+.dvs__railname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.dvs__flag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--modified);
+}
+.dvs__flag[data-status="A"] {
+  color: var(--diff-add);
+}
+.dvs__flag[data-status="D"] {
+  color: var(--diff-del);
+}
+.dvs__flag[data-status="R"],
+.dvs__flag[data-status="C"] {
+  color: var(--diff-hunk);
+}
+.dvs__railstats {
+  display: flex;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.dvs__railstats b {
+  font-weight: 400;
+  color: var(--diff-add);
+}
+.dvs__railstats i {
+  font-style: normal;
+  color: var(--diff-del);
+}
+
+/* 差异主体 */
+.dvs__pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dvs__filebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--stroke);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.dvs__path {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1626,52 +2157,288 @@
   white-space: nowrap;
   direction: rtl;
   text-align: left;
-  color: var(--text-2);
+  font-family: var(--font-mono);
+  color: var(--text-1);
 }
-.diff__stat {
+.dvs__old {
+  color: var(--text-3);
+}
+.dvs__count {
   display: flex;
-  gap: 6px;
+  gap: 8px;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.diff__stat .is-add {
+.dvs__count b {
+  font-weight: 400;
   color: var(--diff-add);
 }
-.diff__stat .is-del {
+.dvs__count i {
+  font-style: normal;
   color: var(--diff-del);
 }
-.diff__body {
-  margin: 0;
-  padding: 4px 0 12px;
+.dvs__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dvs__seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--bg-inset);
+}
+.dvs__seg button {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.dvs__seg button.is-on {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  box-shadow: var(--shadow-ctl);
+}
+.dvs__toggle {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.dvs__toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.dvs__toggle.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+.dvs__rows {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 20px;
+  tab-size: 4;
+  overscroll-behavior: contain;
+}
+/* 窄窗口下正文不硬挤：给行一个下限宽度，整体横向滚动。
+   统一视图让每一行按内容自然变宽（编号列宽固定，行与行仍然对齐），
+   并排视图固定 1040（每半 520）——两半必须等宽，否则行号会错位。 */
+.dvs__rows:not(.is-split) .dvr {
+  width: max-content;
+  min-width: 100%;
+}
+.dvs__rows:not(.is-split) .dvr__text {
+  overflow: visible;
+  padding-right: 24px;
+}
+.dvs__rows.is-split .dvs__pair {
+  min-width: 1040px;
+}
+.dvs__empty {
+  padding: 24px;
+  text-align: center;
+}
+
+/* 行：两种视图共用同一套编号 / 符号 / 正文三列 */
+.dvr {
+  display: grid;
+  grid-template-columns: 46px 46px 16px minmax(0, 1fr);
+  height: 20px;
+  line-height: 20px;
   white-space: pre;
-  tab-size: 2;
 }
-.diff__line {
-  display: block;
-  padding: 0 8px 0 6px;
-  color: var(--text-2);
+.dvr__no {
+  padding-right: 6px;
+  text-align: right;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  user-select: none;
 }
-.diff__line.is-add {
-  color: var(--diff-add);
+.dvr__sign {
+  text-align: center;
+  color: var(--text-3);
+  user-select: none;
+}
+.dvr__text {
+  padding: 0 12px 0 8px;
+  overflow: hidden;
+}
+.dvr--add {
   background: var(--diff-add-bg);
 }
-.diff__line.is-del {
-  color: var(--diff-del);
+.dvr--add .dvr__sign {
+  color: var(--diff-add);
+}
+.dvr--del {
   background: var(--diff-del-bg);
 }
-.diff__line.is-hunk {
+.dvr--del .dvr__sign {
+  color: var(--diff-del);
+}
+.dvr--hunk {
+  display: block;
+  padding: 0 12px;
+  font-size: 11px;
   color: var(--diff-hunk);
-  opacity: 0.9;
+  background: color-mix(in srgb, var(--diff-hunk) 9%, transparent);
 }
-.diff__line.is-meta {
+/* 词级差异：只有改动的那几个词加深，整行仍保留底色 */
+.dvr__mark {
+  border-radius: 2px;
+  background: var(--diff-add-mark);
+}
+.dvr--del .dvr__mark,
+.dvs__half.is-del .dvr__mark {
+  background: var(--diff-del-mark);
+}
+
+/* 并排：两栏各自一套编号，中线分隔 */
+.dvs__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: 20px;
+}
+.dvs__half {
+  display: grid;
+  grid-template-columns: 42px 14px minmax(0, 1fr);
+  height: 20px;
+  line-height: 20px;
+  white-space: pre;
+  overflow: hidden;
+}
+.dvs__half--left {
+  border-right: 1px solid var(--stroke);
+}
+.dvs__half.is-add {
+  background: var(--diff-add-bg);
+}
+.dvs__half.is-del {
+  background: var(--diff-del-bg);
+}
+.dvs__half.is-gap {
+  background: var(--bg-inset);
+  opacity: 0.45;
+}
+.dvs__half .dvr__text {
+  padding-right: 8px;
+}
+
+/* 换行模式：高度交给内容，行号贴顶 */
+.dvs__rows.is-wrapped .dvr,
+.dvs__rows.is-wrapped .dvs__pair,
+.dvs__rows.is-wrapped .dvs__half {
+  height: auto;
+  min-height: 20px;
+}
+.dvs__rows.is-wrapped .dvr__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+
+/* 提交详情 */
+.dvc {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 0;
+  overflow: hidden;
+}
+.dvc__meta {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
-  opacity: 0.7;
 }
-.diff__empty {
-  padding: 8px 4px;
+.dvc__hash {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-inset);
+  font-family: var(--font-mono);
+  color: var(--text-2);
+}
+.dvc__author {
+  color: var(--text-2);
+}
+.dvc__refs {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+.dvc__message {
+  flex: none;
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  max-height: 30vh;
+  overflow: auto;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: var(--text-body);
+}
+.dvc__files {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+.dvc__file {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 90px auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.dvc__file:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.dvc__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.dvc__bar {
+  display: flex;
+  gap: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+.dvc__bar-add {
+  background: var(--diff-add);
+}
+.dvc__bar-del {
+  background: var(--diff-del);
 }
 
 /* 追溯 */

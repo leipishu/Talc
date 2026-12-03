@@ -105,6 +105,20 @@
   animation: m-rise var(--t-mid) var(--ease-out);
 }
 
+/* 换 Git 页签同理：内容淡入，不要"啪"地换掉 */
+.git__pane > * {
+  animation: m-fade var(--t-fast) var(--ease);
+}
+/* 触屏没有 hover：把只在 hover 时出现的按钮直接放出来，
+   否则这些操作在平板上一辈子点不到 */
+@media (pointer: coarse) {
+  .git-mini,
+  .git-mini.is-wide,
+  .propsbar__hint {
+    opacity: 1;
+  }
+}
+
 /* ── 内容区：预览栏、笔记右栏从右侧推入 ─────────────────── */
 
 .pane--preview,

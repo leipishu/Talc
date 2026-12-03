@@ -33,7 +33,20 @@ function wrap(view: EditorView, before: string, after: string, placeholder: stri
   const left = state.sliceDoc(Math.max(0, from - before.length), from);
   const right = state.sliceDoc(to, Math.min(state.doc.length, to + after.length));
 
-  if (left === before && right === after) {
+  // 外侧紧贴同一个符号时不能拆：`**粗**` 上点斜体，看到的是
+  // left=`*` / right=`*`，照直拆就会把粗体的星号啃掉一个。
+  const beforeChar = state.sliceDoc(
+    Math.max(0, from - before.length - 1),
+    Math.max(0, from - before.length),
+  );
+  const afterChar = state.sliceDoc(
+    Math.min(state.doc.length, to + after.length),
+    Math.min(state.doc.length, to + after.length + 1),
+  );
+  const marker = before.charAt(0);
+  const flanked = beforeChar === marker || afterChar === marker;
+
+  if (left === before && right === after && !flanked) {
     // 已经包好了：只删标记，正文一个字都不动
     view.dispatch({
       changes: [
@@ -51,14 +64,21 @@ function wrap(view: EditorView, before: string, after: string, placeholder: stri
   view.focus();
 }
 
-/** 行首前缀的开关：全都有就去掉，否则统一补上。 */
-function prefixLines(view: EditorView, pattern: RegExp, make: (index: number) => string): void {
+/** 行首前缀的开关：全都有就去掉，否则统一补上。
+ *  补之前先剥掉任何已有的列表前缀——`- 条目` 上加任务列表应该是
+ *  `- [ ] 条目`，而不是 `- [ ] - 条目`。 */
+function prefixLines(
+  view: EditorView,
+  pattern: RegExp,
+  make: (index: number) => string,
+  strip: RegExp = pattern,
+): void {
   const { state } = view;
   const { from, to } = lineRange(state);
   const lines = state.sliceDoc(from, to).split("\n");
   const hasAll = lines.every((line) => pattern.test(line));
   const next = lines.map((line, index) => {
-    const stripped = line.replace(pattern, "");
+    const stripped = line.replace(strip, "");
     return hasAll ? stripped : `${make(index)}${stripped}`;
   });
   view.dispatch({ changes: { from, to, insert: next.join("\n") } });
@@ -70,6 +90,8 @@ const ORDERED = /^\s*\d+\.\s+/;
 const TASK = /^\s*[-*+]\s+\[[ xX]\]\s+/;
 const QUOTE = /^\s*>\s?/;
 const HEADING = /^#{1,6}\s+/;
+/** 任何列表前缀（任务 / 无序 / 有序）。 */
+const ANY_LIST = /^\s*(?:[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+\.\s+)/;
 
 function heading(view: EditorView, level: number): void {
   const { state } = view;
@@ -135,9 +157,9 @@ const ACTIONS = {
   code: (view) => wrap(view, "`", "`", "代码"),
   link: (view) => wrap(view, "[", "](https://)", "链接文字"),
   quote: (view) => prefixLines(view, QUOTE, () => "> "),
-  bullet: (view) => prefixLines(view, BULLET, () => "- "),
-  ordered: (view) => prefixLines(view, ORDERED, (index) => `${index + 1}. `),
-  task: (view) => prefixLines(view, TASK, () => "- [ ] "),
+  bullet: (view) => prefixLines(view, BULLET, () => "- ", ANY_LIST),
+  ordered: (view) => prefixLines(view, ORDERED, (index) => `${index + 1}. `, ANY_LIST),
+  task: (view) => prefixLines(view, TASK, () => "- [ ] ", ANY_LIST),
   codeblock: codeBlock,
   table,
   rule: (view) => insertBlock(view, "\n---\n"),

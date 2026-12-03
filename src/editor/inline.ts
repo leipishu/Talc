@@ -1,5 +1,6 @@
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, WidgetType } from "@codemirror/view";
+import { HIDE, markOf } from "./deco";
 
 /** 无序列表的标记换成一个真正的圆点，所见即所得下才像个列表。 */
 class BulletWidget extends WidgetType {
@@ -48,9 +49,15 @@ export function handleInline(name: string, from: number, to: number, ctx: Inline
   if (name === "ListMark" && ctx.hideMarks) {
     const source = ctx.state.doc.sliceString(from, to);
     if (ctx.typing(from, to)) {
-      ctx.out.push(Decoration.mark({ class: "cm-mark-live" }).range(from, end));
+      ctx.out.push(markOf("cm-mark-live").range(from, end));
     } else if (/^[-*+]$/.test(source)) {
-      ctx.out.push(Decoration.replace({ widget: new BulletWidget() }).range(from, end));
+      // 任务列表的方框自己就是条目符号，再画一个圆点就成了两个
+      const rest = ctx.state.doc.sliceString(end, Math.min(end + 4, ctx.state.doc.length));
+      ctx.out.push(
+        /^\s*\[[ xX]\]/.test(rest)
+          ? HIDE.range(from, end)
+          : Decoration.replace({ widget: new BulletWidget() }).range(from, end),
+      );
     }
     return true;
   }
@@ -58,16 +65,12 @@ export function handleInline(name: string, from: number, to: number, ctx: Inline
   if (!HIDDEN_MARKS.has(name)) return false;
 
   if (!ctx.hideMarks) {
-    ctx.out.push(Decoration.mark({ class: "cm-mark-dim" }).range(from, end));
+    ctx.out.push(markOf("cm-mark-dim").range(from, end));
     return true;
   }
 
   // 正在打这几个字符就先原样显示，等触发符（空格 / 回车）把光标推走再收起
-  const style = ctx.typing(from, to) ? "cm-mark-live" : null;
-  if (style) {
-    ctx.out.push(Decoration.mark({ class: style }).range(from, end));
-  } else {
-    ctx.out.push(Decoration.replace({}).range(from, end));
-  }
+  if (ctx.typing(from, to)) ctx.out.push(markOf("cm-mark-live").range(from, end));
+  else ctx.out.push(HIDE.range(from, end));
   return true;
 }

@@ -8,12 +8,22 @@ import type { Article } from "./markdown";
 import { loadRenderer } from "./renderer";
 
 /** Debounced so a fast typist does not pay a full re-render per keystroke.
- *  120ms 是"看不出延迟"和"不重复渲染"的交点：再短就开始整篇重排，
- *  再长预览就跟不上手感了。Block-level incremental rendering is tracked in
+ *  160ms 之后再排进空闲时段：整篇 markdown 渲染是几毫秒到几十毫秒的活，
+ *  它不该和键盘输入抢同一帧。Block-level incremental rendering is tracked in
  *  docs/adr/0001. */
-const DEBOUNCE_MS = 120;
+const DEBOUNCE_MS = 160;
 
 const EMPTY: Article = { title: "", date: "", tags: [], html: "" };
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+};
+
+function whenIdle(run: () => void): void {
+  const idle = (window as IdleWindow).requestIdleCallback;
+  if (idle) idle(run, { timeout: 500 });
+  else window.setTimeout(run, 32);
+}
 
 function useArticle(source: () => string, active: () => boolean) {
   const [article, setArticle] = createSignal<Article>(EMPTY);
@@ -27,8 +37,12 @@ function useArticle(source: () => string, active: () => boolean) {
     if (!active()) return;
     if (text === rendered) return;
     const timer = window.setTimeout(() => {
-      rendered = text;
-      void loadRenderer().then((module) => setArticle(module.renderArticle(text)));
+      whenIdle(() => {
+        // 等待空闲期间又改了：这一版已经过期，交给下一轮
+        if (source() !== text) return;
+        rendered = text;
+        void loadRenderer().then((module) => setArticle(module.renderArticle(text)));
+      });
     }, DEBOUNCE_MS);
     onCleanup(() => window.clearTimeout(timer));
   });
