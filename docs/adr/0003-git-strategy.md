@@ -1,6 +1,6 @@
 # ADR-0003 · Git 走系统二进制而不是 libgit2
 
-- 状态：接受
+- 状态：接受，2026-12-03 修订（读路径改走 libgit2）
 - 日期：2026-11-30
 - 修订：RFC-0002 曾计划"读路径 gix、写路径 CLI"，本记录把读写统一到 CLI。
 
@@ -33,3 +33,18 @@ SSH agent、`includeIf`、`insteadOf`、LFS、`pre-commit` 钩子。这些是 `g
 
 若出现需要**实时**状态（文件监听驱动的行级 blame、增量 diff），进程启动开销会成为
 瓶颈，此时把只读路径换成 `gix`，写路径保持 CLI。
+
+## 修订 · 2026-12-03
+
+"实时状态"的条件已经出现：变更面板每次存盘都要刷新，侧栏还要显示变更数，实测
+单次 `git status` 在这台机器上 56 ms（进程启动 45–50 ms，几乎全是固定开销）。
+据此把**只读**路径改走 libgit2（`git2` crate，关闭默认特性、不引入 TLS/SSH），
+写与网络操作仍然全部走系统二进制——上面"兼容性"的论证对这些操作依然成立。
+
+- `status / log / branches / diff`：libgit2 进程内完成，见 `fast.rs`。
+  libgit2 打不开仓库时静默回退到原来的 porcelain 解析。
+- `commit_detail`：仍是 CLI，但合成**一次** `git show --numstat --summary`。
+  libgit2 逐文件算行数在 600 文件的首次提交上要 700 ms，比 git 的 numstat 慢一个量级。
+- 写入类（add / commit / push / fetch / merge / checkout）不变。
+
+实测与取舍见 `0009-git-read-path.md`。
