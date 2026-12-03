@@ -911,7 +911,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 10px;
+  /* 左右留出和列表一致的内边距：之前输入框一直顶到侧栏两侧 */
+  margin: 8px 8px 10px;
 }
 .git-input {
   resize: none;
