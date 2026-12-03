@@ -74,28 +74,30 @@ fn walk(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec<Node>) -> Resu
     }
 
     let entries = fs::read_dir(dir).map_err(|err| AppError::io("vault.unreadable", &err))?;
-    let mut children: Vec<(NodeKind, String, PathBuf)> = Vec::new();
+    // (类型, 原名, 小写排序键, 路径)。`entry.file_type()` 用的是目录枚举时
+    // 已经拿到的数据，不再对每个条目单独 stat 一次——600 个文件就是 600 次
+    // 系统调用，在 Windows 上是这条路径一半的开销。
+    let mut children: Vec<(NodeKind, String, String, PathBuf)> = Vec::new();
 
     for entry in entries.flatten() {
-        let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        let kind = if path.is_dir() {
-            NodeKind::Dir
-        } else {
-            NodeKind::File
+        let kind = match entry.file_type() {
+            Ok(kind) if kind.is_dir() => NodeKind::Dir,
+            _ => NodeKind::File,
         };
         if !should_skip(&name, kind) {
-            children.push((kind, name, path));
+            let lower = name.to_lowercase();
+            children.push((kind, name, lower, entry.path()));
         }
     }
 
     children.sort_by(|a, b| match (a.0, b.0) {
         (NodeKind::Dir, NodeKind::File) => std::cmp::Ordering::Less,
         (NodeKind::File, NodeKind::Dir) => std::cmp::Ordering::Greater,
-        _ => a.1.to_lowercase().cmp(&b.1.to_lowercase()),
+        _ => a.2.cmp(&b.2),
     });
 
-    for (kind, name, path) in children {
+    for (kind, name, _, path) in children {
         out.push(Node {
             name,
             path: path.to_string_lossy().to_string(),

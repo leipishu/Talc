@@ -171,9 +171,15 @@ fn fingerprint(meta: &std::fs::Metadata) -> Fingerprint {
     }
 }
 
-fn read_article(root: &Path, path: &Path, seen: &mut HashSet<PathBuf>) -> Option<Article> {
-    let meta = path.metadata().ok()?;
-    let stamp = fingerprint(&meta);
+/// 指纹由调用方带进来：`DirEntry::metadata()` 在 Windows 上直接复用目录枚举
+/// 的结果，而 `path.metadata()` 会为每个文件再开一次句柄。600 篇就是 600 次
+/// 多余的系统调用。
+fn read_article(
+    root: &Path,
+    path: &Path,
+    seen: &mut HashSet<PathBuf>,
+    stamp: Fingerprint,
+) -> Option<Article> {
     seen.insert(path.to_path_buf());
 
     if let Ok(guard) = cache().lock() {
@@ -184,7 +190,7 @@ fn read_article(root: &Path, path: &Path, seen: &mut HashSet<PathBuf>) -> Option
         }
     }
 
-    let article = parse_article(root, path, &meta);
+    let article = parse_article(root, path, stamp.size);
     if let Ok(mut guard) = cache().lock() {
         guard.insert(
             path.to_path_buf(),
@@ -197,8 +203,8 @@ fn read_article(root: &Path, path: &Path, seen: &mut HashSet<PathBuf>) -> Option
     article
 }
 
-fn parse_article(root: &Path, path: &Path, meta: &std::fs::Metadata) -> Option<Article> {
-    if meta.len() > MAX_BYTES {
+fn parse_article(root: &Path, path: &Path, size: u64) -> Option<Article> {
+    if size > MAX_BYTES {
         return None;
     }
     let raw = std::fs::read_to_string(path).ok()?;
@@ -268,16 +274,21 @@ fn walk(
         return;
     };
 
-    let mut children: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
-    children.sort();
+    let mut children: Vec<(String, PathBuf, bool, Option<Fingerprint>)> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let is_dir = entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false);
+        let stamp = if is_dir {
+            None
+        } else {
+            entry.metadata().ok().map(|meta| fingerprint(&meta))
+        };
+        children.push((name, entry.path(), is_dir, stamp));
+    }
+    children.sort_by(|a, b| a.0.cmp(&b.0));
 
-    for path in children {
-        let name = path
-            .file_name()
-            .map(|value| value.to_string_lossy().to_string())
-            .unwrap_or_default();
-
-        if path.is_dir() {
+    for (name, path, is_dir, stamp) in children {
+        if is_dir {
             if name.starts_with('.') || name == "node_modules" {
                 continue;
             }
@@ -285,8 +296,10 @@ fn walk(
             continue;
         }
         if name.ends_with(".md") || name.ends_with(".mdx") {
-            if let Some(article) = read_article(root, &path, seen) {
-                out.push(article);
+            if let Some(stamp) = stamp {
+                if let Some(article) = read_article(root, &path, seen, stamp) {
+                    out.push(article);
+                }
             }
         }
     }
@@ -310,18 +323,19 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
     // 仓库根目录的 Markdown（README / CONTRIBUTING / AGENTS…）也要收进来，
     // 它们会被打分归到 Meta，界面上默认折叠。
     if let Ok(entries) = std::fs::read_dir(root) {
-        for path in entries.flatten().map(|entry| entry.path()) {
-            let name = path
-                .file_name()
-                .map(|value| value.to_string_lossy().to_string())
-                .unwrap_or_default();
-            if !path.is_file() || !(name.ends_with(".md") || name.ends_with(".mdx")) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let is_file = entry.file_type().map(|kind| kind.is_file()).unwrap_or(false);
+            if !is_file || !(name.ends_with(".md") || name.ends_with(".mdx")) {
                 continue;
             }
             if out.iter().any(|article| article.path.ends_with(&name)) {
                 continue;
             }
-            if let Some(article) = read_article(root, &path, &mut seen) {
+            let Some(stamp) = entry.metadata().ok().map(|meta| fingerprint(&meta)) else {
+                continue;
+            };
+            if let Some(article) = read_article(root, &entry.path(), &mut seen, stamp) {
                 out.push(article);
             }
         }
