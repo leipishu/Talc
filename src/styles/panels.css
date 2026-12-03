@@ -1371,6 +1371,19 @@
   border-bottom: 2px solid var(--stroke-strong);
   padding-bottom: 6px !important;
 }
+/* 围栏行本身没有内容，收成卡片的一条边就行。
+   以前它按整行渲染，代码块底下永远多出一条空白，点一下还会露出 ```。 */
+.cm-code-open.is-shut,
+.cm-code-close.is-shut {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 6px !important;
+  overflow: hidden;
+}
+.cm-code-open.is-shut {
+  padding-bottom: 0 !important;
+}
 .cm-table-line {
   background: var(--bg-inset);
 }

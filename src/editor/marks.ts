@@ -44,10 +44,11 @@ export const openLineField = StateField.define<number>({
   },
 });
 
-/** 这一行还没落定：光标正在这行输入，或者行尾还没换行。 */
+/** 这一行还没落定：光标正在这行上打字，`---` 与 ``` 就先保持源码形态。
+ *  只看"正在输入"这一条——以前把"文档最后一行"也算进来，结果文末本来就有的
+ *  `---` 永远变不成分割线。 */
 export function openBlock(state: EditorState, pos: number): boolean {
-  if (state.field(openLineField, false) === state.doc.lineAt(pos).number) return true;
-  return state.doc.lineAt(pos).to >= state.doc.length;
+  return state.field(openLineField, false) === state.doc.lineAt(pos).number;
 }
 
 /** 一次重算的边界：增量重算时只允许在这个窗口里落装饰。 */

@@ -29,7 +29,7 @@ class RuleWidget extends WidgetType {
   }
 }
 
-const RULE = Decoration.replace({ block: true, widget: new RuleWidget() });
+const RULE = Decoration.replace({ block: true, widget: new RuleWidget(), atomic: true });
 
 /** 表格按行加底色，一眼能看出边界。直观模式下整块已被替换，不能再加。 */
 export function pushTableLines(sink: Sink, hideMarks: boolean): void {
@@ -56,6 +56,7 @@ function tableDecoration(state: EditorState, from: number, to: number): Range<De
   return Decoration.replace({
     block: true,
     widget: new TableWidget(data, from, to, source),
+    atomic: true,
   }).range(from, to);
 }
 
@@ -210,6 +211,12 @@ function fenceClosed(state: EditorState, from: number, to: number): boolean {
   return /^\s{0,3}(`{3,}|~{3,})\s*$/.test(state.doc.line(last).text);
 }
 
+/** 光标是否落在这一行上（含行尾）。用来决定围栏行要不要展开。 */
+function cursorOn(state: EditorState, line: { from: number; to: number }): boolean {
+  const head = state.selection.main.head;
+  return head >= line.from && head <= line.to;
+}
+
 /** 代码块：围栏 ` ``` ` 还没闭合时整段按普通文本处理，闭合之后才成块。 */
 function handleCodeBlock(from: number, to: number, ctx: BlockCtx): boolean {
   const { state } = ctx;
@@ -226,10 +233,22 @@ function handleCodeBlock(from: number, to: number, ctx: BlockCtx): boolean {
   pushLines(ctx, typingFence ? first + 1 : first, last, "cm-code-line");
   if (typingFence) return true;
 
-  const openLine = state.doc.line(first).from;
-  const closeLine = state.doc.line(last).from;
-  if (inside(openLine, ctx.clip)) ctx.out.push(lineOf("cm-code-open").range(openLine));
-  if (inside(closeLine, ctx.clip)) ctx.out.push(lineOf("cm-code-close").range(closeLine));
+  const openLine = state.doc.line(first);
+  const closeLine = state.doc.line(last);
+  // 围栏行本身没有内容：收成卡片的一条边，别多占一整行空白。
+  // 光标落上去时再展开，不然就没法编辑那一行了。
+  const bare = /^\s{0,3}(?:`{3,}|~{3,})\s*$/.test(openLine.text);
+  const shutOpen = bare && !cursorOn(state, openLine);
+  const shutClose = last > first && !cursorOn(state, closeLine);
+
+  if (inside(openLine.from, ctx.clip)) {
+    ctx.out.push(lineOf(shutOpen ? "cm-code-open is-shut" : "cm-code-open").range(openLine.from));
+  }
+  if (last > first && inside(closeLine.from, ctx.clip)) {
+    ctx.out.push(
+      lineOf(shutClose ? "cm-code-close is-shut" : "cm-code-close").range(closeLine.from),
+    );
+  }
   return true;
 }
 

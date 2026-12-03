@@ -2,6 +2,7 @@ import { syntaxTree } from "@codemirror/language";
 import { frontMatterField, frontMatterRange } from "./frontMatterField";
 import { lineOf, markOf } from "./deco";
 import { TaskWidget } from "./taskWidget";
+import { EmbedWidget, scanEmbeds, type Embed } from "./embed";
 import { handleInline, INLINE } from "./inline";
 import { silentJump } from "./silent";
 import { blockField, handleBlock, pushTableLines } from "./blocks";
@@ -37,6 +38,20 @@ function pushTask(sink: Sink, hideMarks: boolean, from: number, to: number): voi
   sink.out.push(Decoration.replace({ widget: new TaskWidget(done, from, to) }).range(from, to));
 }
 
+/** 图片引用整段换成图片。先于语法树处理：换成图片之后，
+ *  里面的 `![`、`](`、URL 这些标记就都不该再单独上装饰了。 */
+function pushEmbeds(sink: Sink, embeds: Embed[]): void {
+  for (const embed of embeds) {
+    if (!inside(embed.from, sink.clip)) continue;
+    sink.out.push(
+      Decoration.replace({
+        widget: new EmbedWidget(embed.src, embed.alt),
+        atomic: true,
+      }).range(embed.from, embed.to),
+    );
+  }
+}
+
 /** 在 [from, to] 里收集装饰。整篇重算与增量重算共用这一段。 */
 function collect(
   state: EditorState,
@@ -50,6 +65,12 @@ function collect(
   const typing = typingTest(state);
   const pending = pendingTest(state);
 
+  // 混合模式保留源码，只有直观模式才把图片整段换掉
+  const embeds = hideMarks ? scanEmbeds(state, clip) : [];
+  pushEmbeds(sink, embeds);
+  const inEmbed = (from: number, to: number) =>
+    embeds.some((embed) => from >= embed.from && to <= embed.to);
+
   syntaxTree(state).iterate({
     from: clip.from,
     to: clip.to,
@@ -57,6 +78,7 @@ function collect(
       const name = node.name;
       // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
       if (front && node.from >= front.from && node.to <= front.to) return;
+      if (embeds.length > 0 && inEmbed(node.from, node.to)) return;
       if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, pending })) return;
 
       if (name === "TaskMarker") {
@@ -100,7 +122,8 @@ function rebuild(
   lines: number[],
 ): DecorationSet {
   const ranges: Clip[] = [];
-  for (const number of lines) {
+  // 光标没动时上一次与这一次是同一行，不去重会把这一行的装饰加两遍
+  for (const number of new Set(lines)) {
     if (number < 1 || number > state.doc.lines) continue;
     const line = state.doc.line(number);
     ranges.push({ from: line.from, to: line.to });
@@ -208,6 +231,29 @@ function pluginFor(level: PreviewLevel) {
   );
 }
 
+/** 只把"整块换掉的 widget"当作原子区间（表格、分割线、图片）。
+ *  以前把整个装饰集传进去，行内的 `**`、`[链接](url)` 也成了原子区间：
+ *  点在加粗文字中间，光标会直接跳到这段的末尾——落点和鼠标对不上就是这么来的。 */
+const ATOMIC_MEMO = new WeakMap<DecorationSet, WeakMap<DecorationSet, DecorationSet>>();
+
+function atomicOf(blockSet: DecorationSet, markSet: DecorationSet): DecorationSet {
+  const cached = ATOMIC_MEMO.get(blockSet)?.get(markSet);
+  if (cached) return cached;
+
+  const ranges: Range<Decoration>[] = [];
+  for (const set of [blockSet, markSet]) {
+    set.between(0, 1e9, (from, to, value) => {
+      if (value.spec.atomic) ranges.push(value.range(from, to));
+    });
+  }
+  const atomic = Decoration.set(ranges, true);
+
+  const byMarks = ATOMIC_MEMO.get(blockSet) ?? new WeakMap<DecorationSet, DecorationSet>();
+  byMarks.set(markSet, atomic);
+  ATOMIC_MEMO.set(blockSet, byMarks);
+  return atomic;
+}
+
 export function livePreview(level: PreviewLevel = "wysiwyg"): Extension {
   const plugin = pluginFor(level);
   const blocks = blockField(level);
@@ -217,9 +263,11 @@ export function livePreview(level: PreviewLevel = "wysiwyg"): Extension {
     openLineField,
     blocks,
     plugin,
-    EditorView.atomicRanges.of(
-      (view) =>
-        view.state.field(blocks, false) ?? view.plugin(plugin)?.decorations ?? Decoration.none,
+    EditorView.atomicRanges.of((view) =>
+      atomicOf(
+        view.state.field(blocks, false) ?? Decoration.none,
+        view.plugin(plugin)?.decorations ?? Decoration.none,
+      ),
     ),
   ];
 }
