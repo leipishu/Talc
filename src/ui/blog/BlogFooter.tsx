@@ -1,24 +1,13 @@
-import { createResource } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { gitRev } from "../../app/store";
+import { gitStatusOf } from "../../app/gitState";
 import { t } from "../../i18n";
-import { gitStatus, isDesktop } from "../../ipc";
 import { IconBranch } from "../icons";
 
-/** 侧栏脚：分支 · 变更数 · 提交。变更数点一下就跳到"变更"面板。 */
+/** 侧栏脚：分支 · 变更数 · 提交。变更数点一下就跳到"变更"面板。
+ *  状态来自共享的仓库状态信号，和文章库、变更面板共用一次请求。 */
 export function BlogFooter() {
   const ctx = useMode();
-  const [status] = createResource(
-    () => [ctx.session.root, gitRev()] as const,
-    async ([root]) => {
-      if (!isDesktop || !root) return null;
-      try {
-        return await gitStatus(root);
-      } catch {
-        return null;
-      }
-    },
-  );
+  const status = () => gitStatusOf();
 
   const changed = () => status()?.changes.length ?? 0;
   const toChanges = () => ctx.patch({ tool: "changes", panelOpen: true });

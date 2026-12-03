@@ -1,11 +1,15 @@
 import { createMemo, createResource } from "solid-js";
-import { fsRev, gitRev } from "../../app/store";
-import { gitStatus, isDesktop, listArticles } from "../../ipc";
+import { gitStatusOf, refreshGitStatus } from "../../app/gitState";
+import { fsRev } from "../../app/store";
+import { isDesktop, listArticles } from "../../ipc";
 
 /** 文章库的数据源：文章列表 + Git 变更，两者都跟着仓库根目录走。
  *
  *  派生列表全部走 memo：以前每次渲染都重新 filter 一遍，文章一多，
- *  一个无关的信号（切标签、光标移动）就能让整库重算好几遍。 */
+ *  一个无关的信号（切标签、光标移动）就能让整库重算好几遍。
+ *
+ *  Git 状态不再自己取：侧栏脚注与变更面板用的是同一份，存一次盘只跑一次
+ *  `git status`，而不是三处各跑一次。 */
 export function useLibrary(root: () => string | null) {
   const [articles, { refetch }] = createResource(
     () => [root(), fsRev()] as const,
@@ -19,17 +23,7 @@ export function useLibrary(root: () => string | null) {
     },
   );
 
-  const [status, { refetch: refetchStatus }] = createResource(
-    () => [root(), gitRev(), fsRev()] as const,
-    async ([path]) => {
-      if (!isDesktop || !path) return null;
-      try {
-        return await gitStatus(path);
-      } catch {
-        return null;
-      }
-    },
-  );
+  const status = () => gitStatusOf();
 
   const changed = createMemo(() => new Set((status()?.changes ?? []).map((change) => change.path)));
 
@@ -45,7 +39,7 @@ export function useLibrary(root: () => string | null) {
   return {
     articles,
     refetch,
-    refetchStatus,
+    refetchStatus: refreshGitStatus,
     changed,
     drafts,
     published,
