@@ -76,9 +76,10 @@ export function project(tab: TabState | null) {
 
 function sanitizeTab(raw: Partial<TabState>): TabState {
   const text = raw.text ?? "";
+  const path = raw.path ?? null;
   return {
     id: raw.id || newTabId(),
-    path: raw.path ?? null,
+    path,
     text,
     // 老会话可能没存 saved：把恢复出来的文本当成已保存版本
     saved: raw.saved ?? text,
@@ -86,6 +87,8 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
     external: false,
     scroll: raw.scroll ?? 0,
     group: raw.group === "split" ? "split" : "main",
+    // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
+    stale: raw.stale ?? (path !== null && text === ""),
   };
 }
 
@@ -236,9 +239,25 @@ export function schedulePersist(): void {
   }, 900);
 }
 
+/** 干净标签不存正文：磁盘才是真相。12 个 3000 行的标签序列化出来是 3MB，
+ *  每次切标签、开文件都要把它整份写一遍 localStorage——那是白花的 15ms。
+ *  未保存的标签必须原样留着，否则用户的改动会丢。 */
+function slimSession(session: ModeSession): ModeSession {
+  return {
+    ...session,
+    text: "",
+    saved: "",
+    tabs: session.tabs.map((tab) =>
+      tab.dirty
+        ? { ...tab, stale: false }
+        : { ...tab, text: "", saved: "", stale: (tab.path ?? null) !== null },
+    ),
+  };
+}
+
 function write(): void {
   const out: Record<string, ModeSession> = {};
-  for (const id of MODE_IDS) out[id] = { ...sessions[id] };
+  for (const id of MODE_IDS) out[id] = slimSession(sessions[id]);
 
   let payload: string;
   try {

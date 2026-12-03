@@ -29,17 +29,16 @@ import { remember } from "./recent";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
 import { markSaved, noteStamp } from "./watch";
+import { forgetSnapshot, rememberSnapshot, snapshotOf } from "./snapshots";
+import { loadTabText } from "./hydrate";
 
 const MARKDOWN = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
-
-/** 磁盘上的最后一份内容（已归一换行），用来判断 lastmod 是否该动。 */
-const snapshots = new Map<string, string>();
 
 /** 读一篇文档：统一换行，并把指纹记下来交给监视器比对。 */
 export async function loadDocument(path: string): Promise<string> {
   const raw = await readDocument(path);
   const text = normalizeEol(path, raw);
-  snapshots.set(path, text);
+  rememberSnapshot(path, text);
   void fileStamp(path)
     .then((stamp) => noteStamp(path, stamp))
     .catch(() => undefined);
@@ -59,11 +58,12 @@ export async function openFile(): Promise<void> {
   if (paths.length === 0) return;
 
   try {
-    for (const path of paths) {
-      const content = await loadDocument(path);
-      openDoc(path, content);
+    // 多选时并发读：一次系统调用一次往返，串行读十篇就是十次等待
+    const contents = await Promise.all(paths.map((path) => loadDocument(path)));
+    paths.forEach((path, index) => {
+      openDoc(path, contents[index]);
       remember(id, path);
-    }
+    });
     showToast(t("toast.opened"));
   } catch (error) {
     showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
@@ -81,8 +81,15 @@ export async function saveFile(): Promise<void> {
   // 保存跟着焦点栏：在主栏写就存主栏那一篇，在副栏写就存副栏那一篇
   const pane = focusPane(id);
   const tabId = paneTab(id, pane);
+  // 恢复出来的标签可能还没补读完正文：先读回来，否则会把空文档写进磁盘
+  if (tabId) await loadTabText(id, tabId);
   const tab = tabId ? sessions[id].tabs.find((item) => item.id === tabId) : null;
   if (!tab) return;
+  // 补读失败（文件被删、被独占）：宁可这次不存，也不能拿空串覆盖
+  if (tab.stale === true) {
+    showToast(t("toast.openFailed", { code: "stale" }));
+    return;
+  }
 
   let target = tab.path;
   if (!target) {
@@ -92,12 +99,12 @@ export async function saveFile(): Promise<void> {
   }
 
   const current = tab.text;
-  const previous = snapshots.get(target) ?? current;
+  const previous = snapshotOf(target) ?? current;
   const next = current === previous ? current : touchLastmod(current);
 
   try {
     await writeDocument(target, restoreEol(target, next));
-    snapshots.set(target, next);
+    rememberSnapshot(target, next);
     if (next !== current) replaceDocIn(pane, next);
     setTabSaved(id, tabId, { path: target, text: next });
     markSaved(target);
@@ -209,10 +216,10 @@ export async function renameFile(input: string, nextName: string): Promise<boole
     await renamePath(from, to);
     // 改名要连标签上的路径一起改，否则那个标签下次保存会写到旧路径
     retargetPath(from, to);
-    const snapshot = snapshots.get(from);
+    const snapshot = snapshotOf(from);
     if (snapshot !== undefined) {
-      snapshots.set(to, snapshot);
-      snapshots.delete(from);
+      rememberSnapshot(to, snapshot);
+      forgetSnapshot(from);
     }
     forgetEol(from);
     refreshVault();
@@ -235,7 +242,7 @@ export async function trashFile(input: string): Promise<void> {
     await trashPath(root, path);
     // 文件已经进回收站，对应标签没有继续存在的理由
     retargetPath(path, null);
-    snapshots.delete(path);
+    forgetSnapshot(path);
     forgetEol(path);
     refreshVault();
     showToast(t("toast.trashed"));

@@ -29,6 +29,9 @@ export interface TabState {
   external: boolean;
   scroll: number;
   group: Pane;
+  /** 正文还没从磁盘读回来：会话只存了路径，干净标签不重复存一份全文。
+   *  编辑器挂载前必须先补读，否则看到的是空文档。 */
+  stale?: boolean;
 }
 
 /** 一个模式的全部可变状态。模式之间互不共享，切走再切回原样恢复。 */

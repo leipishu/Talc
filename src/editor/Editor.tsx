@@ -1,12 +1,11 @@
-import { Compartment, EditorState } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { EditorState } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { bracketMatching } from "@codemirror/language";
 import { autocompletion } from "@codemirror/autocomplete";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
-import type { Extension } from "@codemirror/state";
 import type { ViewUpdate } from "@codemirror/view";
 import type { ModeId, Pane, ViewMode } from "../app/modes/types";
 import { useMode } from "../app/modes/context";
@@ -27,56 +26,17 @@ import {
   stateFor,
 } from "../app/modes/store";
 import { saveFile } from "../app/document";
+import { hydrateRest, loadTabText, tabStale, whenLoaded } from "../app/hydrate";
 import { countWords } from "../app/text";
 import { settings } from "../app/settings";
-import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
+import { applyMode, COMPS, decorationsFor, guttersFor, themeFor } from "./comps";
+import type { Comps } from "./comps";
+import { markdownHighlight } from "./cmTheme";
 import { fenceClickGuard } from "./fenceClick";
 import { heightAudit } from "./heightAudit";
-import { livePreview } from "./livePreview";
 import { createMirror } from "./mirror";
 import { setAssetRoot } from "./embed";
-import { sourceTokens } from "./sourceTokens";
 import { wikiCompletions } from "./wikiComplete";
-
-interface Comps {
-  font: Compartment;
-  deco: Compartment;
-  gutter: Compartment;
-}
-
-/** compartment 是全应用共享的"插槽"：同一份文档的状态会在两栏之间搬来搬去，
- *  必须用同一组 key。否则恢复出来的状态里，旧实例配置的扩展还生效——
- *  表现就是"切到直观模式了，还是源码样式的文本"。 */
-const COMPS: Comps = {
-  font: new Compartment(),
-  deco: new Compartment(),
-  gutter: new Compartment(),
-};
-
-/** 源码模式：按节点分色的语法着色 + 行号；另外两种只差"标记是否隐藏"。 */
-function decorationsFor(mode: ViewMode): Extension {
-  return mode === "source" ? sourceTokens : livePreview(mode);
-}
-
-function themeFor(mode: ViewMode) {
-  return mode === "source" ? sourceTheme : liveTheme;
-}
-
-/** 源码模式给行号，另外两种保持无干扰。 */
-function guttersFor(mode: ViewMode): Extension {
-  return mode === "source" && settings().lineNumbers ? lineNumbers() : [];
-}
-
-function applyMode(view: EditorView, mode: ViewMode, comps: Comps): void {
-  view.dispatch({
-    effects: [
-      comps.font.reconfigure(themeFor(mode)),
-      comps.deco.reconfigure(decorationsFor(mode)),
-      comps.gutter.reconfigure(guttersFor(mode)),
-    ],
-  });
-}
-
 interface StateDeps extends Comps {
   mode: ViewMode;
   /** 这一栏没有打开任何文件时禁止编辑，免得输入的字没有归属 */
@@ -190,7 +150,8 @@ interface PaneRefs {
   build: (doc: string) => EditorState;
 }
 
-/** 换标签：把当前状态存档，再取出目标标签的状态（没有就按文本新建）。 */
+/** 换标签：把当前状态存档，再取出目标标签的状态（没有就按文本新建）。
+ *  目标标签的正文还没从磁盘补读回来时，先读再建——否则会拿空文档盖掉它。 */
 function watchTabs(ref: PaneRefs): void {
   const { ctx, pane, comps, keyRef, build } = ref;
   createEffect(
@@ -201,11 +162,20 @@ function watchTabs(ref: PaneRefs): void {
         if (!view || next === keyRef.value) return;
         saveState(keyRef.value, view.state);
         keyRef.value = next;
-        view.setState(stateFor(next) ?? build(paneText(ctx.id, pane)));
-        // 每个标签的状态里各存了一份视图模式，恢复后要按当前模式重配一次
-        applyMode(view, ctx.session.view, comps);
-        view.requestMeasure();
-        scrollTo(view, tabScroll(ctx.id, paneTab(ctx.id, pane)));
+
+        const tabId = paneTab(ctx.id, pane);
+        const apply = (): void => {
+          // 等待期间又切走了：这一版已经过期
+          if (keyRef.value !== next) return;
+          view.setState(stateFor(next) ?? build(paneText(ctx.id, pane)));
+          // 每个标签的状态里各存了一份视图模式，恢复后要按当前模式重配一次
+          applyMode(view, ctx.session.view, comps);
+          view.requestMeasure();
+          scrollTo(view, tabScroll(ctx.id, paneTab(ctx.id, pane)));
+        };
+
+        if (tabStale(ctx.id, tabId)) void loadTabText(ctx.id, tabId).then(apply);
+        else apply();
       },
       { defer: true },
     ),
@@ -251,6 +221,60 @@ function releaseView(args: ReleaseArgs): void {
   view.dom.remove();
 }
 
+/** 恢复出来的标签挂载时正文还没到：补读回来之后原地换掉文档。
+ *  挂载是同步的（owner 上下文不能跨 await），所以先建空状态再替换。 */
+function fillStale(ref: {
+  ctx: ModeContextValue;
+  pane: Pane;
+  comps: Comps;
+  keyRef: { value: string };
+  view: EditorView;
+  build: (doc: string) => EditorState;
+}): void {
+  const tabId = paneTab(ref.ctx.id, ref.pane);
+  whenLoaded(ref.ctx.id, tabId, (text) => {
+    // 期间又切走了，或者用户已经在空文档里敲了字
+    if (ref.keyRef.value !== docKey(ref.ctx.id, tabId)) return false;
+    if (ref.view.state.doc.length > 0) return false;
+    ref.view.setState(ref.build(text));
+    applyMode(ref.view, ref.ctx.session.view, ref.comps);
+    ref.view.requestMeasure();
+    return true;
+  });
+}
+
+interface MountArgs {
+  host: HTMLDivElement;
+  ctx: ModeContextValue;
+  pane: Pane;
+  comps: Comps;
+  keyRef: { value: string };
+  build: (doc: string) => EditorState;
+}
+
+/** 挂载一栏：视图、滚动、尺寸监听、标签切换、外部改写与后台补读。
+ *  必须在 onMount 里同步调用——里面注册的 effect 与 cleanup 依赖当前 owner。 */
+function mountInto(args: MountArgs): EditorView {
+  const { host, ctx, pane, comps, keyRef, build } = args;
+  const view = mountView(
+    host,
+    { id: ctx.id, pane, key: keyRef.value, text: paneText(ctx.id, pane) },
+    build,
+  );
+  view.requestMeasure();
+  scrollTo(view, pane === "main" ? ctx.session.scroll : tabScroll(ctx.id, paneTab(ctx.id, pane)));
+  observeResize(host, () => view);
+  syncExtensions(() => view, ctx, comps);
+
+  const refs: PaneRefs = { ctx, pane, comps, view: () => view, keyRef, build };
+  watchTabs(refs);
+  watchReload(refs);
+
+  fillStale({ ctx, pane, comps, keyRef, view, build });
+  hydrateRest(ctx.id); // 其余标签在空闲时补完，切过去就是现成的
+  return view;
+}
+
 /** 一栏编辑器。主栏与副栏各一个实例，状态按 `模式:标签` 存取。 */
 export function Editor(props: { pane?: Pane }) {
   const ctx = useMode();
@@ -294,24 +318,7 @@ export function Editor(props: { pane?: Pane }) {
 
   onMount(() => {
     if (!host) return;
-
-    view = mountView(
-      host,
-      { id: ctx.id, pane: pane(), key: keyRef.value, text: paneText(ctx.id, pane()) },
-      build,
-    );
-    view.requestMeasure();
-    scrollTo(
-      view,
-      pane() === "main" ? ctx.session.scroll : tabScroll(ctx.id, paneTab(ctx.id, pane())),
-    );
-
-    observeResize(host, () => view);
-
-    syncExtensions(() => view, ctx, comps);
-    const refs: PaneRefs = { ctx, pane: pane(), comps, view: () => view, keyRef, build };
-    watchTabs(refs);
-    watchReload(refs);
+    view = mountInto({ host, ctx, pane: pane(), comps, keyRef, build });
 
     onCleanup(() => {
       window.clearTimeout(autosave);
