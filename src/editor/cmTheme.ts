@@ -27,10 +27,8 @@ const shell = {
     borderLeftWidth: "2px",
     borderLeftColor: "var(--accent)",
   },
-  ".cm-selectionBackground": {
-    backgroundColor: "var(--selection) !important",
-  },
-  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+  // 选区交给浏览器画（见 Editor.tsx 里不用 drawSelection 的原因）
+  "::selection": {
     backgroundColor: "var(--selection-focused) !important",
   },
   ".cm-activeLine": { backgroundColor: "transparent" },

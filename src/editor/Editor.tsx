@@ -1,5 +1,5 @@
 import { Compartment, EditorState } from "@codemirror/state";
-import { EditorView, drawSelection, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -87,7 +87,9 @@ function createState(doc: string, deps: StateDeps): EditorState {
     doc,
     extensions: [
       history(),
-      drawSelection(),
+      // 不用 drawSelection：它把选区画在正文底下的一层里，行高不一致时
+      // 中间几行会被合成一整块（标题下选中，选区就从文字上"飘开"），
+      // 行内代码的底色也会把选区盖住。原生选区贴着文字走，两头都省了。
       bracketMatching(),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),
