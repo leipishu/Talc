@@ -14,7 +14,8 @@ crate-type = ["rlib"]
 tauri-build.workspace = true
 
 [dependencies]
-tauri.workspace = true
+# protocol-asset：直观编辑器要用 asset 协议加载正文里的本地图片
+tauri = { workspace = true, features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
