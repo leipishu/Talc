@@ -1,6 +1,8 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { syntaxTree } from "@codemirror/language";
 import { WidgetType } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
+import type { SyntaxNode } from "@lezer/common";
 import { isDesktop } from "../ipc/desktop";
 import type { Clip } from "./marks";
 
@@ -42,6 +44,18 @@ const RULES: {
   },
 ];
 
+/** 代码里的 `![](x)` 是示例文本，不该变成图片。 */
+const CODE_NODES = new Set(["FencedCode", "CodeBlock", "InlineCode", "CodeText"]);
+
+function inCode(state: EditorState, pos: number): boolean {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
+  while (node) {
+    if (CODE_NODES.has(node.name)) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
 /** 扫描这个窗口里的图片引用。按行扫而不是按语法树走：
  *  后两种写法在 markdown 里只是普通文字，语法树根本不会给节点。 */
 export function scanEmbeds(state: EditorState, clip: Clip): Embed[] {
@@ -60,12 +74,14 @@ export function scanEmbeds(state: EditorState, clip: Clip): Embed[] {
       let match: RegExpExecArray | null = rule.re.exec(line.text);
       while (match) {
         const from = line.from + match.index;
-        out.push({
-          from,
-          to: from + match[0].length,
-          src: rule.src(match),
-          alt: rule.alt(match),
-        });
+        if (!inCode(state, from)) {
+          out.push({
+            from,
+            to: from + match[0].length,
+            src: rule.src(match),
+            alt: rule.alt(match),
+          });
+        }
         match = rule.re.exec(line.text);
       }
     }
