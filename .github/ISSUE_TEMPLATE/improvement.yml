@@ -1,0 +1,52 @@
+name: 改进与维护
+description: 性能、重构、文档、依赖或测试方面的改进
+title: "[Improvement]: "
+labels:
+  - "改进 | enhancement"
+  - "待分类 | triage"
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 改进类型
+      multiple: true
+      options:
+        - 性能
+        - 重构
+        - 文档
+        - 依赖
+        - 测试
+        - 构建 / CI
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 动机
+      description: 当前有什么问题；性能类请附测量数据与复现方式
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: 建议做法
+      description: 涉及架构边界时请说明是否会改变 TypeScript / Rust 的分工
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      multiple: true
+      options:
+        - 编辑器
+        - 预览
+        - 外壳 / 会话
+        - 博客 / 笔记 / 简单模式
+        - Git
+        - 文件库 / 站点
+        - 前后端边界 / Rust
+        - 国际化 / 样式
+        - 构建 / CI
+    validations:
+      required: false

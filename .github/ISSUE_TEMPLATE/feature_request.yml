@@ -1,0 +1,52 @@
+name: 功能请求
+description: 提出一个新功能或工作流改进
+title: "[Feature]: "
+labels:
+  - "功能 | feature"
+  - "待分类 | triage"
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决什么问题
+      description: 描述具体场景，而不是直接给方案
+      placeholder: 写作时需要在两篇文章之间快速跳转，但每次都要回到文件树
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的行为
+      description: 希望产品如何表现；涉及界面时说明出现在哪个模式与面板
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案
+      description: 是否考虑过其他做法，为什么不够好
+    validations:
+      required: false
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 相关模式
+      multiple: true
+      options:
+        - 博客
+        - 笔记
+        - 简单
+        - 全部 / 不确定
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 边界确认
+      options:
+        - label: 该需求不会引入跨模式共享状态
+          required: false
+        - label: 该需求不需要新增 IPC 命令
+          required: false
+        - label: 我愿意提交实现该功能的 PR
+          required: false

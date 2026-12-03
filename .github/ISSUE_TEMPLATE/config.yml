@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 架构决策记录
+    url: https://github.com/leipishu/Talc/tree/main/docs/adr
+    about: 了解编辑器、预览、Git 与 Rust 边界的设计取舍
+  - name: 贡献指南
+    url: https://github.com/leipishu/Talc/blob/main/CONTRIBUTING.md
+    about: 开发环境、检查命令、提交规范与 PR 流程

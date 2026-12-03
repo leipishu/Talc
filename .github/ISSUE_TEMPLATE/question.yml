@@ -1,0 +1,31 @@
+name: 提问
+description: 关于使用、架构或贡献流程的疑问
+title: "[Question]: "
+labels:
+  - "提问 | question"
+  - "待分类 | triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        架构决策见 `docs/adr/`，探索性方案见 `docs/rfc/`。两者记录意图，
+        当前实现以代码为准。
+  - type: textarea
+    id: question
+    attributes:
+      label: 问题
+      description: 请尽量具体，并说明你已经查过哪些文档
+    validations:
+      required: true
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 主题
+      options:
+        - 使用 / 快捷键
+        - 架构与代码结构
+        - 构建与开发流程
+        - 贡献与提交规范
+        - 其他
+    validations:
+      required: true

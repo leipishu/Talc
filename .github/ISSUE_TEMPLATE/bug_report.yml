@@ -1,0 +1,71 @@
+name: 缺陷报告
+description: 报告一个可复现的问题
+title: "[Bug]: "
+labels:
+  - "缺陷 | bug"
+  - "待分类 | triage"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请确认已在最新版本复现。浏览器开发模式（`pnpm dev`）使用内存样例数据，
+        与桌面版行为不同，请在对应环境中说明。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 简洁描述实际行为与期望行为的差异
+      placeholder: 例如：切换到笔记模式后，源码模式的光标位置丢失
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 编号列出可稳定复现的操作
+      placeholder: |
+        1. 打开仓库
+        2. 在博客模式打开一篇草稿
+        3. 切到笔记模式再切回
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 受影响模式
+      multiple: true
+      options:
+        - 博客
+        - 笔记
+        - 简单
+        - 全部 / 不确定
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: 受影响视图
+      description: 仅编辑器相关问题需要填写
+      options:
+        - 不适用
+        - 源码 source
+        - 混合 hybrid
+        - 所见即所得 wysiwyg
+    validations:
+      required: false
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: 操作系统、Talc 版本、Git 与 Node 版本
+      placeholder: Windows 11 / Talc 0.0.0 / Git 2.55 / Node 22
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与补充信息
+      description: 报错输出、截图或相关文件内容
+      render: shell
+    validations:
+      required: false
