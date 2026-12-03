@@ -21,3 +21,16 @@ unsafe_code = "forbid"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+
+# 发布包体积。Tauri 的 exe 里嵌着整个前端，Rust 侧的优化对最终体积影响很大：
+#   - lto + codegen-units=1：跨 crate 内联，能整块删掉没人调用的代码
+#   - opt-level="s"：以体积为目标（"z" 会让热路径变慢，编辑器窗口滚动会发涩）
+#   - panic="abort"：去掉展开表与 backtrace 机制，单这一项就能省 1MB 上下
+#   - strip：符号表不进产物
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+incremental = false
