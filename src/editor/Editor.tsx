@@ -7,6 +7,7 @@ import { bracketMatching } from "@codemirror/language";
 import { autocompletion } from "@codemirror/autocomplete";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import type { Extension } from "@codemirror/state";
+import type { ViewUpdate } from "@codemirror/view";
 import type { ModeId, Pane, ViewMode } from "../app/modes/types";
 import { useMode } from "../app/modes/context";
 import type { ModeContextValue } from "../app/modes/context";
@@ -26,9 +27,12 @@ import {
   stateFor,
 } from "../app/modes/store";
 import { saveFile } from "../app/document";
+import { countWords } from "../app/text";
 import { settings } from "../app/settings";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
+import { createMirror } from "./mirror";
+import { sourceTokens } from "./sourceTokens";
 import { wikiCompletions } from "./wikiComplete";
 
 interface Comps {
@@ -46,9 +50,9 @@ const COMPS: Comps = {
   gutter: new Compartment(),
 };
 
-/** 源码不挂任何装饰；另外两种只差"标记是否隐藏"。 */
+/** 源码模式：按节点分色的语法着色 + 行号；另外两种只差"标记是否隐藏"。 */
 function decorationsFor(mode: ViewMode): Extension {
-  return mode === "source" ? [] : livePreview(mode);
+  return mode === "source" ? sourceTokens : livePreview(mode);
 }
 
 function themeFor(mode: ViewMode) {
@@ -74,7 +78,7 @@ interface StateDeps extends Comps {
   mode: ViewMode;
   /** 这一栏没有打开任何文件时禁止编辑，免得输入的字没有归属 */
   editable: boolean;
-  onChange: (doc: string) => void;
+  onChange: (update: ViewUpdate) => void;
 }
 
 function createState(doc: string, deps: StateDeps): EditorState {
@@ -94,7 +98,7 @@ function createState(doc: string, deps: StateDeps): EditorState {
       deps.deco.of(decorationsFor(deps.mode)),
       deps.gutter.of(guttersFor(deps.mode)),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) deps.onChange(update.state.doc.toString());
+        if (update.docChanged) deps.onChange(update);
       }),
     ],
   });
@@ -124,6 +128,25 @@ function scrollTo(view: EditorView, scroll: number): void {
   if (scroll <= 0) return;
   requestAnimationFrame(() => {
     view.scrollDOM.scrollTop = scroll;
+  });
+}
+
+/** 容器尺寸一变（分屏、预览开合、窗口缩放）就让 CodeMirror 重新折行。
+ *  开合动画期间 ResizeObserver 每帧都会回调，合并到一帧里只量一次，
+ *  否则整段动画都在反复 measure，手感发涩。 */
+function observeResize(host: HTMLElement, view: () => EditorView | undefined): void {
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      view()?.requestMeasure();
+    });
+  });
+  observer.observe(host);
+  onCleanup(() => {
+    if (frame) cancelAnimationFrame(frame);
+    observer.disconnect();
   });
 }
 
@@ -200,6 +223,27 @@ function watchReload(ref: PaneRefs): void {
   );
 }
 
+interface ReleaseArgs {
+  ctx: ModeContextValue;
+  pane: Pane;
+  keyRef: { value: string };
+  view: EditorView;
+  autosave: number | undefined;
+}
+
+/** 卸载一栏：存下状态与滚动位置，视图本体留着给下次挂载复用。 */
+function releaseView(args: ReleaseArgs): void {
+  const { ctx, pane, keyRef, view, autosave } = args;
+  window.clearTimeout(autosave);
+  saveState(keyRef.value, view.state);
+  const tabId = paneTab(ctx.id, pane);
+  if (pane === "main") ctx.patch({ scroll: view.scrollDOM.scrollTop });
+  else if (tabId) setTabScroll(ctx.id, tabId, view.scrollDOM.scrollTop);
+  forgetView(ctx.id, pane, view);
+  // 不销毁：视图留给下次挂载，切换模式才不会重建
+  view.dom.remove();
+}
+
 /** 一栏编辑器。主栏与副栏各一个实例，状态按 `模式:标签` 存取。 */
 export function Editor(props: { pane?: Pane }) {
   const ctx = useMode();
@@ -210,27 +254,33 @@ export function Editor(props: { pane?: Pane }) {
   const comps = COMPS;
   const keyRef = { value: docKey(ctx.id, paneTab(ctx.id, pane())) };
   let autosave: number | undefined;
+  const textAfter = createMirror();
 
   const build = (doc: string) =>
     createState(doc, {
       ...comps,
       mode: ctx.session.view,
       editable: paneTab(ctx.id, pane()) !== "",
-      onChange: (text) => {
+      onChange: (update) => {
+        const { text, edit } = textAfter(update);
+        // 先把字数算掉（只重数改动那一段），页脚与属性条随后读同一个字符串就直接命中
+        countWords(text, edit);
         // 副栏里的输入不改会话投影，只写回那一份标签记录
         if (pane() !== "main") {
           const tabId = paneTab(ctx.id, "split");
           if (tabId) setTabText(ctx.id, tabId, text);
           return;
         }
-        ctx.patch({ text, dirty: text !== ctx.session.saved });
+        ctx.patch({
+          text,
+          // 长度不同一定 dirty，长度相同才值得逐字符比：省掉每次按键一次全文 memcmp
+          dirty: text.length !== ctx.session.saved.length || text !== ctx.session.saved,
+        });
         if (!settings().autosave) return;
         window.clearTimeout(autosave);
         autosave = window.setTimeout(() => void saveFile(), 2000);
       },
     });
-
-  const focus = () => setFocusPane(ctx.id, pane());
 
   onMount(() => {
     if (!host) return;
@@ -246,10 +296,7 @@ export function Editor(props: { pane?: Pane }) {
       pane() === "main" ? ctx.session.scroll : tabScroll(ctx.id, paneTab(ctx.id, pane())),
     );
 
-    // 容器尺寸一变（分屏、预览开合、窗口缩放）就让 CodeMirror 重新折行
-    const resize = new ResizeObserver(() => view?.requestMeasure());
-    resize.observe(host);
-    onCleanup(() => resize.disconnect());
+    observeResize(host, () => view);
 
     syncExtensions(() => view, ctx, comps);
     const refs: PaneRefs = { ctx, pane: pane(), comps, view: () => view, keyRef, build };
@@ -258,16 +305,9 @@ export function Editor(props: { pane?: Pane }) {
 
     onCleanup(() => {
       window.clearTimeout(autosave);
-      if (!view) return;
-      saveState(keyRef.value, view.state);
-      const tabId = paneTab(ctx.id, pane());
-      if (pane() === "main") ctx.patch({ scroll: view.scrollDOM.scrollTop });
-      else if (tabId) setTabScroll(ctx.id, tabId, view.scrollDOM.scrollTop);
-      forgetView(ctx.id, pane(), view);
-      // 不销毁：视图留给下次挂载，切换模式才不会重建
-      view.dom.remove();
+      if (view) releaseView({ ctx, pane: pane(), keyRef, view, autosave });
     });
   });
 
-  return <div class="editor-host" ref={host} onFocusIn={focus} />;
+  return <div class="editor-host" ref={host} onFocusIn={() => setFocusPane(ctx.id, pane())} />;
 }
