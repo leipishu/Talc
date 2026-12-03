@@ -397,6 +397,28 @@
 .cm-task-line.is-done {
   color: var(--text-3);
 }
+/* 图片：直观模式下 `![说明](路径)` 整段换成图片本体。
+   加载不出来就退成一个只有文件名的小胶囊，语法一个字符都不露。 */
+.cm-embed {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+.cm-embed img {
+  display: block;
+  max-width: 100%;
+  max-height: 340px;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+}
+.cm-embed__miss {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: var(--bg-inset);
+  color: var(--text-2);
+  font-size: 0.85em;
+}
 .cm-strong {
   font-weight: 650;
 }

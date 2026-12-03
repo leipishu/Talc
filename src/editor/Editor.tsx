@@ -32,6 +32,7 @@ import { settings } from "../app/settings";
 import { liveTheme, markdownHighlight, sourceTheme } from "./cmTheme";
 import { livePreview } from "./livePreview";
 import { createMirror } from "./mirror";
+import { setAssetRoot } from "./embed";
 import { sourceTokens } from "./sourceTokens";
 import { wikiCompletions } from "./wikiComplete";
 
@@ -255,6 +256,9 @@ export function Editor(props: { pane?: Pane }) {
   const keyRef = { value: docKey(ctx.id, paneTab(ctx.id, pane())) };
   let autosave: number | undefined;
   const textAfter = createMirror();
+
+  // 图片相对路径按仓库根解析；换仓库时要跟着换
+  createEffect(() => setAssetRoot(ctx.session.root));
 
   const build = (doc: string) =>
     createState(doc, {
