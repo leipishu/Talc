@@ -226,18 +226,22 @@ function handleCodeBlock(from: number, to: number, ctx: BlockCtx): boolean {
 
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(lastPos(state, to)).number;
+  const openLine = state.doc.line(first);
+  // 光秃秃的一行 ``` 是"已经有语言栏但没写语言"，不是"正在敲围栏"。
+  // 把它当成未落定，光标一停上去整块就散架：围栏那行掉到卡片外面，
+  // 底下还是一张完整的代码卡——删掉语言标记后看到的就是这个。
+  const bare = /^\s{0,3}(?:`{3,}|~{3,})\s*$/.test(openLine.text);
   // 围栏这一行还没落定（刚敲完三个反引号 / 正在补语言）：先不套代码块样式
-  const typingFence = ctx.hideMarks && (ctx.pending(from, from + 3) || openBlock(state, from));
+  const typingFence =
+    ctx.hideMarks && !bare && (ctx.pending(from, from + 3) || openBlock(state, from));
 
   // 首行是围栏且还在打：从第二行开始刷底色，圆角也先不加
   pushLines(ctx, typingFence ? first + 1 : first, last, "cm-code-line");
   if (typingFence) return true;
 
-  const openLine = state.doc.line(first);
   const closeLine = state.doc.line(last);
   // 围栏行本身没有内容：收成卡片的一条边，别多占一整行空白。
   // 光标落上去时再展开，不然就没法编辑那一行了。
-  const bare = /^\s{0,3}(?:`{3,}|~{3,})\s*$/.test(openLine.text);
   const shutOpen = bare && !cursorOn(state, openLine);
   const shutClose = last > first && !cursorOn(state, closeLine);
 
