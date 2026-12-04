@@ -345,5 +345,13 @@
   "notes.toast.noVault": "Open a vault first",
   "notes.toast.openFailed": "Could not open: {code}",
   "notes.toast.saveFailed": "Could not save: {code}",
-  "notes.toast.createFailed": "Could not create: {code}"
+  "notes.toast.createFailed": "Could not create: {code}",
+  "notes.toast.badName": "Name cannot contain a slash",
+  "notes.toast.renameFailed": "Rename failed: {code}",
+  "notes.toast.trashFailed": "Delete failed: {code}",
+  "notes.toast.trashed": "Moved to trash",
+  "notes.tree.refresh": "Refresh",
+  "notes.tree.rename": "Rename",
+  "notes.tree.trash": "Delete",
+  "notes.toast.missing": "File is gone from disk: {name}"
 }

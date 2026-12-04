@@ -3,11 +3,20 @@ import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
 import { isDesktop } from "../ipc";
 import { clearViews } from "./editor/cache";
-import { chooseVault, createNoteFile, joinPath, readNote, writeNote } from "./fs";
+import {
+  baseName,
+  chooseVault,
+  createNoteFile,
+  joinPath,
+  readNote,
+  renameNote,
+  trashNote,
+  writeNote,
+} from "./fs";
 import { createLeaf } from "./layout/layoutTree";
 import { bumpFs, setSaving } from "./store/status";
-import { openNote, setTabSaved } from "./store/tabs";
-import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
+import { closeTab, openNote, setTabSaved } from "./store/tabs";
+import { newId, persistNow, schedulePersist, setWorkspace, workspace } from "./store/workspace";
 
 /** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。 */
 export function openVault(root: string): void {
@@ -46,6 +55,9 @@ export async function loadInto(path: string): Promise<void> {
   }
 }
 
+/** 已经提示过"文件不见了"的标签，避免每次切回来都弹一次。 */
+const warned = new Set<string>();
+
 /** 恢复出来的干净标签只有路径，正文要按需补读。 */
 export async function ensureTabText(tabId: string): Promise<void> {
   const tab = workspace.tabs[tabId];
@@ -54,9 +66,16 @@ export async function ensureTabText(tabId: string): Promise<void> {
 
   try {
     const raw = await readNote(root, tab.path);
+    warned.delete(tabId);
     setTabSaved(tabId, normalizeEol(tab.path, raw));
   } catch {
-    // 文件被删或被占用：保留 stale，下次切换时再试
+    // 文件被删或被占用：保留 stale，下次切换时再试；先告诉用户一次，
+    // 否则编辑器会一直是一张白纸，看起来像"打不开"。
+    if (!warned.has(tabId)) {
+      warned.add(tabId);
+      showToast(t("notes.toast.missing", { name: baseName(tab.path) }));
+    }
+    setWorkspace("tabs", tabId, { external: true });
   }
 }
 
@@ -138,6 +157,83 @@ async function exists(root: string, path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** 文件树重载。自己的写操作之后要调，窗口重新获得焦点时也要调——
+ *  没有文件监听之前，这是"外面改了磁盘"唯一能被看见的时机。 */
+export function refreshTree(): void {
+  bumpFs();
+}
+
+/** 改名/移动之后把开着的标签指到新路径上。不重读正文——内容没变。 */
+function retargetTabs(from: string, to: string): void {
+  for (const tab of Object.values(workspace.tabs)) {
+    const current = tab.path;
+    if (!current) continue;
+    if (current === from) setWorkspace("tabs", tab.id, { path: to });
+    else if (current.startsWith(`${from}/`)) {
+      setWorkspace("tabs", tab.id, { path: `${to}${current.slice(from.length)}` });
+    }
+  }
+  schedulePersist();
+}
+
+/** 重命名（同目录内改名）。 */
+export async function renameNoteFile(path: string, nextName: string): Promise<void> {
+  const root = workspace.vault;
+  const name = nextName.trim();
+  if (!root || !name || name === baseName(path)) return;
+  if (/[\\/]/.test(name)) {
+    showToast(t("notes.toast.badName"));
+    return;
+  }
+
+  const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  const to = at < 0 ? name : `${path.slice(0, at + 1)}${name}`;
+  await moveNote(path, to);
+}
+
+/** 拖到某个目录里。目标是自己或自己的子孙时直接忽略，否则文件会被搬进自己里面。 */
+export async function moveNoteFile(from: string, toDir: string): Promise<void> {
+  if (!workspace.vault) return;
+  if (toDir === from || toDir.startsWith(`${from}/`)) return;
+  const to = joinPath(toDir, baseName(from));
+  if (to === from) return;
+  await moveNote(from, to);
+}
+
+async function moveNote(from: string, to: string): Promise<void> {
+  const root = workspace.vault;
+  if (!root) return;
+  try {
+    await renameNote(root, from, to);
+  } catch (error) {
+    showToast(t("notes.toast.renameFailed", { code: codeOf(error) }));
+    return;
+  }
+  retargetTabs(from, to);
+  bumpFs();
+}
+
+/** 删除 = 移进库内的 `.talc/trash/`，打开的标签一并关掉。 */
+export async function trashNoteFile(path: string): Promise<void> {
+  const root = workspace.vault;
+  if (!root) return;
+
+  try {
+    await trashNote(root, path);
+  } catch (error) {
+    showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
+    return;
+  }
+
+  const doomed = Object.values(workspace.tabs)
+    .filter((tab) => tab.path === path || tab.path?.startsWith(`${path}/`))
+    .map((tab) => tab.id);
+  for (const id of doomed) closeTab(id);
+
+  bumpFs();
+  showToast(t("notes.toast.trashed"));
 }
 
 export function codeOf(error: unknown): string {

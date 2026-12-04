@@ -1,5 +1,13 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { createNote, isDesktop, listTree, readDocument, writeDocument } from "../ipc";
+import {
+  createNote,
+  isDesktop,
+  listTree,
+  readDocument,
+  renamePath,
+  trashPath,
+  writeDocument,
+} from "../ipc";
 import type { VaultNode } from "../ipc";
 
 /** 笔记模式的 IO 门面。
@@ -124,10 +132,55 @@ export async function createNoteFile(root: string, path: string, text: string): 
   await createNote(path, text);
 }
 
+/** 重命名/移动：`to` 已经是完整路径，调用方负责拼。 */
+export async function renameNote(root: string, from: string, to: string): Promise<void> {
+  if (isDemoVault(root)) {
+    demoRename(from, to);
+    return;
+  }
+  await renamePath(from, to);
+}
+
+/** 删除走回收站（`<root>/.talc/trash/`），返回新位置。 */
+export async function trashNote(root: string, path: string): Promise<void> {
+  if (isDemoVault(root)) {
+    demoTrash(path);
+    return;
+  }
+  await trashPath(root, path);
+}
+
+/** 拼路径。分隔符跟着库根走——Windows 下库根是反斜杠，混用会让
+ *  "树里的路径"和"新建出来的路径"对不上，选中态和去重都会失效。 */
 export function joinPath(root: string, name: string): string {
   if (isDemoVault(root)) return name;
-  const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
-  return `${root}${separator}${name}`;
+  if (root.endsWith("/") || root.endsWith("\\")) return `${root}${name}`;
+  return `${root}${root.includes("\\") ? "\\" : "/"}${name}`;
+}
+
+/** 路径的父目录；根目录下的文件返回空串。 */
+export function parentOf(path: string): string {
+  const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return at < 0 ? "" : path.slice(0, at);
+}
+
+export function baseName(path: string): string {
+  const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return at < 0 ? path : path.slice(at + 1);
+}
+
+function demoRename(from: string, to: string): void {
+  const moved = demoFiles.filter((file) => file.path === from || file.path.startsWith(`${from}/`));
+  for (const file of moved) file.path = to + file.path.slice(from.length);
+}
+
+function demoTrash(path: string): void {
+  for (let index = demoFiles.length - 1; index >= 0; index--) {
+    const file = demoFiles[index];
+    if (file && (file.path === path || file.path.startsWith(`${path}/`))) {
+      demoFiles.splice(index, 1);
+    }
+  }
 }
 
 export { DEMO_ROOT };

@@ -561,6 +561,31 @@
   white-space: nowrap;
 }
 
+/* 就地重命名：和博客 .node__rename 同一套（22px、accent 描边、纸色底） */
+.nrow__rename {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--bg-canvas);
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--text-1);
+  outline: none;
+}
+
+.nrow.is-renaming {
+  background: var(--bg-hover);
+}
+
+/* 拖动落点：虚线框，和博客标签的 ghost 用同一种表达 */
+.nrow.is-drop {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
 .nrow.is-dir .nrow__name {
   color: var(--text-1);
 }
