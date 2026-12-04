@@ -1,7 +1,4 @@
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
-import { useMode } from "../app/modes/context";
-import { paneText } from "../app/modes/store";
-import type { Pane } from "../app/modes/types";
 import { t } from "../i18n";
 import { IconChevron } from "../ui/icons";
 import type { Article } from "./markdown";
@@ -52,17 +49,21 @@ function useArticle(source: () => string, active: () => boolean) {
 
 /** 内置排版预览。只在源码模式下出现：另外两种模式编辑器自己就是渲染结果。
  *  够宽时并排（给宽度），窄了改放下边（给高度），可以手动收起。
- *  收起不是卸载：它和侧栏一样靠滑 margin 出场，所以展开时能原路滑回来。 */
+ *  收起不是卸载：它和侧栏一样靠滑 margin 出场，所以展开时能原路滑回来。
+ *
+ *  `text` 由调用方给：博客传那一栏的文档，笔记传当前标签的正文。 */
 export function Preview(props: {
-  pane: Pane;
+  text: () => string;
+  /** 没有 front-matter 时用它当标题（笔记用文件名） */
+  title?: string;
+  /** 是否显示顶部元信息块。笔记没有 front-matter，标题已经在正文里，不需要再补一个 */
+  meta?: boolean;
   open: () => boolean;
   size: () => number;
   stacked: () => boolean;
   onCollapse: () => void;
 }) {
-  const ctx = useMode();
-  // 只预览这一栏自己的文档；不能用 ctx.text()（那是焦点栏的）
-  const article = useArticle(() => paneText(ctx.id, props.pane), props.open);
+  const article = useArticle(props.text, props.open);
   // --pv-size 给"收起时滑出去多少"用，和真实尺寸永远同源
   const style = () => {
     const size = `${props.size()}px`;
@@ -93,15 +94,17 @@ export function Preview(props: {
 
       <div class="pv-scroll">
         <article class="pv">
-          <header class="pv-meta">
-            <div class="pv-date">{article().date}</div>
-            <h1>{article().title || t("preview.untitled")}</h1>
-            <Show when={article().tags.length > 0}>
-              <div class="pv-tags">
-                <For each={article().tags}>{(tag) => <span>{tag}</span>}</For>
-              </div>
-            </Show>
-          </header>
+          <Show when={props.meta !== false}>
+            <header class="pv-meta">
+              <div class="pv-date">{article().date}</div>
+              <h1>{article().title || props.title || t("preview.untitled")}</h1>
+              <Show when={article().tags.length > 0}>
+                <div class="pv-tags">
+                  <For each={article().tags}>{(tag) => <span>{tag}</span>}</For>
+                </div>
+              </Show>
+            </header>
+          </Show>
           <div innerHTML={article().html} />
         </article>
       </div>
