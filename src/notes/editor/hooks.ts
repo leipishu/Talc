@@ -80,12 +80,19 @@ export function notesBuild(
     });
 }
 
-/** 光标是标签级状态：缓存状态里自带一份，新建出来的状态要靠它补回上次的位置。 */
+/** 光标是标签级状态：缓存状态里自带一份，新建出来的状态要靠它补回上次的位置。
+ *
+ *  位置必须夹到当前正文长度以内：文件在别处被改短过之后，旧偏移会超出文档，
+ *  CodeMirror 会直接抛 "Selection points outside of document"——补读回来的正文
+ *  明明在，用户看到的却是一次加载报错。 */
 function restoreCursor(tabId: string, current: () => EditorSession | undefined): void {
   const cursor = workspace.tabs[tabId]?.cursor;
   const view = current()?.current;
   if (!cursor || !view) return;
-  view.dispatch({ selection: { anchor: cursor.anchor, head: cursor.head } });
+  const max = view.state.doc.length;
+  const anchor = Math.min(Math.max(cursor.anchor, 0), max);
+  const head = Math.min(Math.max(cursor.head, 0), max);
+  view.dispatch({ selection: { anchor, head } });
 }
 
 /** 补读正文之后再换掉空文档。恢复出来的标签只有路径，挂载时是空文档。
