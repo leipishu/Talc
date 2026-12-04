@@ -152,7 +152,23 @@ export function setRatio(node: LayoutNode, splitId: string, ratio: number): Layo
   };
 }
 
-/** 每个叶子在单位矩形里的位置，用来算"上下左右相邻的是谁"。 */
+/** 一个分屏的两块子矩形。渲染与命中测试共用，避免两处各算一遍算错。 */
+export function childrenRects(node: SplitNode, rect: Rect): { first: Rect; second: Rect } {
+  if (node.dir === "row") {
+    const w = rect.w * node.ratio;
+    return {
+      first: { x: rect.x, y: rect.y, w, h: rect.h },
+      second: { x: rect.x + w, y: rect.y, w: rect.w - w, h: rect.h },
+    };
+  }
+  const h = rect.h * node.ratio;
+  return {
+    first: { x: rect.x, y: rect.y, w: rect.w, h },
+    second: { x: rect.x, y: rect.y + h, w: rect.w, h: rect.h - h },
+  };
+}
+
+/** 每个叶子在单位矩形里的位置，用来算"上下左右相邻的是谁"，也用来摆 DOM。 */
 export function boundsOf(
   node: LayoutNode,
   rect: Rect = { x: 0, y: 0, w: 1, h: 1 },
@@ -162,16 +178,30 @@ export function boundsOf(
     out.set(node.id, rect);
     return out;
   }
+  const { first, second } = childrenRects(node, rect);
+  boundsOf(node.first, first, out);
+  boundsOf(node.second, second, out);
+  return out;
+}
 
-  if (node.dir === "row") {
-    const w = rect.w * node.ratio;
-    boundsOf(node.first, { x: rect.x, y: rect.y, w, h: rect.h }, out);
-    boundsOf(node.second, { x: rect.x + w, y: rect.y, w: rect.w - w, h: rect.h }, out);
-  } else {
-    const h = rect.h * node.ratio;
-    boundsOf(node.first, { x: rect.x, y: rect.y, w: rect.w, h }, out);
-    boundsOf(node.second, { x: rect.x, y: rect.y + h, w: rect.w, h: rect.h - h }, out);
-  }
+export interface SplitLine {
+  id: string;
+  dir: "row" | "col";
+  rect: Rect;
+  ratio: number;
+}
+
+/** 所有分隔条的位置。叶子是平铺渲染的，分隔条只能从树上单独取。 */
+export function splitLines(
+  node: LayoutNode,
+  rect: Rect = { x: 0, y: 0, w: 1, h: 1 },
+  out: SplitLine[] = [],
+): SplitLine[] {
+  if (isLeaf(node)) return out;
+  out.push({ id: node.id, dir: node.dir, rect, ratio: node.ratio });
+  const { first, second } = childrenRects(node, rect);
+  splitLines(node.first, first, out);
+  splitLines(node.second, second, out);
   return out;
 }
 

@@ -4,7 +4,7 @@ import { FileExplorer } from "./explorer/FileExplorer";
 import { flushSaves, loadInto, openVault } from "./io";
 import { DEMO_ROOT, joinPath } from "./fs";
 import { useNotesKeys } from "./keys";
-import { PaneNode } from "./layout/PaneNode";
+import { PaneGrid } from "./layout/PaneGrid";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
@@ -61,7 +61,7 @@ export function NotesApp() {
           </Show>
 
           <main class="nmain">
-            <PaneNode node={workspace.layout} />
+            <PaneGrid />
           </main>
         </div>
 
