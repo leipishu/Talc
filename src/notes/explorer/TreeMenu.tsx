@@ -1,4 +1,5 @@
 import { For } from "solid-js";
+import { Portal } from "solid-js/web";
 
 export interface MenuItem {
   label: string;
@@ -15,28 +16,32 @@ export function TreeMenu(props: { x: number; y: number; items: MenuItem[]; onClo
     return `translate(${fx}, ${fy})`;
   };
 
+  // 挂到 body 上：侧栏是 `contain: layout paint` + `overflow: hidden`，
+  // 菜单留在里面会被裁掉，还会被文件行盖住。
   return (
-    <div
-      class="ctx"
-      style={{ left: `${props.x}px`, top: `${props.y}px`, transform: flip() }}
-      onClick={(event) => event.stopPropagation()}
-      role="menu"
-    >
-      <For each={props.items}>
-        {(item) => (
-          <button
-            class="ctx__item"
-            classList={{ "is-danger": item.danger === true }}
-            role="menuitem"
-            onClick={() => {
-              item.run();
-              props.onClose();
-            }}
-          >
-            {item.label}
-          </button>
-        )}
-      </For>
-    </div>
+    <Portal>
+      <div
+        class="ctx"
+        style={{ left: `${props.x}px`, top: `${props.y}px`, transform: flip() }}
+        onClick={(event) => event.stopPropagation()}
+        role="menu"
+      >
+        <For each={props.items}>
+          {(item) => (
+            <button
+              class="ctx__item"
+              classList={{ "is-danger": item.danger === true }}
+              role="menuitem"
+              onClick={() => {
+                item.run();
+                props.onClose();
+              }}
+            >
+              {item.label}
+            </button>
+          )}
+        </For>
+      </div>
+    </Portal>
   );
 }
