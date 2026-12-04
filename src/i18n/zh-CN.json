@@ -398,5 +398,6 @@
   "editor.attachFailed": "图片保存失败：{code}",
   "editor.sel.link": "双链",
   "editor.sel.close": "关闭工具条",
-  "fmt.toolbar": "格式"
+  "fmt.toolbar": "格式",
+  "notes.link.createConfirm": "创建笔记「{name}」？\n会在库根新建同名文件；确认之后，点击未解析链接会直接创建。"
 }

@@ -8,6 +8,7 @@ import {
 } from "../layout/layoutTree";
 import type { LeafNode } from "../layout/layoutTree";
 import { dropState } from "../editor/cache";
+import { pushRecent } from "./bookmarks";
 import { applyDiskText } from "../editor/reload";
 import type { NotesTab } from "./types";
 import {
@@ -43,6 +44,7 @@ export function activeTab(): NotesTab | null {
 }
 
 export function openNote(path: string, text: string, leafId?: string): void {
+  pushRecent(path);
   const existing = Object.values(workspace.tabs).find((tab) => samePath(tab.path, path));
   // 记录在、但没有任何叶子挂着它：旧版本留下的孤儿。直接丢掉，下面按新标签重开，
   // 否则 activateTab 会因为它不属于任何叶子而原地返回，文件就打不开了。

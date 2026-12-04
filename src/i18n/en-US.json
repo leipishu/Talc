@@ -398,5 +398,6 @@
   "editor.attachFailed": "Cannot save image: {code}",
   "editor.sel.link": "Wiki link",
   "editor.sel.close": "Hide toolbar",
-  "fmt.toolbar": "Format"
+  "fmt.toolbar": "Format",
+  "notes.link.createConfirm": "Create \"{name}\"?\nA new file with that name will be created at the vault root. After this, clicking an unresolved link creates it directly."
 }

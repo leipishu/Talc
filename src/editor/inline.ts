@@ -33,6 +33,20 @@ export const INLINE: Record<string, string> = {
   Link: "cm-link",
 };
 
+/** `[[双链]]` 会被 markdown 解析器当成"快捷引用链接"：外层的 `[` 与 `]` 是 LinkMark。
+ *  笔记里整段由 `notes/editor/wikiLinks` 上色，这里不能按普通链接把方括号藏掉，
+ *  否则正文里只剩 `[名字]`，看起来像少了一半。 */
+export function isWikiMark(state: EditorState, from: number, to: number): boolean {
+  const text = state.doc.sliceString(from, to);
+  const before = from > 0 ? state.doc.sliceString(from - 1, from) : "";
+  const after = to < state.doc.length ? state.doc.sliceString(to, to + 1) : "";
+  // 解析器把 `[[x]]` 读成"外层方括号 + 一个快捷引用链接"，
+  // 所以紧挨着另一个方括号的那一侧都算双链的一部分。
+  if (text === "[") return before === "[" || after === "[";
+  if (text === "]") return before === "]" || after === "]";
+  return false;
+}
+
 export interface InlineCtx {
   state: EditorState;
   out: Range<Decoration>[];
@@ -67,6 +81,7 @@ export function handleInline(name: string, from: number, to: number, ctx: Inline
   }
 
   if (!HIDDEN_MARKS.has(name)) return false;
+  if (isWikiMark(ctx.state, from, to)) return true;
 
   if (!ctx.hideMarks) {
     ctx.out.push(markOf("cm-mark-dim").range(from, end));

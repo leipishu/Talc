@@ -180,6 +180,13 @@ export function parentOf(path: string): string {
   return at < 0 ? "" : path.slice(0, at);
 }
 
+/** 库内相对路径，分隔符统一成 `/`。索引与标签都用这个口径。 */
+export function relativeOf(root: string, path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  return normalized.startsWith(`${base}/`) ? normalized.slice(base.length + 1) : normalized;
+}
+
 export function baseName(path: string): string {
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return at < 0 ? path : path.slice(at + 1);

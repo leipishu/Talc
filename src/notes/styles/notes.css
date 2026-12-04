@@ -964,3 +964,36 @@
 .napp--boot {
   background: var(--bg-canvas);
 }
+/* ── 正文里的双链 ───────────────────────────────────────── */
+
+[data-app="notes"] .cm-wikilink {
+  color: var(--n-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--n-link) 40%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+[data-app="notes"] .cm-wikilink--missing {
+  color: var(--danger);
+  text-decoration-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.nstatus__btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+.nstatus__btn:hover {
+  color: var(--text-1);
+}
+
+.nbtn.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-1);
+}

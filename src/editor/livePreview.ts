@@ -3,7 +3,7 @@ import { frontMatterField, frontMatterRange } from "./frontMatterField";
 import { lineOf, markOf } from "./deco";
 import { TaskWidget } from "./taskWidget";
 import { EmbedWidget, scanEmbeds, type Embed } from "./embed";
-import { handleInline, INLINE } from "./inline";
+import { handleInline, INLINE, isWikiMark } from "./inline";
 import { silentJump } from "./silent";
 import { blockField, handleBlock, pushTableLines } from "./blocks";
 import {
@@ -91,6 +91,8 @@ function collect(
 
       const inline = INLINE[name];
       if (inline) {
+        // 双链不是 markdown 链接：整段交给笔记自己的装饰，别套 cm-link
+        if (name === "Link" && isWikiMark(state, node.from, node.from + 1)) return;
         out.push(markOf(inline).range(node.from, node.to));
         return;
       }

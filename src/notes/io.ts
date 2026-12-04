@@ -7,7 +7,9 @@ import { isDesktop } from "../ipc";
 import { clearViews } from "./editor/cache";
 import { codeOf } from "./errors";
 import { baseName, chooseVault, readNote, writeNote } from "./fs";
+import { isDemoVault } from "./demo";
 import { createLeaf } from "./layout/layoutTree";
+import { bumpIndex } from "./index/state";
 import { bumpFs, setSaving } from "./store/status";
 import { openNote, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
@@ -121,6 +123,8 @@ export async function saveTab(tabId: string): Promise<void> {
   setSaving(true);
   try {
     await writeNote(root, tab.path, restoreEol(tab.path, text));
+    // 示例库没有文件监听：保存之后自己叫一声，面板与补全才会跟上
+    if (isDemoVault(root)) bumpIndex();
     const now = workspace.tabs[tabId];
     if (!now) return;
     // 写入期间用户又改了：只更新已保存版本，脏标记留着

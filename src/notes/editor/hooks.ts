@@ -17,6 +17,8 @@ import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { dropState, keepState, keepView, stateOf, viewOf } from "./cache";
+import { notesWikiSource } from "./linkComplete";
+import { wikiLinks } from "./wikiLinks";
 
 /** 笔记侧的状态存取：状态按标签、视图按叶子。
  *  `tabId` 是访问器——叶子里的编辑器实例在切标签时不会重建。 */
@@ -69,7 +71,11 @@ export function notesBuild(
       editable: true,
       comps: COMPS,
       extra: [
-        completions({ names: noteNames }),
+        completions({
+          names: noteNames,
+          wiki: notesWikiSource(() => workspace.tabs[tabId()]?.path ?? ""),
+        }),
+        wikiLinks(() => workspace.tabs[tabId()]?.path ?? ""),
         selectionBar,
         attachments({
           root: () => workspace.vault,
