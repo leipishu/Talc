@@ -379,7 +379,7 @@
   "slash.table": "表格",
   "slash.rule": "分割线",
   "slash.link": "双链",
-  "notes.toast.linksUpdated": "已更新 {count} 个文件里的引用",
+  "notes.toast.linksUpdated": "已更新 {count} 处引用",
   "notes.toast.trashedMany": "已把 {count} 项移到回收站",
   "notes.tree.trashMany": "删除所选 {count} 项",
   "notes.conflict.title": "磁盘上的文件已被修改",
@@ -415,7 +415,7 @@
   "notes.outgoing.empty": "这一篇还没有链接到别处。",
   "notes.outgoing.embed": "嵌入",
   "notes.link.unresolved": "尚未创建的笔记",
-  "notes.link.createConfirm": "创建笔记「{name}」？\n会在库根新建同名文件；确认之后，点击未解析链接会直接创建。",
+  "notes.link.createConfirm": "创建笔记「{name}」？\n会在当前笔记所在目录新建同名文件；确认之后，点击未解析链接会直接创建。",
   "notes.outline.empty": "这一篇还没有标题。",
   "notes.props.lead": "{count} 个属性",
   "notes.props.remove": "删除属性",
@@ -469,5 +469,6 @@
   "notes.cmd.group.view": "视图",
   "notes.cmd.group.nav": "导航",
   "notes.cmd.group.file": "文件",
-  "notes.cmd.group.help": "帮助"
+  "notes.cmd.group.help": "帮助",
+  "notes.cmd.closePane": "关闭窗格"
 }

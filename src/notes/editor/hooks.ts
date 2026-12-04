@@ -1,4 +1,5 @@
 import type { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
 import { onCleanup, onMount } from "solid-js";
 import { countWords } from "../../app/text";
@@ -53,10 +54,6 @@ export function useNotesChange(tabId: () => string): (update: ViewUpdate) => voi
     if (!id) return;
     updateTabText(id, text);
     scheduleSave(id);
-
-    const head = update.state.selection.main.head;
-    const line = update.state.doc.lineAt(head);
-    setCursor({ line: line.number, column: head - line.from + 1 });
   };
 }
 
@@ -77,6 +74,13 @@ export function notesBuild(
         }),
         wikiLinks(() => workspace.tabs[tabId()]?.path ?? ""),
         selectionBar,
+        // 光标位置单独听 selection：状态栏的行列号不该等到下一次输入才更新
+        EditorView.updateListener.of((update) => {
+          if (!update.selectionSet && !update.docChanged) return;
+          const head = update.state.selection.main.head;
+          const line = update.state.doc.lineAt(head);
+          setCursor({ line: line.number, column: head - line.from + 1 });
+        }),
         attachments({
           root: () => workspace.vault,
           save: (name, data) => saveAttachmentFile(workspace.vault ?? "", name, data),

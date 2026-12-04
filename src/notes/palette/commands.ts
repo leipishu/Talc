@@ -1,13 +1,15 @@
 import { setSettingsOpen } from "../../app/settings";
 import type { MessageKey } from "../../i18n";
 import { createUntitled } from "../fileOps";
+import { relativeOf } from "../fs";
+import { titleOf } from "../index/lookup";
 import { rebuildIndex } from "../index/state";
 import { pickVault } from "../io";
 import { navigate } from "../links/open";
 import { toggleBookmark } from "../store/bookmarks";
-import { splitActive } from "../store/pane";
+import { closeLeaf, splitActive } from "../store/pane";
 import { activeTab, closeActiveTab, toggleTabMode } from "../store/tabs";
-import { setWorkspace } from "../store/workspace";
+import { setWorkspace, workspace } from "../store/workspace";
 import { openPalette } from "./store";
 
 /** 笔记模式的命令表。
@@ -57,7 +59,10 @@ function noteGroup(): NotesCommand[] {
       group: "notes.cmd.group.note",
       run: () => {
         const tab = activeTab();
-        if (tab?.path) toggleBookmark({ path: tab.path, title: tab.path });
+        const root = workspace.vault;
+        if (!tab?.path || !root) return;
+        // 书签存相对路径：库整体搬走之后还能用，面板里也不必显示一长串盘符
+        toggleBookmark({ path: relativeOf(root, tab.path), title: titleOf(tab.path) });
       },
     },
   ];
@@ -81,6 +86,13 @@ function viewGroup(): NotesCommand[] {
       hint: "Ctrl+\\",
       group: "notes.cmd.group.view",
       run: () => splitActive("right"),
+    },
+    {
+      id: "view.closePane",
+      label: "notes.cmd.closePane",
+      hint: "Ctrl+Shift+W",
+      group: "notes.cmd.group.view",
+      run: () => closeLeaf(workspace.activeLeaf),
     },
     {
       id: "view.backlinks",

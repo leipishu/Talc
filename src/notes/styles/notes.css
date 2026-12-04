@@ -1663,3 +1663,8 @@
   background: var(--accent-soft);
   color: var(--text-1);
 }
+
+/* 只有筛选条件（`tag:` / `path:`）时没有可高亮的行，用标题占位 */
+.nsearch__muted {
+  color: var(--text-3);
+}

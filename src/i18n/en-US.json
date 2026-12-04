@@ -379,7 +379,7 @@
   "slash.table": "Table",
   "slash.rule": "Divider",
   "slash.link": "Wiki link",
-  "notes.toast.linksUpdated": "Updated links in {count} files",
+  "notes.toast.linksUpdated": "Updated {count} references",
   "notes.toast.trashedMany": "Moved {count} items to trash",
   "notes.tree.trashMany": "Delete {count} selected",
   "notes.conflict.title": "The file changed on disk",
@@ -415,7 +415,7 @@
   "notes.outgoing.empty": "This note does not link anywhere yet.",
   "notes.outgoing.embed": "embed",
   "notes.link.unresolved": "Note not created yet",
-  "notes.link.createConfirm": "Create \"{name}\"?\nA new file with that name will be created at the vault root. After this, clicking an unresolved link creates it directly.",
+  "notes.link.createConfirm": "Create \"{name}\"?\nA new file will be created next to the current note. After this, clicking an unresolved link creates it directly.",
   "notes.outline.empty": "This note has no headings yet.",
   "notes.props.lead": "{count} properties",
   "notes.props.remove": "Remove property",
@@ -469,5 +469,6 @@
   "notes.cmd.group.view": "View",
   "notes.cmd.group.nav": "Navigate",
   "notes.cmd.group.file": "File",
-  "notes.cmd.group.help": "Help"
+  "notes.cmd.group.help": "Help",
+  "notes.cmd.closePane": "Close pane"
 }

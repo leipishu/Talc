@@ -28,22 +28,24 @@ export function pushHistory(entry: HistoryEntry): void {
   setForward([]);
 }
 
-export function goBack(): HistoryEntry | null {
+/** 后退：弹出上一处，把**当前**这一处压进前进栈。
+ *  把 `current` 传进来是必须的——栈顶存的是"从哪儿来"，不是"现在在哪"。 */
+export function goBack(current: HistoryEntry | null): HistoryEntry | null {
   const list = back();
   const target = list[list.length - 1];
   if (!target) return null;
   setBack(list.slice(0, -1));
-  setForward((next) => [...next, target].slice(-LIMIT));
+  if (current) setForward((next) => [...next, current].slice(-LIMIT));
   silent = true;
   return target;
 }
 
-export function goForward(): HistoryEntry | null {
+export function goForward(current: HistoryEntry | null): HistoryEntry | null {
   const list = forward();
   const target = list[list.length - 1];
   if (!target) return null;
   setForward(list.slice(0, -1));
-  setBack((next) => [...next, target].slice(-LIMIT));
+  if (current) setBack((next) => [...next, current].slice(-LIMIT));
   silent = true;
   return target;
 }

@@ -1,13 +1,18 @@
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
-import { stem, titleOf } from "../index/lookup";
+import { briefOf, stem, titleOf } from "../index/lookup";
 import { openPath } from "../links/open";
 import { bookmarks, recent, removeBookmark } from "../store/bookmarks";
 
 /** 书签与最近：两段列表，同一套行。
  *  书签是用户钉住的，最近是自动记的；分开列才不会让"最近"把书签顶下去。 */
 export function BookmarksPane() {
-  const recents = createMemo(() => recent().slice(0, 20));
+  // 索引里已经找不到的（删掉/搬走的）不列：点进去只会报打开失败
+  const recents = createMemo(() =>
+    recent()
+      .filter((path) => briefOf(path) !== null)
+      .slice(0, 20),
+  );
 
   return (
     <div class="npane">

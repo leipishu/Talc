@@ -1,4 +1,6 @@
 import type { NoteBrief } from "../../ipc/notes";
+import { relativeOf } from "../fs";
+import { workspace } from "../store/workspace";
 import { briefs } from "./state";
 
 /** 本地链接解析。与 `talc-index::resolve` 同一套顺序：
@@ -82,14 +84,21 @@ function lookupPath(map: Map<string, string>, candidate: string): string | null 
   return map.get(key.toLowerCase()) ?? null;
 }
 
+/** 索引里的路径都是库内相对路径；调用方可能传绝对路径（标签里的 path）。 */
+function rel(path: string): string {
+  const root = workspace.vault;
+  return root ? relativeOf(root, path) : path;
+}
+
 export function resolveTarget(from: string, target: string): string | null {
   const raw = target.trim();
-  if (!raw) return from;
+  const source = rel(from);
+  if (!raw) return source;
 
   const cleaned = raw.replace(/\\/g, "/").replace(/^\.\//, "");
   const maps = table();
 
-  const relative = lookupPath(maps.byPath, joinRel(dirOf(from), cleaned));
+  const relative = lookupPath(maps.byPath, joinRel(dirOf(source), cleaned));
   if (relative) return relative;
 
   const rooted = lookupPath(maps.byPath, joinRel("", cleaned));
@@ -107,12 +116,12 @@ export function resolveTarget(from: string, target: string): string | null {
 
 export function briefOf(path: string | null): NoteBrief | null {
   if (!path) return null;
-  return table().brief.get(path) ?? null;
+  return table().brief.get(rel(path)) ?? null;
 }
 
 export function titleOf(path: string | null): string {
   if (!path) return "";
-  return briefOf(path)?.title ?? stem(path);
+  return briefOf(path)?.title ?? stem(rel(path));
 }
 
 /** 双链补全与快速切换共用的候选：标题、别名、路径三种入口。 */

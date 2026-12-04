@@ -4,9 +4,9 @@ import { showAside } from "./aside/Aside";
 import { viewOf } from "./editor/cache";
 import { createUntitled } from "./fileOps";
 import { saveTab } from "./io";
-import { navigate } from "./links/open";
+import { navigate, openPath } from "./links/open";
 import { openPalette } from "./palette/store";
-import { splitActive } from "./store/pane";
+import { closeLeaf, splitActive } from "./store/pane";
 import { activeTab, closeActiveTab, cycleTab, toggleTabMode } from "./store/tabs";
 import { setWorkspace, workspace } from "./store/workspace";
 
@@ -29,6 +29,14 @@ function handleInline(event: KeyboardEvent, key: string): boolean {
   event.preventDefault();
   runFormat(view, key === "b" ? "bold" : "italic");
   return true;
+}
+
+/** 分屏打开当前这一篇。只建一个空窗格的话，用户还得再选一次文件。 */
+function handleSplit(shift: boolean): void {
+  const tab = activeTab();
+  const side = shift ? "bottom" : "right";
+  if (tab?.path) void openPath(tab.path, 1, { split: true, side });
+  else splitActive(side);
 }
 
 /** 导航类快捷键：无论焦点在哪都生效。输入框里按 Ctrl+O 也想快速切换。 */
@@ -55,7 +63,7 @@ function handleGlobal(key: string, shift: boolean, alt: boolean): boolean {
     return true;
   }
   if (key === "\\") {
-    splitActive(shift ? "bottom" : "right");
+    handleSplit(shift);
     return true;
   }
   return false;
@@ -86,6 +94,11 @@ function handleViewKey(key: string, shift: boolean): boolean {
   if (key === "s" && !shift) {
     const tab = activeTab();
     if (tab) void saveTab(tab.id);
+    return true;
+  }
+  if (key === "w" && shift) {
+    // 关掉整个窗格（含里面的标签）：分屏之后总得有办法收回去
+    closeLeaf(workspace.activeLeaf);
     return true;
   }
   if (key === "b" && shift) {

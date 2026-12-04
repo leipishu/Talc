@@ -32,7 +32,7 @@ export function OutgoingPane() {
                 title={item.resolved ?? t("notes.link.unresolved")}
                 onClick={() => {
                   if (item.resolved) void openPath(item.resolved, item.line);
-                  else void createFromLink(item.target.split("#")[0].trim());
+                  else void createFromLink(item.target.split("#")[0].trim(), path() ?? undefined);
                 }}
               >
                 <span class="nlink__line">{item.line}</span>

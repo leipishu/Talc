@@ -3,6 +3,33 @@ import { t } from "../../i18n";
 import type { SearchHit, SearchResult } from "../../ipc/notes";
 import { Highlight } from "./highlight";
 
+/** 一条命中：行号 + 高亮行文。只有筛选条件时没有行文，用标题占位。 */
+function HitRow(props: {
+  hit: SearchHit;
+  active: boolean;
+  onHover: () => void;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      class="nsearch__hit"
+      classList={{ "is-on": props.active }}
+      onMouseEnter={props.onHover}
+      onClick={props.onPick}
+    >
+      <span class="nsearch__line">{props.hit.line}</span>
+      <span class="nsearch__text">
+        <Show
+          when={props.hit.text}
+          fallback={<span class="nsearch__muted">{props.hit.title}</span>}
+        >
+          <Highlight text={props.hit.text} spans={props.hit.spans} />
+        </Show>
+      </span>
+    </button>
+  );
+}
+
 /** 结果区：按文件分组、命中高亮、当前项跟随键盘。 */
 export function SearchResults(props: {
   result: SearchResult;
@@ -41,17 +68,12 @@ export function SearchResults(props: {
               </header>
               <For each={hits}>
                 {(hit) => (
-                  <button
-                    class="nsearch__hit"
-                    classList={{ "is-on": positions().get(hit) === props.active }}
-                    onMouseEnter={() => props.onHover(positions().get(hit) ?? 0)}
-                    onClick={() => props.onPick(hit)}
-                  >
-                    <span class="nsearch__line">{hit.line}</span>
-                    <span class="nsearch__text">
-                      <Highlight text={hit.text} spans={hit.spans} />
-                    </span>
-                  </button>
+                  <HitRow
+                    hit={hit}
+                    active={positions().get(hit) === props.active}
+                    onHover={() => props.onHover(positions().get(hit) ?? 0)}
+                    onPick={() => props.onPick(hit)}
+                  />
                 )}
               </For>
             </section>

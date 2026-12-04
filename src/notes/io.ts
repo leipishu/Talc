@@ -45,13 +45,16 @@ export async function pickVault(): Promise<void> {
   }
 }
 
-export async function loadInto(path: string): Promise<void> {
+export async function loadInto(
+  path: string,
+  options: { leafId?: string; force?: boolean } = {},
+): Promise<void> {
   const root = workspace.vault;
   if (!root) return;
 
   try {
     const raw = await readNote(root, path);
-    openNote(path, normalizeEol(path, raw));
+    openNote(path, normalizeEol(path, raw), options.leafId, options.force);
   } catch (error) {
     showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
   }
