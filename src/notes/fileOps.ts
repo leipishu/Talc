@@ -1,6 +1,5 @@
 import { t } from "../i18n";
 import { showToast } from "../app/store";
-import { normalizeEol } from "../doc/eol";
 import { codeOf } from "./errors";
 import {
   baseName,
@@ -8,15 +7,16 @@ import {
   createNoteFile,
   joinPath,
   readNote,
-  renameNote,
+  relativeOf,
   revealNote,
-  rewriteNoteLinks,
   trashNote,
 } from "./fs";
-import { applyDiskText } from "./editor/reload";
+import * as index from "./index/api";
+import { bumpIndex } from "./index/state";
+import { dirtyPaths, refreshTabs } from "./index/sync";
 import { loadInto } from "./io";
 import { bumpFs } from "./store/status";
-import { closeTab, setTabSaved } from "./store/tabs";
+import { closeTab } from "./store/tabs";
 import { schedulePersist, setWorkspace, workspace } from "./store/workspace";
 
 /** 文件操作：新建、改名、移动、删除、定位、改引用。
@@ -33,8 +33,8 @@ export async function createUntitled(dir?: string): Promise<string | null> {
 
   const base = dir ?? root;
   const stem = t("notes.tree.newNoteName");
-  for (let index = 1; index < 100; index++) {
-    const name = index === 1 ? stem : `${stem} ${index}`;
+  for (let attempt = 1; attempt < 100; attempt++) {
+    const name = attempt === 1 ? stem : `${stem} ${attempt}`;
     const path = joinPath(base, `${name}.md`);
     if (await exists(root, path)) continue;
 
@@ -42,6 +42,7 @@ export async function createUntitled(dir?: string): Promise<string | null> {
       await createNoteFile(root, path, "");
       await loadInto(path);
       bumpFs();
+      bumpIndex();
       return path;
     } catch (error) {
       showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
@@ -60,8 +61,8 @@ async function exists(root: string, path: string): Promise<boolean> {
   }
 }
 
-/** 文件树重载。自己的写操作之后要调，窗口重新获得焦点时也要调——
- *  没有文件监听之前，这是"外面改了磁盘"唯一能被看见的时机。 */
+/** 文件树重载。自己的写操作之后要调；外部改动现在由索引事件顺带刷新，
+ *  但窗口重新获得焦点时再叫一次仍然更稳。 */
 export function refreshTree(): void {
   bumpFs();
 }
@@ -112,20 +113,30 @@ export async function moveNoteFile(from: string, toDir: string): Promise<void> {
 async function moveNote(from: string, to: string): Promise<void> {
   const root = workspace.vault;
   if (!root) return;
-  try {
-    await renameNote(root, from, to);
-  } catch (error) {
-    showToast(t("notes.toast.renameFailed", { code: codeOf(error) }));
-    return;
-  }
-  retargetTabs(from, to);
-  bumpFs();
 
   // 只有笔记改名才需要改引用；移动（同目录换位置）和附件改名都不动正文
   const stemFrom = stemOf(from);
   const stemTo = stemOf(to);
-  if (stemFrom && stemTo && stemFrom !== stemTo) {
-    await rewriteReferences(root, stemFrom, stemTo);
+  const updateLinks = Boolean(stemFrom && stemTo && stemFrom !== stemTo);
+
+  try {
+    const report = await index.rename(
+      root,
+      relativeOf(root, from),
+      relativeOf(root, to),
+      updateLinks,
+      dirtyPaths(),
+    );
+    retargetTabs(from, to);
+    await refreshTabs(report.files);
+    bumpFs();
+    bumpIndex();
+    if (report.rewritten > 0) showToast(t("notes.toast.linksUpdated", { count: report.rewritten }));
+    if (report.skipped.length > 0) {
+      showToast(t("notes.toast.linksSkipped", { count: report.skipped.length }));
+    }
+  } catch (error) {
+    showToast(t("notes.toast.renameFailed", { code: codeOf(error) }));
   }
 }
 
@@ -134,38 +145,6 @@ function stemOf(path: string): string | null {
   const name = baseName(path);
   const match = /\.(md|markdown|mdx)$/i.exec(name);
   return match ? name.slice(0, match.index) : null;
-}
-
-/** 改名之后把全库的 `[[旧名]]` 改成新名，并刷新被改动的、正开着的标签。 */
-async function rewriteReferences(root: string, from: string, to: string): Promise<void> {
-  let changed: string[] = [];
-  try {
-    changed = await rewriteNoteLinks(root, from, to);
-  } catch {
-    return; // 改引用失败不该把改名本身回滚
-  }
-  if (changed.length === 0) return;
-
-  for (const tab of Object.values(workspace.tabs)) {
-    if (!tab.path || tab.dirty) continue;
-    if (!changed.includes(relativeOf(root, tab.path))) continue;
-    try {
-      const text = normalizeEol(tab.path, await readNote(root, tab.path));
-      setTabSaved(tab.id, text);
-      applyDiskText(tab.id, text);
-    } catch {
-      // 读不到就留着，下一次切标签会自己补读
-    }
-  }
-
-  showToast(t("notes.toast.linksUpdated", { count: changed.length }));
-}
-
-/** 库内相对路径，分隔符统一成 `/`。 */
-function relativeOf(root: string, path: string): string {
-  const normalized = path.replace(/\\/g, "/");
-  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
-  return normalized.startsWith(`${base}/`) ? normalized.slice(base.length + 1) : normalized;
 }
 
 /** 新建文件夹：`新建文件夹`、`新建文件夹 2`…，返回路径让 UI 直接进入重命名。 */
@@ -178,14 +157,15 @@ export async function createFolderIn(dir?: string): Promise<string | null> {
 
   const base = dir ?? root;
   const stem = t("notes.tree.newFolderName");
-  for (let index = 1; index < 100; index++) {
-    const name = index === 1 ? stem : `${stem} ${index}`;
+  for (let attempt = 1; attempt < 100; attempt++) {
+    const name = attempt === 1 ? stem : `${stem} ${attempt}`;
     const path = joinPath(base, name);
     if (await exists(root, path)) continue;
 
     try {
       await createFolder(root, path);
       bumpFs();
+      bumpIndex();
       return path;
     } catch (error) {
       showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
@@ -226,6 +206,7 @@ export async function trashNoteFile(path: string): Promise<void> {
 
   closeTabsUnder(path);
   bumpFs();
+  bumpIndex();
   showToast(t("notes.toast.trashed"));
 }
 
@@ -247,6 +228,7 @@ export async function trashNoteFiles(paths: string[]): Promise<void> {
   }
 
   bumpFs();
+  bumpIndex();
   if (done > 0) showToast(t("notes.toast.trashedMany", { count: done }));
 }
 
