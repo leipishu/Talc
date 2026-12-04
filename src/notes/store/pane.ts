@@ -10,7 +10,7 @@ import {
 } from "../layout/layoutTree";
 import type { SplitSide } from "../layout/layoutTree";
 import { dropView } from "../editor/cache";
-import { newId, schedulePersist, setLayout, setWorkspace, workspace } from "./workspace";
+import { dropTabs, newId, schedulePersist, setLayout, setWorkspace, workspace } from "./workspace";
 
 /** 把焦点所在的叶子一分为二。达到 4 个叶子或目标不存在时返回 false。
  *
@@ -48,9 +48,7 @@ export function closeLeaf(leafId: string): void {
   const pruned = removeLeaf(workspace.layout, leafId);
   const layout = normalize(pruned) ?? createLeaf(newId("leaf"));
 
-  const tabs = { ...workspace.tabs };
-  for (const id of target.tabs) delete tabs[id];
-  setWorkspace("tabs", tabs);
+  dropTabs(target.tabs);
   setLayout(layout);
   if (workspace.activeLeaf === leafId) {
     const rest = collectLeaves(layout);
