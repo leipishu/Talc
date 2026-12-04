@@ -10,7 +10,7 @@ import {
 } from "../layout/layoutTree";
 import type { SplitSide } from "../layout/layoutTree";
 import { dropView } from "../editor/cache";
-import { newId, schedulePersist, setWorkspace, workspace } from "./workspace";
+import { newId, schedulePersist, setLayout, setWorkspace, workspace } from "./workspace";
 
 /** 把焦点所在的叶子一分为二。达到 4 个叶子或目标不存在时返回 false。 */
 export function splitActive(side: SplitSide): boolean {
@@ -22,7 +22,7 @@ export function splitActive(side: SplitSide): boolean {
   const next = splitLeaf(workspace.layout, target.id, side, id);
   if (next === workspace.layout) return false;
 
-  setWorkspace("layout", next);
+  setLayout(next);
   setWorkspace("activeLeaf", id);
   schedulePersist();
   return true;
@@ -48,7 +48,7 @@ export function closeLeaf(leafId: string): void {
   const tabs = { ...workspace.tabs };
   for (const id of target.tabs) delete tabs[id];
   setWorkspace("tabs", tabs);
-  setWorkspace("layout", layout);
+  setLayout(layout);
   if (workspace.activeLeaf === leafId) {
     const rest = collectLeaves(layout);
     setWorkspace("activeLeaf", fallback ?? rest[0]?.id ?? "");
@@ -59,7 +59,7 @@ export function closeLeaf(leafId: string): void {
 }
 
 export function resizeSplit(splitId: string, ratio: number): void {
-  setWorkspace("layout", setRatio(workspace.layout, splitId, ratio));
+  setLayout(setRatio(workspace.layout, splitId, ratio));
   schedulePersist();
 }
 

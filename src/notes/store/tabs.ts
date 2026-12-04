@@ -8,7 +8,14 @@ import {
 } from "../layout/layoutTree";
 import type { LeafNode } from "../layout/layoutTree";
 import type { NotesTab } from "./types";
-import { newId, sanitizeTab, schedulePersist, setWorkspace, workspace } from "./workspace";
+import {
+  newId,
+  sanitizeTab,
+  schedulePersist,
+  setLayout,
+  setWorkspace,
+  workspace,
+} from "./workspace";
 
 export function samePath(a: string | null, b: string | null): boolean {
   if (!a || !b) return false;
@@ -45,8 +52,7 @@ export function openNote(path: string, text: string, leafId?: string): void {
 
   const tab = sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() });
   setWorkspace("tabs", tab.id, tab);
-  setWorkspace(
-    "layout",
+  setLayout(
     updateLeaf(workspace.layout, leaf.id, (item) => ({
       ...item,
       tabs: [...item.tabs, tab.id],
@@ -63,10 +69,7 @@ export function activateTab(tabId: string): void {
 
   if (workspace.activeLeaf !== leaf.id) setWorkspace("activeLeaf", leaf.id);
   if (leaf.active !== tabId) {
-    setWorkspace(
-      "layout",
-      updateLeaf(workspace.layout, leaf.id, (item) => ({ ...item, active: tabId })),
-    );
+    setLayout(updateLeaf(workspace.layout, leaf.id, (item) => ({ ...item, active: tabId })));
   }
   setWorkspace("tabs", tabId, "lastActive", Date.now());
   schedulePersist();
@@ -85,8 +88,7 @@ export function closeTab(tabId: string): void {
   setWorkspace("tabs", tabs);
 
   if (rest.length > 0) {
-    setWorkspace(
-      "layout",
+    setLayout(
       updateLeaf(workspace.layout, leaf.id, (item) => ({
         ...item,
         tabs: rest,
@@ -106,7 +108,7 @@ export function closeTab(tabId: string): void {
 
   const pruned = removeLeaf(workspace.layout, leaf.id);
   const layout = pruned ?? createLeaf(newId("leaf"));
-  setWorkspace("layout", layout);
+  setLayout(layout);
   if (workspace.activeLeaf === leaf.id) {
     const leaves = collectLeaves(layout);
     setWorkspace("activeLeaf", fallback ?? leaves[0]?.id ?? "");
