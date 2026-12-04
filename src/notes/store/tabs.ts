@@ -42,6 +42,19 @@ export function activeTab(): NotesTab | null {
 export function openNote(path: string, text: string, leafId?: string): void {
   const existing = Object.values(workspace.tabs).find((tab) => samePath(tab.path, path));
   if (existing) {
+    // 已经开着就直接切过去，但正文以刚读到的磁盘内容为准：会话恢复出来的标签
+    // 可能只存了路径（stale），也可能指向一个在外面被删掉又重建过的文件。
+    // 有未保存改动时不动它——用户的字比磁盘新。
+    if (!existing.dirty) {
+      setWorkspace("tabs", existing.id, {
+        path,
+        text,
+        saved: text,
+        dirty: false,
+        stale: false,
+        external: false,
+      });
+    }
     activateTab(existing.id);
     return;
   }
