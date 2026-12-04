@@ -1,3 +1,4 @@
+import { produce } from "solid-js/store";
 import { t } from "../i18n";
 import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
@@ -10,16 +11,22 @@ import { bumpFs, setSaving } from "./store/status";
 import { openNote, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
 
-/** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。 */
+/** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。
+ *
+ *  清标签必须走 produce：`setWorkspace({ tabs: {} })` 对对象是合并语义，少掉的
+ *  键不会消失，旧库的标签记录会留下来继续被外部改动轮询——换库之后还会去读
+ *  上一个库的文件。 */
 export function openVault(root: string): void {
   clearViews();
   const leaf = createLeaf(newId("leaf"));
-  setWorkspace({
-    vault: root,
-    layout: leaf,
-    tabs: {},
-    activeLeaf: leaf.id,
-  });
+  setWorkspace(
+    produce((state) => {
+      state.vault = root;
+      state.layout = leaf;
+      state.tabs = {};
+      state.activeLeaf = leaf.id;
+    }),
+  );
   persistNow();
   bumpFs();
 }
