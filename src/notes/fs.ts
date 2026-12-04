@@ -1,10 +1,12 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  createDir,
   createNote,
   isDesktop,
   listTree,
   readDocument,
   renamePath,
+  revealPath,
   trashPath,
   writeDocument,
 } from "../ipc";
@@ -42,6 +44,9 @@ const demoFiles: DemoFile[] = [
   },
 ];
 
+/** 示例库里的空目录。文件表里没有条目，得单独记着，否则新建的空文件夹不会出现在树上。 */
+const demoDirs = new Set<string>();
+
 export function isDemoVault(root: string | null): boolean {
   return root === DEMO_ROOT;
 }
@@ -74,6 +79,19 @@ function demoTree(): VaultNode[] {
       dir = next;
     }
     dir.files.push(parts[parts.length - 1]);
+  }
+
+  for (const path of demoDirs) {
+    const parts = path.split("/").filter(Boolean);
+    let dir = root;
+    for (const name of parts) {
+      let next = dir.dirs.get(name);
+      if (!next) {
+        next = { dirs: new Map(), files: [] };
+        dir.dirs.set(name, next);
+      }
+      dir = next;
+    }
   }
 
   const out: VaultNode[] = [];
@@ -141,6 +159,21 @@ export async function renameNote(root: string, from: string, to: string): Promis
   await renamePath(from, to);
 }
 
+/** 新建目录。示例库里没有真实目录，直接当作成功。 */
+export async function createFolder(root: string, path: string): Promise<void> {
+  if (isDemoVault(root)) {
+    demoDirs.add(path);
+    return;
+  }
+  await createDir(path);
+}
+
+/** 在系统文件管理器里定位。浏览器预览下没有文件管理器，静默跳过。 */
+export async function revealNote(path: string): Promise<void> {
+  if (!isDesktop) return;
+  await revealPath(path);
+}
+
 /** 删除走回收站（`<root>/.talc/trash/`），返回新位置。 */
 export async function trashNote(root: string, path: string): Promise<void> {
   if (isDemoVault(root)) {
@@ -172,9 +205,18 @@ export function baseName(path: string): string {
 function demoRename(from: string, to: string): void {
   const moved = demoFiles.filter((file) => file.path === from || file.path.startsWith(`${from}/`));
   for (const file of moved) file.path = to + file.path.slice(from.length);
+
+  for (const dir of [...demoDirs]) {
+    if (dir !== from && !dir.startsWith(`${from}/`)) continue;
+    demoDirs.delete(dir);
+    demoDirs.add(to + dir.slice(from.length));
+  }
 }
 
 function demoTrash(path: string): void {
+  for (const dir of [...demoDirs]) {
+    if (dir === path || dir.startsWith(`${path}/`)) demoDirs.delete(dir);
+  }
   for (let index = demoFiles.length - 1; index >= 0; index--) {
     const file = demoFiles[index];
     if (file && (file.path === path || file.path.startsWith(`${path}/`))) {

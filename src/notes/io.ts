@@ -6,10 +6,12 @@ import { clearViews } from "./editor/cache";
 import {
   baseName,
   chooseVault,
+  createFolder,
   createNoteFile,
   joinPath,
   readNote,
   renameNote,
+  revealNote,
   trashNote,
   writeNote,
 } from "./fs";
@@ -192,6 +194,12 @@ export async function renameNoteFile(path: string, nextName: string): Promise<vo
 
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   const to = at < 0 ? name : `${path.slice(0, at + 1)}${name}`;
+
+  // 先自己查一遍重名：Rust 那边报的是 file.exists，用户看不出是哪个名字撞了
+  if (await exists(root, to)) {
+    showToast(t("notes.toast.nameTaken", { name }));
+    return;
+  }
   await moveNote(path, to);
 }
 
@@ -215,6 +223,42 @@ async function moveNote(from: string, to: string): Promise<void> {
   }
   retargetTabs(from, to);
   bumpFs();
+}
+
+/** 新建文件夹：`新建文件夹`、`新建文件夹 2`…，返回路径让 UI 直接进入重命名。 */
+export async function createFolderIn(dir?: string): Promise<string | null> {
+  const root = workspace.vault;
+  if (!root) {
+    showToast(t("notes.toast.noVault"));
+    return null;
+  }
+
+  const base = dir ?? root;
+  const stem = t("notes.tree.newFolderName");
+  for (let index = 1; index < 100; index++) {
+    const name = index === 1 ? stem : `${stem} ${index}`;
+    const path = joinPath(base, name);
+    if (await exists(root, path)) continue;
+
+    try {
+      await createFolder(root, path);
+      bumpFs();
+      return path;
+    } catch (error) {
+      showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
+      return null;
+    }
+  }
+  return null;
+}
+
+/** 在系统文件管理器里定位。 */
+export async function revealNoteFile(path: string): Promise<void> {
+  try {
+    await revealNote(path);
+  } catch (error) {
+    showToast(t("notes.toast.revealFailed", { code: codeOf(error) }));
+  }
 }
 
 /** 删除 = 移进库内的 `.talc/trash/`，打开的标签一并关掉。 */
