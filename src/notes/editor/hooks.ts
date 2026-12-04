@@ -11,14 +11,15 @@ import { EditorSession } from "../../editor/kit/session";
 import type { SessionStore } from "../../editor/kit/session";
 import { createMirror } from "../../editor/mirror";
 import { saveAttachmentFile } from "../fs";
-import { ensureTabText, saveTab, scheduleSave } from "../io";
+import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
 import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { dropState, keepState, keepView, stateOf, viewOf } from "./cache";
 
-/** 笔记侧的状态存取：状态按标签、视图按叶子。 */
-export function useNotesStore(leafId: string, tabId: string): SessionStore {
+/** 笔记侧的状态存取：状态按标签、视图按叶子。
+ *  `tabId` 是访问器——叶子里的编辑器实例在切标签时不会重建。 */
+export function useNotesStore(leafId: string, tabId: () => string): SessionStore {
   return {
     stateFor: (key) => stateOf(key),
     saveState: (key, state) => keepState(key, state),
@@ -27,21 +28,28 @@ export function useNotesStore(leafId: string, tabId: string): SessionStore {
     keepView: (view) => keepView(leafId, view),
     // 视图按叶子复用，卸载时不能丢：下次挂载要直接搬回来
     forgetView: () => undefined,
-    scroll: () => workspace.tabs[tabId]?.scroll ?? 0,
-    saveScroll: (top) => setTabScroll(tabId, top),
+    scroll: () => workspace.tabs[tabId()]?.scroll ?? 0,
+    saveScroll: (top) => {
+      const id = tabId();
+      if (id) setTabScroll(id, top);
+    },
   };
 }
 
-/** 笔记的变更处理：写回标签、排保存、更新状态栏光标。 */
-export function useNotesChange(tabId: string): (update: ViewUpdate) => void {
+/** 笔记的变更处理：写回当前标签、排保存、更新状态栏光标。
+ *  标签必须在回调执行时读——回调是随编辑器创建一次、长期复用的。 */
+export function useNotesChange(tabId: () => string): (update: ViewUpdate) => void {
   const textAfter = createMirror();
 
   return (update) => {
     const { text, edit } = textAfter(update);
     // 状态栏稍后读同一个字符串就能直接命中缓存，不必再全量扫一遍
     countWords(text, edit);
-    updateTabText(tabId, text);
-    scheduleSave(tabId);
+
+    const id = tabId();
+    if (!id) return;
+    updateTabText(id, text);
+    scheduleSave(id);
 
     const head = update.state.selection.main.head;
     const line = update.state.doc.lineAt(head);
@@ -51,12 +59,12 @@ export function useNotesChange(tabId: string): (update: ViewUpdate) => void {
 
 /** 笔记建状态时挂的模块：双链补全、斜杠菜单、选区工具条、附件粘贴。 */
 export function notesBuild(
-  tabId: string,
+  tabId: () => string,
   onChange: (update: ViewUpdate) => void,
 ): (doc: string) => EditorState {
   return (doc) =>
     createEditorState(doc, {
-      mode: workspace.tabs[tabId]?.mode ?? "wysiwyg",
+      mode: workspace.tabs[tabId()]?.mode ?? "wysiwyg",
       editable: true,
       comps: COMPS,
       extra: [
@@ -80,20 +88,29 @@ function restoreCursor(tabId: string, current: () => EditorSession | undefined):
   view.dispatch({ selection: { anchor: cursor.anchor, head: cursor.head } });
 }
 
-/** 补读正文之后再换掉空文档。恢复出来的标签只有路径，挂载时是空文档。 */
+/** 补读正文之后再换掉空文档。恢复出来的标签只有路径，挂载时是空文档。
+ *
+ *  读盘是异步的，期间用户可能已经切到别的标签：那份正文属于发起补读的那一篇，
+ *  不能塞进当前正在显示的文档。 */
 function hydrate(tabId: string, current: () => EditorSession | undefined): void {
   void ensureTabText(tabId).then(() => {
+    const session = current();
+    if (!session || session.documentKey !== tabId) return;
     const text = workspace.tabs[tabId]?.text;
-    if (text !== undefined) current()?.adoptText(text);
+    if (text === undefined) return;
+    session.adoptText(text);
     restoreCursor(tabId, current);
   });
 }
 
-/** 挂载 + 两条接线：切标签、切模式。 */
+/** 挂载 + 两条接线：切标签、切模式。
+ *
+ *  `tabId` 是访问器而不是字符串：叶子切换标签时不重建编辑器组件，
+ *  只有每次读的时候取值，`EditorSession` 才会看到新的文档键。 */
 export function useNotesSession(args: {
   host: () => HTMLElement | undefined;
   leafId: string;
-  tabId: string;
+  tabId: () => string;
   build: (doc: string) => EditorState;
 }): { current: () => EditorSession | undefined } {
   const { leafId, tabId, build } = args;
@@ -108,29 +125,33 @@ export function useNotesSession(args: {
       comps: COMPS,
       store: useNotesStore(leafId, tabId),
       source: {
-        key: () => tabId,
-        text: () => workspace.tabs[tabId]?.text ?? "",
-        mode: () => workspace.tabs[tabId]?.mode ?? "wysiwyg",
+        key: () => tabId(),
+        text: () => workspace.tabs[tabId()]?.text ?? "",
+        mode: () => workspace.tabs[tabId()]?.mode ?? "wysiwyg",
       },
       build,
     });
     session.mount();
-    hydrate(tabId, current);
+    hydrate(tabId(), current);
+    hydrateRest(); // 其余标签在空闲时补完，切过去就是现成的
     onCleanup(() => session?.destroy());
   });
 
-  // 切标签：先落盘再换状态，切走之后可能再也不回来
+  // 切标签：先记光标、落盘，再换状态，最后补读目标标签的正文
   createEffect(
     on(
-      () => tabId,
+      () => tabId(),
       (next, prev) => {
-        if (!prev || prev === next) return;
-        const view = session?.current;
-        if (view) {
-          const main = view.state.selection.main;
-          setTabCursor(prev, main.anchor, main.head);
+        if (prev === next) return;
+        // defer 的首次回调拿不到上一个键：那是挂载后的第一次切换，不能当成"没变"
+        if (prev) {
+          const view = session?.current;
+          if (view) {
+            const main = view.state.selection.main;
+            setTabCursor(prev, main.anchor, main.head);
+          }
+          void saveTab(prev);
         }
-        void saveTab(prev);
         session?.open();
         hydrate(next, current);
       },
@@ -141,7 +162,7 @@ export function useNotesSession(args: {
   // 切视图模式：重配插槽即可，不重建文档
   createEffect(
     on(
-      () => workspace.tabs[tabId]?.mode,
+      () => workspace.tabs[tabId()]?.mode,
       (mode) => {
         if (mode) session?.setMode(mode);
       },

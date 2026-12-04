@@ -71,6 +71,31 @@ export async function ensureTabText(tabId: string): Promise<void> {
   }
 }
 
+/** 启动后把其余欠正文的标签补完，切过去就不用等。三路并发，不抢首帧。 */
+export function hydrateRest(): void {
+  const pending = Object.values(workspace.tabs)
+    .filter((tab) => tab.stale && tab.path !== null)
+    .map((tab) => tab.id);
+  if (pending.length === 0) return;
+
+  const run = async (): Promise<void> => {
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < pending.length) {
+        const id = pending[cursor++];
+        if (id) await ensureTabText(id);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  };
+
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => void run(), { timeout: 800 });
+  } else {
+    window.setTimeout(() => void run(), 120);
+  }
+}
+
 const timers = new Map<string, number>();
 
 /** 停止输入后再写盘。1.2s 足够短，用户感知不到；比每键一次 IPC 便宜两个数量级。 */

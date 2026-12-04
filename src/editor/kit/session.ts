@@ -159,6 +159,11 @@ export class EditorSession {
     return this.view;
   }
 
+  /** 这一份视图当前装的是哪一篇。异步补读回来时要靠它确认"还是不是当初那一篇"。 */
+  get documentKey(): string {
+    return this.key;
+  }
+
   focus(): void {
     this.view?.focus();
   }
