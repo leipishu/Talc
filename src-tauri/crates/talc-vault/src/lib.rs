@@ -231,6 +231,14 @@ pub fn create_note(path: &Path, content: &str) -> Result<()> {
     write_text(path, content)
 }
 
+/// 新建目录（父目录不存在时一并创建）。已存在时报错，让前端能提示重名。
+pub fn create_dir(path: &Path) -> Result<()> {
+    if path.exists() {
+        return Err(AppError::new("file.exists", path.display().to_string()));
+    }
+    fs::create_dir_all(path).map_err(|err| AppError::io("file.unwritable", &err))
+}
+
 /// 改名或移动。目标已存在时报错，避免覆盖别人的文件。
 pub fn rename_path(from: &Path, to: &Path) -> Result<()> {
     if !from.exists() {
