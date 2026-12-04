@@ -30,6 +30,8 @@ export function menuItems(target: Target | null, startRename: (path: string) => 
       label: t("ctx.copyLink"),
       run: () => void copy(`[${name.replace(/\.mdx?$/, "")}](${target.path})`),
     });
+  } else {
+    items.push({ label: t("notes.tree.newIn"), run: () => void createUntitled(target.path) });
   }
 
   items.push(

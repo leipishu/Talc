@@ -123,18 +123,20 @@ export function flushSaves(): void {
   timers.clear();
 }
 
-/** 新建笔记：`未命名.md`、`未命名 2.md`…，挑第一个没被占用的名字。 */
-export async function createUntitled(): Promise<string | null> {
+/** 新建笔记：`未命名.md`、`未命名 2.md`…，挑第一个没被占用的名字。
+ *  `dir` 是目标目录（右键目录新建），不给就建在库根。 */
+export async function createUntitled(dir?: string): Promise<string | null> {
   const root = workspace.vault;
   if (!root) {
     showToast(t("notes.toast.noVault"));
     return null;
   }
 
-  const base = t("notes.tree.newNoteName");
+  const base = dir ?? root;
+  const stem = t("notes.tree.newNoteName");
   for (let index = 1; index < 100; index++) {
-    const name = index === 1 ? base : `${base} ${index}`;
-    const path = joinPath(root, `${name}.md`);
+    const name = index === 1 ? stem : `${stem} ${index}`;
+    const path = joinPath(base, `${name}.md`);
     if (await exists(root, path)) continue;
 
     try {
