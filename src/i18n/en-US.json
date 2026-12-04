@@ -353,5 +353,6 @@
   "notes.tree.refresh": "Refresh",
   "notes.tree.rename": "Rename",
   "notes.tree.trash": "Delete",
-  "notes.toast.missing": "File is gone from disk: {name}"
+  "notes.toast.missing": "File is gone from disk: {name}",
+  "notes.tree.newIn": "New note here"
 }

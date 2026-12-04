@@ -353,5 +353,6 @@
   "notes.tree.refresh": "刷新",
   "notes.tree.rename": "重命名",
   "notes.tree.trash": "删除",
-  "notes.toast.missing": "文件已不在磁盘上：{name}"
+  "notes.toast.missing": "文件已不在磁盘上：{name}",
+  "notes.tree.newIn": "在此新建笔记"
 }
