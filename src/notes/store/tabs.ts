@@ -9,6 +9,7 @@ import {
 import type { LeafNode } from "../layout/layoutTree";
 import type { NotesTab } from "./types";
 import {
+  dropTabs,
   newId,
   sanitizeTab,
   schedulePersist,
@@ -41,7 +42,11 @@ export function activeTab(): NotesTab | null {
 
 export function openNote(path: string, text: string, leafId?: string): void {
   const existing = Object.values(workspace.tabs).find((tab) => samePath(tab.path, path));
-  if (existing) {
+  // 记录在、但没有任何叶子挂着它：旧版本留下的孤儿。直接丢掉，下面按新标签重开，
+  // 否则 activateTab 会因为它不属于任何叶子而原地返回，文件就打不开了。
+  if (existing && !leafOfTab(existing.id)) dropTabs([existing.id]);
+
+  if (existing && leafOfTab(existing.id)) {
     // 已经开着就直接切过去，但正文以刚读到的磁盘内容为准：会话恢复出来的标签
     // 可能只存了路径（stale），也可能指向一个在外面被删掉又重建过的文件。
     // 有未保存改动时不动它——用户的字比磁盘新。
@@ -96,9 +101,7 @@ export function closeTab(tabId: string): void {
   const rest = leaf.tabs.filter((id) => id !== tabId);
   const nextActive = rest[Math.min(index, rest.length - 1)] ?? null;
 
-  const tabs = { ...workspace.tabs };
-  delete tabs[tabId];
-  setWorkspace("tabs", tabs);
+  dropTabs([tabId]);
 
   if (rest.length > 0) {
     setLayout(

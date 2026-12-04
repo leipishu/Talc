@@ -1,4 +1,4 @@
-import { createStore } from "solid-js/store";
+import { createStore, produce } from "solid-js/store";
 import { collectLeaves, createLeaf, isLeaf, mapLeaves, normalize } from "../layout/layoutTree";
 import type { LayoutNode } from "../layout/layoutTree";
 import type { NotesTab, NotesWorkspace } from "./types";
@@ -196,6 +196,21 @@ function load(): NotesWorkspace {
 }
 
 export const [workspace, setWorkspace] = createStore<NotesWorkspace>(load());
+
+/** 从 store 里真正删掉标签记录。
+ *
+ *  不能写成 `const copy = { ...workspace.tabs }; delete copy[id]; setWorkspace("tabs", copy)`：
+ *  Solid 的 setStore 对对象值是**合并**语义，少掉的键不会消失。记录会一直留着，
+ *  之后 openNote 找到这条孤儿，activateTab 又因为它不属于任何叶子直接返回——
+ *  表现就是"关过/删过的笔记再也打不开"。删除必须走 produce。 */
+export function dropTabs(ids: string[]): void {
+  if (ids.length === 0) return;
+  setWorkspace(
+    produce((state) => {
+      for (const id of ids) delete state.tabs[id];
+    }),
+  );
+}
 
 /** 整棵布局树一次性替换。
  *
