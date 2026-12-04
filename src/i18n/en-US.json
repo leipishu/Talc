@@ -398,8 +398,5 @@
   "editor.attachFailed": "Cannot save image: {code}",
   "editor.sel.link": "Wiki link",
   "editor.sel.close": "Hide toolbar",
-  "fmt.toolbar": "Format",
-  "notes.toast.attachFailed": "Cannot save image: {code}",
-  "notes.sel.link": "Wiki link",
-  "notes.sel.close": "Hide toolbar"
+  "fmt.toolbar": "Format"
 }
