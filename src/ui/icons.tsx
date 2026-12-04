@@ -129,6 +129,25 @@ export const IconSidebarToggle = (p: Props) => {
 
 export const IconX = (p: Props) => svg(p, <path d="M4 4l8 8M12 4l-8 8" />);
 
+/** 分屏：一个方框被竖线一分为二，箭头指向新栏出现的一侧。 */
+export const IconSplitRight = (p: Props) =>
+  svg(
+    p,
+    <>
+      <rect x="1.8" y="3" width="12.4" height="10" rx="1.6" />
+      <path d="M8 3v10M10.6 6.4L12.2 8l-1.6 1.6" />
+    </>,
+  );
+
+export const IconSplitDown = (p: Props) =>
+  svg(
+    p,
+    <>
+      <rect x="3" y="1.8" width="10" height="12.4" rx="1.6" />
+      <path d="M3 8h10M6.4 10.6L8 12.2l1.6-1.6" />
+    </>,
+  );
+
 export const IconMinus = (p: Props) => svg(p, <path d="M3.5 8h9" />);
 
 export const IconSquare = (p: Props) => svg(p, <rect x="4" y="4" width="8" height="8" rx="1" />);

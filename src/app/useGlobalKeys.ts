@@ -8,6 +8,7 @@ import {
   cycleTab,
   enterRoute,
   patch,
+  route,
   sessions,
 } from "./modes";
 import { MODES } from "./modes/registry";
@@ -119,7 +120,30 @@ function handleTab(key: string, shift: boolean): boolean {
   return false;
 }
 
+/** 笔记模式自带一套快捷键（见 `src/notes/keys.ts`）。
+ *  这里只保留跨模式的全局项：设置与回启动台。Esc 只负责关设置。 */
+function handleNotesGlobal(event: KeyboardEvent): void {
+  if (event.key === "Escape" && settingsOpen()) {
+    setSettingsOpen(false);
+    return;
+  }
+  if (!(event.ctrlKey || event.metaKey)) return;
+
+  const key = event.key.toLowerCase();
+  if (key === "," && !event.shiftKey) {
+    event.preventDefault();
+    setSettingsOpen(true);
+  } else if (key === "h" && event.shiftKey) {
+    event.preventDefault();
+    enterRoute("home");
+  }
+}
+
 function handle(event: KeyboardEvent): void {
+  if (route() === "notes") {
+    handleNotesGlobal(event);
+    return;
+  }
   if (handleEscape(event)) {
     event.preventDefault();
     return;

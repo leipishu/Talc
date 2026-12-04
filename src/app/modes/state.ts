@@ -255,9 +255,17 @@ function slimSession(session: ModeSession): ModeSession {
   };
 }
 
+/** 笔记模式迁到 `talc.notes.workspace.v1` 之后，v3 里的 notes 段不再写入。
+ *  迁移标记没置位时保持原样：用户可能还没打开过笔记模式，不能先把标签清掉。 */
+function notesMigrated(): boolean {
+  return window.localStorage.getItem("talc.notes.migrated.v1") === "1";
+}
+
 function write(): void {
   const out: Record<string, ModeSession> = {};
-  for (const id of MODE_IDS) out[id] = slimSession(sessions[id]);
+  for (const id of MODE_IDS) {
+    out[id] = id === "notes" && notesMigrated() ? blank() : slimSession(sessions[id]);
+  }
 
   let payload: string;
   try {

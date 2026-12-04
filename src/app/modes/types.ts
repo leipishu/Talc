@@ -103,4 +103,7 @@ export interface ModeDef {
   /** 侧栏底部的脚注：分支 / 变更 / 字数，由模式自己决定显示什么 */
   Footer: Component;
   open: { label: string; run: () => void };
+  /** 自带外壳：不渲染共享 TitleBar / ModeProvider，由 Workspace 接管整屏。
+   *  目前只有笔记模式这样做，博客与简单模式保持原样。 */
+  standalone?: boolean;
 }
