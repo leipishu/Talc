@@ -12,7 +12,10 @@ import type { SplitSide } from "../layout/layoutTree";
 import { dropView } from "../editor/cache";
 import { newId, schedulePersist, setLayout, setWorkspace, workspace } from "./workspace";
 
-/** 把焦点所在的叶子一分为二。达到 4 个叶子或目标不存在时返回 false。 */
+/** 把焦点所在的叶子一分为二。达到 4 个叶子或目标不存在时返回 false。
+ *
+ *  目前没有 UI 入口：按钮式分屏已经被拿掉，等"拖动分屏"（照博客那套拖到边缘再松手）
+ *  做好之后再接回来。布局树与这个函数都保留，不需要重写。 */
 export function splitActive(side: SplitSide): boolean {
   const leaf = findLeaf(workspace.layout, workspace.activeLeaf);
   const target = leaf ?? collectLeaves(workspace.layout)[0];
@@ -67,8 +70,4 @@ export function focusLeaf(leafId: string): void {
   if (workspace.activeLeaf === leafId) return;
   setWorkspace("activeLeaf", leafId);
   schedulePersist();
-}
-
-export function leafCount(): number {
-  return collectLeaves(workspace.layout).length;
 }

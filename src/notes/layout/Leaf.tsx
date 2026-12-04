@@ -1,11 +1,10 @@
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
-import { IconPlus, IconSplitDown, IconSplitRight, IconX } from "../../ui/icons";
+import { IconPlus, IconX } from "../../ui/icons";
 import { NotesEditor } from "../editor/NotesEditor";
 import { createUntitled } from "../io";
 import { findLeaf } from "../layout/layoutTree";
-import type { SplitSide } from "../layout/layoutTree";
-import { focusLeaf, splitActive } from "../store/pane";
+import { focusLeaf } from "../store/pane";
 import { activateTab, closeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
@@ -61,11 +60,6 @@ export function Leaf(props: { leafId: string }) {
   const ids = createMemo(() => leaf()?.tabs ?? []);
   const active = createMemo(() => leaf()?.active ?? null);
 
-  const split = (side: SplitSide): void => {
-    focusLeaf(props.leafId);
-    splitActive(side);
-  };
-
   return (
     <section
       class="nleaf"
@@ -85,22 +79,6 @@ export function Leaf(props: { leafId: string }) {
             onClick={() => void createUntitled()}
           >
             <IconPlus size={14} />
-          </button>
-          <button
-            class="icon-btn"
-            title={t("notes.pane.splitRight")}
-            aria-label={t("notes.pane.splitRight")}
-            onClick={() => split("right")}
-          >
-            <IconSplitRight size={14} />
-          </button>
-          <button
-            class="icon-btn"
-            title={t("notes.pane.splitDown")}
-            aria-label={t("notes.pane.splitDown")}
-            onClick={() => split("bottom")}
-          >
-            <IconSplitDown size={14} />
           </button>
         </div>
       </div>
