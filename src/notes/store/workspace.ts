@@ -1,5 +1,5 @@
 import { createStore } from "solid-js/store";
-import { collectLeaves, createLeaf, mapLeaves, normalize } from "../layout/layoutTree";
+import { collectLeaves, createLeaf, isLeaf, mapLeaves, normalize } from "../layout/layoutTree";
 import type { LayoutNode } from "../layout/layoutTree";
 import type { NotesTab, NotesWorkspace } from "./types";
 
@@ -196,6 +196,30 @@ function load(): NotesWorkspace {
 }
 
 export const [workspace, setWorkspace] = createStore<NotesWorkspace>(load());
+
+/** 整棵布局树一次性替换。
+ *
+ *  写回前必须克隆成一批全新的对象。Solid 的 store 用对象身份缓存代理，把树里的
+ *  节点搬到新位置（分屏就是"把目标叶子塞进新的 split"）时，旧代理的 $NODE 仍指在
+ *  原路径上，于是读到的是新值——`split.first` 会解析成 split 自己，findLeaf 无限递归。
+ *  叶子最多 4 个，整棵复制一遍比排查这类自我引用便宜得多。 */
+export function setLayout(next: LayoutNode): void {
+  setWorkspace("layout", cloneTree(next));
+}
+
+function cloneTree(node: LayoutNode): LayoutNode {
+  if (isLeaf(node)) {
+    return { kind: "leaf", id: node.id, tabs: [...node.tabs], active: node.active };
+  }
+  return {
+    kind: "split",
+    id: node.id,
+    dir: node.dir,
+    ratio: node.ratio,
+    first: cloneTree(node.first),
+    second: cloneTree(node.second),
+  };
+}
 
 let timer: number | undefined;
 let lastPayload = "";
