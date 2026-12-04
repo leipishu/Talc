@@ -1,4 +1,5 @@
 import { For, Show, createResource, createSignal } from "solid-js";
+import { Portal } from "solid-js/web";
 import type { TrashEntry } from "../../ipc";
 import { t } from "../../i18n";
 import { IconRefresh, IconTrash } from "../../ui/icons";
@@ -74,22 +75,25 @@ function TrashPreview(props: { entry: TrashEntry; onClose: () => void }) {
     },
   );
 
+  // 侧栏同样是 overflow: hidden，预览要挂到 body 上
   return (
-    <div class="ndiff" onClick={props.onClose}>
-      <div class="ndiff__panel" onClick={(event) => event.stopPropagation()}>
-        <header class="ndiff__head">{props.entry.original}</header>
-        <div class="ndiff__body">
-          <div class="ndiff__col">
-            <pre>{text() ?? ""}</pre>
+    <Portal>
+      <div class="ndiff" onClick={props.onClose}>
+        <div class="ndiff__panel" onClick={(event) => event.stopPropagation()}>
+          <header class="ndiff__head">{props.entry.original}</header>
+          <div class="ndiff__body">
+            <div class="ndiff__col">
+              <pre>{text() ?? ""}</pre>
+            </div>
           </div>
+          <footer class="ndiff__foot">
+            <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+              {t("settings.close")}
+            </button>
+          </footer>
         </div>
-        <footer class="ndiff__foot">
-          <button class="nbtn nbtn--tiny" onClick={props.onClose}>
-            {t("settings.close")}
-          </button>
-        </footer>
       </div>
-    </div>
+    </Portal>
   );
 }
 

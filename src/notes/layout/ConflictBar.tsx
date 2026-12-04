@@ -1,4 +1,5 @@
 import { Show, createResource, createSignal } from "solid-js";
+import { Portal } from "solid-js/web";
 import { normalizeEol } from "../../doc/eol";
 import { t } from "../../i18n";
 import { readNote } from "../fs";
@@ -14,33 +15,36 @@ function ConflictDiff(props: {
   onChoose: (choice: Choice) => void;
   onClose: () => void;
 }) {
+  // 窗格有 overflow: hidden，弹窗必须挂到 body 上才不会被裁
   return (
-    <div class="ndiff" onClick={props.onClose}>
-      <div class="ndiff__panel" onClick={(event) => event.stopPropagation()}>
-        <header class="ndiff__head">{t("notes.conflict.title")}</header>
-        <div class="ndiff__body">
-          <div class="ndiff__col">
-            <h4>{t("notes.conflict.local")}</h4>
-            <pre>{props.local}</pre>
+    <Portal>
+      <div class="ndiff" onClick={props.onClose}>
+        <div class="ndiff__panel" onClick={(event) => event.stopPropagation()}>
+          <header class="ndiff__head">{t("notes.conflict.title")}</header>
+          <div class="ndiff__body">
+            <div class="ndiff__col">
+              <h4>{t("notes.conflict.local")}</h4>
+              <pre>{props.local}</pre>
+            </div>
+            <div class="ndiff__col">
+              <h4>{t("notes.conflict.disk")}</h4>
+              <pre>{props.disk}</pre>
+            </div>
           </div>
-          <div class="ndiff__col">
-            <h4>{t("notes.conflict.disk")}</h4>
-            <pre>{props.disk}</pre>
-          </div>
+          <footer class="ndiff__foot">
+            <button class="nbtn nbtn--tiny" onClick={() => props.onChoose("local")}>
+              {t("notes.conflict.keepLocal")}
+            </button>
+            <button class="nbtn nbtn--tiny" onClick={() => props.onChoose("disk")}>
+              {t("notes.conflict.loadDisk")}
+            </button>
+            <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+              {t("settings.close")}
+            </button>
+          </footer>
         </div>
-        <footer class="ndiff__foot">
-          <button class="nbtn nbtn--tiny" onClick={() => props.onChoose("local")}>
-            {t("notes.conflict.keepLocal")}
-          </button>
-          <button class="nbtn nbtn--tiny" onClick={() => props.onChoose("disk")}>
-            {t("notes.conflict.loadDisk")}
-          </button>
-          <button class="nbtn nbtn--tiny" onClick={props.onClose}>
-            {t("settings.close")}
-          </button>
-        </footer>
       </div>
-    </div>
+    </Portal>
   );
 }
 
