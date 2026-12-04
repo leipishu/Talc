@@ -1,5 +1,5 @@
 import { EditorView } from "@codemirror/view";
-import type { EditorState } from "@codemirror/state";
+import { EditorState } from "@codemirror/state";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { COMPS } from "../../editor/comps";
 import { createEditorState } from "../../editor/state";
@@ -79,21 +79,14 @@ export function NotesEditor(props: { leafId: string; tabId: string }) {
     if (existing) {
       host.appendChild(existing.dom);
       view = existing;
-      void showTab(existing, props.tabId, false, () => props.tabId);
     } else {
-      view = new EditorView({
-        parent: host,
-        state: stateOf(props.tabId) ?? build(props.tabId),
-      });
+      // 先用空状态把 DOM 立起来，正文由 showTab 补读之后 setState 填进来。
+      // 不能在这里直接 build：恢复出来的标签只有路径，正文还没读，会显示成空文档。
+      view = new EditorView({ parent: host, state: EditorState.create({ doc: "" }) });
       keepView(props.leafId, view);
-      const tab = workspace.tabs[props.tabId];
-      if (tab) {
-        requestAnimationFrame(() => {
-          if (view) view.scrollDOM.scrollTop = tab.scroll;
-        });
-      }
     }
 
+    void showTab(view, props.tabId, false, () => props.tabId);
     view.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
   });
 
