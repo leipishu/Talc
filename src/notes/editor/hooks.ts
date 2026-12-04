@@ -1,0 +1,153 @@
+import type { EditorState } from "@codemirror/state";
+import type { ViewUpdate } from "@codemirror/view";
+import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { countWords } from "../../app/text";
+import { createEditorState } from "../../editor/kit/base";
+import { attachments } from "../../editor/kit/modules/attachments";
+import { completions } from "../../editor/kit/modules/completion";
+import { selectionBar } from "../../editor/kit/modules/selectionBar";
+import { COMPS } from "../../editor/kit/modes";
+import { EditorSession } from "../../editor/kit/session";
+import type { SessionStore } from "../../editor/kit/session";
+import { createMirror } from "../../editor/mirror";
+import { saveAttachmentFile } from "../fs";
+import { ensureTabText, saveTab, scheduleSave } from "../io";
+import { bumpFs, noteNames, setCursor } from "../store/status";
+import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
+import { workspace } from "../store/workspace";
+import { dropState, keepState, keepView, stateOf, viewOf } from "./cache";
+
+/** 笔记侧的状态存取：状态按标签、视图按叶子。 */
+export function useNotesStore(leafId: string, tabId: string): SessionStore {
+  return {
+    stateFor: (key) => stateOf(key),
+    saveState: (key, state) => keepState(key, state),
+    dropState: (key) => dropState(key),
+    viewFor: () => viewOf(leafId),
+    keepView: (view) => keepView(leafId, view),
+    // 视图按叶子复用，卸载时不能丢：下次挂载要直接搬回来
+    forgetView: () => undefined,
+    scroll: () => workspace.tabs[tabId]?.scroll ?? 0,
+    saveScroll: (top) => setTabScroll(tabId, top),
+  };
+}
+
+/** 笔记的变更处理：写回标签、排保存、更新状态栏光标。 */
+export function useNotesChange(tabId: string): (update: ViewUpdate) => void {
+  const textAfter = createMirror();
+
+  return (update) => {
+    const { text, edit } = textAfter(update);
+    // 状态栏稍后读同一个字符串就能直接命中缓存，不必再全量扫一遍
+    countWords(text, edit);
+    updateTabText(tabId, text);
+    scheduleSave(tabId);
+
+    const head = update.state.selection.main.head;
+    const line = update.state.doc.lineAt(head);
+    setCursor({ line: line.number, column: head - line.from + 1 });
+  };
+}
+
+/** 笔记建状态时挂的模块：双链补全、斜杠菜单、选区工具条、附件粘贴。 */
+export function notesBuild(
+  tabId: string,
+  onChange: (update: ViewUpdate) => void,
+): (doc: string) => EditorState {
+  return (doc) =>
+    createEditorState(doc, {
+      mode: workspace.tabs[tabId]?.mode === "source" ? "source" : "wysiwyg",
+      editable: true,
+      comps: COMPS,
+      extra: [
+        completions({ names: noteNames }),
+        selectionBar,
+        attachments({
+          root: () => workspace.vault,
+          save: (name, data) => saveAttachmentFile(workspace.vault ?? "", name, data),
+          done: () => bumpFs(),
+        }),
+      ],
+      onChange,
+    });
+}
+
+/** 光标是标签级状态：缓存状态里自带一份，新建出来的状态要靠它补回上次的位置。 */
+function restoreCursor(tabId: string, current: () => EditorSession | undefined): void {
+  const cursor = workspace.tabs[tabId]?.cursor;
+  const view = current()?.current;
+  if (!cursor || !view) return;
+  view.dispatch({ selection: { anchor: cursor.anchor, head: cursor.head } });
+}
+
+/** 补读正文之后再换掉空文档。恢复出来的标签只有路径，挂载时是空文档。 */
+function hydrate(tabId: string, current: () => EditorSession | undefined): void {
+  void ensureTabText(tabId).then(() => {
+    const text = workspace.tabs[tabId]?.text;
+    if (text !== undefined) current()?.adoptText(text);
+    restoreCursor(tabId, current);
+  });
+}
+
+/** 挂载 + 两条接线：切标签、切模式。 */
+export function useNotesSession(args: {
+  host: () => HTMLElement | undefined;
+  leafId: string;
+  tabId: string;
+  build: (doc: string) => EditorState;
+}): { current: () => EditorSession | undefined } {
+  const { leafId, tabId, build } = args;
+  let session: EditorSession | undefined;
+  const current = (): EditorSession | undefined => session;
+
+  onMount(() => {
+    const host = args.host();
+    if (!host) return;
+    session = new EditorSession({
+      host,
+      comps: COMPS,
+      store: useNotesStore(leafId, tabId),
+      source: {
+        key: () => tabId,
+        text: () => workspace.tabs[tabId]?.text ?? "",
+        mode: () => (workspace.tabs[tabId]?.mode === "source" ? "source" : "wysiwyg"),
+      },
+      build,
+    });
+    session.mount();
+    hydrate(tabId, current);
+    onCleanup(() => session?.destroy());
+  });
+
+  // 切标签：先落盘再换状态，切走之后可能再也不回来
+  createEffect(
+    on(
+      () => tabId,
+      (next, prev) => {
+        if (!prev || prev === next) return;
+        const view = session?.current;
+        if (view) {
+          const main = view.state.selection.main;
+          setTabCursor(prev, main.anchor, main.head);
+        }
+        void saveTab(prev);
+        session?.open();
+        hydrate(next, current);
+      },
+      { defer: true },
+    ),
+  );
+
+  // 切视图模式：重配插槽即可，不重建文档
+  createEffect(
+    on(
+      () => workspace.tabs[tabId]?.mode,
+      (mode) => {
+        if (mode) session?.setMode(mode === "source" ? "source" : "wysiwyg");
+      },
+      { defer: true },
+    ),
+  );
+
+  return { current };
+}

@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal } from "solid-js";
 import type { VaultNode } from "../../ipc";
 import { listNotes } from "../fs";
-import { fsRev, setNoteCount } from "../store/status";
+import { fsRev, setNoteCount, setNoteNames } from "../store/status";
 import { workspace } from "../store/workspace";
 import { flatten, search } from "./rows";
 import type { Row } from "./rows";
@@ -23,7 +23,11 @@ export function useTreeRows() {
     },
   );
 
-  createEffect(() => setNoteCount((nodes() ?? []).filter((node) => node.kind === "file").length));
+  createEffect(() => {
+    const files = (nodes() ?? []).filter((node) => node.kind === "file");
+    setNoteCount(files.length);
+    setNoteNames(files.map((node) => node.name.replace(/\.mdx?$/, "")));
+  });
 
   const rows = createMemo<Row[]>(() => {
     const list = nodes() ?? [];
