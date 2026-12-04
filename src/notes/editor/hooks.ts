@@ -1,4 +1,5 @@
 import type { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
 import { onCleanup, onMount } from "solid-js";
 import { countWords } from "../../app/text";
@@ -17,6 +18,8 @@ import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { dropState, keepState, keepView, stateOf, viewOf } from "./cache";
+import { notesWikiSource } from "./linkComplete";
+import { wikiLinks } from "./wikiLinks";
 
 /** 笔记侧的状态存取：状态按标签、视图按叶子。
  *  `tabId` 是访问器——叶子里的编辑器实例在切标签时不会重建。 */
@@ -51,10 +54,6 @@ export function useNotesChange(tabId: () => string): (update: ViewUpdate) => voi
     if (!id) return;
     updateTabText(id, text);
     scheduleSave(id);
-
-    const head = update.state.selection.main.head;
-    const line = update.state.doc.lineAt(head);
-    setCursor({ line: line.number, column: head - line.from + 1 });
   };
 }
 
@@ -69,8 +68,19 @@ export function notesBuild(
       editable: true,
       comps: COMPS,
       extra: [
-        completions({ names: noteNames }),
+        completions({
+          names: noteNames,
+          wiki: notesWikiSource(() => workspace.tabs[tabId()]?.path ?? ""),
+        }),
+        wikiLinks(() => workspace.tabs[tabId()]?.path ?? ""),
         selectionBar,
+        // 光标位置单独听 selection：状态栏的行列号不该等到下一次输入才更新
+        EditorView.updateListener.of((update) => {
+          if (!update.selectionSet && !update.docChanged) return;
+          const head = update.state.selection.main.head;
+          const line = update.state.doc.lineAt(head);
+          setCursor({ line: line.number, column: head - line.from + 1 });
+        }),
         attachments({
           root: () => workspace.vault,
           save: (name, data) => saveAttachmentFile(workspace.vault ?? "", name, data),

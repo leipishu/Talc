@@ -64,6 +64,15 @@ function parseValue(raw: string): FieldValue {
   return unquote(v);
 }
 
+/** 字段名不只 ASCII：`自定义键: 值` 在中文笔记里很常见。
+ *  排除 `-`（块列表项）与 `#`（注释），其余到第一个冒号为止都算键。 */
+const KEY_LINE = /^\s*([^\s#-][^:]*?)\s*:\s*(.*)$/;
+
+/** 把键转义成能塞进 RegExp 的字面量：键里可能有 `.`、`(` 之类的字符。 */
+function escapeKey(key: string): string {
+  return key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** 支持两种写法：`tags: [a, b]` 与 `tags:` 后面跟一组 `- a`。
  *  Hugo / Hexo 的模板默认吐块列表，只认行内写法的话面板里会显示成空值。 */
 export function parseFields(inner: string): Field[] {
@@ -71,7 +80,7 @@ export function parseFields(inner: string): Field[] {
   const out: Field[] = [];
 
   for (let i = 0; i < lines.length; i++) {
-    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(lines[i]);
+    const m = KEY_LINE.exec(lines[i]);
     if (!m) continue;
 
     if (m[2].trim() === "") {
@@ -111,7 +120,7 @@ function formatValue(value: FieldValue): string {
 
 /** 这个键在块里占几行：普通字段一行，块列表要把后面的 `- item` 一起吃掉。 */
 function blockSpan(lines: string[], start: number): number {
-  const head = /^\s*[A-Za-z_][\w-]*\s*:\s*(.*)$/.exec(lines[start]);
+  const head = KEY_LINE.exec(lines[start]);
   if (!head || head[1].trim() !== "") return 1;
   let end = start + 1;
   while (end < lines.length && /^\s*-\s+/.test(lines[end])) end++;
@@ -121,7 +130,7 @@ function blockSpan(lines: string[], start: number): number {
 /** Replace one key's value, keeping the rest of the block byte-identical. */
 export function patchField(inner: string, key: string, value: FieldValue): string {
   const lines = inner.split(/\r?\n/);
-  const re = new RegExp(`^(\\s*${key}\\s*:)(\\s*)(.*)$`);
+  const re = new RegExp(`^(\\s*${escapeKey(key)}\\s*:)(\\s*)(.*)$`);
 
   for (let i = 0; i < lines.length; i++) {
     const m = re.exec(lines[i]);
@@ -148,7 +157,7 @@ export function removeField(src: string, key: string): string {
   if (!fm.present) return src;
 
   const lines = fm.inner.split(/\r?\n/);
-  const re = new RegExp(`^\\s*${key}\\s*:`);
+  const re = new RegExp(`^\\s*${escapeKey(key)}\\s*:`);
   const kept: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {

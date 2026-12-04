@@ -11,7 +11,6 @@ import {
   renamePath,
   restoreTrash,
   revealPath,
-  rewriteLinks,
   saveAttachment,
   trashPath,
   writeConflict,
@@ -26,7 +25,6 @@ import {
   demoReadTrash,
   demoRename,
   demoRestore,
-  demoRewriteLinks,
   demoTrash,
   demoTrashList,
   demoTree,
@@ -38,6 +36,17 @@ import {
  *  桌面端走 IPC；浏览器里没有后端，用一份内存示例库把界面跑起来
  *  （`pnpm dev` 是 UI 开发环境，不应该因为缺文件系统就只剩一个空白页）。
  *  上层只认这里，不直接碰 `@tauri-apps`。示例库的数据与行为在 `demo.ts`。 */
+
+/** 笔记路径有两种口径：文件树给的是绝对路径，索引给的是库内相对路径。
+ *
+ *  读写磁盘只认绝对路径，统一在这里补库根。少这一层，从搜索结果、反链、
+ *  快速切换点进去就会报 `file.unreadable`——它们拿到的都是索引给的相对路径。 */
+export function notePath(root: string, path: string): string {
+  if (isDemoVault(root)) return path;
+  if (/^(?:[a-zA-Z]:[\\/]|[\\/]{2}|\/)/.test(path)) return path;
+  const separator = root.includes("\\") ? "\\" : "/";
+  return joinPath(root, path.replace(/[\\/]+/g, separator));
+}
 
 export async function chooseVault(): Promise<string | null> {
   if (!isDesktop) return DEMO_ROOT;
@@ -56,7 +65,7 @@ export async function readNote(root: string, path: string): Promise<string> {
     if (!file) throw Object.assign(new Error("demo file missing"), { code: "file.not_found" });
     return file.text;
   }
-  return readDocument(path);
+  return readDocument(notePath(root, path));
 }
 
 export async function writeNote(root: string, path: string, text: string): Promise<void> {
@@ -65,7 +74,7 @@ export async function writeNote(root: string, path: string, text: string): Promi
     if (file) file.text = text;
     return;
   }
-  await writeDocument(path, text);
+  await writeDocument(notePath(root, path), text);
 }
 
 export async function createNoteFile(root: string, path: string, text: string): Promise<void> {
@@ -73,7 +82,7 @@ export async function createNoteFile(root: string, path: string, text: string): 
     demoFiles.push({ path, text });
     return;
   }
-  await createNote(path, text);
+  await createNote(notePath(root, path), text);
 }
 
 /** 重命名/移动：`to` 已经是完整路径，调用方负责拼。 */
@@ -82,7 +91,7 @@ export async function renameNote(root: string, from: string, to: string): Promis
     demoRename(from, to);
     return;
   }
-  await renamePath(from, to);
+  await renamePath(notePath(root, from), notePath(root, to));
 }
 
 /** 新建目录。示例库里记进 `demoDirs`，树上就能看到。 */
@@ -100,7 +109,7 @@ export async function trashNote(root: string, path: string): Promise<void> {
     demoTrash(path);
     return;
   }
-  await trashPath(root, path);
+  await trashPath(root, notePath(root, path));
 }
 
 /** 在系统文件管理器里定位。浏览器预览下没有文件管理器，静默跳过。 */
@@ -113,12 +122,6 @@ export async function revealNote(path: string): Promise<void> {
 export async function backupConflict(root: string, name: string, content: string): Promise<string> {
   if (isDemoVault(root)) return "";
   return writeConflict(root, name, content);
-}
-
-/** 把全库 `[[旧名]]` 改成新名，返回被改动的文件（相对库根）。 */
-export async function rewriteNoteLinks(root: string, from: string, to: string): Promise<string[]> {
-  if (isDemoVault(root)) return demoRewriteLinks(from, to);
-  return rewriteLinks(root, from, to);
 }
 
 /** 落一张附件。示例库没有磁盘，把 data URL 原样返回，正文里当图片源用。 */
@@ -178,6 +181,13 @@ export function joinPath(root: string, name: string): string {
 export function parentOf(path: string): string {
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return at < 0 ? "" : path.slice(0, at);
+}
+
+/** 库内相对路径，分隔符统一成 `/`。索引与标签都用这个口径。 */
+export function relativeOf(root: string, path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  return normalized.startsWith(`${base}/`) ? normalized.slice(base.length + 1) : normalized;
 }
 
 export function baseName(path: string): string {

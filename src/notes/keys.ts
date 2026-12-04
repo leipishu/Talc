@@ -1,8 +1,12 @@
 import { onCleanup, onMount } from "solid-js";
 import { runFormat } from "../editor/format";
+import { showAside } from "./aside/Aside";
 import { viewOf } from "./editor/cache";
 import { createUntitled } from "./fileOps";
 import { saveTab } from "./io";
+import { navigate, openPath } from "./links/open";
+import { openPalette } from "./palette/store";
+import { closeLeaf, splitActive } from "./store/pane";
 import { activeTab, closeActiveTab, cycleTab, toggleTabMode } from "./store/tabs";
 import { setWorkspace, workspace } from "./store/workspace";
 
@@ -25,6 +29,44 @@ function handleInline(event: KeyboardEvent, key: string): boolean {
   event.preventDefault();
   runFormat(view, key === "b" ? "bold" : "italic");
   return true;
+}
+
+/** 分屏打开当前这一篇。只建一个空窗格的话，用户还得再选一次文件。 */
+function handleSplit(shift: boolean): void {
+  const tab = activeTab();
+  const side = shift ? "bottom" : "right";
+  if (tab?.path) void openPath(tab.path, 1, { split: true, side });
+  else splitActive(side);
+}
+
+/** 导航类快捷键：无论焦点在哪都生效。输入框里按 Ctrl+O 也想快速切换。 */
+function handleGlobal(key: string, shift: boolean, alt: boolean): boolean {
+  if (key === "o" && !shift) {
+    openPalette("notes");
+    return true;
+  }
+  if (key === "p" && !shift) {
+    openPalette("commands");
+    return true;
+  }
+  if (key === "f" && shift) {
+    setWorkspace("left", "view", "search");
+    setWorkspace("left", "open", true);
+    return true;
+  }
+  if (alt && key === "arrowleft") {
+    void navigate("back");
+    return true;
+  }
+  if (alt && key === "arrowright") {
+    void navigate("forward");
+    return true;
+  }
+  if (key === "\\") {
+    handleSplit(shift);
+    return true;
+  }
+  return false;
 }
 
 function handleNoteKey(key: string, shift: boolean): boolean {
@@ -54,8 +96,17 @@ function handleViewKey(key: string, shift: boolean): boolean {
     if (tab) void saveTab(tab.id);
     return true;
   }
+  if (key === "w" && shift) {
+    // 关掉整个窗格（含里面的标签）：分屏之后总得有办法收回去
+    closeLeaf(workspace.activeLeaf);
+    return true;
+  }
   if (key === "b" && shift) {
     setWorkspace("left", "open", !workspace.left.open);
+    return true;
+  }
+  if (key === "l" && shift) {
+    showAside("backlinks");
     return true;
   }
   return false;
@@ -66,12 +117,29 @@ function handle(event: KeyboardEvent): void {
 
   const key = event.key.toLowerCase();
   const shift = event.shiftKey;
+  const alt = event.altKey;
   const editor = inEditor(event.target);
+
+  if (handleGlobal(key, shift, alt)) {
+    event.preventDefault();
+    return;
+  }
 
   if (editor && !shift && handleInline(event, key)) return;
   if (!editor && inField(event.target)) return;
 
   if (handleNoteKey(key, shift) || handleViewKey(key, shift)) event.preventDefault();
+}
+
+/** 鼠标侧键：后退/前进。笔记本上没有侧键，桌面鼠标上很自然。 */
+function handleMouse(event: MouseEvent): void {
+  if (event.button === 3) {
+    event.preventDefault();
+    void navigate("back");
+  } else if (event.button === 4) {
+    event.preventDefault();
+    void navigate("forward");
+  }
 }
 
 /** 捕获阶段注册：共享的全局快捷键在笔记模式下已经让路，
@@ -83,6 +151,10 @@ export function useNotesKeys(): void {
       handle(event);
     };
     window.addEventListener("keydown", onKey, true);
-    onCleanup(() => window.removeEventListener("keydown", onKey, true));
+    window.addEventListener("mousedown", handleMouse, true);
+    onCleanup(() => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("mousedown", handleMouse, true);
+    });
   });
 }

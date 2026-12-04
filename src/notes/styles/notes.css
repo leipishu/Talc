@@ -964,3 +964,707 @@
 .napp--boot {
   background: var(--bg-canvas);
 }
+
+/* ── 右栏（反链 / 出链 / 大纲 / 属性） ──────────────────── */
+
+.nside--right {
+  border-right: 0;
+  border-left: 1px solid var(--n-border);
+}
+
+.naside__tabs {
+  flex: none;
+  height: var(--n-tab);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--n-border);
+  background: var(--bg-bar);
+  overflow: hidden;
+}
+
+.naside__tab {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: default;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.naside__tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.naside__tab.is-on {
+  background: var(--bg-active);
+  color: var(--text-1);
+  font-weight: 590;
+}
+
+.naside__close {
+  flex: none;
+  align-self: center;
+}
+
+.naside__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.npane {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 16px;
+}
+
+.npane__lead {
+  margin: 4px 6px 6px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.npane__lead--gap {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--n-border);
+}
+
+.npane__empty {
+  margin: 6px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+}
+
+/* 反链 / 出链的行：行号是"可以跳过去"的暗示，正文两行截断 */
+.nlink {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+}
+
+.nlink__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  font-weight: 590;
+}
+
+.nlink__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nlink__count {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.nlink__hit {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 4px 8px 4px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  cursor: default;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.nlink__hit:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.nlink__hit.is-missing {
+  color: var(--danger);
+}
+
+.nlink__line {
+  flex: none;
+  min-width: 22px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+}
+
+.nlink__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nlink__badge {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg-active);
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.noutline__row {
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.noutline__row:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* 属性：一行一个键，值可编辑。用 onChange 而不是 onInput——
+   每敲一个键都重写一遍正文会把光标和撤销栈搅乱。 */
+.nprop {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+}
+
+.nprop__key {
+  flex: none;
+  width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.nprop__value {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  outline: none;
+}
+
+.nprop__value:hover {
+  border-color: var(--stroke);
+}
+
+.nprop__value:focus {
+  border-color: var(--accent);
+  background: var(--bg-canvas);
+}
+
+.nprop__del,
+.nprop__add {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  cursor: default;
+  opacity: 0;
+}
+
+.nprop:hover .nprop__del {
+  opacity: 1;
+}
+
+.nprop__del:hover,
+.nprop__add:hover {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.nprop--add {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--n-border);
+}
+
+.nprop--add .nprop__add {
+  opacity: 1;
+}
+
+.nprop__key-input {
+  flex: none;
+  width: 92px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-meta);
+  outline: none;
+}
+
+/* ── 标签 ───────────────────────────────────────────────── */
+
+.ntag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--n-row);
+  padding-right: 8px;
+  border-radius: var(--r-sm);
+}
+
+.ntag:hover {
+  background: var(--bg-hover);
+}
+
+.ntag__chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 9px;
+  line-height: 1;
+  cursor: default;
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.ntag__chev.is-open {
+  transform: rotate(90deg);
+}
+
+.ntag__dot {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.ntag__name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.ntag__name:hover {
+  color: var(--text-1);
+}
+
+.ntag__count {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 书签与最近 ─────────────────────────────────────────── */
+
+.nmark {
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-sm);
+}
+
+.nmark:hover {
+  background: var(--bg-hover);
+}
+
+.nmark__main,
+.nmark__recent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.nmark__recent:hover {
+  background: var(--bg-hover);
+}
+
+.nmark__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+}
+
+.nmark__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.nmark__del {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  cursor: default;
+  opacity: 0;
+}
+
+.nmark:hover .nmark__del {
+  opacity: 1;
+}
+
+.nmark__del:hover {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+/* ── 全局搜索 ───────────────────────────────────────────── */
+
+.nsearch {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nsearch__head,
+.nsearch__replace {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 0;
+}
+
+.nsearch__input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  outline: none;
+}
+
+.nsearch__input:focus {
+  border-color: var(--accent);
+  background: var(--bg-canvas);
+}
+
+.nsearch__meta {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.nsearch__hint {
+  line-height: 1.5;
+}
+
+.nsearch__more {
+  color: var(--modified);
+}
+
+.nsearch__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+
+.nsearch__file {
+  margin-bottom: 4px;
+}
+
+.nsearch__filehead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+}
+
+.nsearch__filename {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  font-weight: 590;
+}
+
+.nsearch__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.nsearch__hit {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 3px 8px 3px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  cursor: default;
+}
+
+.nsearch__hit:hover {
+  background: var(--bg-hover);
+}
+
+.nsearch__hit.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+.nsearch__line {
+  flex: none;
+  min-width: 26px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nsearch__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nsearch__mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: inherit;
+}
+
+.nsearch__empty {
+  margin: 10px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+/* ── 快速切换 / 命令面板 ────────────────────────────────── */
+
+.npalette {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.38);
+}
+
+.npalette__box {
+  width: min(600px, calc(100vw - 48px));
+  max-height: 62vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.npalette__input {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--stroke);
+  color: var(--text-3);
+}
+
+.npalette__input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui-lg);
+  outline: none;
+}
+
+.npalette__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+
+.npalette__group {
+  padding: 8px 10px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.npalette__item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  cursor: default;
+}
+
+.npalette__item.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+.npalette__label {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npalette__detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.npalette__empty {
+  padding: 12px 10px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+/* ── 正文里的双链 ───────────────────────────────────────── */
+
+[data-app="notes"] .cm-wikilink {
+  color: var(--n-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--n-link) 40%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+[data-app="notes"] .cm-wikilink--missing {
+  color: var(--danger);
+  text-decoration-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.nstatus__btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+.nstatus__btn:hover {
+  color: var(--text-1);
+}
+
+.nbtn.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+/* 只有筛选条件（`tag:` / `path:`）时没有可高亮的行，用标题占位 */
+.nsearch__muted {
+  color: var(--text-3);
+}

@@ -8,6 +8,8 @@ import {
 } from "../layout/layoutTree";
 import type { LeafNode } from "../layout/layoutTree";
 import { dropState } from "../editor/cache";
+import { relativeOf } from "../fs";
+import { pushRecent } from "./bookmarks";
 import { applyDiskText } from "../editor/reload";
 import type { NotesTab } from "./types";
 import {
@@ -42,33 +44,42 @@ export function activeTab(): NotesTab | null {
   return workspace.tabs[leaf.active] ?? null;
 }
 
-export function openNote(path: string, text: string, leafId?: string): void {
+/** 已经开着：正文以刚读到的磁盘内容为准，然后切过去。
+ *
+ *  会话恢复出来的标签可能只存了路径（stale），也可能指向一个在外面被删掉又
+ *  重建过的文件；有未保存改动时不动它——用户的字比磁盘新。 */
+function reuseTab(existing: NotesTab, path: string, text: string): void {
+  if (!existing.dirty && (existing.text !== text || existing.stale || existing.external)) {
+    setWorkspace("tabs", existing.id, {
+      path,
+      text,
+      saved: text,
+      dirty: false,
+      stale: false,
+      external: false,
+    });
+    if (existing.text !== text) {
+      // 缓存状态还停在旧正文（甚至空文档）：丢掉它，再推进已经挂载的编辑器。
+      // 少了这一步，点一个"已经开着"的文件会什么都不变，看起来像没加载。
+      dropState(existing.id);
+      applyDiskText(existing.id, text);
+    }
+  }
+  activateTab(existing.id);
+}
+
+export function openNote(path: string, text: string, leafId?: string, force = false): void {
+  const root = workspace.vault;
+  // 最近列表存相对路径：面板里不必显示一长串盘符，库整体搬走也还能用
+  if (root) pushRecent(relativeOf(root, path));
   const existing = Object.values(workspace.tabs).find((tab) => samePath(tab.path, path));
   // 记录在、但没有任何叶子挂着它：旧版本留下的孤儿。直接丢掉，下面按新标签重开，
   // 否则 activateTab 会因为它不属于任何叶子而原地返回，文件就打不开了。
   if (existing && !leafOfTab(existing.id)) dropTabs([existing.id]);
 
-  if (existing && leafOfTab(existing.id)) {
-    // 已经开着就直接切过去，但正文以刚读到的磁盘内容为准：会话恢复出来的标签
-    // 可能只存了路径（stale），也可能指向一个在外面被删掉又重建过的文件。
-    // 有未保存改动时不动它——用户的字比磁盘新。
-    if (!existing.dirty && (existing.text !== text || existing.stale || existing.external)) {
-      setWorkspace("tabs", existing.id, {
-        path,
-        text,
-        saved: text,
-        dirty: false,
-        stale: false,
-        external: false,
-      });
-      if (existing.text !== text) {
-        // 缓存状态还停在旧正文（甚至空文档）：丢掉它，再推进已经挂载的编辑器。
-        // 少了这一步，点一个"已经开着"的文件会什么都不变，看起来像没加载。
-        dropState(existing.id);
-        applyDiskText(existing.id, text);
-      }
-    }
-    activateTab(existing.id);
+  // 分屏时同一篇要能在两个窗格里各开一份：force 跳过"已经开着就切过去"
+  if (!force && existing && leafOfTab(existing.id)) {
+    reuseTab(existing, path, text);
     return;
   }
 

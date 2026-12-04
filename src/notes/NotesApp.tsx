@@ -1,22 +1,44 @@
-import { Show, createEffect, onCleanup, onMount } from "solid-js";
+import { Match, Show, Switch, createEffect, on } from "solid-js";
 import { setAssetRoot } from "../editor/assets";
+import { Aside } from "./aside/Aside";
+import { BookmarksPane } from "./bookmarks/BookmarksPane";
 import { FileExplorer } from "./explorer/FileExplorer";
 import { TrashPanel } from "./explorer/TrashPanel";
-import { flushSaves, loadInto, openVault } from "./io";
-import { DEMO_ROOT, joinPath } from "./fs";
+import { closeIndex, openIndex, useIndexEvents } from "./index/state";
 import { useNotesKeys } from "./keys";
-import { startConflictWatch, stopConflictWatch } from "./store/conflicts";
 import { PaneGrid } from "./layout/PaneGrid";
+import { useNotesLifecycle } from "./lifecycle";
+import { Palette } from "./palette/Palette";
+import { SearchView } from "./search/SearchView";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
-import { persistNow, workspace } from "./store/workspace";
-import { isDesktop } from "../ipc";
+import { TagsPane } from "./tags/TagsPane";
+import { workspace } from "./store/workspace";
 import "./styles/notes.css";
 
-function isDemo(): boolean {
-  return new URLSearchParams(window.location.search).get("demo") === "1";
+function SidePanel() {
+  const view = () => workspace.left.view;
+
+  return (
+    <aside class="nside" style={{ width: `${workspace.left.width}px` }}>
+      <Switch fallback={<FileExplorer />}>
+        <Match when={view() === "trash"}>
+          <TrashPanel />
+        </Match>
+        <Match when={view() === "search"}>
+          <SearchView />
+        </Match>
+        <Match when={view() === "tags"}>
+          <TagsPane />
+        </Match>
+        <Match when={view() === "bookmarks"}>
+          <BookmarksPane />
+        </Match>
+      </Switch>
+    </aside>
+  );
 }
 
 /** 笔记模式的根。与博客模式不共享外壳：顶栏、活动条、状态栏都在这里装配。
@@ -25,40 +47,22 @@ function isDemo(): boolean {
  *  笔记的会话、面板、快捷键全部自成一套。 */
 export function NotesApp() {
   useNotesKeys();
+  useIndexEvents();
+  useNotesLifecycle();
 
   // 图片相对路径按库根解析；换库时跟着换
   createEffect(() => setAssetRoot(workspace.vault));
 
-  onMount(() => {
-    startConflictWatch();
-    onCleanup(() => stopConflictWatch());
-
-    // 浏览器预览：`?demo=1` 直接挂内存示例库，并顺手打开第一篇，方便不启桌面壳就能看界面
-    if (!isDesktop && !workspace.vault && isDemo()) {
-      openVault(DEMO_ROOT);
-      void loadInto(joinPath(DEMO_ROOT, "开始这里.md"));
-    }
-
-    const flush = (): void => {
-      persistNow();
-      flushSaves();
-    };
-    // 关窗、切到别的应用、页面被隐藏，都先把攒着的改动落盘
-    const onHide = (): void => {
-      if (document.visibilityState === "hidden") flush();
-    };
-
-    window.addEventListener("pagehide", flush);
-    window.addEventListener("beforeunload", flush);
-    window.addEventListener("blur", flush);
-    document.addEventListener("visibilitychange", onHide);
-    onCleanup(() => {
-      window.removeEventListener("pagehide", flush);
-      window.removeEventListener("beforeunload", flush);
-      window.removeEventListener("blur", flush);
-      document.removeEventListener("visibilitychange", onHide);
-    });
-  });
+  // 索引跟着库走：换库先关旧索引，再开新的。失败不影响正文读写。
+  createEffect(
+    on(
+      () => workspace.vault,
+      (root) => {
+        if (root) void openIndex(root);
+        else closeIndex();
+      },
+    ),
+  );
 
   return (
     <div class="napp" data-app="notes">
@@ -67,24 +71,22 @@ export function NotesApp() {
       <Show when={workspace.vault} fallback={<Welcome />}>
         <div class="napp__body">
           <Ribbon />
-
           <Show when={workspace.left.open}>
-            <aside class="nside" style={{ width: `${workspace.left.width}px` }}>
-              <Show when={workspace.left.view === "trash"} fallback={<FileExplorer />}>
-                <TrashPanel />
-              </Show>
-            </aside>
+            <SidePanel />
           </Show>
-
           <main class="nmain">
             <PaneGrid />
           </main>
+          <Show when={workspace.right.open}>
+            <Aside />
+          </Show>
         </div>
-
         <Show when={workspace.statusBar}>
           <StatusBar />
         </Show>
       </Show>
+
+      <Palette />
     </div>
   );
 }

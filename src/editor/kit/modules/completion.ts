@@ -63,9 +63,13 @@ function slashSource(context: CompletionContext): CompletionResult | null {
  *
  *  两个源必须合成一个 `autocompletion`——`override` 是整体替换语义，
  *  谁后挂谁把前一个顶掉，笔记里"补全突然没了"就是这么来的。 */
-export function completions(options: { names: () => string[] }): ReturnType<typeof autocompletion> {
+export function completions(options: {
+  names: () => string[];
+  /** 笔记模式自己那份双链补全（路径/别名/标题）；不给就用文件名版 */
+  wiki?: CompletionSource;
+}): ReturnType<typeof autocompletion> {
   return autocompletion({
-    override: [wikiSource(options.names), slashSource],
+    override: [options.wiki ?? wikiSource(options.names), slashSource],
     icons: false,
     activateOnTyping: true,
     closeOnBlur: true,
