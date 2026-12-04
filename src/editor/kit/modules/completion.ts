@@ -1,0 +1,73 @@
+import { autocompletion } from "@codemirror/autocomplete";
+import type {
+  Completion,
+  CompletionContext,
+  CompletionResult,
+  CompletionSource,
+} from "@codemirror/autocomplete";
+import type { EditorView } from "@codemirror/view";
+import type { FormatAction } from "../../format";
+import { runFormat } from "../../format";
+import { t } from "../../../i18n";
+import { FLAT_COMMANDS } from "../commands";
+
+type CommandCompletion = Completion & { actionId: FormatAction };
+
+/** 双链补全：`[[` 之后列文件名。博客读 vault，笔记读自己的目录树，都从这里注入。 */
+export function wikiSource(names: () => string[]): CompletionSource {
+  return (context: CompletionContext): CompletionResult | null => {
+    const before = context.matchBefore(/\[\[[^\]\n]*$/);
+    if (!before) return null;
+
+    const files = names();
+    if (files.length === 0) return null;
+
+    return {
+      from: before.from + 2,
+      options: files.map((name) => ({ label: name.replace(/\.mdx?$/, ""), type: "text" })),
+      validFor: /^[^\]\n]*$/,
+    };
+  };
+}
+
+/** 斜杠菜单：行首 `/` 之后列命令。选中后先删掉 `/查询串`，再执行命令——
+ *  命令本身（标题、列表、表格…）由 `format.ts` 那张表负责，这里不重复实现模板。 */
+function applyCommand(view: EditorView, completion: Completion, from: number, to: number): void {
+  const command = completion as CommandCompletion;
+  // 触发用的 `/` 不在过滤范围里，替换时要往前多删一个字符
+  const start = from > 0 && view.state.sliceDoc(from - 1, from) === "/" ? from - 1 : from;
+  view.dispatch({ changes: { from: start, to, insert: "" } });
+  runFormat(view, command.actionId);
+}
+
+function slashSource(context: CompletionContext): CompletionResult | null {
+  const match = context.matchBefore(/\/[^\s/]*/);
+  if (!match) return null;
+
+  // 只认行首的斜杠：正文里的 `和/或`、路径里的 `/` 都不该弹出菜单
+  const line = context.state.doc.lineAt(match.from);
+  if (line.text.slice(0, match.from - line.from).trim() !== "") return null;
+
+  const options: CommandCompletion[] = FLAT_COMMANDS.map((command) => ({
+    label: t(command.label),
+    detail: command.hint ? t(command.hint) : undefined,
+    actionId: command.id,
+    apply: applyCommand,
+  }));
+
+  // 过滤从 `/` 之后算起：输入 `/表` 时查询串是"表"，而不是"/表"
+  return { from: match.from + 1, options, validFor: /^\/[^\s/]*$/ };
+}
+
+/** 一份补全装配：双链 + 斜杠。
+ *
+ *  两个源必须合成一个 `autocompletion`——`override` 是整体替换语义，
+ *  谁后挂谁把前一个顶掉，笔记里"补全突然没了"就是这么来的。 */
+export function completions(options: { names: () => string[] }): ReturnType<typeof autocompletion> {
+  return autocompletion({
+    override: [wikiSource(options.names), slashSource],
+    icons: false,
+    activateOnTyping: true,
+    closeOnBlur: true,
+  });
+}
