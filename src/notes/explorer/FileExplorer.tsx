@@ -22,7 +22,8 @@ interface Row {
   depth: number;
 }
 
-const ROW = 28;
+/** 行高必须与 `--n-row` 一致（notes.css）；虚拟滚动的位移全靠它换算。 */
+const ROW = 26;
 
 /** 目录折叠：记被收起的路径，子孙全部跳过。 */
 function flatten(nodes: VaultNode[], closed: Set<string>): Row[] {
@@ -261,7 +262,7 @@ export function FileExplorer() {
           onInput={(event) => tree.setQuery(event.currentTarget.value)}
         />
         <button
-          class="nicon"
+          class="icon-btn"
           title={t("notes.tree.newNote")}
           aria-label={t("notes.tree.newNote")}
           onClick={() => void createUntitled()}

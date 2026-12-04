@@ -83,7 +83,7 @@ export function Leaf(props: { leafId: string }) {
 
         <div class="ntabs__actions">
           <button
-            class="nicon"
+            class="icon-btn"
             title={t("notes.tree.newNote")}
             aria-label={t("notes.tree.newNote")}
             onClick={() => void createUntitled()}
@@ -91,7 +91,7 @@ export function Leaf(props: { leafId: string }) {
             <IconPlus size={14} />
           </button>
           <button
-            class="nicon"
+            class="icon-btn"
             title={t("notes.pane.splitRight")}
             aria-label={t("notes.pane.splitRight")}
             onClick={() => split("right")}
@@ -99,7 +99,7 @@ export function Leaf(props: { leafId: string }) {
             <IconSplitRight size={14} />
           </button>
           <button
-            class="nicon"
+            class="icon-btn"
             title={t("notes.pane.splitDown")}
             aria-label={t("notes.pane.splitDown")}
             onClick={() => split("bottom")}
