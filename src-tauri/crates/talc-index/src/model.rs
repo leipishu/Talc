@@ -1,0 +1,198 @@
+//! 索引里流动的数据。全部可序列化：IPC 直接把结果交给前端，
+//! 持久化也复用同一套结构，不另建一份"存储格式"。
+
+use serde::{Deserialize, Serialize};
+
+/// 一个标题。`line` 是整篇文档里的 1 基行号（含 front-matter）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heading {
+    pub level: u8,
+    pub text: String,
+    pub line: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkKind {
+    /// `[[笔记]]`
+    Wiki,
+    /// `[文字](笔记.md)`
+    Markdown,
+}
+
+/// 一条链接（含嵌入）。`start`/`end` 是**目标文本**在全文里的字节区间：
+/// 重命名时只替换这一段，`[[`、`|别名`、`#标题` 都原样保留。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkRef {
+    pub target: String,
+    /// `[[笔记#标题]]` 的标题部分；`[[笔记#^abc]]` 的块 id 也放这里
+    pub sub: Option<String>,
+    /// `[[笔记|别名]]`
+    pub alias: Option<String>,
+    pub kind: LinkKind,
+    pub embed: bool,
+    /// 1 基行号
+    pub line: usize,
+    pub start: usize,
+    pub end: usize,
+    /// 解析出来的库内相对路径；未解析为 None
+    pub resolved: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskRef {
+    pub line: usize,
+    pub text: String,
+    pub done: bool,
+}
+
+/// 一篇笔记的元数据。正文不进这里——它单独存在索引条目里，
+/// 只给搜索用，不进 IPC。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteMeta {
+    /// 库内相对路径，分隔符统一成 `/`
+    pub path: String,
+    pub mtime: u64,
+    pub size: u64,
+    /// 首个 H1；没有就用文件名
+    pub title: String,
+    pub aliases: Vec<String>,
+    pub tags: Vec<String>,
+    pub headings: Vec<Heading>,
+    pub links: Vec<LinkRef>,
+    pub tasks: Vec<TaskRef>,
+}
+
+/// 给前端的轻量列表项：快速切换、双链补全、标签都靠它。
+/// 一万篇大约 1MB，一次取回之后前端本地过滤，不再每键一次 IPC。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteBrief {
+    pub path: String,
+    pub title: String,
+    pub aliases: Vec<String>,
+    pub tags: Vec<String>,
+    pub mtime: u64,
+}
+
+/// 反链：谁引用了这一篇，在第几行。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BacklinkRef {
+    pub path: String,
+    pub line: usize,
+    pub text: String,
+    pub embed: bool,
+}
+
+/// 出链：这一篇指向了谁（含未解析）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutgoingRef {
+    pub target: String,
+    pub resolved: Option<String>,
+    pub line: usize,
+    pub text: String,
+    pub embed: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkInfo {
+    pub backlinks: Vec<BacklinkRef>,
+    pub outgoing: Vec<OutgoingRef>,
+}
+
+/// 命中区间：UTF-16 列偏移。前端直接按这个下标切字符串，
+/// 中文、emoji 都不会错位。
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchHit {
+    pub path: String,
+    pub title: String,
+    /// 1 基行号
+    pub line: usize,
+    pub text: String,
+    pub spans: Vec<Span>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    pub hits: Vec<SearchHit>,
+    /// 命中行总数（截断前）
+    pub total: usize,
+    pub files: usize,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagNode {
+    pub name: String,
+    /// 含子标签的总数
+    pub count: usize,
+    pub children: Vec<TagNode>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphNode {
+    pub id: String,
+    pub label: String,
+    pub tags: Vec<String>,
+    pub degree: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphEdge {
+    pub source: String,
+    pub target: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphData {
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameReport {
+    pub files: Vec<String>,
+    pub rewritten: usize,
+    /// 编辑器里有未保存改动、因此没有改写的文件
+    pub skipped: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplaceReport {
+    pub files: Vec<String>,
+    pub count: usize,
+    /// 因为编辑器里有未保存改动而跳过的文件
+    pub skipped: Vec<String>,
+}
+
+/// 索引状态。`state` 只有三种：`building` / `ready` / `error`。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexStatus {
+    pub state: &'static str,
+    pub rev: u64,
+    pub notes: usize,
+    pub links: usize,
+    pub root: Option<String>,
+    pub built_at: u64,
+}
