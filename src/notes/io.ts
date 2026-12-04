@@ -3,18 +3,17 @@ import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
 import { isDesktop } from "../ipc";
 import { clearViews } from "./editor/cache";
+import { applyDiskText } from "./editor/reload";
 import {
   baseName,
   chooseVault,
   createFolder,
   createNoteFile,
-  emptyTrashBin,
   joinPath,
-  purgeTrashEntry,
   readNote,
   renameNote,
-  restoreTrashEntry,
   revealNote,
+  rewriteNoteLinks,
   trashNote,
   writeNote,
 } from "./fs";
@@ -226,6 +225,52 @@ async function moveNote(from: string, to: string): Promise<void> {
   }
   retargetTabs(from, to);
   bumpFs();
+
+  // 只有笔记改名才需要改引用；移动（同目录换位置）和附件改名都不动正文
+  const stemFrom = stemOf(from);
+  const stemTo = stemOf(to);
+  if (stemFrom && stemTo && stemFrom !== stemTo) {
+    await rewriteReferences(root, stemFrom, stemTo);
+  }
+}
+
+/** 去掉 `.md` 的文件名；非 markdown 返回 null。 */
+function stemOf(path: string): string | null {
+  const name = baseName(path);
+  const match = /\.(md|markdown|mdx)$/i.exec(name);
+  return match ? name.slice(0, match.index) : null;
+}
+
+/** 改名之后把全库的 `[[旧名]]` 改成新名，并刷新被改动的、正开着的标签。 */
+async function rewriteReferences(root: string, from: string, to: string): Promise<void> {
+  let changed: string[] = [];
+  try {
+    changed = await rewriteNoteLinks(root, from, to);
+  } catch {
+    return; // 改引用失败不该把改名本身回滚
+  }
+  if (changed.length === 0) return;
+
+  for (const tab of Object.values(workspace.tabs)) {
+    if (!tab.path || tab.dirty) continue;
+    if (!changed.includes(relativeOf(root, tab.path))) continue;
+    try {
+      const text = normalizeEol(tab.path, await readNote(root, tab.path));
+      setTabSaved(tab.id, text);
+      applyDiskText(tab.id, text);
+    } catch {
+      // 读不到就留着，下一次切标签会自己补读
+    }
+  }
+
+  showToast(t("notes.toast.linksUpdated", { count: changed.length }));
+}
+
+/** 库内相对路径，分隔符统一成 `/`。 */
+function relativeOf(root: string, path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+  return normalized.startsWith(`${base}/`) ? normalized.slice(base.length + 1) : normalized;
 }
 
 /** 新建文件夹：`新建文件夹`、`新建文件夹 2`…，返回路径让 UI 直接进入重命名。 */
@@ -253,45 +298,6 @@ export async function createFolderIn(dir?: string): Promise<string | null> {
     }
   }
   return null;
-}
-
-/** 从回收站恢复一条。 */
-export async function restoreFromTrash(entryPath: string): Promise<void> {
-  const root = workspace.vault;
-  if (!root) return;
-  try {
-    await restoreTrashEntry(root, entryPath);
-    bumpFs();
-    showToast(t("notes.toast.restored"));
-  } catch (error) {
-    showToast(t("notes.toast.restoreFailed", { code: codeOf(error) }));
-  }
-}
-
-/** 彻底删除一条，不可撤销。 */
-export async function purgeFromTrash(entryPath: string): Promise<void> {
-  const root = workspace.vault;
-  if (!root) return;
-  try {
-    await purgeTrashEntry(root, entryPath);
-    bumpFs();
-    showToast(t("notes.toast.purged"));
-  } catch (error) {
-    showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
-  }
-}
-
-/** 清空回收站。 */
-export async function clearTrash(): Promise<void> {
-  const root = workspace.vault;
-  if (!root) return;
-  try {
-    await emptyTrashBin(root);
-    bumpFs();
-    showToast(t("notes.toast.purged"));
-  } catch (error) {
-    showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
-  }
 }
 
 /** 在系统文件管理器里定位。 */

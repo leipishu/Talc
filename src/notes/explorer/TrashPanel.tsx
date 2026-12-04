@@ -3,7 +3,8 @@ import type { TrashEntry } from "../../ipc";
 import { t } from "../../i18n";
 import { IconRefresh, IconTrash } from "../../ui/icons";
 import { listTrashEntries } from "../fs";
-import { clearTrash, purgeFromTrash, refreshTree, restoreFromTrash } from "../io";
+import { refreshTree } from "../io";
+import { clearTrash, purgeFromTrash, restoreFromTrash } from "../trash";
 import { fsRev } from "../store/status";
 import { workspace } from "../store/workspace";
 

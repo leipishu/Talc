@@ -11,117 +11,36 @@ import {
   renamePath,
   restoreTrash,
   revealPath,
+  rewriteLinks,
+  saveAttachment,
   trashPath,
   writeDocument,
 } from "../ipc";
-import type { TrashEntry } from "../ipc";
-import type { VaultNode } from "../ipc";
+import type { TrashEntry, VaultNode } from "../ipc";
+import {
+  DEMO_ROOT,
+  demoDirs,
+  demoFiles,
+  demoPurge,
+  demoRename,
+  demoRestore,
+  demoRewriteLinks,
+  demoTrash,
+  demoTrashList,
+  demoTree,
+  isDemoVault,
+} from "./demo";
 
 /** 笔记模式的 IO 门面。
  *
  *  桌面端走 IPC；浏览器里没有后端，用一份内存示例库把界面跑起来
  *  （`pnpm dev` 是 UI 开发环境，不应该因为缺文件系统就只剩一个空白页）。
- *  上层只认这里，不直接碰 `@tauri-apps`。 */
-
-const DEMO_ROOT = "demo://vault";
-
-interface DemoFile {
-  path: string;
-  text: string;
-}
-
-const demoFiles: DemoFile[] = [
-  {
-    path: "开始这里.md",
-    text: "# 开始这里\n\n- [ ] 写下第一条笔记\n- [ ] 用 `[[索引]]` 建立一个双链\n- [ ] 打开今日日记\n\n> 这份示例库只存在于浏览器预览里，不会写进磁盘。\n",
-  },
-  {
-    path: "索引.md",
-    text: "# 索引\n\n- [[开始这里]]\n- [[项目/设计]]\n- [[日记/2026-12-04]]\n",
-  },
-  {
-    path: "项目/设计.md",
-    text: "# 设计\n\n布局树把编辑器拆成叶子与分屏两种节点，每个叶子一组标签。\n\n## 约束\n\n1. 最多四个叶子。\n2. 切标签只换状态，不重建编辑器。\n",
-  },
-  {
-    path: "日记/2026-12-04.md",
-    text: "# 2026-12-04\n\n今天把笔记模式的外壳拆出来了。\n",
-  },
-];
-
-/** 示例库里的空目录。文件表里没有条目，得单独记着，否则新建的空文件夹不会出现在树上。 */
-const demoDirs = new Set<string>();
-
-export function isDemoVault(root: string | null): boolean {
-  return root === DEMO_ROOT;
-}
+ *  上层只认这里，不直接碰 `@tauri-apps`。示例库的数据与行为在 `demo.ts`。 */
 
 export async function chooseVault(): Promise<string | null> {
   if (!isDesktop) return DEMO_ROOT;
   const picked = await open({ directory: true, multiple: false });
   return typeof picked === "string" ? picked : null;
-}
-
-/** 内存示例库的目录树。
- *
- *  必须和 `talc_vault::list_tree` 一样的形状：深度优先、每层目录在前文件在后、
- *  大小写不敏感排序、`depth` 是相对库根的层数。前端只按这个扁平序列渲染缩进，
- *  顺序错了整棵树就会看起来像"子文件跑到根目录去了"。 */
-function demoTree(): VaultNode[] {
-  const root: Dir = { dirs: new Map(), files: [] };
-
-  for (const file of demoFiles) {
-    const parts = file.path.split("/");
-    let dir = root;
-    let prefix = "";
-    for (let index = 0; index < parts.length - 1; index++) {
-      prefix = prefix ? `${prefix}/${parts[index]}` : parts[index];
-      let next = dir.dirs.get(parts[index]);
-      if (!next) {
-        next = { dirs: new Map(), files: [] };
-        dir.dirs.set(parts[index], next);
-      }
-      dir = next;
-    }
-    dir.files.push(parts[parts.length - 1]);
-  }
-
-  for (const path of demoDirs) {
-    const parts = path.split("/").filter(Boolean);
-    let dir = root;
-    for (const name of parts) {
-      let next = dir.dirs.get(name);
-      if (!next) {
-        next = { dirs: new Map(), files: [] };
-        dir.dirs.set(name, next);
-      }
-      dir = next;
-    }
-  }
-
-  const out: VaultNode[] = [];
-  const walk = (dir: Dir, prefix: string, depth: number): void => {
-    for (const name of byName([...dir.dirs.keys()])) {
-      const path = prefix ? `${prefix}/${name}` : name;
-      out.push({ name, path, kind: "dir", depth });
-      const child = dir.dirs.get(name);
-      if (child) walk(child, path, depth + 1);
-    }
-    for (const name of byName(dir.files)) {
-      out.push({ name, path: prefix ? `${prefix}/${name}` : name, kind: "file", depth });
-    }
-  };
-  walk(root, "", 0);
-  return out;
-}
-
-interface Dir {
-  dirs: Map<string, Dir>;
-  files: string[];
-}
-
-function byName(names: string[]): string[] {
-  return names.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 }
 
 export async function listNotes(root: string): Promise<VaultNode[]> {
@@ -164,7 +83,7 @@ export async function renameNote(root: string, from: string, to: string): Promis
   await renamePath(from, to);
 }
 
-/** 新建目录。示例库里没有真实目录，直接当作成功。 */
+/** 新建目录。示例库里记进 `demoDirs`，树上就能看到。 */
 export async function createFolder(root: string, path: string): Promise<void> {
   if (isDemoVault(root)) {
     demoDirs.add(path);
@@ -173,19 +92,35 @@ export async function createFolder(root: string, path: string): Promise<void> {
   await createDir(path);
 }
 
-/** 在系统文件管理器里定位。浏览器预览下没有文件管理器，静默跳过。 */
-export async function revealNote(path: string): Promise<void> {
-  if (!isDesktop) return;
-  await revealPath(path);
-}
-
-/** 删除走回收站（`<root>/.talc/trash/`），返回新位置。 */
+/** 删除走回收站（`<root>/.talc/trash/`）。 */
 export async function trashNote(root: string, path: string): Promise<void> {
   if (isDemoVault(root)) {
     demoTrash(path);
     return;
   }
   await trashPath(root, path);
+}
+
+/** 在系统文件管理器里定位。浏览器预览下没有文件管理器，静默跳过。 */
+export async function revealNote(path: string): Promise<void> {
+  if (!isDesktop) return;
+  await revealPath(path);
+}
+
+/** 把全库 `[[旧名]]` 改成新名，返回被改动的文件（相对库根）。 */
+export async function rewriteNoteLinks(root: string, from: string, to: string): Promise<string[]> {
+  if (isDemoVault(root)) return demoRewriteLinks(from, to);
+  return rewriteLinks(root, from, to);
+}
+
+/** 落一张附件。示例库没有磁盘，把 data URL 原样返回，正文里当图片源用。 */
+export async function saveAttachmentFile(
+  root: string,
+  name: string,
+  data: string,
+): Promise<string> {
+  if (isDemoVault(root)) return data;
+  return saveAttachment(root, name, data);
 }
 
 export async function listTrashEntries(root: string): Promise<TrashEntry[]> {
@@ -211,7 +146,7 @@ export async function purgeTrashEntry(root: string, entryPath: string): Promise<
 
 export async function emptyTrashBin(root: string): Promise<void> {
   if (isDemoVault(root)) {
-    demoTrashEntries.length = 0;
+    for (const entry of demoTrashList()) demoPurge(entry.path);
     return;
   }
   await emptyTrash(root);
@@ -234,75 +169,6 @@ export function parentOf(path: string): string {
 export function baseName(path: string): string {
   const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return at < 0 ? path : path.slice(at + 1);
-}
-
-function demoRename(from: string, to: string): void {
-  const moved = demoFiles.filter((file) => file.path === from || file.path.startsWith(`${from}/`));
-  for (const file of moved) file.path = to + file.path.slice(from.length);
-
-  for (const dir of [...demoDirs]) {
-    if (dir !== from && !dir.startsWith(`${from}/`)) continue;
-    demoDirs.delete(dir);
-    demoDirs.add(to + dir.slice(from.length));
-  }
-}
-
-interface DemoTrash extends TrashEntry {
-  files: DemoFile[];
-  dirs: string[];
-}
-
-/** 示例库的回收站：删掉的文件连正文一起存着，恢复时原样放回去。 */
-const demoTrashEntries: DemoTrash[] = [];
-
-function demoTrash(path: string): void {
-  const dirs = [...demoDirs].filter((dir) => dir === path || dir.startsWith(`${path}/`));
-  for (const dir of dirs) demoDirs.delete(dir);
-
-  const files: DemoFile[] = [];
-  for (let index = demoFiles.length - 1; index >= 0; index--) {
-    const file = demoFiles[index];
-    if (file && (file.path === path || file.path.startsWith(`${path}/`))) {
-      files.push(file);
-      demoFiles.splice(index, 1);
-    }
-  }
-
-  const at = Math.floor(Date.now() / 1000);
-  const name = baseName(path);
-  demoTrashEntries.unshift({
-    path: `${at}-${name}`,
-    name,
-    original: path,
-    deletedAt: at,
-    size: files.reduce((sum, file) => sum + file.text.length, 0),
-    files,
-    dirs,
-  });
-}
-
-function demoTrashList(): TrashEntry[] {
-  return demoTrashEntries.map((entry) => ({
-    path: entry.path,
-    name: entry.name,
-    original: entry.original,
-    deletedAt: entry.deletedAt,
-    size: entry.size,
-  }));
-}
-
-function demoRestore(entryPath: string): void {
-  const index = demoTrashEntries.findIndex((entry) => entry.path === entryPath);
-  const entry = demoTrashEntries[index];
-  if (!entry) return;
-  demoTrashEntries.splice(index, 1);
-  for (const dir of entry.dirs) demoDirs.add(dir);
-  for (const file of entry.files) demoFiles.push(file);
-}
-
-function demoPurge(entryPath: string): void {
-  const index = demoTrashEntries.findIndex((entry) => entry.path === entryPath);
-  if (index >= 0) demoTrashEntries.splice(index, 1);
 }
 
 export { DEMO_ROOT };

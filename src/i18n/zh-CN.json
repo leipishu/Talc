@@ -369,5 +369,20 @@
   "notes.trash.deletedAt": "删除于 {time}",
   "notes.toast.restored": "已恢复",
   "notes.toast.restoreFailed": "恢复失败：{code}",
-  "notes.toast.purged": "已彻底删除"
+  "notes.toast.purged": "已彻底删除",
+  "notes.toast.attachFailed": "图片保存失败：{code}",
+  "slash.h1": "标题 1",
+  "slash.h2": "标题 2",
+  "slash.h3": "标题 3",
+  "slash.bullet": "无序列表",
+  "slash.number": "有序列表",
+  "slash.todo": "待办",
+  "slash.quote": "引用",
+  "slash.code": "代码块",
+  "slash.table": "表格",
+  "slash.rule": "分割线",
+  "slash.link": "双链",
+  "notes.sel.link": "双链",
+  "notes.sel.close": "关闭工具条",
+  "notes.toast.linksUpdated": "已更新 {count} 个文件里的引用"
 }
