@@ -36,6 +36,12 @@ export interface SessionOptions {
   build: (doc: string) => EditorState;
 }
 
+/** 缓存状态是空文档、而标签已经有正文：这份缓存是补读之前建的，不能再用。
+ *  标签本来就是空的（新建笔记）时不算——那是真实内容。 */
+function isEmpty(stateLength: number, text: string): boolean {
+  return stateLength === 0 && text !== "";
+}
+
 /** 编辑器的生命周期：挂载、换文档、换模式、外部重载、卸载。
  *
  *  抽出来的理由：博客与笔记各写过一遍这套东西，笔记那一份漏了"换模式"，
@@ -73,7 +79,7 @@ export class EditorSession {
     } else {
       const view = new EditorView({
         parent: this.host,
-        state: this.store.stateFor(this.key) ?? this.build(this.source.text()),
+        state: this.stateFor(this.key, this.source.text()),
       });
       this.store.keepView(view);
       this.view = view;
@@ -95,7 +101,7 @@ export class EditorSession {
     this.store.saveState(this.key, view.state);
     this.key = next;
 
-    view.setState(this.store.stateFor(next) ?? this.build(this.source.text()));
+    view.setState(this.stateFor(next, this.source.text()));
     // 每个标签的状态里各存了一份视图模式，换过去之后按当前模式重配一次
     applyMode(view, this.source.mode(), this.comps);
     view.requestMeasure();
@@ -171,13 +177,24 @@ export class EditorSession {
   /** 缓存命中就直接搬状态；没有状态而文档对不上，才重建。 */
   private adopt(view: EditorView): void {
     const saved = this.store.stateFor(this.key);
-    if (saved) {
+    if (saved && !isEmpty(saved.doc.length, this.source.text())) {
       if (view.state !== saved) view.setState(saved);
       return;
     }
     if (view.state.doc.toString() !== this.source.text()) {
       view.setState(this.build(this.source.text()));
     }
+  }
+
+  /** 这一篇该用哪份状态。
+   *
+   *  缓存里是空文档、而标签已经有正文，说明那份状态是在补读之前建的
+   *  （恢复会话时标签只有路径）。继续用它，编辑器会一直空着，
+   *  而标签记录里明明有内容——看起来就像"文件打不开"。 */
+  private stateFor(key: string, text: string): EditorState {
+    const saved = this.store.stateFor(key);
+    if (!saved || isEmpty(saved.doc.length, text)) return this.build(text);
+    return saved;
   }
 
   private restoreScroll(): void {
