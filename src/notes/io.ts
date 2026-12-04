@@ -63,11 +63,12 @@ export async function ensureTabText(tabId: string): Promise<void> {
   } catch {
     // 文件被删或被占用：保留 stale，下次切换时再试；先告诉用户一次，
     // 否则编辑器会一直是一张白纸，看起来像"打不开"。
+    // 不能标成 external——那是"磁盘上被别的程序改过"的意思，会弹出一条
+    // 让人更困惑的冲突提示，而这里根本没有可对比的两个版本。
     if (!warned.has(tabId)) {
       warned.add(tabId);
       showToast(t("notes.toast.missing", { name: baseName(tab.path) }));
     }
-    setWorkspace("tabs", tabId, { external: true });
   }
 }
 
