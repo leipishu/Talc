@@ -181,8 +181,13 @@ export function setTabCursor(tabId: string, anchor: number, head: number): void 
   setWorkspace("tabs", tabId, "cursor", { anchor, head });
 }
 
+/** Ctrl+E：直观 → 混合 → 源码 → 直观。三档循环比两档切换更容易记住，
+ *  也让"混合"这个中间态有个自然入口。 */
+const MODE_CYCLE: NotesTab["mode"][] = ["wysiwyg", "hybrid", "source"];
+
 export function toggleTabMode(tabId: string): void {
   const tab = workspace.tabs[tabId];
   if (!tab) return;
-  setTabMode(tabId, tab.mode === "source" ? "live" : "source");
+  const at = MODE_CYCLE.indexOf(tab.mode);
+  setTabMode(tabId, MODE_CYCLE[(at + 1) % MODE_CYCLE.length] ?? "wysiwyg");
 }

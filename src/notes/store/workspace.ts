@@ -24,6 +24,7 @@ export function blankWorkspace(): NotesWorkspace {
     activeLeaf: leaf.id,
     left: { open: true, width: 268, view: "files" },
     right: { open: false, width: 300, view: "backlinks" },
+    preview: { open: true, width: 380, height: 260 },
     ribbon: "files",
     statusBar: true,
   };
@@ -41,7 +42,8 @@ export function sanitizeTab(raw: Partial<NotesTab>): NotesTab {
     // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
     stale: path !== null && text === "",
     external: false,
-    mode: raw.mode === "source" ? "source" : "live",
+    // 老会话里存的是 "live"（当时只有两档），迁移成"直观"
+    mode: raw.mode === "source" ? "source" : raw.mode === "hybrid" ? "hybrid" : "wysiwyg",
     scroll: typeof raw.scroll === "number" ? raw.scroll : 0,
     cursor: raw.cursor ?? null,
     pinned: raw.pinned === true,
@@ -126,6 +128,7 @@ function restore(raw: Partial<NotesWorkspace>): NotesWorkspace {
     activeLeaf,
     left: { open: true, width: 268, view: "files", ...raw.left },
     right: { open: false, width: 300, view: "backlinks", ...raw.right },
+    preview: { open: true, width: 380, height: 260, ...raw.preview },
     ribbon: raw.ribbon ?? "files",
     statusBar: raw.statusBar !== false,
   };
@@ -254,6 +257,7 @@ function slim(): NotesWorkspace {
     activeLeaf: workspace.activeLeaf,
     left: workspace.left,
     right: workspace.right,
+    preview: workspace.preview,
     ribbon: workspace.ribbon,
     statusBar: workspace.statusBar,
   };

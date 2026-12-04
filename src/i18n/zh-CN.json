@@ -399,8 +399,6 @@
   "editor.sel.link": "双链",
   "editor.sel.close": "关闭工具条",
   "fmt.toolbar": "格式",
-  "notes.mode.live": "实时预览",
-  "notes.mode.source": "源码",
   "notes.toast.attachFailed": "图片保存失败：{code}",
   "notes.sel.link": "双链",
   "notes.sel.close": "关闭工具条"
