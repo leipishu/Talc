@@ -1,0 +1,170 @@
+import {
+  collectLeaves,
+  createLeaf,
+  findLeaf,
+  neighborOf,
+  removeLeaf,
+  updateLeaf,
+} from "../layout/layoutTree";
+import type { LeafNode } from "../layout/layoutTree";
+import type { NotesTab } from "./types";
+import { newId, sanitizeTab, schedulePersist, setWorkspace, workspace } from "./workspace";
+
+export function samePath(a: string | null, b: string | null): boolean {
+  if (!a || !b) return false;
+  return a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
+}
+
+export function leafOfTab(tabId: string): LeafNode | null {
+  for (const leaf of collectLeaves(workspace.layout)) {
+    if (leaf.tabs.includes(tabId)) return leaf;
+  }
+  return null;
+}
+
+export function activeLeaf(): LeafNode | null {
+  return findLeaf(workspace.layout, workspace.activeLeaf);
+}
+
+export function activeTab(): NotesTab | null {
+  const leaf = activeLeaf();
+  if (!leaf || !leaf.active) return null;
+  return workspace.tabs[leaf.active] ?? null;
+}
+
+export function openNote(path: string, text: string, leafId?: string): void {
+  const existing = Object.values(workspace.tabs).find((tab) => samePath(tab.path, path));
+  if (existing) {
+    activateTab(existing.id);
+    return;
+  }
+
+  const target = leafId ? findLeaf(workspace.layout, leafId) : activeLeaf();
+  const leaf = target ?? collectLeaves(workspace.layout)[0];
+  if (!leaf) return;
+
+  const tab = sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() });
+  setWorkspace("tabs", tab.id, tab);
+  setWorkspace(
+    "layout",
+    updateLeaf(workspace.layout, leaf.id, (item) => ({
+      ...item,
+      tabs: [...item.tabs, tab.id],
+      active: tab.id,
+    })),
+  );
+  setWorkspace("activeLeaf", leaf.id);
+  schedulePersist();
+}
+
+export function activateTab(tabId: string): void {
+  const leaf = leafOfTab(tabId);
+  if (!leaf) return;
+
+  if (workspace.activeLeaf !== leaf.id) setWorkspace("activeLeaf", leaf.id);
+  if (leaf.active !== tabId) {
+    setWorkspace(
+      "layout",
+      updateLeaf(workspace.layout, leaf.id, (item) => ({ ...item, active: tabId })),
+    );
+  }
+  setWorkspace("tabs", tabId, "lastActive", Date.now());
+  schedulePersist();
+}
+
+export function closeTab(tabId: string): void {
+  const leaf = leafOfTab(tabId);
+  if (!leaf) return;
+
+  const index = leaf.tabs.indexOf(tabId);
+  const rest = leaf.tabs.filter((id) => id !== tabId);
+  const nextActive = rest[Math.min(index, rest.length - 1)] ?? null;
+
+  const tabs = { ...workspace.tabs };
+  delete tabs[tabId];
+  setWorkspace("tabs", tabs);
+
+  if (rest.length > 0) {
+    setWorkspace(
+      "layout",
+      updateLeaf(workspace.layout, leaf.id, (item) => ({
+        ...item,
+        tabs: rest,
+        active: nextActive,
+      })),
+    );
+    schedulePersist();
+    return;
+  }
+
+  // 叶子空了：整栏移除，焦点交给几何上最近的邻居
+  const fallback =
+    neighborOf(workspace.layout, leaf.id, "right") ??
+    neighborOf(workspace.layout, leaf.id, "left") ??
+    neighborOf(workspace.layout, leaf.id, "down") ??
+    neighborOf(workspace.layout, leaf.id, "up");
+
+  const pruned = removeLeaf(workspace.layout, leaf.id);
+  const layout = pruned ?? createLeaf(newId("leaf"));
+  setWorkspace("layout", layout);
+  if (workspace.activeLeaf === leaf.id) {
+    const leaves = collectLeaves(layout);
+    setWorkspace("activeLeaf", fallback ?? leaves[0]?.id ?? "");
+  }
+  schedulePersist();
+}
+
+export function closeActiveTab(): void {
+  const leaf = activeLeaf();
+  if (leaf && leaf.active) closeTab(leaf.active);
+}
+
+export function cycleTab(step: 1 | -1): void {
+  const leaf = activeLeaf();
+  if (!leaf || leaf.tabs.length < 2) return;
+  const index = leaf.active ? leaf.tabs.indexOf(leaf.active) : -1;
+  const next = leaf.tabs[(index + step + leaf.tabs.length) % leaf.tabs.length];
+  if (next) activateTab(next);
+}
+
+export function updateTabText(tabId: string, text: string): void {
+  const tab = workspace.tabs[tabId];
+  if (!tab || tab.text === text) return;
+  setWorkspace("tabs", tabId, { text, dirty: text !== tab.saved });
+  schedulePersist();
+}
+
+export function setTabSaved(tabId: string, text: string, path?: string): void {
+  if (!workspace.tabs[tabId]) return;
+  setWorkspace("tabs", tabId, {
+    text,
+    saved: text,
+    dirty: false,
+    stale: false,
+    external: false,
+    ...(path ? { path } : {}),
+  });
+  schedulePersist();
+}
+
+export function setTabMode(tabId: string, mode: NotesTab["mode"]): void {
+  if (!workspace.tabs[tabId]) return;
+  setWorkspace("tabs", tabId, "mode", mode);
+  schedulePersist();
+}
+
+export function setTabScroll(tabId: string, scroll: number): void {
+  if (!workspace.tabs[tabId]) return;
+  setWorkspace("tabs", tabId, "scroll", scroll);
+}
+
+export function setTabCursor(tabId: string, anchor: number, head: number): void {
+  if (!workspace.tabs[tabId]) return;
+  setWorkspace("tabs", tabId, "cursor", { anchor, head });
+}
+
+export function toggleTabMode(tabId: string): void {
+  const tab = workspace.tabs[tabId];
+  if (!tab) return;
+  setTabMode(tabId, tab.mode === "source" ? "live" : "source");
+}

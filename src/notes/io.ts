@@ -1,0 +1,149 @@
+import { t } from "../i18n";
+import { showToast } from "../app/store";
+import { normalizeEol, restoreEol } from "../doc/eol";
+import { isDesktop } from "../ipc";
+import { clearViews } from "./editor/cache";
+import { chooseVault, createNoteFile, joinPath, readNote, writeNote } from "./fs";
+import { createLeaf } from "./layout/layoutTree";
+import { bumpFs, setSaving } from "./store/status";
+import { openNote, setTabSaved } from "./store/tabs";
+import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
+
+/** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。 */
+export function openVault(root: string): void {
+  clearViews();
+  const leaf = createLeaf(newId("leaf"));
+  setWorkspace({
+    vault: root,
+    layout: leaf,
+    tabs: {},
+    activeLeaf: leaf.id,
+  });
+  persistNow();
+  bumpFs();
+}
+
+export async function pickVault(): Promise<void> {
+  try {
+    const root = await chooseVault();
+    if (!root) return;
+    openVault(root);
+    if (!isDesktop) showToast(t("notes.toast.demo"));
+  } catch (error) {
+    showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+  }
+}
+
+export async function loadInto(path: string): Promise<void> {
+  const root = workspace.vault;
+  if (!root) return;
+
+  try {
+    const raw = await readNote(root, path);
+    openNote(path, normalizeEol(path, raw));
+  } catch (error) {
+    showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+  }
+}
+
+/** 恢复出来的干净标签只有路径，正文要按需补读。 */
+export async function ensureTabText(tabId: string): Promise<void> {
+  const tab = workspace.tabs[tabId];
+  const root = workspace.vault;
+  if (!tab || !root || !tab.stale || !tab.path) return;
+
+  try {
+    const raw = await readNote(root, tab.path);
+    setTabSaved(tabId, normalizeEol(tab.path, raw));
+  } catch {
+    // 文件被删或被占用：保留 stale，下次切换时再试
+  }
+}
+
+const timers = new Map<string, number>();
+
+/** 停止输入后再写盘。1.2s 足够短，用户感知不到；比每键一次 IPC 便宜两个数量级。 */
+export function scheduleSave(tabId: string): void {
+  const prev = timers.get(tabId);
+  if (prev !== undefined) window.clearTimeout(prev);
+  timers.set(
+    tabId,
+    window.setTimeout(() => {
+      timers.delete(tabId);
+      void saveTab(tabId);
+    }, 1200),
+  );
+}
+
+export async function saveTab(tabId: string): Promise<void> {
+  const tab = workspace.tabs[tabId];
+  const root = workspace.vault;
+  if (!tab || !root || !tab.path || !tab.dirty) return;
+
+  const text = tab.text;
+  setSaving(true);
+  try {
+    await writeNote(root, tab.path, restoreEol(tab.path, text));
+    const now = workspace.tabs[tabId];
+    if (!now) return;
+    // 写入期间用户又改了：只更新已保存版本，脏标记留着
+    if (now.text === text) setTabSaved(tabId, text);
+    else setWorkspace("tabs", tabId, { saved: text, dirty: true });
+  } catch (error) {
+    showToast(t("notes.toast.saveFailed", { code: codeOf(error) }));
+  } finally {
+    setSaving(false);
+  }
+}
+
+export function flushSaves(): void {
+  for (const [tabId, timer] of timers) {
+    window.clearTimeout(timer);
+    void saveTab(tabId);
+  }
+  timers.clear();
+}
+
+/** 新建笔记：`未命名.md`、`未命名 2.md`…，挑第一个没被占用的名字。 */
+export async function createUntitled(): Promise<string | null> {
+  const root = workspace.vault;
+  if (!root) {
+    showToast(t("notes.toast.noVault"));
+    return null;
+  }
+
+  const base = t("notes.tree.newNoteName");
+  for (let index = 1; index < 100; index++) {
+    const name = index === 1 ? base : `${base} ${index}`;
+    const path = joinPath(root, `${name}.md`);
+    if (await exists(root, path)) continue;
+
+    try {
+      await createNoteFile(root, path, "");
+      await loadInto(path);
+      bumpFs();
+      return path;
+    } catch (error) {
+      showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
+      return null;
+    }
+  }
+  return null;
+}
+
+async function exists(root: string, path: string): Promise<boolean> {
+  try {
+    await readNote(root, path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function codeOf(error: unknown): string {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string") return code;
+  }
+  return "unknown";
+}
