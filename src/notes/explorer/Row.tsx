@@ -5,18 +5,23 @@ import type { Row } from "./rows";
 
 const MIME = "application/x-talc-path";
 
-/** 行内拖动：把文件拖到目录上就是移动。
+/** 行内拖动：把文件拖到目录上就是移动，多选时整组一起走。
  *  dragover 阶段拿不到 dataTransfer 的内容（浏览器安全限制），只能看类型，
  *  所以内部拖动额外写一个自定义 MIME，避免把外面拖进来的文字当成文件。 */
-function useDrop(node: () => VaultNode, onMove: (from: string, toDir: string) => void) {
+function useDrop(
+  node: () => VaultNode,
+  paths: () => string[],
+  onMove: (paths: string[], toDir: string) => void,
+) {
   const [over, setOver] = createSignal(false);
 
   const handlers = {
     onDragStart: (event: DragEvent) => {
       const data = event.dataTransfer;
       if (!data) return;
-      data.setData(MIME, node().path);
-      data.setData("text/plain", node().path);
+      const payload = JSON.stringify(paths());
+      data.setData(MIME, payload);
+      data.setData("text/plain", payload);
       data.effectAllowed = "move";
     },
     onDragOver: (event: DragEvent) => {
@@ -30,10 +35,18 @@ function useDrop(node: () => VaultNode, onMove: (from: string, toDir: string) =>
     onDrop: (event: DragEvent) => {
       setOver(false);
       if (node().kind !== "dir") return;
-      const from = event.dataTransfer?.getData(MIME) ?? "";
-      if (!from) return;
+      const raw = event.dataTransfer?.getData(MIME) ?? "";
+      if (!raw) return;
       event.preventDefault();
-      onMove(from, node().path);
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        const list = Array.isArray(parsed)
+          ? parsed.filter((item): item is string => typeof item === "string")
+          : [];
+        if (list.length > 0) onMove(list, node().path);
+      } catch {
+        // 不是我们写进去的载荷，忽略
+      }
     },
   };
 
@@ -82,14 +95,16 @@ export function RowView(props: {
   top: number;
   open: boolean;
   active: boolean;
+  selected: boolean;
   focused: boolean;
   renaming: boolean;
-  onPick: () => void;
+  dragPaths: string[];
+  onPick: (event: MouseEvent) => void;
   onRename: (name: string | null) => void;
-  onMove: (from: string, toDir: string) => void;
+  onMove: (paths: string[], toDir: string) => void;
 }) {
   const node = () => props.row.node;
-  const drag = useDrop(node, props.onMove);
+  const drag = useDrop(node, () => props.dragPaths, props.onMove);
 
   return (
     <div
@@ -97,6 +112,7 @@ export function RowView(props: {
       classList={{
         "is-dir": node().kind === "dir",
         "is-active": props.active,
+        "is-selected": props.selected,
         "is-cursor": props.focused,
         "is-renaming": props.renaming,
         "is-drop": drag.over(),
@@ -104,12 +120,13 @@ export function RowView(props: {
       style={{ top: `${props.top}px`, "padding-left": `${8 + props.row.depth * 14}px` }}
       role="treeitem"
       aria-level={props.row.depth + 1}
+      aria-selected={props.selected}
       aria-expanded={node().kind === "dir" ? props.open : undefined}
       data-path={node().path}
       data-kind={node().kind}
       draggable={!props.renaming}
-      onClick={() => {
-        if (!props.renaming) props.onPick();
+      onClick={(event) => {
+        if (!props.renaming) props.onPick(event);
       }}
       {...drag.handlers}
     >

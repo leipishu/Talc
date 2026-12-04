@@ -1,0 +1,129 @@
+import { showToast } from "../../app/store";
+import { normalizeEol } from "../../doc/eol";
+import { t } from "../../i18n";
+import { fileStamp, isDesktop } from "../../ipc";
+import { applyDiskText } from "../editor/reload";
+import { backupConflict, baseName, readNote } from "../fs";
+import { saveTab } from "../io";
+import { bumpFs } from "./status";
+import { setTabSaved } from "./tabs";
+import { setWorkspace, workspace } from "./workspace";
+
+/** 外部改动检测：轮询打开着的文件的指纹。
+ *
+ *  没有文件监听时这是唯一可靠的做法——「保存 → 换工具再保存」不一定有事件。
+ *  两秒一次，只看打开着的标签；桌面端才有指纹，浏览器预览直接跳过。 */
+
+const POLL_MS = 2000;
+const stamps = new Map<string, { mtime: number; size: number }>();
+let timer: number | undefined;
+let busy = false;
+
+interface OpenTab {
+  id: string;
+  path: string;
+  stale: boolean;
+}
+
+function openTabs(): OpenTab[] {
+  return Object.values(workspace.tabs)
+    .filter((tab): tab is typeof tab & { path: string } => Boolean(tab.path) && !tab.stale)
+    .map((tab) => ({ id: tab.id, path: tab.path, stale: tab.stale }));
+}
+
+async function checkTab(root: string, tab: OpenTab): Promise<void> {
+  let stamp: { mtime: number; size: number };
+  try {
+    stamp = await fileStamp(tab.path);
+  } catch {
+    return; // 被删/被占用，下一轮再说
+  }
+
+  const prev = stamps.get(tab.path);
+  stamps.set(tab.path, stamp);
+  if (!prev || stamp.mtime === 0) return;
+  if (prev.mtime === stamp.mtime && prev.size === stamp.size) return;
+
+  const now = workspace.tabs[tab.id];
+  if (!now) return;
+
+  let disk: string;
+  try {
+    disk = normalizeEol(tab.path, await readNote(root, tab.path));
+  } catch {
+    return;
+  }
+
+  if (disk === now.text) {
+    setWorkspace("tabs", tab.id, { saved: disk, dirty: false, external: false });
+    return;
+  }
+  if (now.dirty) {
+    // 两边都改过：交给用户选，别自作主张覆盖
+    setWorkspace("tabs", tab.id, { external: true });
+    return;
+  }
+
+  setTabSaved(tab.id, disk);
+  applyDiskText(tab.id, disk);
+  bumpFs();
+  showToast(t("notes.toast.reloaded"));
+}
+
+async function poll(): Promise<void> {
+  const root = workspace.vault;
+  if (!root || busy || document.visibilityState === "hidden") return;
+
+  busy = true;
+  try {
+    for (const tab of openTabs()) await checkTab(root, tab);
+  } finally {
+    busy = false;
+  }
+}
+
+export function startConflictWatch(): void {
+  if (!isDesktop || timer !== undefined) return;
+  timer = window.setInterval(() => void poll(), POLL_MS);
+}
+
+export function stopConflictWatch(): void {
+  if (timer === undefined) return;
+  window.clearInterval(timer);
+  timer = undefined;
+}
+
+/** 用户的选择：`local` 覆盖磁盘（先备份磁盘版本），`disk` 丢掉本地改动。 */
+export async function resolveConflict(tabId: string, choice: "local" | "disk"): Promise<void> {
+  const root = workspace.vault;
+  const tab = workspace.tabs[tabId];
+  if (!root || !tab?.path) return;
+
+  if (choice === "disk") {
+    try {
+      const disk = normalizeEol(tab.path, await readNote(root, tab.path));
+      setTabSaved(tabId, disk);
+      applyDiskText(tabId, disk);
+      setWorkspace("tabs", tabId, { external: false });
+      showToast(t("notes.toast.conflictLoaded"));
+    } catch {
+      showToast(t("notes.toast.openFailed", { code: "file.not_found" }));
+    }
+    return;
+  }
+
+  try {
+    const disk = normalizeEol(tab.path, await readNote(root, tab.path));
+    const backup = await backupConflict(root, baseName(tab.path), disk);
+    setWorkspace("tabs", tabId, { external: false, dirty: true });
+    await saveTab(tabId);
+    if (backup) showToast(t("notes.toast.conflictKept", { file: backup }));
+  } catch {
+    showToast(t("notes.toast.saveFailed", { code: "file.unwritable" }));
+  }
+}
+
+/** 测试与"换库"时清掉指纹，免得新库里的同名文件被判成外部改动。 */
+export function forgetStamps(): void {
+  stamps.clear();
+}

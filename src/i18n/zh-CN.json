@@ -384,5 +384,18 @@
   "slash.link": "双链",
   "notes.sel.link": "双链",
   "notes.sel.close": "关闭工具条",
-  "notes.toast.linksUpdated": "已更新 {count} 个文件里的引用"
+  "notes.toast.linksUpdated": "已更新 {count} 个文件里的引用",
+  "notes.toast.trashedMany": "已把 {count} 项移到回收站",
+  "notes.tree.trashMany": "删除所选 {count} 项",
+  "notes.conflict.title": "磁盘上的文件已被修改",
+  "notes.conflict.keepLocal": "保留本地",
+  "notes.conflict.loadDisk": "载入磁盘",
+  "notes.conflict.compare": "对比",
+  "notes.conflict.local": "本地",
+  "notes.conflict.disk": "磁盘",
+  "notes.toast.reloaded": "文件在磁盘上被改过，已重新载入",
+  "notes.toast.conflictKept": "已保留本地版本，磁盘版本备份在 {file}",
+  "notes.toast.conflictLoaded": "已载入磁盘版本",
+  "notes.trash.preview": "查看",
+  "notes.trash.unreadable": "读不出内容（可能是文件夹或已被清理）"
 }

@@ -538,6 +538,16 @@
   color: var(--text-1);
 }
 
+/* 多选：比"当前打开"更淡一层，两者叠在一起时仍然看得出哪篇是打开的 */
+.nrow.is-selected {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.nrow.is-selected.is-active {
+  background: var(--accent-soft);
+}
+
 .nrow.is-cursor {
   box-shadow: inset 0 0 0 1px var(--stroke-strong);
 }
@@ -598,6 +608,106 @@
 
 .nrow.is-dir .nrow__name {
   color: var(--text-1);
+}
+
+/* ── 冲突提示 ───────────────────────────────────────────── */
+
+.nconflict {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--stroke);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-bar));
+}
+
+.nconflict__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+}
+
+.ndiff {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.ndiff__panel {
+  width: min(960px, calc(100vw - 64px));
+  height: min(640px, calc(100vh - 96px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.ndiff__head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--stroke);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.ndiff__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.ndiff__col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--stroke);
+}
+
+.ndiff__col:last-child {
+  border-right: 0;
+}
+
+.ndiff__col h4 {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.ndiff__col pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ndiff__foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--stroke);
 }
 
 /* ── 选区工具条 ─────────────────────────────────────────── */

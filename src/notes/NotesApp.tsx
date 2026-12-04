@@ -5,6 +5,7 @@ import { TrashPanel } from "./explorer/TrashPanel";
 import { flushSaves, loadInto, openVault } from "./io";
 import { DEMO_ROOT, joinPath } from "./fs";
 import { useNotesKeys } from "./keys";
+import { startConflictWatch, stopConflictWatch } from "./store/conflicts";
 import { PaneGrid } from "./layout/PaneGrid";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
@@ -29,6 +30,9 @@ export function NotesApp() {
   createEffect(() => setAssetRoot(workspace.vault));
 
   onMount(() => {
+    startConflictWatch();
+    onCleanup(() => stopConflictWatch());
+
     // 浏览器预览：`?demo=1` 直接挂内存示例库，并顺手打开第一篇，方便不启桌面壳就能看界面
     if (!isDesktop && !workspace.vault && isDemo()) {
       openVault(DEMO_ROOT);

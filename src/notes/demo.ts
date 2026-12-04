@@ -156,6 +156,14 @@ export function demoRestore(entryPath: string): void {
   for (const file of entry.files) demoFiles.push(file);
 }
 
+/** 回收站里那一项的正文（示例库：把当时删掉的文件拼起来）。 */
+export function demoReadTrash(entryPath: string): string {
+  const entry = demoTrashEntries.find((item) => item.path === entryPath);
+  if (!entry) return "";
+  if (entry.files.length === 1) return entry.files[0]?.text ?? "";
+  return entry.files.map((file) => `── ${file.path} ──\n${file.text}`).join("\n");
+}
+
 export function demoPurge(entryPath: string): void {
   const index = demoTrashEntries.findIndex((entry) => entry.path === entryPath);
   if (index >= 0) demoTrashEntries.splice(index, 1);

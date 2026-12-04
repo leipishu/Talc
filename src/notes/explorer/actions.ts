@@ -1,6 +1,6 @@
 import { baseName } from "../fs";
 import { t } from "../../i18n";
-import { createFolderIn, createUntitled, revealNoteFile, trashNoteFile } from "../io";
+import { createFolderIn, createUntitled, revealNoteFile, trashNoteFile } from "../fileOps";
 import type { MenuItem } from "./TreeMenu";
 
 export interface Target {
@@ -12,6 +12,9 @@ export interface MenuActions {
   startRename: (path: string) => void;
   /** 新建出来的条目要立刻进入重命名，所以把路径回传给调用方。 */
   afterCreate: (path: string | null) => void;
+  /** 当前多选中的路径。用函数而不是快照——菜单是在点击那一刻才读的。 */
+  selection: () => string[];
+  trashMany: (paths: string[]) => void;
 }
 
 async function copy(text: string): Promise<void> {
@@ -52,6 +55,18 @@ function copyItems(target: Target): MenuItem[] {
 /** 右键菜单的内容。空白处只有"新建"，条目上才有改名/删除/复制/定位。 */
 export function menuItems(target: Target | null, actions: MenuActions): MenuItem[] {
   if (!target) return createItems(undefined, actions);
+
+  // 右键点的是多选里的一员：菜单只留整组操作，避免"删了一个还剩一堆"的困惑
+  const picked = actions.selection();
+  if (picked.length > 1 && picked.includes(target.path)) {
+    return [
+      {
+        label: t("notes.tree.trashMany", { count: picked.length }),
+        danger: true,
+        run: () => actions.trashMany(picked),
+      },
+    ];
+  }
 
   const head = target.kind === "dir" ? createItems(target.path, actions) : [];
   return [

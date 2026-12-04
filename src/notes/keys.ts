@@ -1,7 +1,8 @@
 import { onCleanup, onMount } from "solid-js";
 import { runFormat } from "../editor/format";
 import { viewOf } from "./editor/cache";
-import { createUntitled, saveTab } from "./io";
+import { createUntitled } from "./fileOps";
+import { saveTab } from "./io";
 import { activeTab, closeActiveTab, cycleTab, toggleTabMode } from "./store/tabs";
 import { setWorkspace, workspace } from "./store/workspace";
 

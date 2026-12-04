@@ -63,6 +63,8 @@ pub struct Hit {
 /// Where deleted files go: a dot-directory, so `should_skip` keeps it out of the
 /// tree and git ignores it once the user adds it to `.gitignore`.
 const TRASH_DIR: &str = ".talc/trash";
+const CONFLICT_DIR: &str = ".talc/conflicts";
+const ASSET_DIR: &str = "assets";
 const TRASH_META: &str = ".meta";
 const MAX_HITS: usize = 200;
 
@@ -545,6 +547,210 @@ pub fn search_text(root: &Path, query: &str, limit: usize) -> Result<Vec<Hit>> {
     Ok(out)
 }
 
+/// 落一张附件（粘贴/拖入的图片）。`base64` 可以带 `data:` 前缀。
+/// 返回相对库根的路径，正文里直接写成 `![[assets/xxx.png]]`。
+pub fn save_attachment(root: &Path, name: &str, base64: &str) -> Result<String> {
+    let bytes = decode_base64(base64)?;
+    if bytes.is_empty() {
+        return Err(AppError::new("file.empty", name.to_string()));
+    }
+
+    let dir = root.join(ASSET_DIR);
+    fs::create_dir_all(&dir).map_err(|err| AppError::io("file.unwritable", &err))?;
+
+    let safe = sanitize_name(name);
+    let mut target = dir.join(&safe);
+    let mut bump = 2;
+    while target.exists() {
+        target = dir.join(numbered(&safe, bump));
+        bump += 1;
+    }
+
+    fs::write(&target, &bytes).map_err(|err| AppError::io("file.unwritable", &err))?;
+    let file = target
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or(safe);
+    Ok(format!("{ASSET_DIR}/{file}"))
+}
+
+/// 覆盖磁盘之前，先把磁盘上的版本留一份到 `.talc/conflicts/`。
+/// 返回相对路径，前端可以告诉用户备份在哪儿。
+pub fn write_conflict(root: &Path, name: &str, content: &str) -> Result<String> {
+    let dir = root.join(CONFLICT_DIR);
+    fs::create_dir_all(&dir).map_err(|err| AppError::io("file.unwritable", &err))?;
+
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let safe = sanitize_name(name);
+    let file = format!("{stamp}-{safe}");
+    write_text(&dir.join(&file), content)?;
+    Ok(format!("{CONFLICT_DIR}/{file}"))
+}
+
+/// 把全库里 `[[旧名]]` / `[[旧名|别名]]` / `[[旧名#标题]]` 改成新名。
+/// 返回被改动的文件（相对库根的路径）。没有索引时就是一次全量扫描——
+/// 一万篇的库会慢，但改名是低频操作，正确比快重要。
+pub fn rewrite_links(root: &Path, from: &str, to: &str) -> Result<Vec<String>> {
+    let mut changed = Vec::new();
+    rewrite_walk(root, root, from, to, &mut changed)?;
+    Ok(changed)
+}
+
+fn rewrite_walk(
+    root: &Path,
+    dir: &Path,
+    from: &str,
+    to: &str,
+    changed: &mut Vec<String>,
+) -> Result<()> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(_) => return Ok(()),
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let kind = if path.is_dir() {
+            NodeKind::Dir
+        } else {
+            NodeKind::File
+        };
+        if should_skip(&name, kind) || name.starts_with('.') {
+            continue;
+        }
+
+        if kind == NodeKind::Dir {
+            rewrite_walk(root, &path, from, to, changed)?;
+            continue;
+        }
+
+        let is_markdown = matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("md") | Some("markdown") | Some("mdx")
+        );
+        if !is_markdown {
+            continue;
+        }
+
+        let Ok(text) = read_text(&path) else { continue };
+        let (next, hits) = replace_links(&text, from, to);
+        if hits == 0 {
+            continue;
+        }
+
+        write_text(&path, &next)?;
+        let rel = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        changed.push(rel);
+    }
+
+    Ok(())
+}
+
+/// `[[from]]`、`[[from|别名]]`、`[[from#标题]]` 三种写法一起换。
+fn replace_links(text: &str, from: &str, to: &str) -> (String, usize) {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut hits = 0;
+
+    while let Some(start) = rest.find("[[") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        let Some(end) = after.find("]]") else {
+            out.push_str(&rest[start..]);
+            return (out, hits);
+        };
+
+        let inner = &after[..end];
+        let split = inner.find(['|', '#']);
+        let target = match split {
+            Some(at) => &inner[..at],
+            None => inner,
+        };
+
+        if target.trim() == from {
+            out.push_str("[[");
+            out.push_str(to);
+            if let Some(at) = split {
+                out.push_str(&inner[at..]);
+            }
+            out.push_str("]]");
+            hits += 1;
+        } else {
+            out.push_str(&rest[start..start + 2 + end + 2]);
+        }
+        rest = &after[end + 2..];
+    }
+
+    out.push_str(rest);
+    (out, hits)
+}
+
+/// 文件名里不允许出现分隔符，其余保留——中文、空格都交给文件系统。
+fn sanitize_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.');
+    if trimmed.is_empty() {
+        "untitled".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// `a.png` + 2 → `a 2.png`
+fn numbered(name: &str, index: u32) -> String {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => format!("{stem} {index}.{ext}"),
+        _ => format!("{name} {index}"),
+    }
+}
+
+/// 标准 base64（可带 `data:` 前缀与换行）。不引依赖，二十行足够。
+fn decode_base64(input: &str) -> Result<Vec<u8>> {
+    let payload = input.rsplit(',').next().unwrap_or(input);
+    let mut out = Vec::with_capacity(payload.len() * 3 / 4);
+    let mut buffer: u32 = 0;
+    let mut bits = 0;
+
+    for byte in payload.bytes() {
+        let value = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b'\n' | b'\r' | b' ' | b'\t' => continue,
+            _ => return Err(AppError::new("file.bad_base64", (byte as char).to_string())),
+        };
+
+        buffer = (buffer << 6) | u32::from(value);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buffer >> bits) & 0xff) as u8);
+        }
+    }
+
+    Ok(out)
+}
+
 /// 今日日记：`<root>/<date>.md`。没有就用标题起一份，有就原样返回。
 pub fn ensure_daily(root: &Path, date: &str) -> Result<String> {
     let name = format!("{date}.md");
@@ -750,6 +956,57 @@ mod tests {
         let err = purge_trash(&dir, &outside).unwrap_err();
         assert_eq!(err.code, "file.outside_trash");
         assert!(outside.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rewrites_every_wikilink_form() {
+        let dir = sandbox("links-rewrite");
+        fs::write(
+            dir.join("posts/a.md"),
+            "见 [[旧名]] 与 [[旧名|别名]] 与 [[旧名#小节]]，还有 [[别的]]。\n",
+        )
+        .unwrap();
+        fs::write(dir.join("b.md"), "没有链接\n").unwrap();
+
+        let changed = rewrite_links(&dir, "旧名", "新名").unwrap();
+        assert_eq!(changed, vec!["posts/a.md"]);
+        assert_eq!(
+            read_text(&dir.join("posts/a.md")).unwrap(),
+            "见 [[新名]] 与 [[新名|别名]] 与 [[新名#小节]]，还有 [[别的]]。\n"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn decodes_base64_payloads() {
+        assert_eq!(decode_base64("aGVsbG8=").unwrap(), b"hello");
+        assert_eq!(
+            decode_base64("data:image/png;base64,aGVsbG8=").unwrap(),
+            b"hello"
+        );
+        assert_eq!(decode_base64("aGVs\nbG8=").unwrap(), b"hello");
+        assert!(decode_base64("!!!!").is_err());
+    }
+
+    #[test]
+    fn saves_attachments_without_overwriting() {
+        let dir = sandbox("attach");
+        let first = save_attachment(&dir, "shot.png", "aGVsbG8=").unwrap();
+        let second = save_attachment(&dir, "shot.png", "aGVsbG8=").unwrap();
+
+        assert_eq!(first, "assets/shot.png");
+        assert_eq!(second, "assets/shot 2.png");
+        assert_eq!(read_text(&dir.join(&first)).unwrap(), "hello");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn keeps_a_conflict_copy() {
+        let dir = sandbox("conflict");
+        let rel = write_conflict(&dir, "a.md", "磁盘上的版本\n").unwrap();
+        assert!(rel.starts_with(".talc/conflicts/"));
+        assert_eq!(read_text(&dir.join(&rel)).unwrap(), "磁盘上的版本\n");
         let _ = fs::remove_dir_all(&dir);
     }
 
