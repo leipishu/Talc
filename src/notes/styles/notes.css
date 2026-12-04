@@ -423,6 +423,16 @@
   background: var(--bg-raise);
 }
 
+.nbtn--tiny {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--fs-meta);
+}
+
+.nbtn:disabled {
+  opacity: 0.45;
+}
+
 .nbtn--primary {
   margin-top: 6px;
   border-color: transparent;
@@ -588,6 +598,94 @@
 
 .nrow.is-dir .nrow__name {
   color: var(--text-1);
+}
+
+/* ── 回收站 ─────────────────────────────────────────────── */
+
+.ntrash {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ntrash__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 6px 10px;
+  border-bottom: 1px solid var(--n-border);
+}
+
+.ntrash__title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  font-weight: 590;
+}
+
+.ntrash__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0 12px;
+}
+
+.ntrash__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--r-sm);
+  transition: background var(--t-fast) var(--ease);
+}
+
+.ntrash__row:hover {
+  background: var(--bg-hover);
+}
+
+.ntrash__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ntrash__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+}
+
+.ntrash__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+/* 恢复是这个面板的主操作，一直露着；彻底删除是个小图标，跟着行一起出现 */
+.ntrash__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ntrash__actions .icon-btn {
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.ntrash__row:hover .ntrash__actions .icon-btn,
+.ntrash__row:focus-within .ntrash__actions .icon-btn {
+  opacity: 1;
 }
 
 /* ── 状态栏 ─────────────────────────────────────────────── */

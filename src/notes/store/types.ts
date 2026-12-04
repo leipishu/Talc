@@ -1,7 +1,7 @@
 import type { LayoutNode } from "../layout/layoutTree";
 
-export type RibbonId = "files" | "search" | "tags" | "bookmarks" | "graph";
-export type SideView = "files" | "search" | "tags" | "bookmarks";
+export type RibbonId = "files" | "trash" | "search" | "tags" | "bookmarks" | "graph";
+export type SideView = "files" | "trash" | "search" | "tags" | "bookmarks";
 export type AsideView = "backlinks" | "outgoing" | "outline" | "props";
 
 /** 一篇打开的笔记。干净标签不存正文：磁盘才是真相，恢复时按需补读。 */
