@@ -354,5 +354,10 @@
   "notes.tree.rename": "Rename",
   "notes.tree.trash": "Delete",
   "notes.toast.missing": "File is gone from disk: {name}",
-  "notes.tree.newIn": "New note here"
+  "notes.tree.newIn": "New note here",
+  "notes.tree.newFolder": "New folder",
+  "notes.tree.newFolderName": "New folder",
+  "notes.tree.reveal": "Show in file manager",
+  "notes.toast.revealFailed": "Cannot reveal file: {code}",
+  "notes.toast.nameTaken": "A file with that name exists: {name}"
 }

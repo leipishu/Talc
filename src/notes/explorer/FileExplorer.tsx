@@ -1,12 +1,19 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { t } from "../../i18n";
-import { IconPlus, IconRefresh } from "../../ui/icons";
-import { createUntitled, loadInto, moveNoteFile, refreshTree, renameNoteFile } from "../io";
+import { IconFolderPlus, IconPlus, IconRefresh } from "../../ui/icons";
+import {
+  createFolderIn,
+  createUntitled,
+  loadInto,
+  moveNoteFile,
+  refreshTree,
+  renameNoteFile,
+} from "../io";
 import { activeTab, samePath } from "../store/tabs";
 import { RowView } from "./Row";
 import { TreeMenu } from "./TreeMenu";
 import { menuItems } from "./actions";
-import type { Target } from "./actions";
+import type { MenuActions, Target } from "./actions";
 import type { Row } from "./rows";
 import { ROW } from "./rows";
 import { useTreeKeys } from "./treeKeys";
@@ -14,7 +21,12 @@ import { useTreeRows } from "./useTree";
 import { useDismiss, useLiveRefresh } from "./useLive";
 import { useVirtual } from "./virtual";
 
-function TreeHead(props: { query: string; onQuery: (value: string) => void }) {
+function TreeHead(props: {
+  query: string;
+  onQuery: (value: string) => void;
+  onNewNote: () => void;
+  onNewFolder: () => void;
+}) {
   return (
     <div class="ntree__head">
       <input
@@ -33,9 +45,17 @@ function TreeHead(props: { query: string; onQuery: (value: string) => void }) {
       </button>
       <button
         class="icon-btn"
+        title={t("notes.tree.newFolder")}
+        aria-label={t("notes.tree.newFolder")}
+        onClick={props.onNewFolder}
+      >
+        <IconFolderPlus size={14} />
+      </button>
+      <button
+        class="icon-btn"
         title={t("notes.tree.newNote")}
         aria-label={t("notes.tree.newNote")}
-        onClick={() => void createUntitled()}
+        onClick={props.onNewNote}
       >
         <IconPlus size={14} />
       </button>
@@ -123,6 +143,12 @@ export function FileExplorer() {
   const empty = (): string =>
     tree.query().trim() ? t("notes.tree.noMatch") : t("notes.tree.empty");
 
+  const startRename = (path: string | null): void => {
+    if (path) setRenaming(path);
+  };
+
+  const actions: MenuActions = { startRename: setRenaming, afterCreate: startRename };
+
   const finishRename = (path: string, name: string | null): void => {
     setRenaming(null);
     if (name !== null) void renameNoteFile(path, name);
@@ -143,7 +169,12 @@ export function FileExplorer() {
 
   return (
     <div class="ntree">
-      <TreeHead query={tree.query()} onQuery={tree.setQuery} />
+      <TreeHead
+        query={tree.query()}
+        onQuery={tree.setQuery}
+        onNewNote={() => void createUntitled()}
+        onNewFolder={() => void createFolderIn().then(startRename)}
+      />
 
       <TreeBody
         rows={tree.rows()}
@@ -162,7 +193,7 @@ export function FileExplorer() {
           <TreeMenu
             x={state().x}
             y={state().y}
-            items={menuItems(state().target, setRenaming)}
+            items={menuItems(state().target, actions)}
             onClose={() => setMenu(null)}
           />
         )}

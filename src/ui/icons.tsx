@@ -59,6 +59,16 @@ export const IconPlus = (p: Props) => svg(p, <path d="M8 3.5v9M3.5 8h9" />);
 
 export const IconFolder = (p: Props) => svg(p, <path d="M2.5 4.5h4l1.4 1.8h5.6v6.2h-11z" />);
 
+/** 新建文件夹：文件夹 + 一个加号 */
+export const IconFolderPlus = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M2.5 4.5h3.8l1.3 1.7h5.9v6.3h-11z" />
+      <path d="M8 8.2v3.4M6.3 9.9h3.4" />
+    </>,
+  );
+
 export const IconSave = (p: Props) =>
   svg(
     p,
