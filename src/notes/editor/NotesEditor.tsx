@@ -2,6 +2,9 @@ import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { COMPS } from "../../editor/comps";
+import { attachmentDrop } from "./attachments";
+import { selectionBar } from "./selectionBar";
+import { slashMenu } from "./slash";
 import { createEditorState } from "../../editor/state";
 import { ensureTabText, saveTab, scheduleSave } from "../io";
 import { setCursor } from "../store/status";
@@ -20,6 +23,7 @@ function build(tabId: string): EditorState {
     mode: tab?.mode === "source" ? "source" : "wysiwyg",
     editable: true,
     comps: COMPS,
+    extra: [attachmentDrop, slashMenu, selectionBar],
     onChange: (update) => {
       updateTabText(tabId, update.state.doc.toString());
       scheduleSave(tabId);

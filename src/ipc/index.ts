@@ -118,6 +118,24 @@ export async function trashPath(root: string, path: string): Promise<string> {
   return invoke<string>("trash_path", { root, path });
 }
 
+/** 落一张附件（base64，可带 data: 前缀），返回相对库根的路径。 */
+export async function saveAttachment(root: string, name: string, data: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("save_attachment", { root, name, data });
+}
+
+/** 覆盖磁盘前先备份磁盘版本，返回备份的相对路径。 */
+export async function writeConflict(root: string, name: string, content: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("write_conflict", { root, name, content });
+}
+
+/** 改名后把全库 `[[旧名]]` 改成新名，返回被改动的文件。 */
+export async function rewriteLinks(root: string, from: string, to: string): Promise<string[]> {
+  requireDesktop();
+  return invoke<string[]>("rewrite_links", { root, from, to });
+}
+
 export async function listTrash(root: string): Promise<TrashEntry[]> {
   requireDesktop();
   return invoke<TrashEntry[]>("list_trash", { root });
