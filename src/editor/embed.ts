@@ -1,11 +1,10 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { syntaxTree } from "@codemirror/language";
 import { WidgetType } from "@codemirror/view";
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
-import { isDesktop } from "../ipc/desktop";
 import type { Clip } from "./marks";
+import { resolveAsset } from "./assets";
 
 /** 一条图片引用：文档里的位置、图片地址、说明文字。 */
 export interface Embed {
@@ -91,21 +90,6 @@ export function scanEmbeds(state: EditorState, clip: Clip): Embed[] {
 }
 
 /** 仓库根：相对路径都按它来解析。由编辑器在切仓库时写入。 */
-let assetRoot = "";
-
-export function setAssetRoot(root: string | null): void {
-  assetRoot = (root ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
-}
-
-/** 相对路径 → 可加载的地址。远程地址与 data URL 原样返回。 */
-export function resolveAsset(src: string): string {
-  if (/^(?:https?:|data:|blob:|asset:)/i.test(src)) return src;
-
-  const absolute = /^(?:[a-zA-Z]:\/|\/)/.test(src) ? src : `${assetRoot}/${src}`;
-  const path = absolute.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
-  return isDesktop ? convertFileSrc(path) : path;
-}
-
 /** 加载不出来时露出来的小胶囊：只写文件名，不再把语法摆回正文里。 */
 function missing(name: string): HTMLElement {
   const chip = document.createElement("span");
