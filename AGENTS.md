@@ -20,10 +20,13 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 | `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览          |
 | `src/preview/`                         | Markdown 渲染与预览容器                                |
 | `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件  |
+| `src/notes/index/`                     | 笔记索引的前端层：状态、查询门面、本地链接解析         |
 | `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方 |
 | `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                       |
 | `src-tauri/src/`                       | Tauri 命令层：参数校验 + 转发 + 注册，不写业务逻辑     |
 | `src-tauri/crates/`                    | 全部业务逻辑；可独立编译、可单测                       |
+| `src-tauri/crates/talc-index`          | 笔记索引：解析、链接解析、查询、替换、改名联动         |
+| `src-tauri/crates/talc-watch`          | 库级文件监听与 300ms 防抖，不认识索引                  |
 
 ## 不可绕过的架构约束
 
@@ -38,14 +41,17 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
    永不直接呈现给用户。
 4. **文件系统只走自有命令。** `capabilities/default.json` 明确未启用 fs 插件；不要为图
    方便加权限。`open_external` 只放行 `http://`、`https://`、`mailto:`，不要放宽白名单。
-5. **边界按性能实测划分。** 每键/每帧路径（文档状态、装饰、光标、字数、diff）留在
+5. **索引是缓存，不是真相。** 笔记的搜索、反链、出链、标签、大纲、双链补全都走
+   `talc-index`，不要再写"遍历全库逐文件读"的查询。索引可以随时丢弃重建；
+   任何不一致以磁盘为准。新增跨文件查询时先想"能不能加进索引"，不能才另说。
+6. **边界按性能实测划分。** 每键/每帧路径（文档状态、装饰、光标、字数、diff）留在
    TypeScript；I/O、进程、目录遍历、批量扫描（Git、文件树、全文搜索、文章库、发布检查）
    留在 Rust。跨进程只做“一次交互一次往返”，不做每键 IPC。依据见 `docs/adr/0008`。
-6. **三种视图共用文档。** `source` / `hybrid` / `wysiwyg` 只切换装饰层，不改写源文件、
+7. **三种视图共用文档。** `source` / `hybrid` / `wysiwyg` 只切换装饰层，不改写源文件、
    不重建编辑器状态；撤销栈与光标必须保留。
-7. **文案走 i18n。** 面向用户的字符串一律 `t("key")`；键由 `src/i18n/zh-CN.json` 推导，
+8. **文案走 i18n。** 面向用户的字符串一律 `t("key")`；键由 `src/i18n/zh-CN.json` 推导，
    `en-US.json` 必须键完全一致，缺键在编译期失败。现存少量硬编码中文是遗留债，不要新增。
-8. **按需加载。** 工作区与面板通过 `lazy` 注册，首帧后由 `preload.ts` 预取；新增重量级
+9. **按需加载。** 工作区与面板通过 `lazy` 注册，首帧后由 `preload.ts` 预取；新增重量级
    组件时沿用 `modes/registry.ts` 的模式，不要塞进启动包。
 
 ## 编码规范（工具强制）
@@ -79,6 +85,7 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 ## 常见变更的 checklist
 
 - 新增 IPC 命令：类型化封装 + `requireDesktop()` + Rust 命令 + handler 注册 + i18n 文案。
+  笔记索引类命令还要在 `src-tauri/src/index_host.rs` 里接上状态与事件（`notes://index`）。
 - 新增依赖：许可限 MIT / Apache-2.0 / BSD / ISC，PR 中说明用途，更新锁文件与 `NOTICE.md`。
 - 调整布局或状态：确认三种模式各自恢复、两栏分组互不串扰、会话持久化字段兼容。
 - 修改错误路径：保持 `code` 稳定，前端用 `t()` 映射，不要把 `detail` 暴露给用户。
@@ -87,7 +94,5 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 - `src-tauri/crates/talc-core/src/lib.rs` 头注释称错误码映射到 `.ftl` 消息；实际使用
   `src/i18n/` 的 JSON 字典与 toast 插值，仓库中没有 `.ftl` 文件。
-- README 称笔记搜索“只匹配文件名”，但 `src/ui/SearchPanel.tsx` 已调用全文 `searchText`。
-- README 的“快捷键”一节重复出现两次。
 - README 给出 Rust 单文件 ≤ 400 行的约定，但没有工具强制；`talc-git/src/lib.rs` 已超过
   1000 行，属于遗留技术债，不要以此为新代码的尺度。
