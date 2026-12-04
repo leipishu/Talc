@@ -11,6 +11,10 @@ export const [cursor, setCursor] = createSignal<CursorInfo | null>(null);
 export const [saving, setSaving] = createSignal(false);
 export const [noteCount, setNoteCount] = createSignal(0);
 
+/** 全库笔记名（不含扩展名），`[[` 补全用。由文件树在重读时顺手写入——
+ *  补全只需要名字，为它单独再扫一遍目录不值当。 */
+export const [noteNames, setNoteNames] = createSignal<string[]>([]);
+
 /** 磁盘变动计数：新建、保存、外部改动之后递增，文件树与状态栏挂在上面刷新。
  *  不把树本身放进全局状态：树是异步资源，放进来只会让每次按键都重新派生。 */
 export const [fsRev, setFsRev] = createSignal(0);
