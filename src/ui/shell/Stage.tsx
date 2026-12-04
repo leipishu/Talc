@@ -1,6 +1,7 @@
-import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { paneTab, setFocusPane, splitOpen } from "../../app/modes/store";
+import { useWidth } from "./useWidth";
+import { paneTab, paneText, setFocusPane, splitOpen } from "../../app/modes/store";
 import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
@@ -11,22 +12,6 @@ import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
 import { draggingTab, dropPane, dropSide } from "./tabDrag";
-
-/** 量元素宽度：窗格与编辑区都靠它决定"并排还是上下"。 */
-function useWidth(ref: () => HTMLElement | undefined) {
-  const [width, setWidth] = createSignal(1200);
-  onMount(() => {
-    const el = ref();
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) setWidth(entry.contentRect.width);
-    });
-    observer.observe(el);
-    onCleanup(() => observer.disconnect());
-  });
-  return width;
-}
 
 /** 一栏的预览状态：开合、方向、尺寸、上限，两栏各算各的。 */
 function usePanePreview(pane: Pane, width: () => number, enabled?: boolean) {
@@ -58,7 +43,7 @@ function usePanePreview(pane: Pane, width: () => number, enabled?: boolean) {
 }
 
 interface PanePreviewProps {
-  pane: Pane;
+  text: () => string;
   open: () => boolean;
   setOpen: (value: boolean) => void;
   stacked: () => boolean;
@@ -95,7 +80,7 @@ function PanePreview(props: PanePreviewProps) {
       </Show>
 
       <Preview
-        pane={props.pane}
+        text={props.text}
         open={props.open}
         size={props.size}
         stacked={props.stacked}
@@ -148,7 +133,7 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
 
         <Show when={props.preview && hasDoc() && ctx.session.view === "source"}>
           <PanePreview
-            pane={props.pane}
+            text={() => paneText(ctx.id, props.pane)}
             open={view.open}
             setOpen={view.setOpen}
             stacked={view.stacked}
