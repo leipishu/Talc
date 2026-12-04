@@ -38,11 +38,20 @@ export function NotesApp() {
       persistNow();
       flushSaves();
     };
+    // 关窗、切到别的应用、页面被隐藏，都先把攒着的改动落盘
+    const onHide = (): void => {
+      if (document.visibilityState === "hidden") flush();
+    };
+
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("blur", flush);
+    document.addEventListener("visibilitychange", onHide);
     onCleanup(() => {
       window.removeEventListener("pagehide", flush);
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("blur", flush);
+      document.removeEventListener("visibilitychange", onHide);
     });
   });
 

@@ -3,7 +3,7 @@ import { EditorState } from "@codemirror/state";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { COMPS } from "../../editor/comps";
 import { createEditorState } from "../../editor/state";
-import { ensureTabText, scheduleSave } from "../io";
+import { ensureTabText, saveTab, scheduleSave } from "../io";
 import { setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
@@ -98,6 +98,8 @@ export function NotesEditor(props: { leafId: string; tabId: string }) {
         keepState(prev, view.state);
         const main = view.state.selection.main;
         setTabCursor(prev, main.anchor, main.head);
+        // 切走就落盘，不等那 1.2s 防抖：用户切走之后可能再也不回来
+        void saveTab(prev);
         void showTab(view, next, false, () => props.tabId);
       },
       { defer: true },
