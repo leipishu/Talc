@@ -3,7 +3,6 @@ import { t } from "../../i18n";
 import type { ModeDef, ModeId } from "./types";
 import { IconGlobe, IconNote, IconPen } from "../../ui/icons";
 import { BlogFooter } from "../../ui/blog/BlogFooter";
-import { NotesFooter } from "../../ui/notes/NotesFooter";
 
 /** 工作区与面板全部按需加载。
  *
@@ -21,9 +20,6 @@ function panel(load: () => Promise<Component>): Component {
 const BlogWorkspace = lazy(() =>
   import("../../ui/blog/BlogWorkspace").then((module) => ({ default: module.BlogWorkspace })),
 );
-const NotesWorkspace = lazy(() =>
-  import("../../ui/notes/NotesWorkspace").then((module) => ({ default: module.NotesWorkspace })),
-);
 const SimpleWorkspace = lazy(() =>
   import("../../ui/simple/SimpleWorkspace").then((module) => ({ default: module.SimpleWorkspace })),
 );
@@ -35,13 +31,6 @@ const Outline = panel(() => import("../../ui/Outline").then((module) => module.O
 const GitPanel = panel(() => import("../../ui/GitPanel").then((module) => module.GitPanel));
 const SitePanel = panel(() => import("../../ui/blog/SitePanel").then((module) => module.SitePanel));
 const CheckPanel = panel(() => import("../../ui/CheckPanel").then((module) => module.CheckPanel));
-const FileTree = panel(() => import("../../ui/FileTree").then((module) => module.FileTree));
-const SearchPanel = panel(() =>
-  import("../../ui/SearchPanel").then((module) => module.SearchPanel),
-);
-const DailyPanel = panel(() =>
-  import("../../ui/notes/DailyPanel").then((module) => module.DailyPanel),
-);
 
 /** 打开仓库 / 文件也按需取：dialog 插件只有真的点了「打开」才需要。 */
 const openFolder = () => void import("../document").then((module) => module.openFolder());
@@ -72,14 +61,12 @@ export const MODES: Record<ModeId, ModeDef> = {
     label: t("mode.notes"),
     blurb: t("mode.notesBlurb"),
     icon: IconNote,
-    views: ["wysiwyg", "hybrid", "source"],
-    tools: [
-      { id: "files", label: t("tool.files"), Panel: FileTree },
-      { id: "search", label: t("tool.search"), Panel: SearchPanel },
-      { id: "daily", label: t("tool.daily"), Panel: DailyPanel },
-    ],
-    Workspace: NotesWorkspace,
-    Footer: NotesFooter,
+    // 自带外壳：顶栏、活动条、状态栏都在 NotesApp 里，不再套共享 TitleBar
+    standalone: true,
+    views: ["wysiwyg", "source"],
+    tools: [],
+    Workspace: () => null,
+    Footer: () => null,
     open: { label: t("cmd.openFolder"), run: openFolder },
   },
   simple: {
@@ -99,13 +86,11 @@ export const MODES: Record<ModeId, ModeDef> = {
 /** 首帧之后空闲时预取：把「第一次切模式 / 第一次开编辑器」的下载等待也省掉。
  *  顺序有讲究——先工作区，再编辑器，最后面板。 */
 export const PRELOAD: (() => Promise<unknown>)[] = [
+  () => import("../../notes/NotesApp"),
   () => import("../../ui/blog/BlogWorkspace"),
-  () => import("../../ui/notes/NotesWorkspace"),
   () => import("../../ui/simple/SimpleWorkspace"),
   () => import("../../editor/Editor"),
   () => import("../../ui/blog/ArticleLibrary"),
-  () => import("../../ui/FileTree"),
   () => import("../../ui/Outline"),
   () => import("../../ui/GitPanel"),
-  () => import("../../ui/SearchPanel"),
 ];
