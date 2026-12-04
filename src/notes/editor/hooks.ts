@@ -56,7 +56,7 @@ export function notesBuild(
 ): (doc: string) => EditorState {
   return (doc) =>
     createEditorState(doc, {
-      mode: workspace.tabs[tabId]?.mode === "source" ? "source" : "wysiwyg",
+      mode: workspace.tabs[tabId]?.mode ?? "wysiwyg",
       editable: true,
       comps: COMPS,
       extra: [
@@ -143,7 +143,7 @@ export function useNotesSession(args: {
     on(
       () => workspace.tabs[tabId]?.mode,
       (mode) => {
-        if (mode) session?.setMode(mode === "source" ? "source" : "wysiwyg");
+        if (mode) session?.setMode(mode);
       },
       { defer: true },
     ),

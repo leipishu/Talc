@@ -20,15 +20,17 @@ function startDrag(event: PointerEvent): void {
   void getCurrentWindow().startDragging();
 }
 
-/** 实时预览 / 源码。控件是博客那套 `.seg`，只是文案按笔记的语义来叫。 */
+/** 与博客完全一致的三种视图：源码 / 混合 / 直观。
+ *  控件也是博客那套 `.seg`，文案共用 `mode.*`，两边不再各叫各的。 */
 const VIEWS = [
-  { id: "live", label: "notes.mode.live" },
-  { id: "source", label: "notes.mode.source" },
+  { id: "wysiwyg", label: "mode.wysiwyg" },
+  { id: "hybrid", label: "mode.hybrid" },
+  { id: "source", label: "mode.source" },
 ] as const;
 
 function ViewSwitch() {
   const tab = () => activeTab();
-  const current = () => tab()?.mode ?? "live";
+  const current = () => tab()?.mode ?? "wysiwyg";
 
   return (
     <Show when={tab()}>

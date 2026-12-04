@@ -1,3 +1,4 @@
+import type { ViewMode } from "../../app/modes/types";
 import type { LayoutNode } from "../layout/layoutTree";
 
 export type RibbonId = "files" | "trash" | "search" | "tags" | "bookmarks" | "graph";
@@ -13,12 +14,19 @@ export interface NotesTab {
   dirty: boolean;
   stale: boolean;
   external: boolean;
-  /** 笔记只有两种编辑视图；阅读视图在 M1 加入 */
-  mode: "live" | "source";
+  /** 与博客同一套视图模式：源码 / 混合 / 直观 */
+  mode: ViewMode;
   scroll: number;
   cursor: { anchor: number; head: number } | null;
   pinned: boolean;
   lastActive: number;
+}
+
+/** 源码模式的排版预览：开合与尺寸。与博客同构，只是不分主副栏。 */
+export interface PreviewState {
+  open: boolean;
+  width: number;
+  height: number;
 }
 
 export interface PanelState {
@@ -35,6 +43,7 @@ export interface NotesWorkspace {
   activeLeaf: string;
   left: PanelState;
   right: PanelState;
+  preview: PreviewState;
   ribbon: RibbonId;
   statusBar: boolean;
 }
