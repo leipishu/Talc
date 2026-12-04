@@ -243,7 +243,9 @@ fn parse_tracking(rest: &str) -> (String, String, u32, u32) {
 
 fn unquote_path(raw: &str) -> String {
     if raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"') {
-        raw[1..raw.len() - 1].replace("\\\"", "\"").replace("\\\\", "\\")
+        raw[1..raw.len() - 1]
+            .replace("\\\"", "\"")
+            .replace("\\\\", "\\")
     } else {
         raw.to_string()
     }
@@ -293,8 +295,13 @@ fn status_cli(root: &Path) -> Result<RepoStatus> {
             Some(' ') | None => String::new(),
             Some(other) => other.to_string(),
         };
-        let conflicted = code == "UU" || code == "AA" || code == "DD" || code == "AU"
-            || code == "UA" || code == "DU" || code == "UD";
+        let conflicted = code == "UU"
+            || code == "AA"
+            || code == "DD"
+            || code == "AU"
+            || code == "UA"
+            || code == "DU"
+            || code == "UD";
 
         changes.push(Change {
             path,
@@ -467,7 +474,8 @@ fn diff_cli(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>)
     let Ok(text) = std::fs::read_to_string(&full) else {
         return Ok(raw);
     };
-    let mut out = format!("diff --git a/{target} b/{target}\nnew file\n--- /dev/null\n+++ b/{target}\n");
+    let mut out =
+        format!("diff --git a/{target} b/{target}\nnew file\n--- /dev/null\n+++ b/{target}\n");
     let lines: Vec<&str> = text.lines().collect();
     out.push_str(&format!("@@ -0,0 +1,{} @@\n", lines.len()));
     for line in lines {
@@ -608,10 +616,16 @@ pub fn commit_detail(root: &Path, hash: &str) -> Result<CommitDetail> {
 fn summary_status(line: &str) -> Option<(String, String)> {
     let rest = line.trim_start();
     if let Some(path) = rest.strip_prefix("create mode ") {
-        return Some(("A".to_string(), unquote_path(&final_segment(path.split_once(' ')?.1))));
+        return Some((
+            "A".to_string(),
+            unquote_path(&final_segment(path.split_once(' ')?.1)),
+        ));
     }
     if let Some(path) = rest.strip_prefix("delete mode ") {
-        return Some(("D".to_string(), unquote_path(&final_segment(path.split_once(' ')?.1))));
+        return Some((
+            "D".to_string(),
+            unquote_path(&final_segment(path.split_once(' ')?.1)),
+        ));
     }
     if let Some(path) = rest.strip_prefix("rename ") {
         let target = path.split(" (").next().unwrap_or(path);
@@ -1041,5 +1055,4 @@ mod tests {
         assert!(added.contains("+b"));
         let _ = fs::remove_dir_all(&dir);
     }
-
 }

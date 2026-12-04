@@ -165,7 +165,6 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
 /// scan only runs when the panel is opened. An index becomes worthwhile once we
 /// need live updates while typing.
 pub fn find_backlinks(root: &Path, target: &str) -> Result<Vec<Backlink>> {
-
     let needle = target.trim().to_lowercase();
     if needle.is_empty() {
         return Ok(Vec::new());
@@ -452,7 +451,11 @@ mod tests {
         assert!(Path::new(&moved).exists());
         assert_eq!(read_text(Path::new(&moved)).unwrap(), "# b\n");
         // 回收站是点目录，不该出现在树里
-        let names: Vec<String> = list_tree(&dir, 3).unwrap().into_iter().map(|n| n.name).collect();
+        let names: Vec<String> = list_tree(&dir, 3)
+            .unwrap()
+            .into_iter()
+            .map(|n| n.name)
+            .collect();
         assert!(!names.iter().any(|n| n == ".talc"));
         let _ = fs::remove_dir_all(&dir);
     }

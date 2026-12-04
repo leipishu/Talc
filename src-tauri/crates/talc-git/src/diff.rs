@@ -147,7 +147,9 @@ impl State {
     }
 
     fn push_line(&mut self, kind: &'static str, text: String) {
-        let Some(hunk) = self.hunk.as_mut() else { return };
+        let Some(hunk) = self.hunk.as_mut() else {
+            return;
+        };
         let (old, new) = match kind {
             "add" => {
                 let line = self.new_no;

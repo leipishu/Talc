@@ -209,12 +209,15 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
 /// Short names for every ref that points at a commit, keyed by commit id.
 /// This is what `%D` prints in `git log`.
 fn ref_map(repo: &Repository) -> std::collections::HashMap<git2::Oid, Vec<String>> {
-    let mut out: std::collections::HashMap<git2::Oid, Vec<String>> = std::collections::HashMap::new();
+    let mut out: std::collections::HashMap<git2::Oid, Vec<String>> =
+        std::collections::HashMap::new();
 
     if let Ok(head) = repo.head() {
         if head.is_branch() {
             if let (Some(target), Some(name)) = (head.target(), head.shorthand()) {
-                out.entry(target).or_default().push(format!("HEAD -> {name}"));
+                out.entry(target)
+                    .or_default()
+                    .push(format!("HEAD -> {name}"));
             }
         }
     }
@@ -223,7 +226,9 @@ fn ref_map(repo: &Repository) -> std::collections::HashMap<git2::Oid, Vec<String
         return out;
     };
     for reference in references.flatten() {
-        let Some(full) = reference.name() else { continue };
+        let Some(full) = reference.name() else {
+            continue;
+        };
         let Some(id) = reference.peel_to_commit().ok().map(|commit| commit.id()) else {
             continue;
         };
@@ -262,7 +267,10 @@ fn commit_row(
         date: short_date(time.seconds(), time.offset_minutes()),
         time: time.seconds(),
         subject: commit.summary().unwrap_or("").to_string(),
-        refs: refs.get(&id).map(|list| list.join(", ")).unwrap_or_default(),
+        refs: refs
+            .get(&id)
+            .map(|list| list.join(", "))
+            .unwrap_or_default(),
         parents: commit.parent_ids().map(|id| id.to_string()).collect(),
     }
 }
@@ -286,7 +294,9 @@ pub fn log(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
             continue;
         }
         let Ok(oid) = oid else { continue };
-        let Ok(commit) = repo.find_commit(oid) else { continue };
+        let Ok(commit) = repo.find_commit(oid) else {
+            continue;
+        };
         out.push(commit_row(&repo, &commit, &refs));
     }
     Ok(out)
@@ -305,7 +315,9 @@ pub fn branches(root: &Path) -> Result<Vec<Branch>> {
         return Ok(Vec::new());
     };
     for reference in references.flatten() {
-        let Some(full) = reference.name() else { continue };
+        let Some(full) = reference.name() else {
+            continue;
+        };
         let remote = full.starts_with("refs/remotes/");
         if !remote && !full.starts_with("refs/heads/") {
             continue;
@@ -386,7 +398,8 @@ fn synth_untracked(root: &Path, target: &str) -> String {
         return String::new();
     };
     let lines: Vec<&str> = text.lines().collect();
-    let mut out = format!("diff --git a/{target} b/{target}\nnew file\n--- /dev/null\n+++ b/{target}\n");
+    let mut out =
+        format!("diff --git a/{target} b/{target}\nnew file\n--- /dev/null\n+++ b/{target}\n");
     out.push_str(&format!("@@ -0,0 +1,{} @@\n", lines.len()));
     for line in lines {
         out.push('+');
