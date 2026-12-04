@@ -169,21 +169,31 @@
 
 /* ── 窗格与分屏 ─────────────────────────────────────────── */
 
-.npane {
+/* 叶子按 boundsOf 算出的百分比绝对定位，分隔条浮在接缝上。
+   这样分屏只是多一个格子，已有窗格的 DOM 与编辑器原地不动。 */
+.ngrid {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  display: grid;
+  overflow: hidden;
 }
 
-.nsplit {
-  position: relative;
+.ngrid__cell {
+  position: absolute;
+  display: flex;
+  overflow: hidden;
+}
+
+.ngrid__bar {
+  position: absolute;
+  z-index: 2;
   background: transparent;
   cursor: col-resize;
-  z-index: 2;
+  touch-action: none;
 }
 
-.nsplit::after {
+.ngrid__bar::after {
   content: "";
   position: absolute;
   inset: 0 2px;
@@ -192,17 +202,17 @@
   transition: background var(--t-fast) var(--ease);
 }
 
-.nsplit:hover::after,
-.nsplit:active::after {
+.ngrid__bar:hover::after,
+.ngrid__bar:active::after {
   background: var(--accent);
   opacity: 0.45;
 }
 
-.nsplit.is-col {
+.ngrid__bar.is-col {
   cursor: row-resize;
 }
 
-.nsplit.is-col::after {
+.ngrid__bar.is-col::after {
   inset: 2px 0;
 }
 
@@ -216,11 +226,6 @@
   flex-direction: column;
   background: var(--n-canvas);
   overflow: hidden;
-}
-
-.nleaf + .nleaf,
-.npane > .nleaf {
-  min-width: 0;
 }
 
 /* 标签条沿用博客 tabstrip 的几何：34px 条、27px 页签、上圆角贴住正文。

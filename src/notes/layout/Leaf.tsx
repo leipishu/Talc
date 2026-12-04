@@ -1,6 +1,7 @@
-import { For, Show, Suspense, createMemo, lazy } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
 import { IconPlus, IconSplitDown, IconSplitRight, IconX } from "../../ui/icons";
+import { NotesEditor } from "../editor/NotesEditor";
 import { createUntitled } from "../io";
 import { findLeaf } from "../layout/layoutTree";
 import type { SplitSide } from "../layout/layoutTree";
@@ -8,11 +9,6 @@ import { focusLeaf, splitActive } from "../store/pane";
 import { activateTab, closeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
-
-/** 编辑器整块懒加载：外壳先出现，CodeMirror 的 chunk 随后到位。 */
-const NotesEditor = lazy(() =>
-  import("../editor/NotesEditor").then((module) => ({ default: module.NotesEditor })),
-);
 
 function Empty() {
   return (
@@ -109,12 +105,10 @@ export function Leaf(props: { leafId: string }) {
         </div>
       </div>
 
+      {/* 不用函数子节点：Show 卸载后那个访问器再被读到会抛 "stale value"，
+          而编辑器是异步挂载的，正好会踩到这条时序。 */}
       <Show when={active()} fallback={<Empty />}>
-        {(tabId) => (
-          <Suspense fallback={<div class="notes-editor" />}>
-            <NotesEditor leafId={props.leafId} tabId={tabId()} />
-          </Suspense>
-        )}
+        <NotesEditor leafId={props.leafId} tabId={active() ?? ""} />
       </Show>
     </section>
   );
