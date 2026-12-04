@@ -345,5 +345,13 @@
   "notes.toast.noVault": "先打开一个笔记库",
   "notes.toast.openFailed": "打开失败：{code}",
   "notes.toast.saveFailed": "保存失败：{code}",
-  "notes.toast.createFailed": "新建失败：{code}"
+  "notes.toast.createFailed": "新建失败：{code}",
+  "notes.toast.badName": "名字里不能带斜杠",
+  "notes.toast.renameFailed": "重命名失败：{code}",
+  "notes.toast.trashFailed": "删除失败：{code}",
+  "notes.toast.trashed": "已移到回收站",
+  "notes.tree.refresh": "刷新",
+  "notes.tree.rename": "重命名",
+  "notes.tree.trash": "删除",
+  "notes.toast.missing": "文件已不在磁盘上：{name}"
 }
