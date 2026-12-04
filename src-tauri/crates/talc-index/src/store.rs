@@ -11,7 +11,9 @@ use talc_core::{AppError, Result};
 use crate::index::Index;
 use crate::model::NoteMeta;
 
-const VERSION: u32 = 1;
+/// 缓存格式版本。**解析规则变了也要 +1**：索引里存的是解析结果，
+/// 只改 parser 不改版本，老缓存会继续返回旧结果（比如新认出来的标签永远不出现）。
+const VERSION: u32 = 2;
 const CACHE: &str = ".talc/index/index.v1";
 
 #[derive(Serialize, Deserialize)]

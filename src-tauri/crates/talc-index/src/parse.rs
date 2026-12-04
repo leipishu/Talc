@@ -289,6 +289,63 @@ fn collect_links(line: &str, start: usize, number: usize, out: &mut Vec<LinkRef>
     }
 }
 
+/// 双链在行内的字节区间。标签扫描要跳过它们：`[[笔记#小节]]` 里的 `#小节`
+/// 是标题锚点，不是标签。
+fn wiki_spans(line: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut cursor = 0;
+    while let Some(rel) = line[cursor..].find("[[") {
+        let at = cursor + rel;
+        let Some(close_rel) = line[at + 2..].find("]]") else {
+            break;
+        };
+        let end = at + 2 + close_rel + 2;
+        out.push((at, end));
+        cursor = end;
+    }
+    out
+}
+
+/// `#` 前面的字符能不能当标签的起点。
+///
+/// 中文里 `标签：#想法` 很常见，所以全角标点也必须算边界；但字母数字后面
+/// 紧跟的 `#`（`abc#def`）不算——那是锚点或代码里的写法。
+fn tag_boundary(prev: Option<char>) -> bool {
+    match prev {
+        None => true,
+        Some(c) => {
+            c.is_whitespace()
+                || matches!(
+                    c,
+                    '(' | '['
+                        | '{'
+                        | '>'
+                        | '|'
+                        | '"'
+                        | '\''
+                        | ','
+                        | ';'
+                        | ':'
+                        | '-'
+                        | '+'
+                        | '='
+                        | '，'
+                        | '。'
+                        | '：'
+                        | '；'
+                        | '、'
+                        | '！'
+                        | '？'
+                        | '（'
+                        | '【'
+                        | '《'
+                        | '「'
+                        | '·'
+                )
+        }
+    }
+}
+
 fn tag_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '-' || c == '/'
 }
@@ -297,7 +354,8 @@ fn tag_char(c: char) -> bool {
 fn collect_tags(line: &str, out: &mut Vec<String>) {
     let code = inline_code_spans(line);
     let links = md_links(line);
-    let link_spans: Vec<(usize, usize)> = links.iter().map(|l| (l.text_start, l.end)).collect();
+    let mut link_spans: Vec<(usize, usize)> = links.iter().map(|l| (l.text_start, l.end)).collect();
+    link_spans.extend(wiki_spans(line));
 
     let mut prev: Option<char> = None;
     for (at, ch) in line.char_indices() {
@@ -305,17 +363,7 @@ fn collect_tags(line: &str, out: &mut Vec<String>) {
             prev = Some(ch);
             continue;
         }
-        let boundary = match prev {
-            None => true,
-            Some(c) => {
-                c.is_whitespace()
-                    || matches!(
-                        c,
-                        '(' | '[' | '{' | '>' | '|' | '"' | '\'' | '，' | '。' | '（' | '【'
-                    )
-            }
-        };
-        if !boundary || inside(&code, at) || inside(&link_spans, at) {
+        if !tag_boundary(prev) || inside(&code, at) || inside(&link_spans, at) {
             prev = Some(ch);
             continue;
         }
@@ -461,6 +509,18 @@ mod tests {
         let note = parsed("---\naliases: [别名, other]\ntags:\n  - 项目/设计\n---\n\n#tag 正文\n");
         assert_eq!(note.aliases, vec!["别名", "other"]);
         assert_eq!(note.tags, vec!["tag", "项目/设计"]);
+    }
+
+    #[test]
+    fn tags_follow_cjk_punctuation() {
+        let note = parsed("标签：#想法 与 #项目/设计 与 （#括号里）\n");
+        assert_eq!(note.tags, vec!["想法", "项目/设计", "括号里"]);
+    }
+
+    #[test]
+    fn ignores_heading_anchor_inside_wikilink() {
+        let note = parsed("见 [[#一个小节]] 与 [[笔记#小节|别名]]\n");
+        assert!(note.tags.is_empty());
     }
 
     #[test]

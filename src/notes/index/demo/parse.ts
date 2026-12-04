@@ -53,9 +53,11 @@ export function stripFront(text: string): {
 }
 
 function tagsInLine(line: string, into: string[]): void {
-  // 行内代码里的 #tag 不算
-  const plain = line.replace(/`[^`]*`/g, "");
-  for (const match of plain.matchAll(/(?:^|\s)#([\p{L}\p{N}_/-]+)/gu)) {
+  // 行内代码与双链里的 #（`[[笔记#小节]]` 的锚点）都不算标签
+  const plain = line.replace(/`[^`]*`/g, "").replace(/!?\[\[[^\]]*\]\]/g, "");
+  for (const match of plain.matchAll(
+    /(?:^|[\s，。：；、！？（）【】《》「」"'|([{>+,;:=-])#([\p{L}\p{N}_/-]+)/gu,
+  )) {
     const tag = match[1].replace(/[/-]+$/, "");
     if (tag && !/^\d+$/.test(tag) && !into.includes(tag)) into.push(tag);
   }
