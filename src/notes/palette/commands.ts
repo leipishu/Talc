@@ -1,0 +1,163 @@
+import { setSettingsOpen } from "../../app/settings";
+import type { MessageKey } from "../../i18n";
+import { createUntitled } from "../fileOps";
+import { rebuildIndex } from "../index/state";
+import { pickVault } from "../io";
+import { navigate } from "../links/open";
+import { toggleBookmark } from "../store/bookmarks";
+import { splitActive } from "../store/pane";
+import { activeTab, closeActiveTab, toggleTabMode } from "../store/tabs";
+import { setWorkspace } from "../store/workspace";
+import { openPalette } from "./store";
+
+/** 笔记模式的命令表。
+ *
+ *  每一项都必须在界面上有别的入口——命令面板是加速器，不是唯一路径。
+ *  `hint` 是快捷键提示，与 `keys.ts` 注册的键位保持一致。 */
+
+export interface NotesCommand {
+  id: string;
+  label: MessageKey;
+  hint?: string;
+  group: MessageKey;
+  run: () => void;
+}
+
+function showPanel(side: "left" | "right", view: string): void {
+  setWorkspace(side, "open", true);
+  setWorkspace(side, "view", view);
+}
+
+function noteGroup(): NotesCommand[] {
+  return [
+    {
+      id: "note.new",
+      label: "notes.cmd.new",
+      hint: "Ctrl+N",
+      group: "notes.cmd.group.note",
+      run: () => void createUntitled(),
+    },
+    {
+      id: "note.switch",
+      label: "notes.cmd.switch",
+      hint: "Ctrl+O",
+      group: "notes.cmd.group.note",
+      run: () => openPalette("notes"),
+    },
+    {
+      id: "note.search",
+      label: "notes.cmd.search",
+      hint: "Ctrl+Shift+F",
+      group: "notes.cmd.group.note",
+      run: () => showPanel("left", "search"),
+    },
+    {
+      id: "note.bookmark",
+      label: "notes.cmd.bookmark",
+      group: "notes.cmd.group.note",
+      run: () => {
+        const tab = activeTab();
+        if (tab?.path) toggleBookmark({ path: tab.path, title: tab.path });
+      },
+    },
+  ];
+}
+
+function viewGroup(): NotesCommand[] {
+  return [
+    {
+      id: "view.mode",
+      label: "notes.cmd.mode",
+      hint: "Ctrl+E",
+      group: "notes.cmd.group.view",
+      run: () => {
+        const tab = activeTab();
+        if (tab) toggleTabMode(tab.id);
+      },
+    },
+    {
+      id: "view.split",
+      label: "notes.cmd.split",
+      hint: "Ctrl+\\",
+      group: "notes.cmd.group.view",
+      run: () => splitActive("right"),
+    },
+    {
+      id: "view.backlinks",
+      label: "notes.cmd.backlinks",
+      group: "notes.cmd.group.view",
+      run: () => showPanel("right", "backlinks"),
+    },
+    {
+      id: "view.tags",
+      label: "notes.cmd.tags",
+      group: "notes.cmd.group.view",
+      run: () => showPanel("left", "tags"),
+    },
+    {
+      id: "view.bookmarks",
+      label: "notes.cmd.bookmarks",
+      group: "notes.cmd.group.view",
+      run: () => showPanel("left", "bookmarks"),
+    },
+  ];
+}
+
+function navGroup(): NotesCommand[] {
+  return [
+    {
+      id: "nav.back",
+      label: "notes.cmd.back",
+      hint: "Ctrl+Alt+←",
+      group: "notes.cmd.group.nav",
+      run: () => void navigate("back"),
+    },
+    {
+      id: "nav.forward",
+      label: "notes.cmd.forward",
+      hint: "Ctrl+Alt+→",
+      group: "notes.cmd.group.nav",
+      run: () => void navigate("forward"),
+    },
+  ];
+}
+
+function fileGroup(): NotesCommand[] {
+  return [
+    {
+      id: "tab.close",
+      label: "notes.cmd.close",
+      hint: "Ctrl+W",
+      group: "notes.cmd.group.file",
+      run: () => closeActiveTab(),
+    },
+    {
+      id: "file.vault",
+      label: "notes.cmd.vault",
+      group: "notes.cmd.group.file",
+      run: () => void pickVault(),
+    },
+    {
+      id: "file.reindex",
+      label: "notes.cmd.reindex",
+      group: "notes.cmd.group.file",
+      run: () => void rebuildIndex(),
+    },
+  ];
+}
+
+function helpGroup(): NotesCommand[] {
+  return [
+    {
+      id: "help.settings",
+      label: "notes.cmd.settings",
+      hint: "Ctrl+,",
+      group: "notes.cmd.group.help",
+      run: () => setSettingsOpen(true),
+    },
+  ];
+}
+
+export function notesCommands(): NotesCommand[] {
+  return [...noteGroup(), ...viewGroup(), ...navGroup(), ...fileGroup(), ...helpGroup()];
+}

@@ -964,6 +964,7 @@
 .napp--boot {
   background: var(--bg-canvas);
 }
+
 /* ── 右栏（反链 / 出链 / 大纲 / 属性） ──────────────────── */
 
 .nside--right {
@@ -1376,6 +1377,257 @@
 .nmark__del:hover {
   background: var(--bg-active);
   color: var(--text-1);
+}
+
+/* ── 全局搜索 ───────────────────────────────────────────── */
+
+.nsearch {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nsearch__head,
+.nsearch__replace {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 0;
+}
+
+.nsearch__input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  outline: none;
+}
+
+.nsearch__input:focus {
+  border-color: var(--accent);
+  background: var(--bg-canvas);
+}
+
+.nsearch__meta {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.nsearch__hint {
+  line-height: 1.5;
+}
+
+.nsearch__more {
+  color: var(--modified);
+}
+
+.nsearch__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+
+.nsearch__file {
+  margin-bottom: 4px;
+}
+
+.nsearch__filehead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+}
+
+.nsearch__filename {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  font-weight: 590;
+}
+
+.nsearch__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.nsearch__hit {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 3px 8px 3px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  cursor: default;
+}
+
+.nsearch__hit:hover {
+  background: var(--bg-hover);
+}
+
+.nsearch__hit.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+.nsearch__line {
+  flex: none;
+  min-width: 26px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nsearch__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nsearch__mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: inherit;
+}
+
+.nsearch__empty {
+  margin: 10px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+/* ── 快速切换 / 命令面板 ────────────────────────────────── */
+
+.npalette {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.38);
+}
+
+.npalette__box {
+  width: min(600px, calc(100vw - 48px));
+  max-height: 62vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.npalette__input {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--stroke);
+  color: var(--text-3);
+}
+
+.npalette__input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui-lg);
+  outline: none;
+}
+
+.npalette__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+
+.npalette__group {
+  padding: 8px 10px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.npalette__item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  cursor: default;
+}
+
+.npalette__item.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+.npalette__label {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npalette__detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.npalette__empty {
+  padding: 12px 10px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
 }
 
 /* ── 正文里的双链 ───────────────────────────────────────── */

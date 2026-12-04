@@ -1,41 +1,61 @@
+import type { JSX } from "solid-js";
 import { setSettingsOpen } from "../../app/settings";
 import { t } from "../../i18n";
-import { IconFolder, IconGear, IconTrash } from "../../ui/icons";
-import { workspace, setWorkspace } from "../store/workspace";
+import {
+  IconBookmark,
+  IconFolder,
+  IconGear,
+  IconLinks,
+  IconSearch,
+  IconTag,
+  IconTrash,
+} from "../../ui/icons";
+import { showAside } from "../aside/Aside";
+import { setWorkspace, workspace } from "../store/workspace";
+import type { SideView } from "../store/types";
 
 /** 活动条：只放已经可用的入口。
- *  搜索、标签、书签、图谱在后续里程碑接入，不提前摆一个点了没反应的图标。 */
+ *  图谱在 M4 接入，不提前摆一个点了没反应的图标。 */
 export function Ribbon() {
   /** 点同一个入口再点一次就收起侧栏；点另一个入口则换视图并展开。 */
-  const show = (view: "files" | "trash"): void => {
+  const show = (view: SideView): void => {
     const same = workspace.left.view === view;
     setWorkspace("left", "view", view);
     setWorkspace("left", "open", same ? !workspace.left.open : true);
   };
 
+  const item = (view: SideView, label: string, icon: JSX.Element) => (
+    <button
+      class="nribbon__btn"
+      classList={{ "is-on": workspace.left.open && workspace.left.view === view }}
+      title={label}
+      aria-label={label}
+      aria-pressed={workspace.left.open && workspace.left.view === view}
+      onClick={() => show(view)}
+    >
+      {icon}
+    </button>
+  );
+
   return (
     <nav class="nribbon" aria-label={t("notes.side.files")}>
-      <button
-        class="nribbon__btn"
-        classList={{ "is-on": workspace.left.open && workspace.left.view === "files" }}
-        title={t("notes.side.files")}
-        aria-label={t("notes.side.files")}
-        aria-pressed={workspace.left.open && workspace.left.view === "files"}
-        onClick={() => show("files")}
-      >
-        <IconFolder size={18} />
-      </button>
+      {item("files", t("notes.side.files"), <IconFolder size={18} />)}
+      {item("search", t("notes.side.search"), <IconSearch size={18} />)}
+      {item("tags", t("notes.side.tags"), <IconTag size={18} />)}
+      {item("bookmarks", t("notes.side.bookmarks"), <IconBookmark size={18} />)}
 
       <button
         class="nribbon__btn"
-        classList={{ "is-on": workspace.left.open && workspace.left.view === "trash" }}
-        title={t("notes.trash.title")}
-        aria-label={t("notes.trash.title")}
-        aria-pressed={workspace.left.open && workspace.left.view === "trash"}
-        onClick={() => show("trash")}
+        classList={{ "is-on": workspace.right.open && workspace.right.view === "backlinks" }}
+        title={t("notes.side.links")}
+        aria-label={t("notes.side.links")}
+        aria-pressed={workspace.right.open && workspace.right.view === "backlinks"}
+        onClick={() => showAside("backlinks")}
       >
-        <IconTrash size={18} />
+        <IconLinks size={18} />
       </button>
+
+      {item("trash", t("notes.trash.title"), <IconTrash size={18} />)}
 
       <div class="nribbon__gap" />
 
