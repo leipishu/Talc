@@ -1,13 +1,8 @@
 import { EditorState } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { languages } from "@codemirror/language-data";
-import { bracketMatching } from "@codemirror/language";
+import { EditorView } from "@codemirror/view";
 import { autocompletion } from "@codemirror/autocomplete";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
-import type { ViewUpdate } from "@codemirror/view";
-import type { ModeId, Pane, ViewMode } from "../app/modes/types";
+import type { ModeId, Pane } from "../app/modes/types";
 import { useMode } from "../app/modes/context";
 import type { ModeContextValue } from "../app/modes/context";
 import {
@@ -29,47 +24,12 @@ import { saveFile } from "../app/document";
 import { hydrateRest, loadTabText, tabStale, whenLoaded } from "../app/hydrate";
 import { countWords } from "../app/text";
 import { settings } from "../app/settings";
-import { applyMode, COMPS, decorationsFor, guttersFor, themeFor } from "./comps";
+import { applyMode, COMPS, guttersFor } from "./comps";
 import type { Comps } from "./comps";
-import { markdownHighlight } from "./cmTheme";
-import { fenceClickGuard } from "./fenceClick";
-import { heightAudit } from "./heightAudit";
 import { createMirror } from "./mirror";
-import { setAssetRoot } from "./embed";
+import { setAssetRoot } from "./assets";
+import { createEditorState } from "./state";
 import { wikiCompletions } from "./wikiComplete";
-interface StateDeps extends Comps {
-  mode: ViewMode;
-  /** 这一栏没有打开任何文件时禁止编辑，免得输入的字没有归属 */
-  editable: boolean;
-  onChange: (update: ViewUpdate) => void;
-}
-
-function createState(doc: string, deps: StateDeps): EditorState {
-  return EditorState.create({
-    doc,
-    extensions: [
-      history(),
-      // 不用 drawSelection：它把选区画在正文底下的一层里，行高不一致时
-      // 中间几行会被合成一整块（标题下选中，选区就从文字上"飘开"），
-      // 行内代码的底色也会把选区盖住。原生选区贴着文字走，两头都省了。
-      fenceClickGuard,
-      heightAudit(),
-      bracketMatching(),
-      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-      markdown({ base: markdownLanguage, codeLanguages: languages }),
-      markdownHighlight,
-      autocompletion({ override: [wikiCompletions] }),
-      EditorView.lineWrapping,
-      EditorView.editable.of(deps.editable),
-      deps.font.of(themeFor(deps.mode)),
-      deps.deco.of(decorationsFor(deps.mode)),
-      deps.gutter.of(guttersFor(deps.mode)),
-      EditorView.updateListener.of((update) => {
-        if (update.docChanged) deps.onChange(update);
-      }),
-    ],
-  });
-}
 
 /** 视图模式的切换靠 compartment 重配置，不重建文档，撤销栈不受影响。 */
 function syncExtensions(
@@ -291,10 +251,11 @@ export function Editor(props: { pane?: Pane }) {
   createEffect(() => setAssetRoot(ctx.session.root));
 
   const build = (doc: string) =>
-    createState(doc, {
-      ...comps,
+    createEditorState(doc, {
       mode: ctx.session.view,
       editable: paneTab(ctx.id, pane()) !== "",
+      comps,
+      extra: autocompletion({ override: [wikiCompletions] }),
       onChange: (update) => {
         const { text, edit } = textAfter(update);
         // 先把字数算掉（只重数改动那一段），页脚与属性条随后读同一个字符串就直接命中
