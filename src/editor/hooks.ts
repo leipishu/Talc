@@ -142,10 +142,7 @@ function useTabSwitch(
       () => docKey(ctx.id, paneTab(ctx.id, pane())),
       () => {
         session()?.open();
-        whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => {
-          session()?.adoptText(text);
-          return true;
-        });
+        whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session()?.adoptText(text));
       },
       { defer: true },
     ),
@@ -180,10 +177,7 @@ export function useBlogSession(args: {
     session.mount();
 
     // 恢复出来的标签只有路径：正文补读回来之后原地换掉空文档
-    whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => {
-      session?.adoptText(text);
-      return true;
-    });
+    whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));
     hydrateRest(ctx.id); // 其余标签在空闲时补完，切过去就是现成的
 
     onCleanup(() => session?.destroy());

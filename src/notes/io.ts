@@ -2,6 +2,7 @@ import { produce } from "solid-js/store";
 import { t } from "../i18n";
 import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
+import { createLoader } from "../editor/kit/loader";
 import { isDesktop } from "../ipc";
 import { clearViews } from "./editor/cache";
 import { codeOf } from "./errors";
@@ -57,51 +58,40 @@ export async function loadInto(path: string): Promise<void> {
 /** 已经提示过"文件不见了"的标签，避免每次切回来都弹一次。 */
 const warned = new Set<string>();
 
+/** 补读链路：博客与笔记共用 `editor/kit/loader`，这里只提供笔记的会话适配。
+ *  键是标签 id；读盘要库根，所以放在读函数里取，换库之后自然指向新库。 */
+const loader = createLoader(
+  {
+    path: (tabId) => workspace.tabs[tabId]?.path ?? null,
+    stale: (tabId) => workspace.tabs[tabId]?.stale === true,
+    text: (tabId) => workspace.tabs[tabId]?.text ?? "",
+    apply: (tabId, text) => {
+      warned.delete(tabId);
+      setTabSaved(tabId, text);
+    },
+    fail: (tabId, path) => {
+      // 保留 stale：下次切换或重开文件会自动重试。不能标成 external——
+      // 那是"磁盘上被别的程序改过"的意思，这里根本没有可对比的两个版本。
+      if (warned.has(tabId)) return;
+      warned.add(tabId);
+      showToast(t("notes.toast.missing", { name: baseName(path) }));
+    },
+  },
+  async (path) => {
+    const root = workspace.vault;
+    if (!root) throw new Error("vault is not open");
+    return normalizeEol(path, await readNote(root, path));
+  },
+);
+
 /** 恢复出来的干净标签只有路径，正文要按需补读。 */
 export async function ensureTabText(tabId: string): Promise<void> {
-  const tab = workspace.tabs[tabId];
-  const root = workspace.vault;
-  if (!tab || !root || !tab.stale || !tab.path) return;
-
-  try {
-    const raw = await readNote(root, tab.path);
-    warned.delete(tabId);
-    setTabSaved(tabId, normalizeEol(tab.path, raw));
-  } catch {
-    // 文件被删或被占用：保留 stale，下次切换时再试；先告诉用户一次，
-    // 否则编辑器会一直是一张白纸，看起来像"打不开"。
-    // 不能标成 external——那是"磁盘上被别的程序改过"的意思，会弹出一条
-    // 让人更困惑的冲突提示，而这里根本没有可对比的两个版本。
-    if (!warned.has(tabId)) {
-      warned.add(tabId);
-      showToast(t("notes.toast.missing", { name: baseName(tab.path) }));
-    }
-  }
+  await loader.load(tabId);
 }
 
-/** 启动后把其余欠正文的标签补完，切过去就不用等。三路并发，不抢首帧。 */
+/** 启动后把其余欠正文的标签补完，切过去就不用等。不抢首帧。 */
 export function hydrateRest(): void {
-  const pending = Object.values(workspace.tabs)
-    .filter((tab) => tab.stale && tab.path !== null)
-    .map((tab) => tab.id);
-  if (pending.length === 0) return;
-
-  const run = async (): Promise<void> => {
-    let cursor = 0;
-    const worker = async (): Promise<void> => {
-      while (cursor < pending.length) {
-        const id = pending[cursor++];
-        if (id) await ensureTabText(id);
-      }
-    };
-    await Promise.all([worker(), worker(), worker()]);
-  };
-
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(() => void run(), { timeout: 800 });
-  } else {
-    window.setTimeout(() => void run(), 120);
-  }
+  loader.rest(Object.keys(workspace.tabs));
 }
 
 const timers = new Map<string, number>();
