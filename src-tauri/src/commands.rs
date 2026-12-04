@@ -32,6 +32,55 @@ pub fn create_note(path: String, content: String) -> Result<()> {
 }
 
 #[tauri::command]
+pub fn create_dir(path: String) -> Result<()> {
+    let target = normalize(&path)?;
+    talc_vault::create_dir(&target)
+}
+
+/// 在系统文件管理器里定位这个文件（Windows 是选中，macOS 是 Finder 里指出来）。
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<()> {
+    let target = normalize(&path)?;
+    if !target.exists() {
+        return Err(AppError::new(
+            "file.not_found",
+            target.display().to_string(),
+        ));
+    }
+    reveal(&target)
+}
+
+#[cfg(target_os = "windows")]
+fn reveal(target: &std::path::Path) -> Result<()> {
+    // explorer 即使成功也会返回非 0，所以只 spawn、不等退出码。
+    std::process::Command::new("explorer")
+        .arg(format!("/select,{}", target.display()))
+        .spawn()
+        .map_err(|err| AppError::io("file.unwritable", &err))?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn reveal(target: &std::path::Path) -> Result<()> {
+    std::process::Command::new("open")
+        .arg("-R")
+        .arg(target)
+        .spawn()
+        .map_err(|err| AppError::io("file.unwritable", &err))?;
+    Ok(())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn reveal(target: &std::path::Path) -> Result<()> {
+    let dir = target.parent().unwrap_or(target);
+    std::process::Command::new("xdg-open")
+        .arg(dir)
+        .spawn()
+        .map_err(|err| AppError::io("file.unwritable", &err))?;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn rename_path(from: String, to: String) -> Result<()> {
     let source = normalize(&from)?;
     let target = normalize(&to)?;

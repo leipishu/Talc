@@ -87,6 +87,17 @@ export async function createNote(path: string, content: string): Promise<void> {
   await invoke("create_note", { path, content });
 }
 
+export async function createDir(path: string): Promise<void> {
+  requireDesktop();
+  await invoke("create_dir", { path });
+}
+
+/** 在系统文件管理器里定位这个文件（Windows 选中，macOS 用 Finder 指出）。 */
+export async function revealPath(path: string): Promise<void> {
+  requireDesktop();
+  await invoke("reveal_path", { path });
+}
+
 export async function renamePath(from: string, to: string): Promise<void> {
   requireDesktop();
   await invoke("rename_path", { from, to });
