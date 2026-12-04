@@ -113,6 +113,9 @@ export async function saveTab(tabId: string): Promise<void> {
   const tab = workspace.tabs[tabId];
   const root = workspace.vault;
   if (!tab || !root || !tab.path || !tab.dirty) return;
+  // 正文还没从磁盘补读回来：这时写盘等于拿一张白纸覆盖原文件。
+  // 补读完成后 stale 会清掉，下一次改动照常保存。
+  if (tab.stale) return;
 
   const text = tab.text;
   setSaving(true);
