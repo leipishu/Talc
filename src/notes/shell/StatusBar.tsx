@@ -13,9 +13,6 @@ export function StatusBar() {
   const words = createMemo(() => countWords(deferred()));
   const chars = createMemo(() => deferred().length);
 
-  const modeLabel = (): string =>
-    activeTab()?.mode === "source" ? t("notes.mode.source") : t("notes.mode.live");
-
   const saveLabel = (): string => {
     if (saving()) return t("notes.status.saving");
     return activeTab()?.dirty ? t("notes.status.unsaved") : t("notes.status.saved");
@@ -39,7 +36,6 @@ export function StatusBar() {
 
       <span class="nstatus__gap" />
 
-      <span class="nstatus__item">{modeLabel()}</span>
       <span
         class="nstatus__item"
         classList={{ "is-dirty": activeTab()?.dirty === true }}

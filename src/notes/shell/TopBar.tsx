@@ -1,10 +1,15 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { enterRoute } from "../../app/modes";
+import { For, Show } from "solid-js";
+import { setSettingsOpen } from "../../app/settings";
+import { cycleTheme, theme } from "../../app/store";
 import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
-import { IconChevronDown, IconHome, IconNote } from "../../ui/icons";
+import { TalcMark, TalcWordmark } from "../../ui/brand";
+import { IconChevronDown, IconGear, IconMoon, IconSun } from "../../ui/icons";
+import { ModeMenu } from "../../ui/shell/ModeMenu";
 import { WindowControls } from "../../ui/shell/WindowControls";
 import { pickVault } from "../io";
+import { activeTab, setTabMode } from "../store/tabs";
 import { vaultName, workspace } from "../store/workspace";
 
 /** 顶栏整条可拖，但按钮与输入框除外。与共享 TitleBar 同一套做法。 */
@@ -15,28 +20,76 @@ function startDrag(event: PointerEvent): void {
   void getCurrentWindow().startDragging();
 }
 
+/** 实时预览 / 源码。控件是博客那套 `.seg`，只是文案按笔记的语义来叫。 */
+const VIEWS = [
+  { id: "live", label: "notes.mode.live" },
+  { id: "source", label: "notes.mode.source" },
+] as const;
+
+function ViewSwitch() {
+  const tab = () => activeTab();
+  const current = () => tab()?.mode ?? "live";
+
+  return (
+    <Show when={tab()}>
+      <div class="seg" role="tablist" aria-label={t("view.label")}>
+        <For each={VIEWS}>
+          {(view) => (
+            <button
+              class="seg__item"
+              classList={{ "is-on": current() === view.id }}
+              role="tab"
+              aria-selected={current() === view.id}
+              onClick={() => {
+                const target = tab();
+                if (target) setTabMode(target.id, view.id);
+              }}
+            >
+              {t(view.label)}
+            </button>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+}
+
+/** 笔记顶栏：与博客 TitleBar 同一组元素（品牌、模式、视图、主题、设置、窗口键），
+ *  只把"仓库面包屑"换成"库切换"——笔记的根是一个库，不是一个仓库。 */
 export function TopBar() {
   return (
     <header class="ntop" onPointerDown={startDrag}>
+      <span class="brand" aria-label="Talc">
+        <span class="brand__mark">
+          <TalcMark size={18} />
+        </span>
+        <span class="brand__word">
+          <TalcWordmark height={15} />
+        </span>
+      </span>
+
+      <ModeMenu />
+
       <button
         class="ntop__vault"
         title={workspace.vault ?? t("notes.vault.open")}
         onClick={() => void pickVault()}
       >
-        <IconNote size={15} />
         <span class="ntop__name">{vaultName() ?? t("notes.vault.none")}</span>
-        <IconChevronDown size={11} />
+        <IconChevronDown size={10} />
       </button>
 
       <div class="ntop__drag" />
 
-      <button
-        class="nicon"
-        title={t("notes.side.home")}
-        aria-label={t("notes.side.home")}
-        onClick={() => enterRoute("home")}
-      >
-        <IconHome size={15} />
+      <ViewSwitch />
+
+      <button class="icon-btn" title={t("theme.toggle")} onClick={cycleTheme}>
+        <Show when={theme() === "dark"} fallback={<IconSun />}>
+          <IconMoon />
+        </Show>
+      </button>
+      <button class="icon-btn" title={t("cmd.settings")} onClick={() => setSettingsOpen(true)}>
+        <IconGear />
       </button>
       <WindowControls />
     </header>
