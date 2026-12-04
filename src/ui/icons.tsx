@@ -55,6 +55,19 @@ export const IconLinks = (p: Props) =>
     </>,
   );
 
+/** 标签：一个带小孔的票签，和"井号标签"的心智对得上 */
+export const IconTag = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M2.8 7.4V3.2h4.2l5.2 5.2-4.2 4.2z" />
+      <circle cx="5.4" cy="5.4" r="0.9" />
+    </>,
+  );
+
+/** 书签：书脊上那条折角 */
+export const IconBookmark = (p: Props) => svg(p, <path d="M4.5 2.8h7v10.4L8 10.6l-3.5 2.6z" />);
+
 export const IconPlus = (p: Props) => svg(p, <path d="M8 3.5v9M3.5 8h9" />);
 
 export const IconFolder = (p: Props) => svg(p, <path d="M2.5 4.5h4l1.4 1.8h5.6v6.2h-11z" />);
