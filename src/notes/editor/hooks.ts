@@ -1,6 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import type { ViewUpdate } from "@codemirror/view";
-import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { onCleanup, onMount } from "solid-js";
 import { countWords } from "../../app/text";
 import { createEditorState } from "../../editor/kit/base";
 import { attachments } from "../../editor/kit/modules/attachments";
@@ -8,6 +8,7 @@ import { completions } from "../../editor/kit/modules/completion";
 import { selectionBar } from "../../editor/kit/modules/selectionBar";
 import { COMPS } from "../../editor/kit/modes";
 import { EditorSession } from "../../editor/kit/session";
+import { useEditorSync } from "../../editor/kit/tabSync";
 import type { SessionStore } from "../../editor/kit/session";
 import { createMirror } from "../../editor/mirror";
 import { saveAttachmentFile } from "../fs";
@@ -110,7 +111,7 @@ function hydrate(tabId: string, current: () => EditorSession | undefined): void 
   });
 }
 
-/** 挂载 + 两条接线：切标签、切模式。
+/** 挂载 + 两条接线：切标签、切模式。两条都在 `kit/tabSync`，与博客共用。
  *
  *  `tabId` 是访问器而不是字符串：叶子切换标签时不重建编辑器组件，
  *  只有每次读的时候取值，`EditorSession` 才会看到新的文档键。 */
@@ -144,38 +145,21 @@ export function useNotesSession(args: {
     onCleanup(() => session?.destroy());
   });
 
-  // 切标签：先记光标、落盘，再换状态，最后补读目标标签的正文
-  createEffect(
-    on(
-      () => tabId(),
-      (next, prev) => {
-        if (prev === next) return;
-        // defer 的首次回调拿不到上一个键：那是挂载后的第一次切换，不能当成"没变"
-        if (prev) {
-          const view = session?.current;
-          if (view) {
-            const main = view.state.selection.main;
-            setTabCursor(prev, main.anchor, main.head);
-          }
-          void saveTab(prev);
-        }
-        session?.open();
-        hydrate(next, current);
-      },
-      { defer: true },
-    ),
-  );
-
-  // 切视图模式：重配插槽即可，不重建文档
-  createEffect(
-    on(
-      () => workspace.tabs[tabId()]?.mode,
-      (mode) => {
-        if (mode) session?.setMode(mode);
-      },
-      { defer: true },
-    ),
-  );
+  useEditorSync({
+    session: () => session,
+    key: () => tabId(),
+    mode: () => workspace.tabs[tabId()]?.mode ?? "wysiwyg",
+    // 切走之前记下光标并落盘：切走之后可能再也不回来
+    beforeLeave: (prev) => {
+      const view = session?.current;
+      if (view) {
+        const main = view.state.selection.main;
+        setTabCursor(prev, main.anchor, main.head);
+      }
+      void saveTab(prev);
+    },
+    afterOpen: (next) => hydrate(next, current),
+  });
 
   return { current };
 }

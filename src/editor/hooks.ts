@@ -31,6 +31,7 @@ import { selectionBar } from "./kit/modules/selectionBar";
 import { COMPS, guttersFor } from "./kit/modes";
 import { EditorSession } from "./kit/session";
 import type { SessionStore } from "./kit/session";
+import { useEditorSync } from "./kit/tabSync";
 import { createMirror } from "./mirror";
 
 /** 仓库里所有笔记的名字，喂给 `[[` 补全。 */
@@ -131,26 +132,9 @@ function useLineNumbers(ctx: ModeContextValue, view: () => EditorView | null): v
   });
 }
 
-/** 切标签：换状态；目标标签的正文可能还在补读，读到了再填进空文档。 */
-function useTabSwitch(
-  ctx: ModeContextValue,
-  pane: () => Pane,
-  session: () => EditorSession | undefined,
-): void {
-  createEffect(
-    on(
-      () => docKey(ctx.id, paneTab(ctx.id, pane())),
-      () => {
-        session()?.open();
-        whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session()?.adoptText(text));
-      },
-      { defer: true },
-    ),
-  );
-}
-
 /** 挂载 + 四条响应式接线：切标签、切模式、行号、外部重载。
- *  生命周期全在 `EditorSession` 里，这里只负责"什么时候调它"。 */
+ *  生命周期全在 `EditorSession` 里，切标签与切模式的接线在 `kit/tabSync`，
+ *  与笔记模式共用同一份。 */
 export function useBlogSession(args: {
   host: () => HTMLElement | undefined;
   ctx: ModeContextValue;
@@ -183,15 +167,14 @@ export function useBlogSession(args: {
     onCleanup(() => session?.destroy());
   });
 
-  useTabSwitch(ctx, pane, () => session);
-
-  createEffect(
-    on(
-      () => ctx.session.view,
-      (mode) => session?.setMode(mode),
-      { defer: true },
-    ),
-  );
+  useEditorSync({
+    session: () => session,
+    key: () => docKey(ctx.id, paneTab(ctx.id, pane())),
+    mode: () => ctx.session.view,
+    afterOpen: () => {
+      whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));
+    },
+  });
 
   useLineNumbers(ctx, () => session?.current ?? null);
 
