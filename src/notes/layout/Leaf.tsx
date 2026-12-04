@@ -1,13 +1,18 @@
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
-import { IconPlus, IconX } from "../../ui/icons";
+import { IconChevron, IconPlus, IconX } from "../../ui/icons";
+import { Splitter } from "../../ui/shell/Splitter";
+import { useWidth } from "../../ui/shell/useWidth";
+import { FormatBar } from "../../editor/kit/FormatBar";
+import { Preview } from "../../preview/Preview";
 import { NotesEditor } from "../editor/NotesEditor";
+import { viewOf } from "../editor/cache";
 import { ConflictBar } from "./ConflictBar";
 import { createUntitled } from "../fileOps";
 import { findLeaf } from "../layout/layoutTree";
 import { focusLeaf } from "../store/pane";
 import { activateTab, closeTab } from "../store/tabs";
-import { workspace } from "../store/workspace";
+import { setWorkspace, workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
 
 function Empty() {
@@ -55,7 +60,70 @@ function Tab(props: { id: string; active: boolean }) {
   );
 }
 
-/** 一个叶子：标签条 + 编辑器（或空态）。 */
+/** 编辑区：格式栏（直观模式）+ 正文 + 源码预览（源码模式）。
+ *  与博客的 `EditorSurface` + `PanePreview` 同一套组合，只是按叶子而不是按窗格。 */
+function LeafBody(props: { leafId: string; tabId: string }) {
+  let host: HTMLDivElement | undefined;
+  const width = useWidth(() => host);
+  const tab = () => workspace.tabs[props.tabId];
+  const mode = () => tab()?.mode ?? "wysiwyg";
+
+  // 和博客同一组阈值：够宽并排，窄了改上下
+  const stacked = () => width() < 900 || width() - workspace.preview.width < 520;
+  const size = () => (stacked() ? workspace.preview.height : workspace.preview.width);
+  const resize = (next: number): void => {
+    setWorkspace("preview", stacked() ? "height" : "width", next);
+  };
+
+  return (
+    <div class="nleaf__body" ref={host}>
+      <Show when={mode() === "wysiwyg"}>
+        <FormatBar view={() => viewOf(props.leafId)} />
+      </Show>
+
+      <div class="nleaf__main" classList={{ "is-stacked": stacked() }}>
+        <div class="nleaf__edit">
+          <NotesEditor leafId={props.leafId} tabId={props.tabId} />
+        </div>
+
+        <Show when={mode() === "source"}>
+          <Show
+            when={workspace.preview.open}
+            fallback={
+              <button
+                class="preview-restore"
+                title={t("preview.expand")}
+                aria-label={t("preview.expand")}
+                onClick={() => setWorkspace("preview", "open", true)}
+              >
+                <IconChevron size={12} />
+              </button>
+            }
+          >
+            <Splitter
+              axis={stacked() ? "y" : "x"}
+              invert
+              size={size}
+              reset={stacked() ? 260 : 380}
+              onResize={resize}
+            />
+            <Preview
+              text={() => tab()?.text ?? ""}
+              title={tabName(tab()?.path ?? null)}
+              meta={false}
+              open={() => true}
+              size={size}
+              stacked={stacked}
+              onCollapse={() => setWorkspace("preview", "open", false)}
+            />
+          </Show>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+/** 一个叶子：标签条 + 编辑区（或空态）。 */
 export function Leaf(props: { leafId: string }) {
   const leaf = createMemo(() => findLeaf(workspace.layout, props.leafId));
   const ids = createMemo(() => leaf()?.tabs ?? []);
@@ -90,7 +158,7 @@ export function Leaf(props: { leafId: string }) {
         <Show when={workspace.tabs[active() ?? ""]?.external}>
           <ConflictBar tabId={active() ?? ""} />
         </Show>
-        <NotesEditor leafId={props.leafId} tabId={active() ?? ""} />
+        <LeafBody leafId={props.leafId} tabId={active() ?? ""} />
       </Show>
     </section>
   );
