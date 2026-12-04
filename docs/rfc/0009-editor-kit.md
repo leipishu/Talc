@@ -76,6 +76,8 @@ schedulePersist();
 ```
 src/editor/kit/
   session.ts     EditorSession —— 唯一持有 EditorView 的地方（从 Editor.tsx 抽出来）
+  tabSync.ts     useEditorSync —— 切标签 / 切模式的接线，两种模式共用
+  loader.ts      createLoader —— 补读正文：读盘、去重、空闲调度、失败回退
   modes.ts       ViewMode 三值、themeFor / decorationsFor / guttersFor / applyMode
   commands.ts    命令表（fmt.*），格式栏与斜杠菜单共用
   modules/
@@ -165,10 +167,12 @@ class EditorSession {
 | ----------------------- | -------- | ---------------------------------------------------------------- |
 | `kit/base.ts`           | 共用     | 扩展装配顺序（history / markdown / 装饰 / 主题 / 行号插槽）      |
 | `kit/session.ts`        | 共用     | 视图生命周期：挂载、换文档、换模式、补读、重载、卸载             |
+| `kit/tabSync.ts`        | 共用     | 切标签 / 切模式的接线（先落盘、再换状态、最后补读）              |
+| `kit/loader.ts`         | 共用     | 补读链路：读盘、并发去重、空闲调度、失败回退                     |
 | `kit/modes.ts`          | 共用     | 三档视图模式的装饰与主题、`applyMode`                            |
 | `kit/commands.ts`       | 共用     | 15 条格式命令（格式栏与斜杠菜单的唯一来源）                      |
 | `kit/modules/*`         | 共用     | 双链补全 + 斜杠菜单、选区工具条、附件粘贴                        |
-| `editor/hooks.ts`       | **博客** | 字数与自动保存、`assets/` 落盘、front-matter 资源根、补读调度    |
+| `editor/hooks.ts`       | **博客** | 字数与自动保存、`assets/` 落盘、front-matter 资源根、loader 适配 |
 | `notes/editor/hooks.ts` | **笔记** | 按叶子复用视图、按标签存状态、`scheduleSave`、库内附件、光标落盘 |
 | `ui/editor/Toolbar.tsx` | **博客** | 直观模式下的格式栏（读共用命令表）                               |
 | `ui/props/PropsBar.tsx` | **博客** | front-matter 属性条                                              |
@@ -199,3 +203,26 @@ class EditorSession {
 - 切标签、切模式、外部重载、分屏之间来回切 20 次，编辑器不重建（用 DOM 节点身份验证）。
 - 笔记状态栏字数与博客一致（同一篇同样的字数）。
 - `pnpm check` / `pnpm build` / `cargo test` 全绿；`NotesApp` chunk 不超过 60KB gzip。
+
+---
+
+## 7. 实施补记：切标签不换文档
+
+第一版落地后，笔记模式出现三个互相纠缠的症状：切标签不换正文、几个文件显示同一份
+内容、切到博客再切回来正文空白。根因是**文档键被当成快照**：
+
+- `useNotesSession` 收到的是 `props.tabId` 的字符串值，而 `Leaf` 的 `<Show>` 在标签
+  之间切换时不会重建子组件。effect 永远只看到挂载时那一个值，`EditorSession.open()`
+  从未被调用；`useNotesChange` 也把输入写回了旧标签。
+- 补读回来的正文只填"空文档"（`adoptText` 的守卫），而缓存里那份"补读之前建的空
+  状态"会被 `mount` 当成准据，于是正文补回来了、编辑器仍然是白的。
+
+定下的规则：
+
+1. **文档键一律用访问器传**，`EditorSession` 的 key / text / mode 都在调用时求值。
+2. **`on(..., { defer: true })` 的首次回调拿不到上一个键**，不能写成
+   `if (!prev) return`——那会把挂载后的第一次切换吞掉。
+3. **缓存状态是空文档、而标签有正文时，缓存作废**，按正文重建（新建的空笔记除外）。
+4. 补读是异步的，回填前要确认"还是不是当初那一篇"（`EditorSession.documentKey`），
+   恢复光标要夹到 `doc.length` 以内，正文没补读回来之前不写盘。
+5. 切标签、切模式、补读这三件事各自只有一份实现：`kit/tabSync` 与 `kit/loader`。

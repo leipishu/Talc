@@ -7,6 +7,8 @@ import {
   updateLeaf,
 } from "../layout/layoutTree";
 import type { LeafNode } from "../layout/layoutTree";
+import { dropState } from "../editor/cache";
+import { applyDiskText } from "../editor/reload";
 import type { NotesTab } from "./types";
 import {
   dropTabs,
@@ -50,7 +52,7 @@ export function openNote(path: string, text: string, leafId?: string): void {
     // 已经开着就直接切过去，但正文以刚读到的磁盘内容为准：会话恢复出来的标签
     // 可能只存了路径（stale），也可能指向一个在外面被删掉又重建过的文件。
     // 有未保存改动时不动它——用户的字比磁盘新。
-    if (!existing.dirty) {
+    if (!existing.dirty && (existing.text !== text || existing.stale || existing.external)) {
       setWorkspace("tabs", existing.id, {
         path,
         text,
@@ -59,6 +61,12 @@ export function openNote(path: string, text: string, leafId?: string): void {
         stale: false,
         external: false,
       });
+      if (existing.text !== text) {
+        // 缓存状态还停在旧正文（甚至空文档）：丢掉它，再推进已经挂载的编辑器。
+        // 少了这一步，点一个"已经开着"的文件会什么都不变，看起来像没加载。
+        dropState(existing.id);
+        applyDiskText(existing.id, text);
+      }
     }
     activateTab(existing.id);
     return;
@@ -68,7 +76,11 @@ export function openNote(path: string, text: string, leafId?: string): void {
   const leaf = target ?? collectLeaves(workspace.layout)[0];
   if (!leaf) return;
 
-  const tab = sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() });
+  // 正文是刚读回来的：不必再标成"欠补读"，否则会被补读链路再读一遍
+  const tab = {
+    ...sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() }),
+    stale: false,
+  };
   setWorkspace("tabs", tab.id, tab);
   setLayout(
     updateLeaf(workspace.layout, leaf.id, (item) => ({

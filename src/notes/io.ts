@@ -1,6 +1,8 @@
+import { produce } from "solid-js/store";
 import { t } from "../i18n";
 import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
+import { createLoader } from "../editor/kit/loader";
 import { isDesktop } from "../ipc";
 import { clearViews } from "./editor/cache";
 import { codeOf } from "./errors";
@@ -10,16 +12,22 @@ import { bumpFs, setSaving } from "./store/status";
 import { openNote, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
 
-/** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。 */
+/** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。
+ *
+ *  清标签必须走 produce：`setWorkspace({ tabs: {} })` 对对象是合并语义，少掉的
+ *  键不会消失，旧库的标签记录会留下来继续被外部改动轮询——换库之后还会去读
+ *  上一个库的文件。 */
 export function openVault(root: string): void {
   clearViews();
   const leaf = createLeaf(newId("leaf"));
-  setWorkspace({
-    vault: root,
-    layout: leaf,
-    tabs: {},
-    activeLeaf: leaf.id,
-  });
+  setWorkspace(
+    produce((state) => {
+      state.vault = root;
+      state.layout = leaf;
+      state.tabs = {};
+      state.activeLeaf = leaf.id;
+    }),
+  );
   persistNow();
   bumpFs();
 }
@@ -50,25 +58,40 @@ export async function loadInto(path: string): Promise<void> {
 /** 已经提示过"文件不见了"的标签，避免每次切回来都弹一次。 */
 const warned = new Set<string>();
 
+/** 补读链路：博客与笔记共用 `editor/kit/loader`，这里只提供笔记的会话适配。
+ *  键是标签 id；读盘要库根，所以放在读函数里取，换库之后自然指向新库。 */
+const loader = createLoader(
+  {
+    path: (tabId) => workspace.tabs[tabId]?.path ?? null,
+    stale: (tabId) => workspace.tabs[tabId]?.stale === true,
+    text: (tabId) => workspace.tabs[tabId]?.text ?? "",
+    apply: (tabId, text) => {
+      warned.delete(tabId);
+      setTabSaved(tabId, text);
+    },
+    fail: (tabId, path) => {
+      // 保留 stale：下次切换或重开文件会自动重试。不能标成 external——
+      // 那是"磁盘上被别的程序改过"的意思，这里根本没有可对比的两个版本。
+      if (warned.has(tabId)) return;
+      warned.add(tabId);
+      showToast(t("notes.toast.missing", { name: baseName(path) }));
+    },
+  },
+  async (path) => {
+    const root = workspace.vault;
+    if (!root) throw new Error("vault is not open");
+    return normalizeEol(path, await readNote(root, path));
+  },
+);
+
 /** 恢复出来的干净标签只有路径，正文要按需补读。 */
 export async function ensureTabText(tabId: string): Promise<void> {
-  const tab = workspace.tabs[tabId];
-  const root = workspace.vault;
-  if (!tab || !root || !tab.stale || !tab.path) return;
+  await loader.load(tabId);
+}
 
-  try {
-    const raw = await readNote(root, tab.path);
-    warned.delete(tabId);
-    setTabSaved(tabId, normalizeEol(tab.path, raw));
-  } catch {
-    // 文件被删或被占用：保留 stale，下次切换时再试；先告诉用户一次，
-    // 否则编辑器会一直是一张白纸，看起来像"打不开"。
-    if (!warned.has(tabId)) {
-      warned.add(tabId);
-      showToast(t("notes.toast.missing", { name: baseName(tab.path) }));
-    }
-    setWorkspace("tabs", tabId, { external: true });
-  }
+/** 启动后把其余欠正文的标签补完，切过去就不用等。不抢首帧。 */
+export function hydrateRest(): void {
+  loader.rest(Object.keys(workspace.tabs));
 }
 
 const timers = new Map<string, number>();
@@ -90,6 +113,9 @@ export async function saveTab(tabId: string): Promise<void> {
   const tab = workspace.tabs[tabId];
   const root = workspace.vault;
   if (!tab || !root || !tab.path || !tab.dirty) return;
+  // 正文还没从磁盘补读回来：这时写盘等于拿一张白纸覆盖原文件。
+  // 补读完成后 stale 会清掉，下一次改动照常保存。
+  if (tab.stale) return;
 
   const text = tab.text;
   setSaving(true);
