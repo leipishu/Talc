@@ -2,7 +2,8 @@ import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../../ui/icons";
 import { NotesEditor } from "../editor/NotesEditor";
-import { createUntitled } from "../io";
+import { ConflictBar } from "./ConflictBar";
+import { createUntitled } from "../fileOps";
 import { findLeaf } from "../layout/layoutTree";
 import { focusLeaf } from "../store/pane";
 import { activateTab, closeTab } from "../store/tabs";
@@ -86,6 +87,9 @@ export function Leaf(props: { leafId: string }) {
       {/* 不用函数子节点：Show 卸载后那个访问器再被读到会抛 "stale value"，
           而编辑器是异步挂载的，正好会踩到这条时序。 */}
       <Show when={active()} fallback={<Empty />}>
+        <Show when={workspace.tabs[active() ?? ""]?.external}>
+          <ConflictBar tabId={active() ?? ""} />
+        </Show>
         <NotesEditor leafId={props.leafId} tabId={active() ?? ""} />
       </Show>
     </section>

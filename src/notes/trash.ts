@@ -1,16 +1,12 @@
 import { t } from "../i18n";
 import { showToast } from "../app/store";
+import { codeOf } from "./errors";
 import { emptyTrashBin, purgeTrashEntry, restoreTrashEntry } from "./fs";
 import { bumpFs } from "./store/status";
 import { workspace } from "./store/workspace";
 
 /** 回收站的三件事：恢复、彻底删除、清空。
  *  单独成模块是因为它们都只碰"回收站"，跟打开/保存/改名没有关系。 */
-
-function codeOf(error: unknown): string {
-  const code = (error as { code?: string } | null)?.code;
-  return typeof code === "string" ? code : "unknown";
-}
 
 /** 从回收站恢复一条。 */
 export async function restoreFromTrash(entryPath: string): Promise<void> {

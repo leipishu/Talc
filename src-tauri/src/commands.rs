@@ -121,6 +121,27 @@ pub fn empty_trash(root: String) -> Result<()> {
     talc_vault::empty_trash(&base)
 }
 
+/// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。
+#[tauri::command]
+pub fn save_attachment(root: String, name: String, data: String) -> Result<String> {
+    let base = normalize(&root)?;
+    talc_vault::save_attachment(&base, &name, &data)
+}
+
+/// 覆盖磁盘前把磁盘版本留一份到 `.talc/conflicts/`。
+#[tauri::command]
+pub fn write_conflict(root: String, name: String, content: String) -> Result<String> {
+    let base = normalize(&root)?;
+    talc_vault::write_conflict(&base, &name, &content)
+}
+
+/// 改名之后把全库的 `[[旧名]]` 改成新名，返回被改动的文件。
+#[tauri::command]
+pub fn rewrite_links(root: String, from: String, to: String) -> Result<Vec<String>> {
+    let base = normalize(&root)?;
+    talc_vault::rewrite_links(&base, &from, &to)
+}
+
 #[tauri::command]
 pub fn list_tree(path: String, depth: Option<usize>) -> Result<Vec<Node>> {
     let target = normalize(&path)?;

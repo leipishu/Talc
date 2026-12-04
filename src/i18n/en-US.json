@@ -384,5 +384,18 @@
   "slash.link": "Wiki link",
   "notes.sel.link": "Wiki link",
   "notes.sel.close": "Hide toolbar",
-  "notes.toast.linksUpdated": "Updated links in {count} files"
+  "notes.toast.linksUpdated": "Updated links in {count} files",
+  "notes.toast.trashedMany": "Moved {count} items to trash",
+  "notes.tree.trashMany": "Delete {count} selected",
+  "notes.conflict.title": "The file changed on disk",
+  "notes.conflict.keepLocal": "Keep mine",
+  "notes.conflict.loadDisk": "Load disk",
+  "notes.conflict.compare": "Compare",
+  "notes.conflict.local": "Mine",
+  "notes.conflict.disk": "Disk",
+  "notes.toast.reloaded": "File changed on disk, reloaded",
+  "notes.toast.conflictKept": "Kept local version, disk copy saved to {file}",
+  "notes.toast.conflictLoaded": "Loaded the disk version",
+  "notes.trash.preview": "View",
+  "notes.trash.unreadable": "Cannot read this entry"
 }

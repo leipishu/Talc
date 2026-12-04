@@ -14,6 +14,7 @@ import {
   rewriteLinks,
   saveAttachment,
   trashPath,
+  writeConflict,
   writeDocument,
 } from "../ipc";
 import type { TrashEntry, VaultNode } from "../ipc";
@@ -22,6 +23,7 @@ import {
   demoDirs,
   demoFiles,
   demoPurge,
+  demoReadTrash,
   demoRename,
   demoRestore,
   demoRewriteLinks,
@@ -107,6 +109,12 @@ export async function revealNote(path: string): Promise<void> {
   await revealPath(path);
 }
 
+/** 覆盖磁盘之前把磁盘版本留一份，返回备份的相对路径。示例库没有磁盘，跳过。 */
+export async function backupConflict(root: string, name: string, content: string): Promise<string> {
+  if (isDemoVault(root)) return "";
+  return writeConflict(root, name, content);
+}
+
 /** 把全库 `[[旧名]]` 改成新名，返回被改动的文件（相对库根）。 */
 export async function rewriteNoteLinks(root: string, from: string, to: string): Promise<string[]> {
   if (isDemoVault(root)) return demoRewriteLinks(from, to);
@@ -126,6 +134,12 @@ export async function saveAttachmentFile(
 export async function listTrashEntries(root: string): Promise<TrashEntry[]> {
   if (isDemoVault(root)) return demoTrashList();
   return listTrash(root);
+}
+
+/** 读回收站里那一项的内容，用来在面板里预览。 */
+export async function readTrashEntry(root: string, entryPath: string): Promise<string> {
+  if (isDemoVault(root)) return demoReadTrash(entryPath);
+  return readNote(root, entryPath);
 }
 
 export async function restoreTrashEntry(root: string, entryPath: string): Promise<void> {

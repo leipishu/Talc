@@ -1,9 +1,9 @@
-import { For, Show, createResource } from "solid-js";
+import { For, Show, createResource, createSignal } from "solid-js";
 import type { TrashEntry } from "../../ipc";
 import { t } from "../../i18n";
 import { IconRefresh, IconTrash } from "../../ui/icons";
-import { listTrashEntries } from "../fs";
-import { refreshTree } from "../io";
+import { listTrashEntries, readTrashEntry } from "../fs";
+import { refreshTree } from "../fileOps";
 import { clearTrash, purgeFromTrash, restoreFromTrash } from "../trash";
 import { fsRev } from "../store/status";
 import { workspace } from "../store/workspace";
@@ -32,7 +32,7 @@ function hintOf(entry: TrashEntry): string {
   return parts.join(" · ");
 }
 
-function TrashRow(props: { entry: TrashEntry }) {
+function TrashRow(props: { entry: TrashEntry; onPreview: (entry: TrashEntry) => void }) {
   return (
     <div class="ntrash__row" title={hintOf(props.entry)}>
       <div class="ntrash__main">
@@ -41,6 +41,9 @@ function TrashRow(props: { entry: TrashEntry }) {
         <span class="ntrash__meta">{props.entry.original}</span>
       </div>
       <div class="ntrash__actions">
+        <button class="nbtn nbtn--tiny" onClick={() => props.onPreview(props.entry)}>
+          {t("notes.trash.preview")}
+        </button>
         <button class="nbtn nbtn--tiny" onClick={() => void restoreFromTrash(props.entry.path)}>
           {t("notes.trash.restore")}
         </button>
@@ -57,9 +60,43 @@ function TrashRow(props: { entry: TrashEntry }) {
   );
 }
 
-/** 回收站：删除的东西先落在这里，能恢复、能彻底删。
+/** 预览弹窗：只读，够确认"是不是这一篇"就行。 */
+function TrashPreview(props: { entry: TrashEntry; onClose: () => void }) {
+  const [text] = createResource(
+    () => [workspace.vault, props.entry.path] as const,
+    async ([root, entryPath]) => {
+      if (!root) return "";
+      try {
+        return await readTrashEntry(root, entryPath);
+      } catch {
+        return t("notes.trash.unreadable");
+      }
+    },
+  );
+
+  return (
+    <div class="ndiff" onClick={props.onClose}>
+      <div class="ndiff__panel" onClick={(event) => event.stopPropagation()}>
+        <header class="ndiff__head">{props.entry.original}</header>
+        <div class="ndiff__body">
+          <div class="ndiff__col">
+            <pre>{text() ?? ""}</pre>
+          </div>
+        </div>
+        <footer class="ndiff__foot">
+          <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+            {t("settings.close")}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+/** 回收站：删除的东西先落在这里，能看、能恢复、能彻底删。
  *  没有文件监听，所以和文件树一样按 `fsRev` 重读。 */
 export function TrashPanel() {
+  const [preview, setPreview] = createSignal<TrashEntry | null>(null);
   const [entries] = createResource(
     () => [workspace.vault, fsRev()] as const,
     async ([root]) => {
@@ -103,8 +140,12 @@ export function TrashPanel() {
         }
       >
         <div class="ntrash__list">
-          <For each={entries()}>{(entry) => <TrashRow entry={entry} />}</For>
+          <For each={entries()}>{(entry) => <TrashRow entry={entry} onPreview={setPreview} />}</For>
         </div>
+      </Show>
+
+      <Show when={preview()}>
+        {(entry) => <TrashPreview entry={entry()} onClose={() => setPreview(null)} />}
       </Show>
     </div>
   );
