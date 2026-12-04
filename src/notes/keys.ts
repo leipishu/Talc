@@ -2,7 +2,6 @@ import { onCleanup, onMount } from "solid-js";
 import { runFormat } from "../editor/format";
 import { viewOf } from "./editor/cache";
 import { createUntitled, saveTab } from "./io";
-import { splitActive } from "./store/pane";
 import { activeTab, closeActiveTab, cycleTab, toggleTabMode } from "./store/tabs";
 import { setWorkspace, workspace } from "./store/workspace";
 
@@ -44,10 +43,6 @@ function handleNoteKey(key: string, shift: boolean): boolean {
 }
 
 function handleViewKey(key: string, shift: boolean): boolean {
-  if (key === "\\") {
-    splitActive(shift ? "bottom" : "right");
-    return true;
-  }
   if (key === "e" && !shift) {
     const tab = activeTab();
     if (tab) toggleTabMode(tab.id);
