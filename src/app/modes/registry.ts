@@ -1,36 +1,34 @@
-import { lazy, type Component } from "solid-js";
+import { createComponent } from "solid-js";
 import { t } from "../../i18n";
 import type { ModeDef, ModeId } from "./types";
 import { IconGlobe, IconNote, IconPen } from "../../ui/icons";
 import { BlogFooter } from "../../ui/blog/BlogFooter";
+import { WorkspaceFallback } from "../../ui/shell/WorkspaceFallback";
+import { Async, loadOnce } from "../async";
+import { chunk } from "../chunks";
 
 /** 工作区与面板全部按需加载。
  *
  *  启动时唯一必须到位的只有「外壳 + 启动台」：它们只依赖元数据（标题、图标、
- *  工具列表），所以这里把界面组件换成 lazy 组件，编辑器（CodeMirror 约 400KB）
+ *  工具列表），所以这里把界面组件换成异步块，编辑器（CodeMirror 约 400KB）
  *  和各面板各自成块，等真的打开某个模式 / 某个面板时才取。
  *
  *  取回来之后模块就在浏览器缓存里，切模式不再有等待；preload.ts 还会在首帧
- *  之后的空闲时间提前把它们拉下来，把「第一次点击」的延迟也抹掉。 */
+ *  之后的空闲时间提前把它们拉下来，把「第一次点击」的延迟也抹掉。
+ *
+ *  注意这里用的是 `Async` 而不是 `lazy` + `Suspense`：Suspense 会被子树里
+ *  任何一次资源取数触发，外壳挂上去之后切标签、点双链都会让整个窗口闪一帧。 */
 
-function panel(load: () => Promise<Component>): Component {
-  return lazy(async () => ({ default: await load() }));
-}
+const workspaceFallback = () => createComponent(WorkspaceFallback, {});
 
-const BlogWorkspace = lazy(() =>
-  import("../../ui/blog/BlogWorkspace").then((module) => ({ default: module.BlogWorkspace })),
-);
-const SimpleWorkspace = lazy(() =>
-  import("../../ui/simple/SimpleWorkspace").then((module) => ({ default: module.SimpleWorkspace })),
-);
+const BlogWorkspace = Async("chunk:blog", chunk.blogWorkspace, workspaceFallback);
+const SimpleWorkspace = Async("chunk:simple", chunk.simpleWorkspace, workspaceFallback);
 
-const ArticleLibrary = panel(() =>
-  import("../../ui/blog/ArticleLibrary").then((module) => module.ArticleLibrary),
-);
-const Outline = panel(() => import("../../ui/Outline").then((module) => module.Outline));
-const GitPanel = panel(() => import("../../ui/GitPanel").then((module) => module.GitPanel));
-const SitePanel = panel(() => import("../../ui/blog/SitePanel").then((module) => module.SitePanel));
-const CheckPanel = panel(() => import("../../ui/CheckPanel").then((module) => module.CheckPanel));
+const ArticleLibrary = Async("chunk:articles", chunk.articleLibrary);
+const Outline = Async("chunk:outline", chunk.outline);
+const GitPanel = Async("chunk:git", chunk.gitPanel);
+const SitePanel = Async("chunk:site", chunk.sitePanel);
+const CheckPanel = Async("chunk:preflight", chunk.checkPanel);
 
 /** 打开仓库 / 文件也按需取：dialog 插件只有真的点了「打开」才需要。 */
 const openFolder = () => void import("../document").then((module) => module.openFolder());
@@ -84,13 +82,14 @@ export const MODES: Record<ModeId, ModeDef> = {
 };
 
 /** 首帧之后空闲时预取：把「第一次切模式 / 第一次开编辑器」的下载等待也省掉。
- *  顺序有讲究——先工作区，再编辑器，最后面板。 */
+ *  顺序有讲究——先工作区，再编辑器，最后面板。键与 `Async` 一致，命中缓存
+ *  的块不会再请求第二次。 */
 export const PRELOAD: (() => Promise<unknown>)[] = [
-  () => import("../../notes/NotesApp"),
-  () => import("../../ui/blog/BlogWorkspace"),
-  () => import("../../ui/simple/SimpleWorkspace"),
-  () => import("../../editor/Editor"),
-  () => import("../../ui/blog/ArticleLibrary"),
-  () => import("../../ui/Outline"),
-  () => import("../../ui/GitPanel"),
+  () => loadOnce("chunk:notes-app", chunk.notesApp),
+  () => loadOnce("chunk:blog", chunk.blogWorkspace),
+  () => loadOnce("chunk:simple", chunk.simpleWorkspace),
+  () => loadOnce("chunk:editor", chunk.editor),
+  () => loadOnce("chunk:articles", chunk.articleLibrary),
+  () => loadOnce("chunk:outline", chunk.outline),
+  () => loadOnce("chunk:git", chunk.gitPanel),
 ];

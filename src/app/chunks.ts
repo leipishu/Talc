@@ -1,0 +1,15 @@
+/** 按需加载的界面块。加载函数与稳定键写在一处：
+ *  `Async` 与预取共用同一个键，才能保证"预取过的不会再下载一次"。 */
+
+export const chunk = {
+  notesApp: () => import("../notes/NotesApp").then((module) => module.NotesApp),
+  blogWorkspace: () => import("../ui/blog/BlogWorkspace").then((module) => module.BlogWorkspace),
+  simpleWorkspace: () =>
+    import("../ui/simple/SimpleWorkspace").then((module) => module.SimpleWorkspace),
+  editor: () => import("../editor/Editor").then((module) => module.Editor),
+  articleLibrary: () => import("../ui/blog/ArticleLibrary").then((module) => module.ArticleLibrary),
+  outline: () => import("../ui/Outline").then((module) => module.Outline),
+  gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
+  sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),
+  checkPanel: () => import("../ui/CheckPanel").then((module) => module.CheckPanel),
+};

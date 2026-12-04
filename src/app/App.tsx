@@ -1,4 +1,4 @@
-import { Show, Suspense, createEffect, lazy } from "solid-js";
+import { Show, createEffect } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
@@ -6,6 +6,8 @@ import { SettingsDialog } from "../ui/settings/SettingsDialog";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
+import { Async } from "./async";
+import { chunk } from "./chunks";
 import { currentMode, route } from "./modes";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
@@ -14,23 +16,15 @@ import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 import { useLifecycle } from "./lifecycle";
 
-/** 笔记模式有自己的外壳，整块按需加载：博客用户永远不会下载它。 */
-const NotesApp = lazy(() =>
-  import("../notes/NotesApp").then((module) => ({ default: module.NotesApp })),
-);
-
-/** 工作区是按需加载的（见 modes/registry）：chunk 在路上时先撑住外壳，
- *  免得整条顶栏跟着闪一下。窗口此时已经画好，用户看到的只是「纸还没铺开」。 */
-function WorkspaceFallback() {
-  return (
-    <>
-      <TitleBar />
-      <div class="ws">
-        <div class="stage" />
-      </div>
-    </>
-  );
-}
+/** 笔记模式有自己的外壳，整块按需加载：博客用户永远不会下载它。
+ *
+ *  这里不用 `lazy` + `Suspense`：Suspense 的计数器会被子树里任何一次资源
+ *  取数触发（切标签、点双链都会重取反链/大纲），一旦触发，整个 `napp`
+ *  会被拆掉换成占位再重建——窗口闪一帧空白。`Async` 只在模块没到货时
+ *  占位，模块到货后永久驻留。 */
+const NotesApp = Async("chunk:notes-app", chunk.notesApp, () => (
+  <div class="napp napp--boot" data-app="notes" />
+));
 
 /** 博客 / 简单 / 启动台共用的外壳。笔记模式不走这里。 */
 function SharedShell() {
@@ -40,25 +34,23 @@ function SharedShell() {
   };
 
   return (
-    <Suspense fallback={<WorkspaceFallback />}>
-      <Show
-        keyed
-        when={def()}
-        fallback={
-          <>
-            <TitleBar />
-            <Launcher />
-          </>
-        }
-      >
-        {(mode) => (
-          <ModeProvider def={mode}>
-            <TitleBar />
-            <Dynamic component={mode.Workspace} />
-          </ModeProvider>
-        )}
-      </Show>
-    </Suspense>
+    <Show
+      keyed
+      when={def()}
+      fallback={
+        <>
+          <TitleBar />
+          <Launcher />
+        </>
+      }
+    >
+      {(mode) => (
+        <ModeProvider def={mode}>
+          <TitleBar />
+          <Dynamic component={mode.Workspace} />
+        </ModeProvider>
+      )}
+    </Show>
   );
 }
 
@@ -80,9 +72,7 @@ export function App() {
       }}
     >
       <Show when={route() === "notes"} fallback={<SharedShell />}>
-        <Suspense fallback={<div class="napp napp--boot" data-app="notes" />}>
-          <NotesApp />
-        </Suspense>
+        <NotesApp />
       </Show>
 
       <Show when={immersive()}>
