@@ -359,5 +359,15 @@
   "notes.tree.newFolderName": "New folder",
   "notes.tree.reveal": "Show in file manager",
   "notes.toast.revealFailed": "Cannot reveal file: {code}",
-  "notes.toast.nameTaken": "A file with that name exists: {name}"
+  "notes.toast.nameTaken": "A file with that name exists: {name}",
+  "notes.trash.title": "Trash",
+  "notes.trash.empty": "Trash is empty",
+  "notes.trash.hint": "Deleted notes land here and can be restored",
+  "notes.trash.restore": "Restore",
+  "notes.trash.purge": "Delete forever",
+  "notes.trash.clear": "Empty trash",
+  "notes.trash.deletedAt": "Deleted {time}",
+  "notes.toast.restored": "Restored",
+  "notes.toast.restoreFailed": "Restore failed: {code}",
+  "notes.toast.purged": "Deleted permanently"
 }

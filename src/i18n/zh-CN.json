@@ -359,5 +359,15 @@
   "notes.tree.newFolderName": "新建文件夹",
   "notes.tree.reveal": "在资源管理器中显示",
   "notes.toast.revealFailed": "无法定位文件：{code}",
-  "notes.toast.nameTaken": "已经有同名文件：{name}"
+  "notes.toast.nameTaken": "已经有同名文件：{name}",
+  "notes.trash.title": "回收站",
+  "notes.trash.empty": "回收站是空的",
+  "notes.trash.hint": "删除的笔记先放这里，可以恢复",
+  "notes.trash.restore": "恢复",
+  "notes.trash.purge": "彻底删除",
+  "notes.trash.clear": "清空回收站",
+  "notes.trash.deletedAt": "删除于 {time}",
+  "notes.toast.restored": "已恢复",
+  "notes.toast.restoreFailed": "恢复失败：{code}",
+  "notes.toast.purged": "已彻底删除"
 }

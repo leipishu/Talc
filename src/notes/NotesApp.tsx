@@ -1,6 +1,7 @@
 import { Show, createEffect, onCleanup, onMount } from "solid-js";
 import { setAssetRoot } from "../editor/assets";
 import { FileExplorer } from "./explorer/FileExplorer";
+import { TrashPanel } from "./explorer/TrashPanel";
 import { flushSaves, loadInto, openVault } from "./io";
 import { DEMO_ROOT, joinPath } from "./fs";
 import { useNotesKeys } from "./keys";
@@ -65,7 +66,9 @@ export function NotesApp() {
 
           <Show when={workspace.left.open}>
             <aside class="nside" style={{ width: `${workspace.left.width}px` }}>
-              <FileExplorer />
+              <Show when={workspace.left.view === "trash"} fallback={<FileExplorer />}>
+                <TrashPanel />
+              </Show>
             </aside>
           </Show>
 

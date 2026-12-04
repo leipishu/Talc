@@ -2,14 +2,19 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   createDir,
   createNote,
+  emptyTrash,
   isDesktop,
   listTree,
+  listTrash,
+  purgeTrash,
   readDocument,
   renamePath,
+  restoreTrash,
   revealPath,
   trashPath,
   writeDocument,
 } from "../ipc";
+import type { TrashEntry } from "../ipc";
 import type { VaultNode } from "../ipc";
 
 /** 笔记模式的 IO 门面。
@@ -183,6 +188,35 @@ export async function trashNote(root: string, path: string): Promise<void> {
   await trashPath(root, path);
 }
 
+export async function listTrashEntries(root: string): Promise<TrashEntry[]> {
+  if (isDemoVault(root)) return demoTrashList();
+  return listTrash(root);
+}
+
+export async function restoreTrashEntry(root: string, entryPath: string): Promise<void> {
+  if (isDemoVault(root)) {
+    demoRestore(entryPath);
+    return;
+  }
+  await restoreTrash(root, entryPath);
+}
+
+export async function purgeTrashEntry(root: string, entryPath: string): Promise<void> {
+  if (isDemoVault(root)) {
+    demoPurge(entryPath);
+    return;
+  }
+  await purgeTrash(root, entryPath);
+}
+
+export async function emptyTrashBin(root: string): Promise<void> {
+  if (isDemoVault(root)) {
+    demoTrashEntries.length = 0;
+    return;
+  }
+  await emptyTrash(root);
+}
+
 /** 拼路径。分隔符跟着库根走——Windows 下库根是反斜杠，混用会让
  *  "树里的路径"和"新建出来的路径"对不上，选中态和去重都会失效。 */
 export function joinPath(root: string, name: string): string {
@@ -213,16 +247,62 @@ function demoRename(from: string, to: string): void {
   }
 }
 
+interface DemoTrash extends TrashEntry {
+  files: DemoFile[];
+  dirs: string[];
+}
+
+/** 示例库的回收站：删掉的文件连正文一起存着，恢复时原样放回去。 */
+const demoTrashEntries: DemoTrash[] = [];
+
 function demoTrash(path: string): void {
-  for (const dir of [...demoDirs]) {
-    if (dir === path || dir.startsWith(`${path}/`)) demoDirs.delete(dir);
-  }
+  const dirs = [...demoDirs].filter((dir) => dir === path || dir.startsWith(`${path}/`));
+  for (const dir of dirs) demoDirs.delete(dir);
+
+  const files: DemoFile[] = [];
   for (let index = demoFiles.length - 1; index >= 0; index--) {
     const file = demoFiles[index];
     if (file && (file.path === path || file.path.startsWith(`${path}/`))) {
+      files.push(file);
       demoFiles.splice(index, 1);
     }
   }
+
+  const at = Math.floor(Date.now() / 1000);
+  const name = baseName(path);
+  demoTrashEntries.unshift({
+    path: `${at}-${name}`,
+    name,
+    original: path,
+    deletedAt: at,
+    size: files.reduce((sum, file) => sum + file.text.length, 0),
+    files,
+    dirs,
+  });
+}
+
+function demoTrashList(): TrashEntry[] {
+  return demoTrashEntries.map((entry) => ({
+    path: entry.path,
+    name: entry.name,
+    original: entry.original,
+    deletedAt: entry.deletedAt,
+    size: entry.size,
+  }));
+}
+
+function demoRestore(entryPath: string): void {
+  const index = demoTrashEntries.findIndex((entry) => entry.path === entryPath);
+  const entry = demoTrashEntries[index];
+  if (!entry) return;
+  demoTrashEntries.splice(index, 1);
+  for (const dir of entry.dirs) demoDirs.add(dir);
+  for (const file of entry.files) demoFiles.push(file);
+}
+
+function demoPurge(entryPath: string): void {
+  const index = demoTrashEntries.findIndex((entry) => entry.path === entryPath);
+  if (index >= 0) demoTrashEntries.splice(index, 1);
 }
 
 export { DEMO_ROOT };

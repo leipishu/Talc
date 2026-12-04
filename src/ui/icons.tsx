@@ -69,6 +69,15 @@ export const IconFolderPlus = (p: Props) =>
     </>,
   );
 
+export const IconTrash = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2h5.8l.6-8.2" />
+      <path d="M6.8 7v3.4M9.2 7v3.4" />
+    </>,
+  );
+
 export const IconSave = (p: Props) =>
   svg(
     p,
