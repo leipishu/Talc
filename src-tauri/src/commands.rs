@@ -4,7 +4,7 @@
 use talc_core::{normalize, AppError, Result};
 use talc_git::RepoStatus;
 use talc_site::{Article, Issue, SiteProfile};
-use talc_vault::{Backlink, Hit, Node, Stamp};
+use talc_vault::{Backlink, Hit, Node, Stamp, TrashEntry};
 
 #[tauri::command]
 pub fn read_document(path: String) -> Result<String> {
@@ -93,6 +93,32 @@ pub fn trash_path(root: String, path: String) -> Result<String> {
     let base = normalize(&root)?;
     let target = normalize(&path)?;
     talc_vault::trash_path(&base, &target)
+}
+
+#[tauri::command]
+pub fn list_trash(root: String) -> Result<Vec<TrashEntry>> {
+    let base = normalize(&root)?;
+    talc_vault::list_trash(&base)
+}
+
+#[tauri::command]
+pub fn restore_trash(root: String, path: String) -> Result<String> {
+    let base = normalize(&root)?;
+    let entry = normalize(&path)?;
+    talc_vault::restore_trash(&base, &entry)
+}
+
+#[tauri::command]
+pub fn purge_trash(root: String, path: String) -> Result<()> {
+    let base = normalize(&root)?;
+    let entry = normalize(&path)?;
+    talc_vault::purge_trash(&base, &entry)
+}
+
+#[tauri::command]
+pub fn empty_trash(root: String) -> Result<()> {
+    let base = normalize(&root)?;
+    talc_vault::empty_trash(&base)
 }
 
 #[tauri::command]

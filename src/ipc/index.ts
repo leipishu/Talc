@@ -50,6 +50,15 @@ export interface Backlink {
 }
 
 /** 全文搜索命中：行号从 1 开始，路径相对仓库根。 */
+/** 回收站条目。`original` 是删除时在库里的相对路径。 */
+export interface TrashEntry {
+  path: string;
+  name: string;
+  original: string;
+  deletedAt: number;
+  size: number;
+}
+
 export interface Hit {
   path: string;
   line: number;
@@ -107,6 +116,27 @@ export async function renamePath(from: string, to: string): Promise<void> {
 export async function trashPath(root: string, path: string): Promise<string> {
   requireDesktop();
   return invoke<string>("trash_path", { root, path });
+}
+
+export async function listTrash(root: string): Promise<TrashEntry[]> {
+  requireDesktop();
+  return invoke<TrashEntry[]>("list_trash", { root });
+}
+
+/** 恢复一条，返回落回的位置（原位被占时自动加序号）。 */
+export async function restoreTrash(root: string, path: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("restore_trash", { root, path });
+}
+
+export async function purgeTrash(root: string, path: string): Promise<void> {
+  requireDesktop();
+  await invoke("purge_trash", { root, path });
+}
+
+export async function emptyTrash(root: string): Promise<void> {
+  requireDesktop();
+  await invoke("empty_trash", { root });
 }
 
 export async function searchText(root: string, query: string, limit = 80): Promise<Hit[]> {
