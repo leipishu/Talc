@@ -110,7 +110,7 @@ export function useNotesSession(args: {
       source: {
         key: () => tabId,
         text: () => workspace.tabs[tabId]?.text ?? "",
-        mode: () => (workspace.tabs[tabId]?.mode === "source" ? "source" : "wysiwyg"),
+        mode: () => workspace.tabs[tabId]?.mode ?? "wysiwyg",
       },
       build,
     });
