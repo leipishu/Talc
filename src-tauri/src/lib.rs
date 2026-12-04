@@ -1,7 +1,10 @@
 mod commands;
+mod index_host;
 
 use std::time::Duration;
 use tauri::Manager;
+
+use index_host::IndexHost;
 
 /// 前端画完第一帧后调用：到这时窗口才露面，用户看到的第一眼就是排好版的界面，
 /// 不会经历「白底 → 界面」的闪烁。
@@ -15,6 +18,7 @@ fn app_ready(window: tauri::WebviewWindow) -> Result<(), String> {
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(IndexHost::new())
         .setup(|app| {
             // 窗口默认是隐藏的（见 tauri.conf.json），由前端画完再叫醒。
             // 但前端也可能加载失败：脚本异常、资源缺失都会让它永远不叫。
@@ -29,6 +33,15 @@ pub fn run() {
                     }
                 }
             });
+
+            // 索引对账：监听会丢事件，30 秒拉一次磁盘与索引的差集
+            let host = app.state::<IndexHost>().inner().clone();
+            let ticker = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(index_host::RECONCILE);
+                host.tick(&ticker);
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -77,6 +90,19 @@ pub fn run() {
             commands::list_articles,
             commands::new_article,
             commands::check_document,
+            commands::notes_index_open,
+            commands::notes_index_status,
+            commands::notes_index_rebuild,
+            commands::notes_index_close,
+            commands::notes_meta,
+            commands::notes_search,
+            commands::notes_replace,
+            commands::notes_links,
+            commands::notes_headings,
+            commands::notes_tags,
+            commands::notes_graph,
+            commands::notes_rename,
+            commands::notes_resolve,
         ])
         .run(tauri::generate_context!());
 

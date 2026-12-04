@@ -1,10 +1,19 @@
 //! Thin IPC surface. Everything here validates input, delegates to a crate and
 //! returns a structured error; no business logic lives in this file.
 
+use std::path::PathBuf;
+
 use talc_core::{normalize, AppError, Result};
 use talc_git::RepoStatus;
+use talc_index::{
+    GraphData, Heading, IndexStatus, LinkInfo, NoteBrief, RenameReport, ReplaceReport,
+    SearchResult, TagNode,
+};
 use talc_site::{Article, Issue, SiteProfile};
 use talc_vault::{Backlink, Hit, Node, Stamp, TrashEntry};
+use tauri::{AppHandle, State};
+
+use crate::index_host::IndexHost;
 
 #[tauri::command]
 pub fn read_document(path: String) -> Result<String> {
@@ -380,4 +389,205 @@ pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>
         _ => None,
     };
     Ok(talc_site::check(document.as_deref(), &source))
+}
+
+// ── 笔记索引 ────────────────────────────────────────────────────────────────
+// 索引常驻在 `IndexHost` 里，命令只做三件事：确认库根、转发、把结果原样返回。
+// 全部 async + spawn_blocking：同步命令跑在主线程上，构建一次索引就会卡住窗口。
+
+/// 请求里的库根与当前索引不一致时先打开它。切换库、重启后第一次查询都走这里。
+fn ensure_index(app: &AppHandle, host: &IndexHost, root: &str) -> Result<PathBuf> {
+    let base = normalize(root)?;
+    if host.root().as_deref() != Some(base.as_path()) {
+        host.open(app, &base)?;
+    }
+    Ok(base)
+}
+
+#[tauri::command]
+pub async fn notes_index_open(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+) -> Result<IndexStatus> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        let base = normalize(&root)?;
+        host.open(&app, &base)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn notes_index_status(host: State<'_, IndexHost>) -> IndexStatus {
+    host.status()
+}
+
+#[tauri::command]
+pub async fn notes_index_rebuild(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+) -> Result<IndexStatus> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        let base = normalize(&root)?;
+        host.rebuild(&app, &base)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn notes_index_close(host: State<'_, IndexHost>) {
+    host.close();
+}
+
+/// 全库轻量列表：快速切换、双链补全、本地链接解析都靠它。
+#[tauri::command]
+pub async fn notes_meta(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+) -> Result<Vec<NoteBrief>> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.briefs())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn notes_search(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    query: String,
+    limit: Option<usize>,
+) -> Result<SearchResult> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.search(&query, limit.unwrap_or(500)))
+    })
+    .await
+}
+
+/// 替换：先写盘，再让索引重读被改过的文件，最后把报告交给前端。
+#[tauri::command]
+pub async fn notes_replace(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    query: String,
+    replacement: String,
+    skip: Option<Vec<String>>,
+) -> Result<ReplaceReport> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        let base = ensure_index(&app, &host, &root)?;
+        let skip = skip.unwrap_or_default();
+        let report = host.read(|index| index.replace(&query, &replacement, &skip))??;
+        if !report.files.is_empty() {
+            host.write(|index| index.reload(&base, &report.files))?;
+        }
+        Ok(report)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn notes_links(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    path: String,
+) -> Result<LinkInfo> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.links_of(&path))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn notes_headings(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    path: String,
+) -> Result<Vec<Heading>> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.headings(&path))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn notes_tags(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+) -> Result<Vec<TagNode>> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.tags())
+    })
+    .await
+}
+
+/// 图谱数据。v1 只提供数据，渲染在 M4。
+#[tauri::command]
+pub async fn notes_graph(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    tag: Option<String>,
+    orphans: Option<bool>,
+) -> Result<GraphData> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.graph(tag.as_deref(), orphans.unwrap_or(true)))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn notes_rename(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    from: String,
+    to: String,
+    update_links: Option<bool>,
+    skip: Option<Vec<String>>,
+) -> Result<RenameReport> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        let skip = skip.unwrap_or_default();
+        host.write(|index| index.rename(&from, &to, update_links.unwrap_or(true), &skip))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn notes_resolve(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    from: String,
+    target: String,
+) -> Result<Option<String>> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.resolve(&from, &target))
+    })
+    .await
 }
