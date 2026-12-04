@@ -3,6 +3,7 @@
 - 状态：草案（待评审，未动代码）
 - 日期：2026-12-04
 - 影响面：`notes` 模式全部界面与状态、新增 2 个 Rust crate、IPC 契约、i18n、样式与构建
+- 关联：RFC-0008（笔记里值得回流到博客的做法，待确认）
 - 前置阅读：`AGENTS.md`、ADR-0006（三种编辑模式）、ADR-0007（写作体验）、ADR-0008（Rust 边界）
 - 基准：以 2026 年 Obsidian 桌面版公开能力面为准（Live Preview、Properties、Backlinks、Graph、Canvas、Bases 等）
 
