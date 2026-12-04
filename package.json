@@ -5,6 +5,7 @@
   "type": "module",
   "description": "A markdown writing workbench for people who keep their blog in git.",
   "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=20"
   },

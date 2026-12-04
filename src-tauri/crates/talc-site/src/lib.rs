@@ -195,7 +195,13 @@ fn detect_custom(root: &Path) -> Option<SiteProfile> {
     let found = CUSTOM_ROOTS
         .iter()
         .find(|dir| has_markdown(&root.join(dir)))?;
-    Some(profile("custom", "自定义站点", &[found], "yaml", found.to_string()))
+    Some(profile(
+        "custom",
+        "自定义站点",
+        &[found],
+        "yaml",
+        found.to_string(),
+    ))
 }
 
 /// Try every detector in priority order and return the first hit.

@@ -325,7 +325,10 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
     if let Ok(entries) = std::fs::read_dir(root) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            let is_file = entry.file_type().map(|kind| kind.is_file()).unwrap_or(false);
+            let is_file = entry
+                .file_type()
+                .map(|kind| kind.is_file())
+                .unwrap_or(false);
             if !is_file || !(name.ends_with(".md") || name.ends_with(".mdx")) {
                 continue;
             }
@@ -415,7 +418,9 @@ mod tests {
         let list = list_articles(&dir);
         let kinds: Vec<(&str, ArticleKind)> =
             list.iter().map(|a| (a.title.as_str(), a.kind)).collect();
-        assert!(kinds.iter().any(|(t, k)| *t == "你好" && *k == ArticleKind::Post));
+        assert!(kinds
+            .iter()
+            .any(|(t, k)| *t == "你好" && *k == ArticleKind::Post));
         assert!(kinds.iter().any(|(_, k)| *k == ArticleKind::Meta));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -457,4 +462,3 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
-
