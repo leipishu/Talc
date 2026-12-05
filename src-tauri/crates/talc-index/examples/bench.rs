@@ -95,15 +95,24 @@ fn run() -> Result<(), String> {
         .map(|meta| meta.len())
         .unwrap_or(0);
 
-    let cache_load_ms = {
+    let status = index.status("ready");
+    // 先把驻留内存量下来，再丢掉索引去读缓存：两个索引同时在场会把 RSS 算成两倍
+    let build_rss = rss_mb();
+    drop(index);
+
+    let (cache_load_ms, cache_rss) = {
         let start = Instant::now();
         let cached = Index::open(&dir).map_err(app_error)?;
         let ms = elapsed(start);
         eprintln!("缓存读回 {} 篇", cached.note_count());
-        ms
+        (ms, rss_mb())
     };
-
-    let status = index.status("ready");
+    let memory_mb = [build_rss, cache_rss]
+        .into_iter()
+        .flatten()
+        .fold(None::<f64>, |max, value| {
+            Some(max.map_or(value, |m| m.max(value)))
+        });
     let origin = if generated {
         "重新生成"
     } else {
@@ -128,8 +137,13 @@ fn run() -> Result<(), String> {
             "graphMs": graph_ms,
             "saveMs": save_ms,
             "cacheLoadMs": cache_load_ms,
+            "memoryMb": memory_mb,
             "links": status.links,
             "rev": status.rev,
+        },
+        "runtime": {
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
         },
     });
 
@@ -147,6 +161,21 @@ fn app_error(error: talc_core::AppError) -> String {
 fn elapsed(start: Instant) -> f64 {
     let duration: Duration = start.elapsed();
     duration.as_secs_f64() * 1000.0
+}
+
+/// 当前进程常驻内存（MB）。Linux 读 /proc/self/statm 的常驻页数；
+/// 其他平台没有零依赖的可靠读法，返回 None，由基准脚本跳过这一项。
+#[cfg(target_os = "linux")]
+fn rss_mb() -> Option<f64> {
+    let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+    let resident: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
+    // statm 的单位是页；Linux 用户态常见页大小 4KB，足以做 80MB 量级的判断
+    Some(resident as f64 * 4096.0 / (1024.0 * 1024.0))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn rss_mb() -> Option<f64> {
+    None
 }
 
 /// 生成（或复用）夹具库。返回 true 表示这次真的写了磁盘。

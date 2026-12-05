@@ -12,12 +12,16 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-/** RFC-0007 §5.9 / issue #7 的硬预算（p95，毫秒）。 */
+/** RFC-0007 §5.9 / issue #7 的硬预算：耗时是 p95（毫秒），内存是常驻 MB。 */
 const BUDGETS = {
   buildMs: 3000,
   incrementalMs: 30,
   searchP95Ms: 80,
+  memoryMb: 80,
 };
+
+/** 只在 Linux 有零依赖读法的指标：其他平台返回 null，跳过而不是判失败。 */
+const OPTIONAL = new Set(["memoryMb"]);
 
 const REGRESSION_RATIO = 1.2;
 
@@ -85,7 +89,7 @@ function compare(metrics, budgets) {
       key,
       value: typeof value === "number" ? Number(value.toFixed(2)) : null,
       budget,
-      ok: typeof value === "number" && value <= budget,
+      ok: typeof value === "number" ? value <= budget : OPTIONAL.has(key),
     };
   });
 }
@@ -107,6 +111,10 @@ function format(value) {
   return typeof value === "number" ? value.toFixed(1) : "—";
 }
 
+function unitOf(key) {
+  return key.endsWith("Mb") ? "MB" : "ms";
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const payload = run(args);
@@ -120,8 +128,9 @@ function main() {
   console.log("");
   console.log("指标                实测      预算      结果");
   for (const check of checks) {
+    const unit = unitOf(check.key);
     console.log(
-      `${check.key.padEnd(18)} ${format(check.value).padStart(8)}ms ${String(check.budget).padStart(6)}ms  ${check.ok ? "ok" : "超预算"}`,
+      `${check.key.padEnd(18)} ${format(check.value).padStart(8)}${unit} ${String(check.budget).padStart(6)}${unit}  ${check.ok ? "ok" : "超预算"}`,
     );
   }
   for (const delta of deltas) {
@@ -130,13 +139,14 @@ function main() {
     );
   }
   console.log(
-    `夹具 ${payload.fixture.notes} 篇 / ${payload.metrics.links} 条链接；缓存 ${(payload.fixture.indexBytes / 1024).toFixed(0)}KB；cargo ${payload.cargoSeconds}s`,
+    `夹具 ${payload.fixture.notes} 篇 / ${payload.metrics.links} 条链接；缓存 ${(payload.fixture.indexBytes / 1024).toFixed(0)}KB；cargo ${payload.cargoSeconds}s；${payload.runtime?.os ?? "?"}/${payload.runtime?.arch ?? "?"}`,
   );
 
   const report = {
     generatedAt: new Date().toISOString(),
     notes: payload.fixture.notes,
     budgets: BUDGETS,
+    runtime: payload.runtime,
     metrics: payload.metrics,
     checks,
     deltas,

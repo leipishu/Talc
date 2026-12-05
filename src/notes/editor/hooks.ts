@@ -12,6 +12,7 @@ import { EditorSession } from "../../editor/kit/session";
 import { useEditorSync } from "../../editor/kit/tabSync";
 import type { SessionStore } from "../../editor/kit/session";
 import { createMirror } from "../../editor/mirror";
+import { mark, measure } from "../../perf/marks";
 import { saveAttachmentFile } from "../fs";
 import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
 import { bumpFs, noteNames, setCursor } from "../store/status";
@@ -77,6 +78,7 @@ export function notesBuild(
         // 光标位置单独听 selection：状态栏的行列号不该等到下一次输入才更新
         EditorView.updateListener.of((update) => {
           if (!update.selectionSet && !update.docChanged) return;
+          if (update.docChanged) measure("notes:key", "notes:key-start");
           const head = update.state.selection.main.head;
           const line = update.state.doc.lineAt(head);
           setCursor({ line: line.number, column: head - line.from + 1 });
@@ -85,6 +87,13 @@ export function notesBuild(
           root: () => workspace.vault,
           save: (name, data) => saveAttachmentFile(workspace.vault ?? "", name, data),
           done: () => bumpFs(),
+        }),
+        // 键盘到状态更新：埋点只在 ?profile=1 时生效，生产是空调用
+        EditorView.domEventHandlers({
+          keydown: () => {
+            mark("notes:key-start");
+            return false;
+          },
         }),
       ],
       onChange,
@@ -168,7 +177,10 @@ export function useNotesSession(args: {
       }
       void saveTab(prev);
     },
-    afterOpen: (next) => hydrate(next, current),
+    afterOpen: (next) => {
+      measure("notes:tab", "notes:tab-start");
+      hydrate(next, current);
+    },
   });
 
   return { current };

@@ -40,12 +40,71 @@ jobs:
           path: .perf/fixture
           key: bench-fixture-${{ hashFiles('src-tauri/crates/talc-index/examples/bench.rs') }}
 
+      # 上一次的 report 作为这一次的基线：同一类 runner 上，超过 20% 直接失败。
+      - uses: actions/cache/restore@v4
+        with:
+          path: .perf/last-report.json
+          key: bench-report-${{ github.run_id }}
+          restore-keys: bench-report-
+
       - name: run bench
-        run: node tools/bench.mjs --notes 10000 --enforce --json .perf/report.json
+        shell: bash
+        run: |
+          if [ -f .perf/last-report.json ]; then
+            cp .perf/last-report.json .perf/baseline.json
+          fi
+          node tools/bench.mjs --notes 10000 --json .perf/last-report.json --baseline .perf/baseline.json --enforce
+
+      - uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: .perf/last-report.json
+          key: bench-report-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bench-report
-          path: .perf/report.json
+          path: .perf/last-report.json
+          if-no-files-found: ignore
+
+  ui-bench:
+    name: ui-bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: build
+        run: pnpm build
+
+      # 用生产构建预览，而不是 dev server：Vite 的按需编译会把挂载时间放大一个数量级
+      - name: serve
+        shell: bash
+        run: |
+          nohup pnpm preview --port 5183 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5183/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/preview.log
+          exit 1
+
+      - name: run ui bench
+        run: node tools/ui-bench.mjs --enforce --json .perf/ui-report.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-bench-report
+          path: .perf/ui-report.json
           if-no-files-found: ignore

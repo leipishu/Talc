@@ -8,6 +8,7 @@ import {
 } from "../layout/layoutTree";
 import type { LeafNode } from "../layout/layoutTree";
 import { dropState } from "../editor/cache";
+import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
 import { pushRecent } from "./bookmarks";
 import { applyDiskText } from "../editor/reload";
@@ -105,6 +106,7 @@ export function openNote(path: string, text: string, leafId?: string, force = fa
 }
 
 export function activateTab(tabId: string): void {
+  mark("notes:tab-start");
   const leaf = leafOfTab(tabId);
   if (!leaf) return;
 

@@ -22,7 +22,9 @@
     "bench": "node tools/bench.mjs",
     "bench:enforce": "node tools/bench.mjs --enforce",
     "bench:bundle": "node tools/bundle-budget.mjs",
-    "bench:bundle:check": "node tools/bundle-budget.mjs --enforce"
+    "bench:bundle:check": "node tools/bundle-budget.mjs --enforce",
+    "bench:ui": "node tools/ui-bench.mjs",
+    "bench:ui:check": "node tools/ui-bench.mjs --enforce"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
