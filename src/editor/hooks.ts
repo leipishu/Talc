@@ -84,9 +84,9 @@ export function useBlogChange(ctx: ModeContextValue, pane: () => Pane) {
       // 长度不同一定 dirty，长度相同才值得逐字符比
       dirty: text.length !== ctx.session.saved.length || text !== ctx.session.saved,
     });
-    if (!settings().autosave) return;
+    if (!settings().editor.blogAutosave) return;
     window.clearTimeout(autosave);
-    autosave = window.setTimeout(() => void saveFile(), 2000);
+    autosave = window.setTimeout(() => void saveFile(), settings().editor.autosaveDelayMs);
   };
 
   onCleanup(() => window.clearTimeout(autosave));
@@ -123,7 +123,7 @@ export function blogBuild(
 /** 行号是独立开关，和视图模式分开重配。 */
 function useLineNumbers(ctx: ModeContextValue, view: () => EditorView | null): void {
   createEffect(() => {
-    const numbered = settings().lineNumbers;
+    const numbered = settings().editor.lineNumbers;
     const mode = ctx.session.view;
     const target = view();
     if (!target) return;

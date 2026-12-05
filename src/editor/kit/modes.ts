@@ -34,7 +34,7 @@ export function themeFor(mode: ViewMode): Extension {
 
 /** 源码模式给行号，另外两种保持无干扰。 */
 export function guttersFor(mode: ViewMode): Extension {
-  return mode === "source" && settings().lineNumbers ? lineNumbers() : [];
+  return mode === "source" && settings().editor.lineNumbers ? lineNumbers() : [];
 }
 
 /** 切视图模式只重配插槽，不重建文档，撤销栈不受影响。 */

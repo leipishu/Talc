@@ -13,4 +13,5 @@ export const chunk = {
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
   sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),
   checkPanel: () => import("../ui/CheckPanel").then((module) => module.CheckPanel),
+  settings: () => import("../ui/settings/SettingsDialog").then((module) => module.SettingsDialog),
 };

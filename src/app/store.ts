@@ -1,13 +1,10 @@
 import { createSignal } from "solid-js";
+import { cycleTheme, setTheme, theme } from "./settings";
+import type { ThemeName } from "./settings";
 
-export type ThemeName = "light" | "dark" | "sepia";
+export { cycleTheme, setTheme, theme };
+export type { ThemeName };
 
-const params = new URLSearchParams(window.location.search);
-
-const asked = params.get("theme");
-export const [theme, setTheme] = createSignal<ThemeName>(
-  asked === "light" || asked === "sepia" ? asked : "dark",
-);
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
 export const [toastText, setToastText] = createSignal("");
 /** 正文顶部属性条的展开态：标题栏的文件名按钮、命令面板、Esc 都操作它。 */
@@ -28,13 +25,6 @@ export const [fsRev, setFsRev] = createSignal(0);
 
 export function bumpFs(): void {
   setFsRev((value) => value + 1);
-}
-
-const THEME_ORDER: ThemeName[] = ["dark", "light", "sepia"];
-
-export function cycleTheme(): void {
-  const index = THEME_ORDER.indexOf(theme());
-  setTheme(THEME_ORDER[(index + 1) % THEME_ORDER.length]);
 }
 
 let toastTimer: number | undefined;

@@ -2,7 +2,6 @@ import { Show, createEffect, on } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
-import { SettingsDialog } from "../ui/settings/SettingsDialog";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
@@ -26,6 +25,9 @@ import { mark } from "../perf/marks";
 const NotesApp = Async("chunk:notes-app", chunk.notesApp, () => (
   <div class="napp napp--boot" data-app="notes" />
 ));
+
+/** 设置中心目录大，整块按需加载：没打开过设置的会话不会下载它。 */
+const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);
 
 /** 博客 / 简单 / 启动台共用的外壳。笔记模式不走这里。 */
 function SharedShell() {
