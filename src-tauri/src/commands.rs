@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use talc_core::{normalize, AppError, Result};
 use talc_git::RepoStatus;
 use talc_index::{
-    GraphData, Heading, IndexStatus, LinkInfo, NoteBrief, RenameReport, ReplaceReport,
+    GraphData, GraphQuery, Heading, IndexStatus, LinkInfo, NoteBrief, RenameReport, ReplaceReport,
     SearchResult, TagNode,
 };
 use talc_site::{Article, Issue, SiteProfile};
@@ -540,19 +540,31 @@ pub async fn notes_tags(
     .await
 }
 
-/// 图谱数据。v1 只提供数据，渲染在 M4。
+/// 图谱数据。过滤与局部跳数都在索引里算，前端只拿节点与边。
 #[tauri::command]
 pub async fn notes_graph(
     app: AppHandle,
     host: State<'_, IndexHost>,
     root: String,
     tag: Option<String>,
+    search: Option<String>,
+    focus: Option<String>,
+    depth: Option<usize>,
     orphans: Option<bool>,
+    unresolved: Option<bool>,
 ) -> Result<GraphData> {
     let host = host.inner().clone();
     host.run(move |host| {
         ensure_index(&app, &host, &root)?;
-        host.read(|index| index.graph(tag.as_deref(), orphans.unwrap_or(true)))
+        let query = GraphQuery {
+            tag,
+            search,
+            focus,
+            depth: depth.unwrap_or(0),
+            orphans: orphans.unwrap_or(true),
+            unresolved: unresolved.unwrap_or(false),
+        };
+        host.read(|index| index.graph(&query))
     })
     .await
 }
