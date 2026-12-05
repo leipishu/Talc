@@ -110,13 +110,13 @@ fn run() -> Result<(), String> {
         eprintln!("缓存读回 {} 篇", cached.note_count());
         (ms, rss_mb())
     };
-    let memory_mb = [build_rss, cache_rss]
+    let peak_rss = [build_rss, cache_rss]
         .into_iter()
         .flatten()
         .fold(None::<f64>, |max, value| {
             Some(max.map_or(value, |m| m.max(value)))
-        })
-        .map(|peak| (peak - base_rss.unwrap_or(0.0)).max(0.0));
+        });
+    let memory_mb = peak_rss.map(|peak| (peak - base_rss.unwrap_or(0.0)).max(0.0));
     let origin = if generated {
         "重新生成"
     } else {
@@ -144,6 +144,12 @@ fn run() -> Result<(), String> {
             "memoryMb": memory_mb,
             "links": status.links,
             "rev": status.rev,
+        },
+        "rss": {
+            "beforeMb": base_rss,
+            "buildMb": build_rss,
+            "cacheMb": cache_rss,
+            "peakMb": peak_rss,
         },
         "runtime": {
             "os": std::env::consts::OS,
