@@ -8,13 +8,19 @@ import { workspace } from "../store/workspace";
 const MIN_K = 0.15;
 const MAX_K = 4;
 const ALPHA_MIN = 0.008;
+/** 高亮脉冲的时长：够看清，又不至于让人等它结束 */
+const PING_MS = 1100;
+const CAMERA_MS = 320;
 
 export interface CanvasProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
   centerId: string | null;
+  /** 当前正在编辑的笔记（库内相对路径），画一圈常驻高亮 */
+  activeId: string | null;
   onOpen: (id: string) => void;
   onLocal: (id: string) => void;
+  onMenu: (id: string, x: number, y: number) => void;
 }
 
 interface DragState {
@@ -22,7 +28,22 @@ interface DragState {
   index: number;
   x: number;
   y: number;
+  /** 指针与节点中心的偏移 */
+  ox: number;
+  oy: number;
+  /** 节点当前应处的世界坐标：Worker 的坐标会滞后一帧，渲染以它为准 */
+  wx: number;
+  wy: number;
   moved: boolean;
+}
+
+interface Camera {
+  fromTx: number;
+  fromTy: number;
+  toTx: number;
+  toTy: number;
+  start: number;
+  dur: number;
 }
 
 /** 画布的运行状态。位置与变换放普通字段而不是信号：
@@ -45,6 +66,10 @@ export interface Engine {
   drag: DragState | null;
   hover: number;
   center: number;
+  /** 当前笔记的节点下标；-1 表示不在图里 */
+  active: number;
+  ping: { index: number; start: number } | null;
+  camera: Camera | null;
   view: { k: number; tx: number; ty: number };
   size: { w: number; h: number };
 }
@@ -70,6 +95,9 @@ export function createEngine(canvas: HTMLCanvasElement, props: CanvasProps): Eng
     drag: null,
     hover: -1,
     center: -1,
+    active: -1,
+    ping: null,
+    camera: null,
     view: { k: 1, tx: 0, ty: 0 },
     size: { w: 0, h: 0 },
   };
@@ -83,7 +111,32 @@ export function requestDraw(engine: Engine): void {
   });
 }
 
+/** 相机缓动：把目标节点送到视口中央，而不是瞬移过去。 */
+function stepCamera(engine: Engine): boolean {
+  const camera = engine.camera;
+  if (!camera) return false;
+  const t = Math.min(1, (performance.now() - camera.start) / camera.dur);
+  const eased = 1 - (1 - t) ** 3;
+  engine.view.tx = camera.fromTx + (camera.toTx - camera.fromTx) * eased;
+  engine.view.ty = camera.fromTy + (camera.toTy - camera.fromTy) * eased;
+  if (t >= 1) engine.camera = null;
+  return engine.camera !== null;
+}
+
+function pingProgress(engine: Engine): number | null {
+  const ping = engine.ping;
+  if (!ping) return null;
+  const t = (performance.now() - ping.start) / PING_MS;
+  if (t >= 1) {
+    engine.ping = null;
+    return null;
+  }
+  return t;
+}
+
 export function paint(engine: Engine): void {
+  const animating = stepCamera(engine);
+  const ping = pingProgress(engine);
   drawGraph({
     ctx: engine.ctx,
     nodes: engine.props.nodes,
@@ -95,15 +148,22 @@ export function paint(engine: Engine): void {
     view: engine.view,
     hover: engine.hover,
     center: engine.center,
+    active: engine.active,
+    ping,
     width: engine.size.w,
     height: engine.size.h,
   });
+  // 脉冲与相机是"有时间的行为"：画完这一帧还得再来一帧，否则会停在半路
+  if (animating || ping !== null) requestDraw(engine);
 }
 
 /** 把整张图放进可视区。布局收敛后的第一次绘制做一次就够。 */
 export function fit(engine: Engine): void {
   const { px, py, size, view } = engine;
   if (px.length === 0) return;
+  // fit 是"整张图"的口径，与"把某一篇挪到中央"的相机互斥：
+  // 两个都活着会每帧互相覆盖，最后停在两者之间的某个位置
+  engine.camera = null;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -136,6 +196,11 @@ export function resize(engine: Engine): void {
   else requestDraw(engine);
 }
 
+function indexOf(engine: Engine, id: string | null): number {
+  if (!id) return -1;
+  return engine.props.nodes.findIndex((node) => node.id === id);
+}
+
 /** 数据变了就重新布局：旧的坐标对新节点没有意义。 */
 export function startSim(engine: Engine): void {
   const { props, worker } = engine;
@@ -152,7 +217,10 @@ export function startSim(engine: Engine): void {
   engine.group = Int8Array.from(
     props.nodes.map((node) => groupOf(node, engine.theme.groups.length)),
   );
-  engine.center = props.centerId ? props.nodes.findIndex((node) => node.id === props.centerId) : -1;
+  engine.center = indexOf(engine, props.centerId);
+  engine.active = indexOf(engine, props.activeId);
+  engine.ping = null;
+  engine.camera = null;
   engine.fitted = false;
   engine.settled = false;
   engine.userMoved = false;
@@ -167,10 +235,55 @@ export function startSim(engine: Engine): void {
   worker.postMessage(message);
 }
 
+/** 高亮某个节点：常驻一圈高亮 + 一次扩散脉冲，必要时把相机挪过去。
+ *
+ *  "必要时"指节点不在视口中部的舒适区——已经在眼前就只脉冲，
+ *  否则每点一次侧栏，视角都会被抢走，反而看不清别的。 */
+export function highlightNode(engine: Engine, index: number, center: boolean): void {
+  engine.active = index;
+  if (index < 0) {
+    engine.ping = null;
+    requestDraw(engine);
+    return;
+  }
+
+  engine.ping = { index, start: performance.now() };
+  // 坐标还没到（刚挂载）或这个节点不在当前这批坐标里：只记下高亮，
+  // 相机等第一次 fit 之后再说——拿 (0,0) 算出来的中心是错的
+  const ready = index < engine.px.length;
+  if (center && ready && !engine.drag) {
+    const { px, py, view, size } = engine;
+    const sx = px[index] * view.k + view.tx;
+    const sy = py[index] * view.k + view.ty;
+    const marginX = size.w * 0.24;
+    const marginY = size.h * 0.24;
+    const visible = sx > marginX && sx < size.w - marginX && sy > marginY && sy < size.h - marginY;
+    if (!visible) {
+      engine.camera = {
+        fromTx: view.tx,
+        fromTy: view.ty,
+        toTx: size.w / 2 - px[index] * view.k,
+        toTy: size.h / 2 - py[index] * view.k,
+        start: performance.now(),
+        dur: CAMERA_MS,
+      };
+    }
+  }
+  requestDraw(engine);
+}
+
 export function handlePositions(engine: Engine, message: PositionsMessage): void {
   engine.px = message.x;
   engine.py = message.y;
   engine.alpha = message.alpha;
+
+  // 拖拽中的节点以指针为准。Worker 的坐标至少滞后一批迭代，直接用它会让
+  // 节点在"指针位置"与"上一帧位置"之间来回跳——这就是抖动。
+  const drag = engine.drag;
+  if (drag && drag.mode === "node") {
+    engine.px[drag.index] = drag.wx;
+    engine.py[drag.index] = drag.wy;
+  }
 
   // 第一帧按撒点位置 fit，收敛后再 fit 一次：布局会把节点推得更开，
   // 只 fit 一次的话边缘节点会跑到视口外。用户一旦自己缩放/平移就不再抢。
@@ -189,112 +302,6 @@ export function handlePositions(engine: Engine, message: PositionsMessage): void
       engine.py,
     );
   }
-}
-
-function toWorld(engine: Engine, clientX: number, clientY: number): { x: number; y: number } {
-  const box = engine.canvas.getBoundingClientRect();
-  return {
-    x: (clientX - box.left - engine.view.tx) / engine.view.k,
-    y: (clientY - box.top - engine.view.ty) / engine.view.k,
-  };
-}
-
-export function hitTest(engine: Engine, clientX: number, clientY: number): number {
-  const box = engine.canvas.getBoundingClientRect();
-  const x = clientX - box.left;
-  const y = clientY - box.top;
-  let best = -1;
-  let bestDist = 14;
-  for (let i = 0; i < engine.px.length; i++) {
-    const dist = Math.hypot(
-      engine.px[i] * engine.view.k + engine.view.tx - x,
-      engine.py[i] * engine.view.k + engine.view.ty - y,
-    );
-    if (dist < bestDist) {
-      best = i;
-      bestDist = dist;
-    }
-  }
-  return best;
-}
-
-export function pointerDown(engine: Engine, event: PointerEvent): void {
-  engine.canvas.setPointerCapture(event.pointerId);
-  const index = hitTest(engine, event.clientX, event.clientY);
-  if (index >= 0) {
-    const world = toWorld(engine, event.clientX, event.clientY);
-    engine.drag = { mode: "node", index, x: event.clientX, y: event.clientY, moved: false };
-    const pin: GraphMessage = { type: "pin", index, x: world.x, y: world.y };
-    engine.worker?.postMessage(pin);
-    return;
-  }
-  engine.drag = { mode: "pan", index: -1, x: event.clientX, y: event.clientY, moved: false };
-  engine.userMoved = true;
-}
-
-export function pointerMove(engine: Engine, event: PointerEvent): void {
-  const drag = engine.drag;
-  if (!drag) {
-    const index = hitTest(engine, event.clientX, event.clientY);
-    if (index !== engine.hover) {
-      engine.hover = index;
-      requestDraw(engine);
-    }
-    return;
-  }
-
-  const dx = event.clientX - drag.x;
-  const dy = event.clientY - drag.y;
-  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-  drag.x = event.clientX;
-  drag.y = event.clientY;
-
-  if (drag.mode === "pan") {
-    engine.view.tx += dx;
-    engine.view.ty += dy;
-  } else {
-    engine.userMoved = true;
-    const world = toWorld(engine, event.clientX, event.clientY);
-    engine.px[drag.index] = world.x;
-    engine.py[drag.index] = world.y;
-    const pin: GraphMessage = { type: "pin", index: drag.index, x: world.x, y: world.y };
-    engine.worker?.postMessage(pin);
-  }
-  requestDraw(engine);
-}
-
-export function pointerUp(engine: Engine, event: PointerEvent): void {
-  const drag = engine.drag;
-  if (!drag) return;
-  engine.drag = null;
-  if (drag.mode === "node") {
-    engine.worker?.postMessage({ type: "release", index: drag.index } satisfies GraphMessage);
-    // 没拖动就是一次点击：打开对应笔记
-    if (!drag.moved) engine.props.onOpen(engine.props.nodes[drag.index].id);
-  }
-  if (engine.canvas.hasPointerCapture(event.pointerId)) {
-    engine.canvas.releasePointerCapture(event.pointerId);
-  }
-}
-
-export function wheel(engine: Engine, event: WheelEvent): void {
-  event.preventDefault();
-  const box = engine.canvas.getBoundingClientRect();
-  const x = event.clientX - box.left;
-  const y = event.clientY - box.top;
-  const k = Math.max(MIN_K, Math.min(MAX_K, engine.view.k * Math.exp(-event.deltaY * 0.0015)));
-  const worldX = (x - engine.view.tx) / engine.view.k;
-  const worldY = (y - engine.view.ty) / engine.view.k;
-  engine.view.k = k;
-  engine.view.tx = x - worldX * k;
-  engine.view.ty = y - worldY * k;
-  engine.userMoved = true;
-  requestDraw(engine);
-}
-
-export function doubleClick(engine: Engine, event: MouseEvent): void {
-  const index = hitTest(engine, event.clientX, event.clientY);
-  if (index >= 0) engine.props.onLocal(engine.props.nodes[index].id);
 }
 
 export function dispose(engine: Engine): void {

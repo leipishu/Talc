@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createResource } from "solid-js";
+import { For, Show, createMemo, createResource, createSignal } from "solid-js";
 import type { GraphData } from "../../ipc/notes";
 import { t } from "../../i18n";
 import * as api from "../index/api";
@@ -8,6 +8,7 @@ import { activeTab } from "../store/tabs";
 import { relativeOf } from "../fs";
 import { workspace } from "../store/workspace";
 import { GraphCanvas } from "./GraphCanvas";
+import { GraphMenu } from "./menu";
 import { closeGraph, filters, patchFilters } from "./store";
 
 /** 图谱面板。
@@ -89,7 +90,9 @@ function GraphBar(props: { current: string | null }) {
 function GraphStage(props: {
   data: GraphData;
   center: string | null;
+  activeId: string | null;
   onOpen: (id: string) => void;
+  onMenu: (id: string, x: number, y: number) => void;
 }) {
   return (
     <div class="ngraph__stage">
@@ -106,8 +109,10 @@ function GraphStage(props: {
           nodes={props.data.nodes}
           edges={props.data.edges}
           centerId={props.center}
+          activeId={props.activeId}
           onOpen={props.onOpen}
           onLocal={(id) => patchFilters({ focus: id, depth: filters().depth || 1 })}
+          onMenu={props.onMenu}
         />
       </Show>
     </div>
@@ -146,16 +151,30 @@ export function GraphView() {
     if (!id.startsWith("?")) void openPath(id);
   };
 
+  const [menu, setMenu] = createSignal<{ x: number; y: number; id: string } | null>(null);
+
   return (
     <section class="ngraph" aria-label={t("notes.graph.title")}>
       <GraphBar current={current()} />
-      <GraphStage data={graph()} center={filters().focus} onOpen={openNode} />
+      <GraphStage
+        data={graph()}
+        center={filters().focus}
+        activeId={current()}
+        onOpen={openNode}
+        onMenu={(id, x, y) => setMenu({ id, x, y })}
+      />
       <footer class="ngraph__foot">
         <span>
           {t("notes.graph.count", { nodes: graph().nodes.length, edges: graph().edges.length })}
         </span>
         <span>{t("notes.graph.tip")}</span>
       </footer>
+
+      <Show when={menu()}>
+        {(state) => (
+          <GraphMenu x={state().x} y={state().y} id={state().id} onClose={() => setMenu(null)} />
+        )}
+      </Show>
     </section>
   );
 }

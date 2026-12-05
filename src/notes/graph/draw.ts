@@ -59,6 +59,10 @@ export interface DrawArgs {
   view: { k: number; tx: number; ty: number };
   hover: number;
   center: number;
+  /** 当前笔记的节点下标：常驻一圈高亮，让人一眼看到"我在哪" */
+  active: number;
+  /** 脉冲进度 0–1；null 表示没有正在播放的高亮动画 */
+  ping: number | null;
   width: number;
   height: number;
 }
@@ -108,21 +112,50 @@ export function drawGraph(args: DrawArgs): void {
     }
   }
 
-  if (args.center >= 0) {
+  drawRings(args, sx, sy);
+  drawLabels(args, sx, sy);
+}
+
+/** 三圈标记，从"最不重要"画到"最重要"：
+ *  局部图谱的中心用虚线（它是范围，不是位置），当前笔记用实线，
+ *  刚跳过来的那一下再加一圈扩散脉冲。 */
+function drawRings(
+  args: DrawArgs,
+  sx: (index: number) => number,
+  sy: (index: number) => number,
+): void {
+  const { ctx, nodes, theme, center, active, ping } = args;
+  const ringAt = (index: number, extra: number): void => {
     ctx.beginPath();
-    ctx.arc(
-      sx(args.center),
-      sy(args.center),
-      radiusOf(nodes[args.center].degree) + 4,
-      0,
-      Math.PI * 2,
-    );
+    ctx.arc(sx(index), sy(index), radiusOf(nodes[index].degree) + extra, 0, Math.PI * 2);
+  };
+
+  if (center >= 0 && center !== active) {
+    ringAt(center, 4);
+    ctx.setLineDash([3, 3]);
     ctx.strokeStyle = theme.edgeHot;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (active >= 0) {
+    ringAt(active, 4);
+    ctx.strokeStyle = theme.edgeHot;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
   }
 
-  drawLabels(args, sx, sy);
+  if (ping !== null && active >= 0) {
+    // 扩散到 18px 处淡出：光点变大容易看成"节点变胖"，画圈才像"指了一下"
+    const spread = 4 + ping * 18;
+    ctx.globalAlpha = (1 - ping) * 0.8;
+    ringAt(active, spread);
+    ctx.strokeStyle = theme.edgeHot;
+    ctx.lineWidth = 2 * (1 - ping) + 0.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 }
 
 /** 悬停时把它与邻居的连线提出来：节点一多，光靠高亮圆点看不出"连着谁"。 */

@@ -76,11 +76,14 @@ self.onmessage = (event: MessageEvent<GraphMessage>) => {
 
   if (message.type === "pin") {
     sim.pin(message.index, message.x, message.y);
-    alpha = Math.max(alpha, 0.25);
+    // 拖动中每次移动都会 pin 一次：这里只把温度抬到"邻居愿意挪一点"，
+    // 不能每次抬到 0.25——那样整张图会一直在高能量状态下抽动
+    alpha = Math.max(alpha, 0.08);
     if (timer === null) step();
   } else if (message.type === "release") {
     sim.release(message.index);
-    alpha = Math.max(alpha, 0.25);
+    // 松手之后才真正重新收敛：邻居要回到舒服的位置
+    alpha = Math.max(alpha, 0.35);
     if (timer === null) step();
   } else if (message.type === "reheat") {
     alpha = 1;
