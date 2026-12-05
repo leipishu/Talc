@@ -1717,24 +1717,37 @@ body.is-resizing-row {
 }
 
 /* ── 下拉框 ───────────────────────────────────────────────
-   原生 select 的外观被 tokens.css 摘掉了，这里用一套和输入框同源的画法：
-   同样的高度、圆角、描边，右侧自己画箭头。箭头颜色写死成中灰，
-   是因为 background-image 里的 SVG 读不到 CSS 变量——中灰在明暗两套主题上
-   都够清楚，比给两套主题各写一张图划算。 */
+   原生 select 的展开列表由系统绘制（浅灰底 + 系统字体），CSS 改不动，
+   所以下拉改由 `ui/Select.tsx` 自己画。`.select` 是它的触发按钮：
+   和输入框同高同圆角同描边，箭头用图标而不是背景图——背景图里的 SVG
+   读不到 CSS 变量，换主题时箭头颜色不会跟着变。 */
 
 .select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   height: var(--h-ctl);
-  padding: 0 26px 0 9px;
+  padding: 0 8px 0 9px;
   border: 1px solid var(--stroke);
   border-radius: var(--r-md);
-  background-color: var(--bg-inset);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8a90' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
+  background: var(--bg-inset);
   color: var(--text-1);
   font: inherit;
   font-size: var(--fs-ui);
+  text-align: left;
   cursor: pointer;
+}
+
+.select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select > svg {
+  flex: none;
+  color: var(--text-3);
 }
 
 .select:hover {
@@ -1752,8 +1765,38 @@ body.is-resizing-row {
   cursor: default;
 }
 
-/* 展开后的列表由系统绘制，只能尽量给个和界面一致的底色 */
-.select option {
+/* 展开列表挂在 body 上（弹窗有 overflow: hidden，留在里面会被裁掉） */
+.sel__menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 120px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
   background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+  outline: none;
+}
+
+.sel__item {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sel__item.is-active {
+  background: var(--bg-hover);
   color: var(--text-1);
+}
+
+.sel__item.is-on {
+  color: var(--accent);
 }
