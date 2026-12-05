@@ -233,6 +233,22 @@ impl Index {
             .collect()
     }
 
+    /// 只取指定路径的轻量元数据。索引事件带的 `changed` 通常只有一两篇，
+    /// 每次都重传全库列表等于把增量白白变成全量。
+    pub fn briefs_of(&self, paths: &[String]) -> Vec<NoteBrief> {
+        paths
+            .iter()
+            .filter_map(|path| self.notes.get(path))
+            .map(|entry| NoteBrief {
+                path: entry.meta.path.clone(),
+                title: entry.meta.title.clone(),
+                aliases: entry.meta.aliases.clone(),
+                tags: entry.meta.tags.clone(),
+                mtime: entry.meta.mtime,
+            })
+            .collect()
+    }
+
     pub fn note_paths(&self) -> Vec<String> {
         self.notes.keys().cloned().collect()
     }
@@ -676,6 +692,9 @@ impl Index {
             .collect();
         for rel in &gone {
             self.notes.remove(rel);
+            // 删掉的路径也要进 changed：前端按路径增量补元数据时，
+            // 只靠"后端没返回"推不出该删哪一条。
+            changed.push(rel.clone());
             dirty = true;
         }
 
@@ -863,6 +882,17 @@ mod tests {
     }
 
     #[test]
+    fn briefs_of_returns_only_requested_paths() {
+        let dir = sandbox("briefs");
+        let index = Index::build(&dir).unwrap();
+        assert_eq!(index.briefs().len(), 3);
+
+        let some = index.briefs_of(&["笔记.md".to_string(), "缺失.md".to_string()]);
+        assert_eq!(some.len(), 1);
+        assert_eq!(some[0].path, "笔记.md");
+    }
+
+    #[test]
     fn builds_backlinks_and_tags() {
         let dir = sandbox("build");
         let index = Index::build(&dir).unwrap();
@@ -901,7 +931,8 @@ mod tests {
         assert_eq!(index.links_of("笔记.md").backlinks.len(), 3);
 
         std::fs::remove_file(dir.join("新.md")).unwrap();
-        assert!(index.sync(&dir).unwrap().is_empty());
+        // 删除也要报出来：前端按 changed 增量补元数据，靠"没返回"推不出删哪条
+        assert_eq!(index.sync(&dir).unwrap(), vec!["新.md".to_string()]);
         assert_eq!(index.links_of("笔记.md").backlinks.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }

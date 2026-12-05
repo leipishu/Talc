@@ -1,18 +1,14 @@
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
-import { IconChevron, IconPlus, IconX } from "../../ui/icons";
-import { Splitter } from "../../ui/shell/Splitter";
-import { useWidth } from "../../ui/shell/useWidth";
-import { FormatBar } from "../../editor/kit/FormatBar";
-import { Preview } from "../../preview/Preview";
-import { NotesEditor } from "../editor/NotesEditor";
-import { viewOf } from "../editor/cache";
+import { IconPlus, IconX } from "../../ui/icons";
+import { Async } from "../../app/async";
+import { chunk } from "../../app/chunks";
 import { ConflictBar } from "./ConflictBar";
 import { openNewNote } from "../templates/store";
 import { findLeaf } from "../layout/layoutTree";
 import { focusLeaf } from "../store/pane";
 import { activateTab, closeTab } from "../store/tabs";
-import { setWorkspace, workspace } from "../store/workspace";
+import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
 
 function Empty() {
@@ -60,68 +56,9 @@ function Tab(props: { id: string; active: boolean }) {
   );
 }
 
-/** 编辑区：格式栏（直观模式）+ 正文 + 源码预览（源码模式）。
- *  与博客的 `EditorSurface` + `PanePreview` 同一套组合，只是按叶子而不是按窗格。 */
-function LeafBody(props: { leafId: string; tabId: string }) {
-  let host: HTMLDivElement | undefined;
-  const width = useWidth(() => host);
-  const tab = () => workspace.tabs[props.tabId];
-  const mode = () => tab()?.mode ?? "wysiwyg";
-
-  // 和博客同一组阈值：够宽并排，窄了改上下
-  const stacked = () => width() < 900 || width() - workspace.preview.width < 520;
-  const size = () => (stacked() ? workspace.preview.height : workspace.preview.width);
-  const resize = (next: number): void => {
-    setWorkspace("preview", stacked() ? "height" : "width", next);
-  };
-
-  return (
-    <div class="nleaf__body" ref={host}>
-      <Show when={mode() === "wysiwyg"}>
-        <FormatBar view={() => viewOf(props.leafId)} />
-      </Show>
-
-      <div class="nleaf__main" classList={{ "is-stacked": stacked() }}>
-        <div class="nleaf__edit">
-          <NotesEditor leafId={props.leafId} tabId={props.tabId} />
-        </div>
-
-        <Show when={mode() === "source"}>
-          <Show
-            when={workspace.preview.open}
-            fallback={
-              <button
-                class="preview-restore"
-                title={t("preview.expand")}
-                aria-label={t("preview.expand")}
-                onClick={() => setWorkspace("preview", "open", true)}
-              >
-                <IconChevron size={12} />
-              </button>
-            }
-          >
-            <Splitter
-              axis={stacked() ? "y" : "x"}
-              invert
-              size={size}
-              reset={stacked() ? 260 : 380}
-              onResize={resize}
-            />
-            <Preview
-              text={() => tab()?.text ?? ""}
-              title={tabName(tab()?.path ?? null)}
-              meta={false}
-              open={() => true}
-              size={size}
-              stacked={stacked}
-              onCollapse={() => setWorkspace("preview", "open", false)}
-            />
-          </Show>
-        </Show>
-      </div>
-    </div>
-  );
-}
+/** 正文块按需加载：它把编辑器与 markdown 渲染一起拖进来，
+ *  入口不该为它等一次下载。fallback 保持同样的布局，避免高度跳一下。 */
+const LeafBody = Async("chunk:notes-leaf", chunk.notesLeaf, () => <div class="nleaf__body" />);
 
 /** 一个叶子：标签条 + 编辑区（或空态）。 */
 export function Leaf(props: { leafId: string }) {

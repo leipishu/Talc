@@ -445,7 +445,9 @@
 .nbtn {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 6px;
+  white-space: nowrap;
   height: var(--h-ctl);
   padding: 0 12px;
   border: 1px solid var(--n-border);
@@ -475,7 +477,6 @@
 }
 
 .nbtn--primary {
-  margin-top: 6px;
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-ink);
@@ -484,6 +485,12 @@
 
 .nbtn--primary:hover {
   background: var(--accent-hover);
+}
+
+/* 空态是纵向堆叠，主按钮需要和说明文字拉开一点；弹窗底部是横排，不能加 */
+.nempty .nbtn--primary,
+.nwelcome .nbtn--primary {
+  margin-top: 6px;
 }
 
 /* ── 文件树 ─────────────────────────────────────────────── */
@@ -1422,7 +1429,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   padding: 6px 10px 4px;
   color: var(--text-3);
   font-size: var(--fs-meta);
@@ -1445,6 +1453,9 @@
 
 .nsearch__file {
   margin-bottom: 4px;
+  /* 搜索结果最多 500 条，整列全量布局会拖慢滚动；离屏分组交给浏览器跳过 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
 }
 
 .nsearch__filehead {
@@ -1676,6 +1687,7 @@
 .ngraph {
   position: absolute;
   inset: 0;
+  container-type: inline-size;
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -1687,6 +1699,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  /* 窗格窄时换行，不把后面的开关挤出可视区（右侧还能再开一个面板） */
+  flex-wrap: wrap;
+  row-gap: 6px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--n-border);
   background: var(--bg-bar);
@@ -1694,6 +1709,7 @@
 
 .ngraph__input {
   width: 160px;
+  min-width: 96px;
   height: var(--h-ctl);
   padding: 0 8px;
   border: 1px solid var(--n-border);
@@ -1775,11 +1791,24 @@
   flex: none;
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  /* 窄窗格里两组说明会叠在一起，换行比压成一行好读 */
+  flex-wrap: wrap;
+  gap: 2px 12px;
   padding: 4px 12px;
   border-top: 1px solid var(--n-border);
   font-size: var(--fs-meta);
   color: var(--text-3);
+}
+
+.ngraph__tip {
+  min-width: 0;
+}
+
+/* 图谱只剩几百像素时，操作提示比节点还长：先收起来，缩放/拖动是能自己发现的 */
+@container (max-width: 560px) {
+  .ngraph__tip {
+    display: none;
+  }
 }
 
 /* ── 历史版本 ───────────────────────────────────────────── */
@@ -2019,4 +2048,37 @@
   /* 定宽而不是跟着文字变：选项在「库根」与「当前笔记所在目录」之间切换时，
      按钮每变一次宽，整个脚都要重排一次，看着像闪了一下。140px 够放最长那条 */
   width: 140px;
+}
+
+/* ── 格式栏与正文对齐 ───────────────────────────────────────
+   共享 .toolbar 铺满整行并居中按钮，窗口越宽和正文左边缘差得越远。
+   笔记里让它和 .cm-content 同一个栏宽：max-width 取正文宽加两侧 padding，
+   按钮从正文左边缘开始；窄窗改横向滚动，不再折行把正文挤下去。 */
+[data-app="notes"] .toolbar {
+  /* 与 .cm-content 同宽：正文盒宽 820 含左右 32 padding，外层滚动区另有 28px 内边距 */
+  width: calc(100% - 56px);
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 6px 32px;
+  justify-content: flex-start;
+  /* 窄窗里按组换行，按钮本身不折；横向滚动会把后半个工具栏藏起来 */
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+[data-app="notes"] .toolbar__group {
+  flex: none;
+}
+
+/* 状态栏项在窄窗里先省略，不要互相顶到重叠 */
+.nstatus__item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nstatus__gap {
+  flex: 1;
+  min-width: 8px;
 }

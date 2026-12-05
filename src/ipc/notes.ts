@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { requireDesktop } from "./desktop";
+import type { FileStamp } from "./index";
 
 /** 笔记索引的 IPC 边界。Rust 侧的 `talc-index` 是唯一实现，
  *  前端不自己扫目录、不自己解析 Markdown——两边各算一遍必然对不上。
@@ -157,6 +158,18 @@ export async function notesIndexClose(): Promise<void> {
 export async function notesMeta(root: string): Promise<NoteBrief[]> {
   requireDesktop();
   return invoke<NoteBrief[]>("notes_meta", { root });
+}
+
+/** 批量指纹：冲突轮询一次问完所有打开的文件（绝对路径），与 `paths` 等长。 */
+export async function notesStamps(paths: string[]): Promise<(FileStamp | null)[]> {
+  requireDesktop();
+  return invoke<(FileStamp | null)[]>("notes_stamps", { paths });
+}
+
+/** 增量元数据：索引事件只带变更路径，按路径补列表，避免每次保存重传全库。 */
+export async function notesBriefs(root: string, paths: string[]): Promise<NoteBrief[]> {
+  requireDesktop();
+  return invoke<NoteBrief[]>("notes_briefs", { root, paths });
 }
 
 export async function notesSearch(root: string, query: string, limit = 500): Promise<SearchResult> {

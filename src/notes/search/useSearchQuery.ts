@@ -16,6 +16,7 @@ export function useSearchQuery() {
 
   let request = 0;
   let timer: number | undefined;
+  let refresh: number | undefined;
 
   const run = async (text: string): Promise<void> => {
     const root = workspace.vault;
@@ -33,14 +34,30 @@ export function useSearchQuery() {
     }
   };
 
-  createEffect(on([debounced, indexRev], () => void run(debounced())));
+  // 输入即时查；索引变化（保存、外部改动）只安排一次延后重查。
+  // 每一次自动保存都会让 revision +1，不防抖就等于"边写边全库搜"。
+  createEffect(on(debounced, (text) => void run(text)));
+  createEffect(
+    on(
+      indexRev,
+      () => {
+        if (!debounced().trim()) return;
+        window.clearTimeout(refresh);
+        refresh = window.setTimeout(() => void run(debounced()), 350);
+      },
+      { defer: true },
+    ),
+  );
 
   const push = (value: string): void => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => setDebounced(value), DEBOUNCE_MS);
   };
 
-  onCleanup(() => window.clearTimeout(timer));
+  onCleanup(() => {
+    window.clearTimeout(timer);
+    window.clearTimeout(refresh);
+  });
 
   return { query, setQuery, debounced, result, push, run };
 }

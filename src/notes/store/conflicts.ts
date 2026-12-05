@@ -1,9 +1,11 @@
 import { showToast } from "../../app/store";
 import { normalizeEol } from "../../doc/eol";
 import { t } from "../../i18n";
-import { fileStamp, isDesktop } from "../../ipc";
+import { isDesktop } from "../../ipc";
+import type { FileStamp } from "../../ipc";
+import { notesStamps } from "../../ipc/notes";
 import { applyDiskText } from "../editor/reload";
-import { backupConflict, baseName, readNote } from "../fs";
+import { backupConflict, baseName, notePath, readNote } from "../fs";
 import { saveTab } from "../io";
 import { bumpFs } from "./status";
 import { setTabSaved } from "./tabs";
@@ -31,14 +33,7 @@ function openTabs(): OpenTab[] {
     .map((tab) => ({ id: tab.id, path: tab.path, stale: tab.stale }));
 }
 
-async function checkTab(root: string, tab: OpenTab): Promise<void> {
-  let stamp: { mtime: number; size: number };
-  try {
-    stamp = await fileStamp(tab.path);
-  } catch {
-    return; // 被删/被占用，下一轮再说
-  }
-
+async function checkTab(root: string, tab: OpenTab, stamp: FileStamp): Promise<void> {
   const prev = stamps.get(tab.path);
   stamps.set(tab.path, stamp);
   if (!prev || stamp.mtime === 0) return;
@@ -74,9 +69,19 @@ async function poll(): Promise<void> {
   const root = workspace.vault;
   if (!root || busy || document.visibilityState === "hidden") return;
 
+  const tabs = openTabs();
+  if (tabs.length === 0) return;
+
   busy = true;
   try {
-    for (const tab of openTabs()) await checkTab(root, tab);
+    // 标签里存的可能是相对路径（索引、搜索给的都是相对），统一补成绝对路径；
+    // 一次 IPC 问完所有打开的文件，而不是每个标签一次往返。
+    const list = await notesStamps(tabs.map((tab) => notePath(root, tab.path)));
+    for (let index = 0; index < tabs.length; index += 1) {
+      const stamp = list[index];
+      if (!stamp) continue; // 被删/被占用，下一轮再说
+      await checkTab(root, tabs[index], stamp);
+    }
   } finally {
     busy = false;
   }
