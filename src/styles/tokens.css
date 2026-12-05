@@ -363,6 +363,19 @@ input {
   color: inherit;
 }
 
+/* 原生下拉框在 WebView 里是一套和界面完全无关的外观（系统灰底 + 系统箭头），
+ * 这里先把"外观"整个摘掉，剩下的交给 `.select` 统一画。 */
+select {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+select::-ms-expand {
+  display: none;
+}
+
 ::selection {
   background: var(--selection-focused);
   color: var(--text-1);

@@ -1715,3 +1715,45 @@ body.is-resizing-row {
   background: var(--bg-hover);
   color: var(--text-1);
 }
+
+/* ── 下拉框 ───────────────────────────────────────────────
+   原生 select 的外观被 tokens.css 摘掉了，这里用一套和输入框同源的画法：
+   同样的高度、圆角、描边，右侧自己画箭头。箭头颜色写死成中灰，
+   是因为 background-image 里的 SVG 读不到 CSS 变量——中灰在明暗两套主题上
+   都够清楚，比给两套主题各写一张图划算。 */
+
+.select {
+  height: var(--h-ctl);
+  padding: 0 26px 0 9px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8a90' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--stroke-strong);
+}
+
+.select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 展开后的列表由系统绘制，只能尽量给个和界面一致的底色 */
+.select option {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+}
