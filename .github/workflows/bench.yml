@@ -112,7 +112,8 @@ jobs:
           if [ -f .perf/ui-last.json ]; then
             cp .perf/ui-last.json .perf/ui-baseline.json
           fi
-          node tools/ui-bench.mjs --relative --baseline .perf/ui-baseline.json --json .perf/ui-last.json
+          # 只收集趋势：CI runner 的绝对耗时波动能到数倍，不作为失败条件
+          node tools/ui-bench.mjs --baseline .perf/ui-baseline.json --json .perf/ui-last.json
 
       - uses: actions/cache/save@v4
         if: success()

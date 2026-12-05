@@ -97,7 +97,7 @@ pnpm bench --update-baseline     # 把本机结果写成基线，后续对比超
 有意增大时先在本地跑 `pnpm bench:bundle --update-baseline` 并提交基线。
 
 夹具默认 1 万篇、固定随机种子，放在 `.perf/fixture`（已 gitignore），第二次运行直接复用。
-夜间 job 会把上一次的报告当基线：同一类 runner 上单项超过 20% 直接失败；内存只在 Linux 上有读法，
+夜间 job 允许超出预算 20% 再失败，同时把上一次报告作为参考基线打印差值（不参与失败判定）；内存只在 Linux 上有读法，
 其他平台显示为 `—` 并跳过。
 
 前端冒烟基准（无头 Chrome，起生产构建的预览）：
@@ -109,8 +109,8 @@ pnpm bench:ui --enforce
 ```
 
 它读页面里的 `talcPerf`：启动、进入笔记、冷开、切标签、按键到状态更新五项，逐项对表。
-本地用 `--enforce` 对绝对预算；夜间 job 用 `--relative` 对比上一次报告，只看 20% 回归
-（CI runner 的绝对耗时不是目标机器）。
+本地用 `--enforce` 对绝对预算；夜间 job 只收集趋势并打印与上次的差值，不作为失败条件
+（CI runner 的绝对耗时不是目标机器，启动项能差到数倍）。
 
 前端埋点只在开发构建、`?profile=1` 或 `localStorage.talc.perf=1` 时生效：
 
