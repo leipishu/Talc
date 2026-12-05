@@ -2,6 +2,7 @@ import { Show, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
 import { baseName } from "../fs";
+import { Select } from "../../ui/Select";
 import type { NewNoteLocation } from "../store/config";
 import { TemplateDialog } from "./TemplateDialog";
 import { TemplateList } from "./TemplateList";
@@ -42,18 +43,19 @@ function PlaceFields(props: {
           </span>
         }
       >
-        <label class="nnew__field">
+        <div class="nnew__field">
           <span>{t("notes.newNote.where")}</span>
-          <select
-            class="select"
+          <Select
+            label={t("notes.newNote.where")}
             value={props.location}
-            onChange={(event) => props.onLocation(event.currentTarget.value as NewNoteLocation)}
-          >
-            <option value="root">{t("notes.newNote.atRoot")}</option>
-            <option value="current">{t("notes.newNote.atCurrent")}</option>
-            <option value="folder">{t("notes.newNote.atFolder")}</option>
-          </select>
-        </label>
+            options={[
+              { id: "root", label: t("notes.newNote.atRoot") },
+              { id: "current", label: t("notes.newNote.atCurrent") },
+              { id: "folder", label: t("notes.newNote.atFolder") },
+            ]}
+            onChange={(id) => props.onLocation(id as NewNoteLocation)}
+          />
+        </div>
         <Show when={props.location === "folder"}>
           <input
             class="nnew__input nnew__input--dir"

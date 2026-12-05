@@ -1,6 +1,7 @@
-import { For, Show, createResource, createSignal } from "solid-js";
+import { Show, createResource, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
+import { Select } from "../../ui/Select";
 import { notesConfig, updateNotesConfig } from "../store/config";
 import { workspace } from "../store/workspace";
 import { listTemplates } from "../templates/templates";
@@ -34,17 +35,19 @@ function SetupFields(props: {
         />
       </label>
 
-      <label class="nnew__field">
+      <div class="nnew__field">
         <span>{t("notes.settings.dailyTemplate")}</span>
-        <select
-          class="select nnew__input--wide"
+        <Select
+          class="nnew__input--wide"
+          label={t("notes.settings.dailyTemplate")}
           value={props.template}
-          onChange={(event) => props.onTemplate(event.currentTarget.value)}
-        >
-          <option value="">{t("notes.daily.setupNoTemplate")}</option>
-          <For each={props.files}>{(file) => <option value={file.path}>{file.title}</option>}</For>
-        </select>
-      </label>
+          options={[
+            { id: "", label: t("notes.daily.setupNoTemplate") },
+            ...props.files.map((file) => ({ id: file.path, label: file.title })),
+          ]}
+          onChange={props.onTemplate}
+        />
+      </div>
 
       <Show when={props.files.length === 0}>
         <p class="nnew__hint">{t("notes.daily.setupNoTemplates")}</p>
