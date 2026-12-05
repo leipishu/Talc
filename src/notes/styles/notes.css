@@ -2082,3 +2082,98 @@
   flex: 1;
   min-width: 8px;
 }
+
+/* ── 首次向导 ───────────────────────────────────────────── */
+
+.nonboard {
+  width: min(560px, 100%);
+  gap: 12px;
+}
+
+.nonboard__choices {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nonboard__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--n-border);
+  border-radius: 10px;
+  background: var(--n-panel);
+  color: var(--text-1);
+  text-align: left;
+}
+
+.nonboard__choice:hover {
+  background: var(--n-hover);
+}
+
+.nonboard__choice.is-on,
+.nonboard__choice--primary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.nonboard__choice strong {
+  display: block;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.nonboard__choice em {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  font-style: normal;
+}
+
+.nonboard__form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nonboard__label {
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.nonboard__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+.nonboard__path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nonboard__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.nonboard__error {
+  width: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}

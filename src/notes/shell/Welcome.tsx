@@ -1,9 +1,20 @@
+import { Show } from "solid-js";
 import { t } from "../../i18n";
 import { IconFolder, IconNote } from "../../ui/icons";
 import { pickVault } from "../io";
+import { Onboarding } from "../onboarding/Onboarding";
+import { onboardingDone } from "../onboarding/store";
 
-/** 未打开库时的第一屏。只给一件事：选文件夹。 */
+/** 未打开库时的第一屏。首次进入走三步向导，之后只留一个打开入口。 */
 export function Welcome() {
+  return (
+    <Show when={!onboardingDone()} fallback={<SimpleWelcome />}>
+      <Onboarding />
+    </Show>
+  );
+}
+
+function SimpleWelcome() {
   return (
     <div class="nwelcome">
       <div class="nwelcome__card">
