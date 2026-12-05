@@ -1,5 +1,9 @@
 //! File tree listing, text IO and backlink scanning.
 
+mod snapshot;
+
+pub use snapshot::{list as list_snapshots, read as read_snapshot, Snapshot};
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -145,6 +149,16 @@ pub fn write_text(path: &Path, content: &str) -> Result<()> {
     let temp = path.with_extension("talc-tmp");
     fs::write(&temp, content).map_err(|err| AppError::io("file.unwritable", &err))?;
     fs::rename(&temp, path).map_err(|err| AppError::io("file.unwritable", &err))
+}
+
+/// 写盘前留一份快照，返回快照 id（新建文件时为 None）。
+///
+/// 顺序不能反：先读旧内容再覆盖。快照失败不阻塞保存——用户要的是把字存住，
+/// 安全网破了不该连带正文一起丢。
+pub fn write_text_with_snapshot(root: &Path, path: &Path, content: &str) -> Result<Option<u64>> {
+    let id = snapshot::save_before_write(root, path).unwrap_or(None);
+    write_text(path, content)?;
+    Ok(id)
 }
 
 /// 文件指纹：外部编辑器改过文件之后，这两项必然有一个变。

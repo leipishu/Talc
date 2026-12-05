@@ -126,6 +126,14 @@ export interface GraphFilter {
   unresolved?: boolean;
 }
 
+/** 一份历史快照。`id` 是文件名里的毫秒时间戳，读与回滚时原样传回。 */
+export interface Snapshot {
+  id: number;
+  /** unix 秒 */
+  at: number;
+  size: number;
+}
+
 export async function notesIndexOpen(root: string): Promise<IndexStatus> {
   requireDesktop();
   return invoke<IndexStatus>("notes_index_open", { root });
@@ -215,4 +223,24 @@ export async function notesGraph(root: string, filter: GraphFilter = {}): Promis
     orphans: filter.orphans ?? true,
     unresolved: filter.unresolved ?? false,
   });
+}
+
+/** 保存正文：覆盖前先在 `.talc/snapshots/` 留一份，返回快照 id（新建文件为 null）。 */
+export async function notesSave(
+  root: string,
+  path: string,
+  content: string,
+): Promise<number | null> {
+  requireDesktop();
+  return invoke<number | null>("notes_save", { root, path, content });
+}
+
+export async function notesSnapshots(root: string, path: string): Promise<Snapshot[]> {
+  requireDesktop();
+  return invoke<Snapshot[]>("notes_snapshots", { root, path });
+}
+
+export async function notesSnapshotRead(root: string, path: string, id: number): Promise<string> {
+  requireDesktop();
+  return invoke<string>("notes_snapshot_read", { root, path, id });
 }

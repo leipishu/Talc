@@ -14,9 +14,10 @@ import {
   saveAttachment,
   trashPath,
   writeConflict,
-  writeDocument,
 } from "../ipc";
 import type { TrashEntry, VaultNode } from "../ipc";
+import { notesSave, notesSnapshotRead, notesSnapshots } from "../ipc/notes";
+import type { Snapshot } from "../ipc/notes";
 import {
   DEMO_ROOT,
   demoDirs,
@@ -74,7 +75,21 @@ export async function writeNote(root: string, path: string, text: string): Promi
     if (file) file.text = text;
     return;
   }
-  await writeDocument(notePath(root, path), text);
+  // 桌面端走带快照的保存：覆盖之前先在 `.talc/snapshots/` 留一份，
+  // 改坏了还能退回来。这是笔记模式的安全网，博客模式仍用 `writeDocument`。
+  await notesSave(root, notePath(root, path), text);
+}
+
+/** 历史版本。示例库没有磁盘，也就没有快照。 */
+export async function listSnapshots(root: string, path: string): Promise<Snapshot[]> {
+  if (isDemoVault(root)) return [];
+  return notesSnapshots(root, notePath(root, path));
+}
+
+export async function readSnapshot(root: string, path: string, id: number): Promise<string> {
+  if (isDemoVault(root))
+    throw Object.assign(new Error("no snapshots"), { code: "snapshot.missing" });
+  return notesSnapshotRead(root, notePath(root, path), id);
 }
 
 export async function createNoteFile(root: string, path: string, text: string): Promise<void> {

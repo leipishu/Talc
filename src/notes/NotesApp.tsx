@@ -12,6 +12,8 @@ import { PaneGrid } from "./layout/PaneGrid";
 import { useNotesLifecycle } from "./lifecycle";
 import { Palette } from "./palette/Palette";
 import { SearchView } from "./search/SearchView";
+import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
+import { closeSnapshots, snapshotPath } from "./snapshots/store";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
@@ -93,6 +95,10 @@ export function NotesApp() {
       </Show>
 
       <Palette />
+
+      <Show when={snapshotPath()}>
+        {(path) => <SnapshotsDialog path={path()} onClose={closeSnapshots} />}
+      </Show>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { rebuildIndex } from "../index/state";
 import { pickVault } from "../io";
 import { navigate } from "../links/open";
 import { openRandom } from "../random";
+import { openSnapshots } from "../snapshots/store";
 import { toggleBookmark } from "../store/bookmarks";
 import { closeLeaf, splitActive } from "../store/pane";
 import { activeTab, closeActiveTab, toggleTabMode } from "../store/tabs";
@@ -208,6 +209,15 @@ function fileGroup(): NotesCommand[] {
       hint: "Ctrl+W",
       group: "notes.cmd.group.file",
       run: () => closeActiveTab(),
+    },
+    {
+      id: "file.snapshots",
+      label: "notes.cmd.snapshots",
+      group: "notes.cmd.group.file",
+      run: () => {
+        const path = activeTab()?.path;
+        if (path) openSnapshots(path);
+      },
     },
     {
       id: "file.vault",

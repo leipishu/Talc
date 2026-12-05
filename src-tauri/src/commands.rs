@@ -130,8 +130,31 @@ pub fn empty_trash(root: String) -> Result<()> {
     talc_vault::empty_trash(&base)
 }
 
-/// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。
+/// 保存正文：覆盖之前先在 `.talc/snapshots/` 留一份，返回快照 id。
 #[tauri::command]
+pub fn notes_save(root: String, path: String, content: String) -> Result<Option<u64>> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::write_text_with_snapshot(&base, &target, &content)
+}
+
+#[tauri::command]
+pub fn notes_snapshots(root: String, path: String) -> Result<Vec<talc_vault::Snapshot>> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::list_snapshots(&base, &target)
+}
+
+/// 读某一版快照。回滚由前端把文本放回编辑器，后端不直接写盘——
+/// 否则会覆盖用户还没保存的改动。
+#[tauri::command]
+pub fn notes_snapshot_read(root: String, path: String, id: u64) -> Result<String> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::read_snapshot(&base, &target, id)
+}
+
+/// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。#[tauri::command]
 pub fn save_attachment(root: String, name: String, data: String) -> Result<String> {
     let base = normalize(&root)?;
     talc_vault::save_attachment(&base, &name, &data)

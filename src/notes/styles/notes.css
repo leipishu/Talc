@@ -1781,3 +1781,43 @@
   font-size: var(--fs-meta);
   color: var(--text-3);
 }
+
+/* ── 历史版本 ───────────────────────────────────────────── */
+
+.nsnap__list {
+  overflow: auto;
+  padding-bottom: 8px;
+}
+
+.nsnap__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+}
+
+.nsnap__row:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.nsnap__row.is-on {
+  border-left-color: var(--accent);
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.nsnap__row em {
+  font-style: normal;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
