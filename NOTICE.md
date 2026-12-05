@@ -22,6 +22,11 @@ libgit2 的许可文本（`COPYING`），并保留其版权声明；若修改了
 LGPL-2.1 提供相应源码。本项目通过 cargo registry 获取未修改的 crate，源码可通过
 `cargo vendor` 或 crate 仓库取得。
 
+间接依赖里另有一组 MPL-2.0 组件（`cssparser`、`selectors`、`dtoa-short`、
+`option-ext`、`dwrote`、`cbindgen`），全部来自桌面壳的样式 / 字体栈与构建期工具，
+不是本仓库直接引入的；它们按 MPL-2.0 原样分发，未修改源码。`deny.toml` 的
+`[licenses]` 里对它们做了放行并注明原因，直接依赖仍按下面的口径评审。
+
 ## TypeScript 侧
 
 | 组件                                                                    | 许可              |

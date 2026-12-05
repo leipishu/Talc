@@ -89,13 +89,12 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
   `doc`、`git`、`vault` 等），header ≤ 72 字符：`feat(editor): 表格支持 Tab 导航`。
 - 分支：trunk-based，`main` 保持可发布；工作分支 `feat/<scope>-<slug>`、`fix/`、
   `refactor/`、`docs/`，合并用 squash。
-- CI 三个 job：`web`（Ubuntu：typecheck / lint / format / build）、`rust`（Windows：
-  fmt / clippy / 四个 crate 的单测 / `pnpm build` / `cargo check -p talc`）、`commits`
-  （仅 PR：commitlint）。
-- 前端测试用 vitest，只测纯逻辑（`src/**/*.test.ts`，node 环境，不引 jsdom）；Rust 侧测试
-  写在 crate 内的 `#[cfg(test)]` 模块。
-- 由于 `generate_context!` 会嵌入 `dist`，`cargo check -p talc` 前必须先 `pnpm build`。
-  `talc-git` 的测试不在 CI 列表内，改动它时本地应显式运行 `cargo test -p talc-git`。
+- CI job：`changes`（判定是不是只动了文档）、`web`（Ubuntu：lint / format / test / build）、
+  `rust-lint`（Ubuntu：fmt / clippy / 全部 crate 单测，`talc` 应用壳除外）、`rust-app`
+  （Windows：`pnpm build` + 应用壳的 clippy，docs-only PR 跳过）、`licenses`（cargo-deny 与
+  `pnpm licenses`，只报告）、`commits`（仅 PR：commitlint）。
+- 前端当前没有测试框架；测试写在 Rust crate 内的 `#[cfg(test)]` 模块。
+- 由于 `generate_context!` 会嵌入 `dist`，`cargo clippy -p talc` 前必须先 `pnpm build`。
 
 ## 常见变更的 checklist
 
