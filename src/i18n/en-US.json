@@ -430,7 +430,7 @@
   "notes.bookmarks.remove": "Remove bookmark",
   "notes.bookmarks.recent": "Recently opened",
   "notes.bookmarks.noRecent": "No note opened yet.",
-  "notes.search.placeholder": "Search: tag: path: file: \"phrase\" -exclude",
+  "notes.search.placeholder": "Search notes…",
   "notes.search.replace": "Replace",
   "notes.search.replacement": "Replace with…",
   "notes.search.replaceAll": "Replace all ({count})",

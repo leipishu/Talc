@@ -356,6 +356,8 @@ button {
   border: 0;
   padding: 0;
   cursor: default;
+  /* 按钮都是固定高度：文字换行会被裁掉，宁可让外层滚动或省略 */
+  white-space: nowrap;
 }
 
 input {

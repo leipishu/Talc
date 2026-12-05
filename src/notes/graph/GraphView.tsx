@@ -170,7 +170,7 @@ export function GraphView() {
         <span>
           {t("notes.graph.count", { nodes: graph().nodes.length, edges: graph().edges.length })}
         </span>
-        <span>{t("notes.graph.tip")}</span>
+        <span class="ngraph__tip">{t("notes.graph.tip")}</span>
       </footer>
 
       <Show when={menu()}>

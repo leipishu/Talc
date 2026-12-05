@@ -430,7 +430,7 @@
   "notes.bookmarks.remove": "移除书签",
   "notes.bookmarks.recent": "最近打开",
   "notes.bookmarks.noRecent": "还没有打开过笔记。",
-  "notes.search.placeholder": "搜索：tag: path: file: \"短语\" -排除",
+  "notes.search.placeholder": "搜索笔记…",
   "notes.search.replace": "替换",
   "notes.search.replacement": "替换为…",
   "notes.search.replaceAll": "全部替换（{count} 处）",
