@@ -73,6 +73,9 @@ fn run() -> Result<(), String> {
     let generated = fixture(&dir, notes, reuse)?;
     let fixture_ms = elapsed(fixture_start);
 
+    // 夹具生成完毕后先记一个进程基线：80MB 的预算说的是"索引占用的增量"，
+    // 不是把运行时与分配器的固定开销也算进去。
+    let base_rss = rss_mb();
     let build_start = Instant::now();
     let mut index = Index::build(&dir).map_err(app_error)?;
     let build_ms = elapsed(build_start);
@@ -95,15 +98,27 @@ fn run() -> Result<(), String> {
         .map(|meta| meta.len())
         .unwrap_or(0);
 
-    let cache_load_ms = {
+    let status = index.status("ready");
+    // 先把驻留内存量下来，再丢掉索引去读缓存：两个索引同时在场会把 RSS 算成两倍
+    let build_rss = rss_mb();
+    drop(index);
+
+    let (cache_load_ms, cache_rss) = {
         let start = Instant::now();
         let cached = Index::open(&dir).map_err(app_error)?;
         let ms = elapsed(start);
         eprintln!("缓存读回 {} 篇", cached.note_count());
-        ms
+        (ms, rss_mb())
     };
-
-    let status = index.status("ready");
+    let peak_rss = [build_rss, cache_rss]
+        .into_iter()
+        .flatten()
+        .fold(None::<f64>, |max, value| {
+            Some(max.map_or(value, |m| m.max(value)))
+        });
+    // 预算量"索引常驻"而不是读缓存的瞬时峰值：解析 JSON 时那一大段临时字符串
+    // 会被分配器扣住，等函数返回也未必还给系统，用它判会虚高十几 MB。
+    let memory_mb = build_rss.map(|value| (value - base_rss.unwrap_or(0.0)).max(0.0));
     let origin = if generated {
         "重新生成"
     } else {
@@ -128,8 +143,19 @@ fn run() -> Result<(), String> {
             "graphMs": graph_ms,
             "saveMs": save_ms,
             "cacheLoadMs": cache_load_ms,
+            "memoryMb": memory_mb,
             "links": status.links,
             "rev": status.rev,
+        },
+        "rss": {
+            "beforeMb": base_rss,
+            "buildMb": build_rss,
+            "cacheMb": cache_rss,
+            "peakMb": peak_rss,
+        },
+        "runtime": {
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
         },
     });
 
@@ -147,6 +173,21 @@ fn app_error(error: talc_core::AppError) -> String {
 fn elapsed(start: Instant) -> f64 {
     let duration: Duration = start.elapsed();
     duration.as_secs_f64() * 1000.0
+}
+
+/// 当前进程常驻内存（MB）。Linux 读 /proc/self/statm 的常驻页数；
+/// 其他平台没有零依赖的可靠读法，返回 None，由基准脚本跳过这一项。
+#[cfg(target_os = "linux")]
+fn rss_mb() -> Option<f64> {
+    let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+    let resident: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
+    // statm 的单位是页；Linux 用户态常见页大小 4KB，足以做 80MB 量级的判断
+    Some(resident as f64 * 4096.0 / (1024.0 * 1024.0))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn rss_mb() -> Option<f64> {
+    None
 }
 
 /// 生成（或复用）夹具库。返回 true 表示这次真的写了磁盘。

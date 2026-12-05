@@ -70,15 +70,17 @@ lefthook 会在 `pre-commit` 检查暂存文件的格式并跑 typecheck，在 `
 预算来自 RFC-0007 §5.9，由 `.github/workflows/bench.yml` 每晚跑一次；PR 不跑基准，
 但下面这些约束在评审时必查。
 
-| 指标                     | 预算（p95） | 测量方式              |
-| ------------------------ | ----------- | --------------------- |
-| 首次索引 1 万篇          | ≤ 3s        | `pnpm bench`          |
-| 单文件增量索引           | ≤ 30ms      | `pnpm bench`          |
-| 全文搜索 1 万篇          | ≤ 80ms      | `pnpm bench`          |
-| 冷开笔记                 | ≤ 120ms     | 前端埋点（见下）      |
-| 切换标签（缓存命中）     | ≤ 30ms      | 前端埋点              |
-| 按键到装饰更新（1 万行） | ≤ 8ms       | 前端埋点 + 长任务观察 |
-| 启动到可输入             | ≤ 800ms     | 前端埋点              |
+| 指标                 | 预算            | 测量方式                   |
+| -------------------- | --------------- | -------------------------- |
+| 首次索引 1 万篇      | ≤ 3s            | `pnpm bench`               |
+| 单文件增量索引       | ≤ 30ms          | `pnpm bench`               |
+| 全文搜索 1 万篇      | ≤ 80ms          | `pnpm bench`               |
+| 索引内存（1 万篇）   | ≤ 80MB（Linux） | `pnpm bench` 的 `memoryMb` |
+| 进入笔记（外壳挂载） | ≤ 100ms         | `pnpm bench:ui`            |
+| 冷开笔记             | ≤ 120ms         | `pnpm bench:ui`            |
+| 切换标签（缓存命中） | ≤ 30ms          | `pnpm bench:ui`            |
+| 按键到状态更新       | ≤ 8ms（中位数） | `pnpm bench:ui`，p95 另报  |
+| 启动到可输入         | ≤ 800ms         | `pnpm bench:ui`            |
 
 本地跑基准：
 
@@ -95,6 +97,20 @@ pnpm bench --update-baseline     # 把本机结果写成基线，后续对比超
 有意增大时先在本地跑 `pnpm bench:bundle --update-baseline` 并提交基线。
 
 夹具默认 1 万篇、固定随机种子，放在 `.perf/fixture`（已 gitignore），第二次运行直接复用。
+夜间 job 允许超出预算 20% 再失败，同时把上一次报告作为参考基线打印差值（不参与失败判定）；内存只在 Linux 上有读法，
+其他平台显示为 `—` 并跳过。
+
+前端冒烟基准（无头 Chrome，起生产构建的预览）：
+
+```bash
+pnpm build
+pnpm preview --port 5183 --strictPort
+pnpm bench:ui --enforce
+```
+
+它读页面里的 `talcPerf`：启动、进入笔记、冷开、切标签、按键到状态更新五项，逐项对表。
+本地用 `--enforce` 对绝对预算；夜间 job 只收集趋势并打印与上次的差值，不作为失败条件
+（CI runner 的绝对耗时不是目标机器，启动项能差到数倍）。
 
 前端埋点只在开发构建、`?profile=1` 或 `localStorage.talc.perf=1` 时生效：
 

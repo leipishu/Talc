@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 import { invoke } from "@tauri-apps/api/core";
 import { App } from "./app/App";
 import { isDesktop } from "./ipc";
-import { mark, measure } from "./perf/marks";
+import { mark, measure, measureFromOrigin } from "./perf/marks";
 import "./styles/tokens.css";
 import "./styles/panels.css";
 import "./styles/app.css";
@@ -36,7 +36,7 @@ function reveal(): void {
   }
 
   mark("app:revealed");
-  measure("app:reveal", "app:boot");
+  measureFromOrigin("app:reveal");
 }
 
 window.setTimeout(reveal, 0);

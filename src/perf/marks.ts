@@ -52,6 +52,16 @@ export function mark(name: string): number | null {
   return performance.now();
 }
 
+/** 从页面时间原点量到现在：启动指标不能用 app:boot 当起点，
+ *  那之前还有模块求值。 */
+export function measureFromOrigin(name: string): number | null {
+  if (!enabled) return null;
+  const ms = performance.now();
+  performance.measure(name);
+  record(name, ms);
+  return ms;
+}
+
 /** 从名为 `from` 的 mark 量到现在。 */
 export function measure(name: string, from: string): number | null {
   if (!enabled) return null;
