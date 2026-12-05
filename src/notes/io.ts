@@ -15,6 +15,7 @@ import { bumpFs, setSaving } from "./store/status";
 import { openNote, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
 import { notesConfig } from "./store/config";
+import { markOnboardingDone } from "./onboarding/store";
 
 /** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。
  *
@@ -43,6 +44,7 @@ export async function pickVault(): Promise<void> {
     const root = await chooseVault();
     if (!root) return;
     openVault(root);
+    markOnboardingDone();
     if (!isDesktop) showToast(t("notes.toast.demo"));
   } catch (error) {
     showToast(t("notes.toast.openFailed", { code: codeOf(error) }));

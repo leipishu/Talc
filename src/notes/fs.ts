@@ -122,7 +122,7 @@ export async function createFolder(root: string, path: string): Promise<void> {
     demoDirs.add(path);
     return;
   }
-  await createDir(path);
+  await createDir(notePath(root, path));
 }
 
 /** 删除走回收站（`<root>/.talc/trash/`）。 */
