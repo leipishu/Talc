@@ -967,11 +967,7 @@ mod tests {
             unresolved: true,
             ..GraphQuery::default()
         });
-        let hole = with_holes
-            .nodes
-            .iter()
-            .find(|node| !node.resolved)
-            .unwrap();
+        let hole = with_holes.nodes.iter().find(|node| !node.resolved).unwrap();
         assert_eq!(hole.label, "不存在");
         assert_eq!(hole.id, "?不存在");
         assert_eq!(hole.degree, 1);
