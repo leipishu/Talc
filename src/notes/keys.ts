@@ -3,6 +3,7 @@ import { runFormat } from "../editor/format";
 import { showAside } from "./aside/Aside";
 import { viewOf } from "./editor/cache";
 import { createUntitled } from "./fileOps";
+import { openDaily } from "./daily/daily";
 import { closeGraph, graphOpen } from "./graph/store";
 import { saveTab } from "./io";
 import { navigate, openPath } from "./links/open";
@@ -65,6 +66,10 @@ function handleGlobal(key: string, shift: boolean, alt: boolean): boolean {
   }
   if (key === "\\") {
     handleSplit(shift);
+    return true;
+  }
+  if (alt && key === "d") {
+    void openDaily(0);
     return true;
   }
   return false;

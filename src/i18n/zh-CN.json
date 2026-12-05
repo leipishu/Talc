@@ -479,6 +479,8 @@
   "notes.cmd.template.insert": "插入模板",
   "notes.cmd.template.new": "从模板新建",
   "notes.cmd.group.daily": "日记",
+  "notes.daily.today": "今日日记",
+  "notes.daily.template": "从模板新建",
   "notes.cmd.graph": "全局图谱",
   "notes.cmd.graphLocal": "当前笔记的局部图谱",
   "notes.graph.title": "图谱",

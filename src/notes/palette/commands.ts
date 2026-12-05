@@ -130,6 +130,7 @@ function dailyGroup(): NotesCommand[] {
     {
       id: "daily.today",
       label: "notes.cmd.daily.today",
+      hint: "Ctrl+Alt+D",
       group: "notes.cmd.group.daily",
       run: () => void openDaily(0),
     },

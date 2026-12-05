@@ -479,6 +479,8 @@
   "notes.cmd.template.insert": "Insert template",
   "notes.cmd.template.new": "New note from template",
   "notes.cmd.group.daily": "Daily notes",
+  "notes.daily.today": "Today's note",
+  "notes.daily.template": "New from template",
   "notes.cmd.graph": "Global graph",
   "notes.cmd.graphLocal": "Local graph of current note",
   "notes.graph.title": "Graph",

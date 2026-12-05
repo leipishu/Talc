@@ -1,5 +1,6 @@
 import { baseName, relativeOf } from "../fs";
 import { t } from "../../i18n";
+import { openDaily, newFromTemplate } from "../daily/daily";
 import { createFolderIn, createUntitled, revealNoteFile, trashNoteFile } from "../fileOps";
 import { openGraph } from "../graph/store";
 import { openSnapshots } from "../snapshots/store";
@@ -31,6 +32,10 @@ async function copy(text: string): Promise<void> {
 function createItems(dir: string | undefined, actions: MenuActions): MenuItem[] {
   return [
     { label: t("notes.tree.newNote"), run: () => void createUntitled(dir) },
+    // 日记与模板都按"库配置"落盘，忽略右键所在的目录：在 `项目/` 上右键
+    // 想要的是"今天的日记"，不是"在项目里建一篇日记"
+    { label: t("notes.daily.today"), run: () => void openDaily(0) },
+    { label: t("notes.daily.template"), run: () => void newFromTemplate() },
     {
       label: t("notes.tree.newFolder"),
       run: () => void createFolderIn(dir).then(actions.afterCreate),
