@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { settings } from "../settings";
 import { createStore } from "solid-js/store";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -32,7 +33,7 @@ export function blank(): ModeSession {
     text: "",
     saved: "",
     dirty: false,
-    view: "wysiwyg",
+    view: settings().editor.defaultView,
     tool: "",
     panelOpen: true,
     aside: "",
@@ -44,8 +45,8 @@ export function blank(): ModeSession {
     previewHeight: 260,
     splitPreview: 380,
     splitPreviewHeight: 260,
-    previewOpen: true,
-    splitPreviewOpen: true,
+    previewOpen: settings().editor.previewOpen,
+    splitPreviewOpen: settings().editor.previewOpen,
     external: false,
   };
 }

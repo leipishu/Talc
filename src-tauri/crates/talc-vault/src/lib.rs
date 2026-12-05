@@ -569,15 +569,35 @@ pub fn search_text(root: &Path, query: &str, limit: usize) -> Result<Vec<Hit>> {
     Ok(out)
 }
 
+/// 用户给的目标目录只能是库内相对路径：绝对路径、盘符、`..` 都拒绝。
+fn safe_relative(input: &str) -> Result<PathBuf> {
+    let path = Path::new(input.trim());
+    if input.trim().is_empty() || path.is_absolute() {
+        return Err(AppError::new("path.outside", input.to_string()));
+    }
+    if path.components().any(|part| {
+        matches!(
+            part,
+            std::path::Component::ParentDir
+                | std::path::Component::RootDir
+                | std::path::Component::Prefix(_)
+        )
+    }) {
+        return Err(AppError::new("path.outside", input.to_string()));
+    }
+    Ok(path.to_path_buf())
+}
+
 /// 落一张附件（粘贴/拖入的图片）。`base64` 可以带 `data:` 前缀。
 /// 返回相对库根的路径，正文里直接写成 `![[assets/xxx.png]]`。
-pub fn save_attachment(root: &Path, name: &str, base64: &str) -> Result<String> {
+pub fn save_attachment(root: &Path, name: &str, base64: &str, dir: Option<&str>) -> Result<String> {
     let bytes = decode_base64(base64)?;
     if bytes.is_empty() {
         return Err(AppError::new("file.empty", name.to_string()));
     }
 
-    let dir = root.join(ASSET_DIR);
+    let relative = safe_relative(dir.unwrap_or(ASSET_DIR))?;
+    let dir = root.join(&relative);
     fs::create_dir_all(&dir).map_err(|err| AppError::io("file.unwritable", &err))?;
 
     let safe = sanitize_name(name);
@@ -593,7 +613,8 @@ pub fn save_attachment(root: &Path, name: &str, base64: &str) -> Result<String> 
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or(safe);
-    Ok(format!("{ASSET_DIR}/{file}"))
+    let prefix = relative.to_string_lossy().replace('\\', "/");
+    Ok(format!("{prefix}/{file}"))
 }
 
 /// 覆盖磁盘之前，先把磁盘上的版本留一份到 `.talc/conflicts/`。
@@ -1024,12 +1045,27 @@ mod tests {
     #[test]
     fn saves_attachments_without_overwriting() {
         let dir = sandbox("attach");
-        let first = save_attachment(&dir, "shot.png", "aGVsbG8=").unwrap();
-        let second = save_attachment(&dir, "shot.png", "aGVsbG8=").unwrap();
+        let first = save_attachment(&dir, "shot.png", "aGVsbG8=", None).unwrap();
+        let second = save_attachment(&dir, "shot.png", "aGVsbG8=", None).unwrap();
 
         assert_eq!(first, "assets/shot.png");
         assert_eq!(second, "assets/shot 2.png");
         assert_eq!(read_text(&dir.join(&first)).unwrap(), "hello");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn honors_custom_attachment_dir() {
+        let dir = sandbox("attach-custom");
+        let rel = save_attachment(&dir, "a.png", "aGVsbG8=", Some("files/images")).unwrap();
+        assert!(rel.replace('\\', "/").starts_with("files/images/"));
+        assert_eq!(read_text(&dir.join(&rel)).unwrap(), "hello");
+        assert_eq!(
+            save_attachment(&dir, "b.png", "aGVsbG8=", Some("../escape"))
+                .unwrap_err()
+                .code,
+            "path.outside"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

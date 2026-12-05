@@ -5,6 +5,8 @@ import {
   settings,
   updateSettings,
   type AccentName,
+  type Density,
+  type Motion,
   type SizeName,
   type ThemeMode,
   type WidthName,
@@ -97,6 +99,27 @@ export function Appearance() {
         <Toggle
           on={settings().appearance.paper}
           onChange={(next) => updateSettings({ appearance: { paper: next } })}
+        />
+      </Row>
+      <Row label={t("settings.density")}>
+        <Segmented
+          value={settings().appearance.density}
+          options={[
+            { id: "compact" as const, label: t("settings.densityCompact") },
+            { id: "standard" as const, label: t("settings.densityStandard") },
+          ]}
+          onPick={(id) => updateSettings({ appearance: { density: id as Density } })}
+        />
+      </Row>
+      <Row label={t("settings.motion")}>
+        <Segmented
+          value={settings().appearance.motion}
+          options={[
+            { id: "system" as const, label: t("settings.motionSystem") },
+            { id: "full" as const, label: t("settings.motionFull") },
+            { id: "reduced" as const, label: t("settings.motionReduced") },
+          ]}
+          onPick={(id) => updateSettings({ appearance: { motion: id as Motion } })}
         />
       </Row>
     </Section>

@@ -7,6 +7,7 @@ import type { ModeContextValue } from "../../app/modes/context";
 import { showToast } from "../../app/store";
 import { nowStamp } from "../../doc/frontmatter";
 import { newArticle, type Article } from "../../ipc";
+import { blogConfig } from "../../app/blogConfig";
 import { IconPlus } from "../icons";
 import { RenameInput } from "../RenameInput";
 import { useLibrary } from "./useLibrary";
@@ -26,7 +27,14 @@ function makeActions(ctx: ModeContextValue, lib: ReturnType<typeof useLibrary>) 
     const root = ctx.session.root;
     if (!root) return;
     try {
-      const path = await newArticle(root, title, nowStamp());
+      const config = blogConfig();
+      const path = await newArticle(
+        root,
+        title,
+        nowStamp(),
+        config.articleDir || undefined,
+        config.draft,
+      );
       await lib.refetch();
       await lib.refetchStatus();
       await readInto(path);

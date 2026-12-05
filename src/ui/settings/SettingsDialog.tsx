@@ -7,6 +7,7 @@ import { Empty } from "./controls";
 import { AboutSection } from "./sections/About";
 import { AdvancedSection } from "./sections/Advanced";
 import { Appearance } from "./sections/Appearance";
+import { BlogSection } from "./sections/Blog";
 import { EditorSettings } from "./sections/Editor";
 import { NotesSection } from "./sections/Notes";
 import "./settings.css";
@@ -58,7 +59,7 @@ function SettingsPane(props: { active: SectionId }) {
         <EditorSettings />
       </Show>
       <Show when={props.active === "blog"}>
-        <Empty title={t("settings.emptyBlog")} body={t("settings.emptyBlogHint")} />
+        <BlogSection />
       </Show>
       <Show when={props.active === "notes"}>
         <NotesSection />

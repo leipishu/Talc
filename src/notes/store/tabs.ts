@@ -8,6 +8,7 @@ import {
 } from "../layout/layoutTree";
 import type { LeafNode } from "../layout/layoutTree";
 import { dropState } from "../editor/cache";
+import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
 import { pushRecent } from "./bookmarks";
@@ -91,6 +92,7 @@ export function openNote(path: string, text: string, leafId?: string, force = fa
   // 正文是刚读回来的：不必再标成"欠补读"，否则会被补读链路再读一遍
   const tab = {
     ...sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() }),
+    mode: notesConfig().notesView,
     stale: false,
   };
   setWorkspace("tabs", tab.id, tab);

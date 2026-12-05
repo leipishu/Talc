@@ -47,16 +47,46 @@ fn unique_path(dir: &Path, stem: &str) -> std::path::PathBuf {
     dir.join(format!("{stem}-{}.md", std::process::id()))
 }
 
-/// Write a new article into the first content root and return its absolute path.
+fn relative_dir(input: &str) -> Result<std::path::PathBuf> {
+    let path = std::path::Path::new(input.trim());
+    if input.trim().is_empty() || path.is_absolute() {
+        return Err(AppError::new("path.outside", input.to_string()));
+    }
+    if path.components().any(|part| {
+        matches!(
+            part,
+            std::path::Component::ParentDir
+                | std::path::Component::RootDir
+                | std::path::Component::Prefix(_)
+        )
+    }) {
+        return Err(AppError::new("path.outside", input.to_string()));
+    }
+    Ok(path.to_path_buf())
+}
+
+/// Write a new article into a content root and return its absolute path.
 /// The date is supplied by the caller so the crate needs no timezone handling.
-pub fn create_article(root: &Path, title: &str, date: &str) -> Result<String> {
+/// `dir` overrides the detected first content root; it must stay inside the repo.
+pub fn create_article(
+    root: &Path,
+    title: &str,
+    date: &str,
+    dir: Option<&str>,
+    draft: bool,
+) -> Result<String> {
     if !root.is_dir() {
         return Err(AppError::new("vault.not_found", root.display().to_string()));
     }
 
-    let content_root = detect(root)
-        .and_then(|profile| profile.content_roots.first().cloned())
-        .unwrap_or_else(|| ".".to_string());
+    let content_root = match dir.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => relative_dir(value)?,
+        None => std::path::PathBuf::from(
+            detect(root)
+                .and_then(|profile| profile.content_roots.first().cloned())
+                .unwrap_or_else(|| ".".to_string()),
+        ),
+    };
 
     let dir = root.join(&content_root);
     std::fs::create_dir_all(&dir).map_err(|err| AppError::io("article.unwritable", &err))?;
@@ -69,8 +99,9 @@ pub fn create_article(root: &Path, title: &str, date: &str) -> Result<String> {
         title.trim()
     };
 
+    let draft_value = if draft { "true" } else { "false" };
     let body = format!(
-        "---\ntitle: {display_title}\ndate: {date}\nlastmod: {date}\ntags: []\ncategories: []\ndraft: true\n---{TEMPLATE_TAIL}"
+        "---\ntitle: {display_title}\ndate: {date}\nlastmod: {date}\ntags: []\ncategories: []\ndraft: {draft_value}\n---{TEMPLATE_TAIL}"
     );
 
     std::fs::write(&path, body).map_err(|err| AppError::io("article.unwritable", &err))?;
@@ -94,7 +125,7 @@ mod tests {
     #[test]
     fn writes_template_into_content_root() {
         let dir = sandbox("basic");
-        let created = create_article(&dir, "我的新文章", "2026-11-30 21:00").unwrap();
+        let created = create_article(&dir, "我的新文章", "2026-11-30 21:00", None, true).unwrap();
 
         let path = std::path::Path::new(&created);
         assert_eq!(path.file_name().unwrap(), "我的新文章.md");
@@ -107,10 +138,31 @@ mod tests {
     }
 
     #[test]
+    fn honors_custom_dir_and_draft() {
+        let dir = sandbox("custom");
+        let created =
+            create_article(&dir, "自定义", "2026-11-30 21:00", Some("posts"), false).unwrap();
+        let path = std::path::Path::new(&created);
+        assert_eq!(path.parent().unwrap().file_name().unwrap(), "posts");
+        let text = fs::read_to_string(&created).unwrap();
+        assert!(text.contains("draft: false"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_dir_outside_repo() {
+        let dir = sandbox("outside");
+        let error =
+            create_article(&dir, "逃逸", "2026-11-30 21:00", Some("../escape"), true).unwrap_err();
+        assert_eq!(error.code, "path.outside");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn avoids_name_collisions() {
         let dir = sandbox("collision");
-        let first = create_article(&dir, "重复", "2026-11-30 21:00").unwrap();
-        let second = create_article(&dir, "重复", "2026-11-30 21:00").unwrap();
+        let first = create_article(&dir, "重复", "2026-11-30 21:00", None, true).unwrap();
+        let second = create_article(&dir, "重复", "2026-11-30 21:00", None, true).unwrap();
         assert_ne!(first, second);
         assert!(second.replace('\\', "/").ends_with("重复-2.md"));
         let _ = fs::remove_dir_all(&dir);
@@ -119,7 +171,7 @@ mod tests {
     #[test]
     fn falls_back_for_empty_title() {
         let dir = sandbox("empty");
-        let created = create_article(&dir, "   ", "2026-11-30 21:00").unwrap();
+        let created = create_article(&dir, "   ", "2026-11-30 21:00", None, true).unwrap();
         assert!(created.replace('\\', "/").ends_with("untitled.md"));
         let _ = fs::remove_dir_all(&dir);
     }
