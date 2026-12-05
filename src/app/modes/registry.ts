@@ -89,6 +89,7 @@ export const PRELOAD: (() => Promise<unknown>)[] = [
   () => loadOnce("chunk:blog", chunk.blogWorkspace),
   () => loadOnce("chunk:simple", chunk.simpleWorkspace),
   () => loadOnce("chunk:editor", chunk.editor),
+  () => loadOnce("chunk:notes-leaf", chunk.notesLeaf),
   () => loadOnce("chunk:articles", chunk.articleLibrary),
   () => loadOnce("chunk:outline", chunk.outline),
   () => loadOnce("chunk:git", chunk.gitPanel),

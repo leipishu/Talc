@@ -1,4 +1,4 @@
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { viewOf } from "../editor/cache";
@@ -25,6 +25,19 @@ function positionOf(view: EditorView, line: number): number {
   return doc.line(number).from;
 }
 
+/** 把某一行滚到视口中间。
+ *
+ *  不用 `EditorView.scrollIntoView`：那是一个 StateEffect 工厂，但 import 它是
+ *  runtime 引用，会把整个 @codemirror/view 拖进笔记外壳的首屏——为了滚动一
+ *  行代码多下载 40KB 不划算。这里直接用视图实例自己的坐标与滚动容器。 */
+function center(view: EditorView, at: number): void {
+  const coords = view.coordsAtPos(at);
+  if (!coords) return;
+  const scroller = view.scrollDOM;
+  const box = scroller.getBoundingClientRect();
+  scroller.scrollTop += coords.top - box.top - scroller.clientHeight / 2 + 12;
+}
+
 /** 跳到某一行。
  *
  *  刚打开的笔记要等两件事：编辑器挂载完、并且已经换成这一篇的正文。
@@ -40,10 +53,8 @@ export function revealLine(line: number, attempt = 0): void {
     return;
   }
   const at = positionOf(view, line);
-  view.dispatch({
-    selection: { anchor: at },
-    effects: EditorView.scrollIntoView(at, { y: "center" }),
-  });
+  view.dispatch({ selection: { anchor: at } });
+  center(view, at);
   view.focus();
 }
 

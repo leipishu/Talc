@@ -3,6 +3,7 @@
 
 export const chunk = {
   notesApp: () => import("../notes/NotesApp").then((module) => module.NotesApp),
+  notesLeaf: () => import("../notes/layout/LeafBody").then((module) => module.LeafBody),
   blogWorkspace: () => import("../ui/blog/BlogWorkspace").then((module) => module.BlogWorkspace),
   simpleWorkspace: () =>
     import("../ui/simple/SimpleWorkspace").then((module) => module.SimpleWorkspace),
