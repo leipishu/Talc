@@ -1,7 +1,8 @@
 //! Shared primitives: structured errors and path helpers.
 //!
 //! The UI never receives natural-language text from Rust. Errors carry a stable
-//! code plus a detail string, and the frontend maps codes to `.ftl` messages.
+//! code plus a developer-facing detail; the frontend maps codes to its own
+//! dictionary (`src/i18n/*.json`) and shows that.
 
 use std::path::{Path, PathBuf};
 
