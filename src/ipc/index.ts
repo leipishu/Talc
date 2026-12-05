@@ -119,6 +119,22 @@ export async function trashPath(root: string, path: string): Promise<string> {
 }
 
 /** 落一张附件（base64，可带 data: 前缀），返回相对库根的路径。 */
+export interface ObsidianProfile {
+  found: boolean;
+  attachmentDir?: string | null;
+  newNoteLocation?: "root" | "current" | "folder" | null;
+  newNoteDir?: string | null;
+  dailyDir?: string | null;
+  dailyFormat?: string | null;
+  dailyTemplate?: string | null;
+}
+
+/** 只读探测 Obsidian 配置；没有 .obsidian 时 found=false。 */
+export async function probeObsidian(root: string): Promise<ObsidianProfile> {
+  requireDesktop();
+  return invoke<ObsidianProfile>("notes_probe_obsidian", { root });
+}
+
 export async function saveAttachment(
   root: string,
   name: string,

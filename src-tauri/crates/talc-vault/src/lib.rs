@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use talc_core::{AppError, Result};
 
+mod obsidian;
+pub use obsidian::{probe_obsidian, ObsidianProfile};
+
 const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "dist", "target", ".next", ".cache"];
 const SKIP_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 const MAX_ENTRIES: usize = 5_000;

@@ -2292,3 +2292,32 @@
 .nhint__x:hover {
   text-decoration: underline;
 }
+
+.nonboard__import {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--n-border);
+  border-radius: 9px;
+  background: var(--n-panel);
+}
+
+.nonboard__import strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+}
+
+.nonboard__importRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.nonboard__importRow em {
+  color: var(--text-1);
+  font-style: normal;
+}
