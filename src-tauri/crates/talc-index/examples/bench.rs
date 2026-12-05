@@ -116,7 +116,9 @@ fn run() -> Result<(), String> {
         .fold(None::<f64>, |max, value| {
             Some(max.map_or(value, |m| m.max(value)))
         });
-    let memory_mb = peak_rss.map(|peak| (peak - base_rss.unwrap_or(0.0)).max(0.0));
+    // 预算量"索引常驻"而不是读缓存的瞬时峰值：解析 JSON 时那一大段临时字符串
+    // 会被分配器扣住，等函数返回也未必还给系统，用它判会虚高十几 MB。
+    let memory_mb = build_rss.map(|value| (value - base_rss.unwrap_or(0.0)).max(0.0));
     let origin = if generated {
         "重新生成"
     } else {

@@ -147,6 +147,7 @@ function main() {
     notes: payload.fixture.notes,
     budgets: BUDGETS,
     runtime: payload.runtime,
+    rss: payload.rss,
     metrics: payload.metrics,
     checks,
     deltas,
