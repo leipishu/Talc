@@ -233,6 +233,22 @@ impl Index {
             .collect()
     }
 
+    /// 只取指定路径的轻量元数据。索引事件带的 `changed` 通常只有一两篇，
+    /// 每次都重传全库列表等于把增量白白变成全量。
+    pub fn briefs_of(&self, paths: &[String]) -> Vec<NoteBrief> {
+        paths
+            .iter()
+            .filter_map(|path| self.notes.get(path))
+            .map(|entry| NoteBrief {
+                path: entry.meta.path.clone(),
+                title: entry.meta.title.clone(),
+                aliases: entry.meta.aliases.clone(),
+                tags: entry.meta.tags.clone(),
+                mtime: entry.meta.mtime,
+            })
+            .collect()
+    }
+
     pub fn note_paths(&self) -> Vec<String> {
         self.notes.keys().cloned().collect()
     }
@@ -860,6 +876,17 @@ mod tests {
         )
         .unwrap();
         dir
+    }
+
+    #[test]
+    fn briefs_of_returns_only_requested_paths() {
+        let dir = sandbox("briefs");
+        let index = Index::build(&dir).unwrap();
+        assert_eq!(index.briefs().len(), 3);
+
+        let some = index.briefs_of(&["笔记.md".to_string(), "缺失.md".to_string()]);
+        assert_eq!(some.len(), 1);
+        assert_eq!(some[0].path, "笔记.md");
     }
 
     #[test]

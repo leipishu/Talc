@@ -50,6 +50,12 @@ export async function loadBriefs(root: string): Promise<NoteBrief[]> {
   return ipc.notesMeta(root);
 }
 
+/** 增量元数据：只问变更过的路径。索引事件里 `changed` 通常只有一两篇。 */
+export async function briefsAt(root: string, paths: string[]): Promise<NoteBrief[]> {
+  if (isDemoVault(root)) return demo.demoBriefs().filter((item) => paths.includes(item.path));
+  return ipc.notesBriefs(root, paths);
+}
+
 export async function search(root: string, query: string, limit = 500): Promise<SearchResult> {
   if (isDemoVault(root)) return demo.demoSearch(query, limit);
   return ipc.notesSearch(root, query, limit);

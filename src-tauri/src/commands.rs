@@ -34,6 +34,20 @@ pub fn file_stamp(path: String) -> Result<Stamp> {
     talc_vault::stamp(&target)
 }
 
+/// 批量指纹：冲突轮询一次问完所有打开的文件，不要每个标签一次往返。
+/// 单条失败返回 `None`（文件被删/被占用），由调用方决定下一轮再试。
+#[tauri::command]
+pub fn notes_stamps(paths: Vec<String>) -> Result<Vec<Option<Stamp>>> {
+    let mut out = Vec::with_capacity(paths.len());
+    for path in paths {
+        let stamp = normalize(&path)
+            .ok()
+            .and_then(|target| talc_vault::stamp(&target).ok());
+        out.push(stamp);
+    }
+    Ok(out)
+}
+
 #[tauri::command]
 pub fn create_note(path: String, content: String) -> Result<()> {
     let target = normalize(&path)?;
@@ -477,6 +491,22 @@ pub async fn notes_meta(
     host.run(move |host| {
         ensure_index(&app, &host, &root)?;
         host.read(|index| index.briefs())
+    })
+    .await
+}
+
+/// 增量元数据：索引事件只带变更路径，前端按路径补列表，不再整库重取。
+#[tauri::command]
+pub async fn notes_briefs(
+    app: AppHandle,
+    host: State<'_, IndexHost>,
+    root: String,
+    paths: Vec<String>,
+) -> Result<Vec<NoteBrief>> {
+    let host = host.inner().clone();
+    host.run(move |host| {
+        ensure_index(&app, &host, &root)?;
+        host.read(|index| index.briefs_of(&paths))
     })
     .await
 }
