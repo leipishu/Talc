@@ -37,6 +37,9 @@ jobs:
       - name: build
         run: pnpm build
 
+      - name: bundle budget
+        run: pnpm bench:bundle:check
+
   rust:
     name: rust
     runs-on: windows-latest

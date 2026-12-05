@@ -18,7 +18,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "bench": "node tools/bench.mjs",
+    "bench:enforce": "node tools/bench.mjs --enforce",
+    "bench:bundle": "node tools/bundle-budget.mjs",
+    "bench:bundle:check": "node tools/bundle-budget.mjs --enforce"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -1,0 +1,51 @@
+name: bench
+
+# 夜间跑一次性能基准（RFC-0007 §5.9 / issue #7）。只做报告与预算门禁，
+# 不参与 PR 的必需检查：release 编译 + 一万篇夹具不适合每次推送都跑。
+
+on:
+  schedule:
+    # 每天 19:00 UTC（次日 03:00 Asia/Shanghai）
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bench
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 一万篇夹具生成一次要几十秒；按生成器源码做键，改了才重建。
+      - uses: actions/cache@v4
+        with:
+          path: .perf/fixture
+          key: bench-fixture-${{ hashFiles('src-tauri/crates/talc-index/examples/bench.rs') }}
+
+      - name: run bench
+        run: node tools/bench.mjs --notes 10000 --enforce --json .perf/report.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-report
+          path: .perf/report.json
+          if-no-files-found: ignore
