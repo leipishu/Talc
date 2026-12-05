@@ -26,11 +26,19 @@ function initial(): Locale {
 
 const [locale, setLocaleSignal] = createSignal<Locale>(initial());
 
+/** 语言不只影响文案：读屏、断词、拼写检查都读 `<html lang>`。 */
+function applyDocumentLang(next: Locale): void {
+  document.documentElement.lang = next;
+}
+
 export { locale };
+
+applyDocumentLang(locale());
 
 export function setLocale(next: Locale): void {
   setLocaleSignal(next);
   window.localStorage.setItem(STORAGE_KEY, next);
+  applyDocumentLang(next);
 }
 
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
