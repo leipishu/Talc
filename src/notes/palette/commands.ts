@@ -1,4 +1,5 @@
 import { setSettingsOpen } from "../../app/settings";
+import { capabilities } from "../../app/capabilities";
 import type { MessageKey } from "../../i18n";
 import { insertTemplate, openDaily } from "../daily/daily";
 import { relativeOf } from "../fs";
@@ -248,7 +249,8 @@ function helpGroup(): NotesCommand[] {
 }
 
 export function notesCommands(): NotesCommand[] {
-  return [
+  const caps = capabilities();
+  const all = [
     ...noteGroup(),
     ...dailyGroup(),
     ...viewGroup(),
@@ -257,4 +259,13 @@ export function notesCommands(): NotesCommand[] {
     ...fileGroup(),
     ...helpGroup(),
   ];
+  return all.filter((command) => {
+    if (!caps.bookmarks && (command.id === "note.bookmark" || command.id === "view.bookmarks")) {
+      return false;
+    }
+    if (!caps.daily && command.id.startsWith("daily.")) return false;
+    if (!caps.templates && command.id.startsWith("template.")) return false;
+    if (!caps.graph && command.id.startsWith("view.graph")) return false;
+    return true;
+  });
 }

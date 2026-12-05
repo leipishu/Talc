@@ -1,6 +1,7 @@
 import { onCleanup, onMount } from "solid-js";
 import { runFormat } from "../editor/format";
 import { showAside } from "./aside/Aside";
+import { capabilities } from "../app/capabilities";
 import { viewOf } from "./editor/cache";
 import { openDaily } from "./daily/daily";
 import { openNewNote } from "./templates/store";
@@ -69,7 +70,7 @@ function handleGlobal(key: string, shift: boolean, alt: boolean): boolean {
     handleSplit(shift);
     return true;
   }
-  if (alt && key === "d") {
+  if (alt && key === "d" && capabilities().daily) {
     void openDaily(0);
     return true;
   }
