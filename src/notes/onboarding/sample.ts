@@ -16,7 +16,7 @@ function today(): string {
 
 function zh(date: string): SampleVault {
   return {
-    dirs: ["日记", "模板", "附件"],
+    dirs: ["日记", "模板", "附件", "项目"],
     start: "开始这里.md",
     config: {
       dailyDir: "日记",
@@ -58,6 +58,15 @@ function zh(date: string): SampleVault {
 `,
       },
       {
+        path: "项目/示例项目.md",
+        text: `# 示例项目
+
+- 目标：把 Talc 用起来
+- 参考：[[开始这里]]
+
+`,
+      },
+      {
         path: "模板/日记模板.md",
         text: `# {{date}}
 
@@ -72,7 +81,7 @@ function zh(date: string): SampleVault {
 
 function en(date: string): SampleVault {
   return {
-    dirs: ["Daily", "Templates", "Attachments"],
+    dirs: ["Daily", "Templates", "Attachments", "Projects"],
     start: "Start here.md",
     config: {
       dailyDir: "Daily",
@@ -111,6 +120,15 @@ Then go back to [[Index]] and check the backlinks.
 ## Today
 
 - [ ] Write down the one thing that matters most
+`,
+      },
+      {
+        path: "Projects/Sample project.md",
+        text: `# Sample project
+
+- Goal: get comfortable with Talc
+- See also: [[Start here]]
+
 `,
       },
       {
