@@ -68,13 +68,30 @@ fn parse_id(name: &str) -> Option<u64> {
     name.strip_suffix(".md")?.parse::<u64>().ok()
 }
 
+/// 目录里最新的快照 id（没有就是 0）。
+///
+/// 新 id 必须比它大：系统时钟可能回拨，而 `while exists { id += 1 }` 也会把 id 顶到
+/// 比当前毫秒数更前面。两边一叠加，后存的快照会拿到更小的 id，列表顺序就和保存顺序
+/// 对不上了（快照配额按 id 淘汰，顺序错会误删最新的那份）。
+fn newest_id(dir: &Path) -> u64 {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter_map(|entry| parse_id(&entry.file_name().to_string_lossy()))
+                .max()
+                .unwrap_or(0)
+        })
+        .unwrap_or(0)
+}
+
 /// 存一份快照，并把超出配额的旧份清掉。返回新快照的 id。
 pub fn save(root: &Path, path: &Path, content: &str) -> Result<u64> {
     let dir = dir_for(root, path);
     fs::create_dir_all(&dir).map_err(|err| AppError::io("snapshot.unwritable", &err))?;
 
     // 同一毫秒内连续两次保存（自动保存 + 手动保存）不能互相覆盖
-    let mut id = now_millis();
+    let mut id = now_millis().max(newest_id(&dir).saturating_add(1));
     while file_for(root, path, id).exists() {
         id += 1;
     }
@@ -100,16 +117,10 @@ pub fn save_before_write(root: &Path, path: &Path) -> Result<Option<u64>> {
 /// 最新一版与磁盘内容一致、或者距上一版不到最小间隔时，这一份没有信息量。
 fn redundant(root: &Path, path: &Path, text: &str) -> bool {
     let dir = dir_for(root, path);
-    let Ok(entries) = fs::read_dir(&dir) else {
+    let id = newest_id(&dir);
+    if id == 0 {
         return false;
-    };
-    let newest = entries
-        .flatten()
-        .filter_map(|entry| parse_id(&entry.file_name().to_string_lossy()))
-        .max();
-    let Some(id) = newest else {
-        return false;
-    };
+    }
 
     if let Ok(previous) = fs::read_to_string(dir.join(format!("{id}.md"))) {
         if previous == text {

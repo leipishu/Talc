@@ -5,18 +5,27 @@
 
 [licenses]
 confidence-threshold = 0.9
+# MIT / Apache-2.0 / BSD / ISC 是默认口径（见 NOTICE.md）。另外两条是**间接依赖**
+# 带进来的，不是本仓库直接引入的：
+#   - MPL-2.0：cssparser / selectors / dtoa-short / option-ext / dwrote / cbindgen，
+#     全部来自桌面壳的样式与字体栈、以及构建期工具；
+#   - BSL-1.0：xxhash-rust，宽松许可（Boost）。
+# 直接依赖仍按 NOTICE.md 的严格口径加，不因为这里放宽就跟着放宽。
 allow = [
   "MIT",
   "MIT-0",
   "Apache-2.0",
   "Apache-2.0 WITH LLVM-exception",
+  "0BSD",
   "BSD-2-Clause",
   "BSD-3-Clause",
+  "BSL-1.0",
   "ISC",
   "Zlib",
   "Unicode-3.0",
   "CC0-1.0",
   "Unlicense",
+  "MPL-2.0",
 ]
 
 [bans]
