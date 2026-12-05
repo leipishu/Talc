@@ -7,7 +7,7 @@ import { isDesktop } from "../ipc";
 import { spanAsync } from "../perf/marks";
 import { clearViews } from "./editor/cache";
 import { codeOf } from "./errors";
-import { baseName, chooseVault, readNote, writeNote } from "./fs";
+import { baseName, chooseVault, readNote, readNoteEncoded, writeNote } from "./fs";
 import { isDemoVault } from "./demo";
 import { createLeaf } from "./layout/layoutTree";
 import { bumpIndex } from "./index/state";
@@ -59,8 +59,14 @@ export async function loadInto(
   if (!root) return;
 
   try {
-    const raw = await spanAsync("notes:open", () => readNote(root, path));
-    openNote(path, normalizeEol(path, raw), options.leafId, options.force);
+    const decoded = await spanAsync("notes:open", () => readNoteEncoded(root, path));
+    openNote(
+      path,
+      normalizeEol(path, decoded.text),
+      options.leafId,
+      options.force,
+      decoded.encoding,
+    );
   } catch (error) {
     showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
   }
@@ -131,7 +137,7 @@ export async function saveTab(tabId: string): Promise<void> {
   const text = tab.text;
   setSaving(true);
   try {
-    await writeNote(root, tab.path, restoreEol(tab.path, text));
+    await writeNote(root, tab.path, restoreEol(tab.path, text), tab.encoding);
     // 示例库没有文件监听：保存之后自己叫一声，面板与补全才会跟上
     if (isDemoVault(root)) bumpIndex();
     const now = workspace.tabs[tabId];

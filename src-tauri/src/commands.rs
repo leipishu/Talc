@@ -146,10 +146,27 @@ pub fn empty_trash(root: String) -> Result<()> {
 
 /// 保存正文：覆盖之前先在 `.talc/snapshots/` 留一份，返回快照 id。
 #[tauri::command]
-pub fn notes_save(root: String, path: String, content: String) -> Result<Option<u64>> {
+pub fn notes_save(
+    root: String,
+    path: String,
+    content: String,
+    encoding: Option<String>,
+) -> Result<Option<u64>> {
     let base = normalize(&root)?;
     let target = normalize(&path)?;
-    talc_vault::write_text_with_snapshot(&base, &target, &content)
+    talc_vault::write_text_with_snapshot_encoded(
+        &base,
+        &target,
+        &content,
+        encoding.as_deref().unwrap_or("utf-8"),
+    )
+}
+
+#[tauri::command]
+pub fn notes_read_encoded(root: String, path: String) -> Result<talc_vault::DecodedText> {
+    let _ = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::read_text_detected(&target)
 }
 
 #[tauri::command]

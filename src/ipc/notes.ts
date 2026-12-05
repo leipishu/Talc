@@ -245,9 +245,21 @@ export async function notesSave(
   root: string,
   path: string,
   content: string,
+  encoding?: string,
 ): Promise<number | null> {
   requireDesktop();
-  return invoke<number | null>("notes_save", { root, path, content });
+  return invoke<number | null>("notes_save", { root, path, content, encoding });
+}
+
+export interface DecodedText {
+  text: string;
+  encoding: string;
+}
+
+/** 读笔记并识别编码：UTF-8 / UTF-8 BOM / GB18030。 */
+export async function notesReadEncoded(root: string, path: string): Promise<DecodedText> {
+  requireDesktop();
+  return invoke<DecodedText>("notes_read_encoded", { root, path });
 }
 
 export async function notesSnapshots(root: string, path: string): Promise<Snapshot[]> {

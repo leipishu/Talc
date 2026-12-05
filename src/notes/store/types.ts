@@ -16,6 +16,8 @@ export interface NotesTab {
   external: boolean;
   /** 与博客同一套视图模式：源码 / 混合 / 直观 */
   mode: ViewMode;
+  /** 磁盘编码，保存时按它写回；默认 utf-8 */
+  encoding: string;
   scroll: number;
   cursor: { anchor: number; head: number } | null;
   pinned: boolean;

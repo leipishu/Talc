@@ -66,6 +66,7 @@ pub fn run() {
             commands::purge_trash,
             commands::empty_trash,
             commands::notes_save,
+            commands::notes_read_encoded,
             commands::notes_snapshots,
             commands::notes_snapshot_read,
             commands::search_text,
