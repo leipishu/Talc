@@ -17,8 +17,9 @@ import { dailySetupOffset } from "./daily/setup";
 import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
 import { closeSnapshots, snapshotPath } from "./snapshots/store";
 import { NewNoteDialog } from "./templates/NewNoteDialog";
-import { Checklist } from "./onboarding/Checklist";
 import { ConceptHints } from "./onboarding/ConceptHints";
+import { Tour } from "./onboarding/Tour";
+import { startTour, tourDone, tourStep } from "./onboarding/tourStore";
 import { HelpPanel } from "./help/HelpPanel";
 import { closeNewNote, newNoteRequest } from "./templates/store";
 import { Ribbon } from "./shell/Ribbon";
@@ -34,10 +35,7 @@ function SidePanel() {
   const view = () => workspace.left.view;
 
   return (
-    <aside class="nside" style={{ width: `${workspace.left.width}px` }}>
-      <Show when={view() === "files"}>
-        <Checklist />
-      </Show>
+    <aside class="nside" data-tour="side" style={{ width: `${workspace.left.width}px` }}>
       <Switch fallback={<FileExplorer />}>
         <Match when={view() === "trash"}>
           <TrashPanel />
@@ -56,6 +54,18 @@ function SidePanel() {
   );
 }
 
+/** 第一次进库自动走一遍功能导览：导览讲的是界面，没有库就没有界面可讲。 */
+function useFirstRunTour(): void {
+  createEffect(
+    on(
+      () => workspace.vault,
+      (root) => {
+        if (root && !tourDone() && tourStep() === null) startTour();
+      },
+    ),
+  );
+}
+
 /** 笔记模式的根。与博客模式不共享外壳：顶栏、活动条、状态栏都在这里装配。
  *
  *  路由在 `App.tsx` 处就分叉，所以这里拿不到 `ModeProvider`，也不应该拿到——
@@ -64,6 +74,7 @@ export function NotesApp() {
   useNotesKeys();
   useIndexEvents();
   useNotesLifecycle();
+  useFirstRunTour();
 
   onMount(() => {
     measure("notes:mount", "notes:route");
@@ -93,7 +104,7 @@ export function NotesApp() {
           <Show when={workspace.left.open}>
             <SidePanel />
           </Show>
-          <main class="nmain">
+          <main class="nmain" data-tour="editor">
             <PaneGrid />
             {/* 图谱铺在编辑区之上：切回编辑只要关掉它，标签与光标都还在 */}
             <Show when={graphOpen()}>
@@ -112,6 +123,7 @@ export function NotesApp() {
       <Palette />
       <HelpPanel />
       <ConceptHints />
+      <Tour />
 
       <Show when={snapshotPath()}>
         {(path) => <SnapshotsDialog path={path()} onClose={closeSnapshots} />}

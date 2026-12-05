@@ -3,7 +3,6 @@ import type { SearchResult } from "../../ipc/notes";
 import * as api from "../index/api";
 import { indexRev } from "../index/state";
 import { workspace } from "../store/workspace";
-import { markChecklist } from "../onboarding/checklistStore";
 
 /** 搜索框的取数：防抖、丢弃过期响应、索引变了自动重查。 */
 
@@ -31,7 +30,6 @@ export function useSearchQuery() {
       // 慢响应回来时用户可能已经改了查询：只认最后一次
       if (id === request) {
         setResult(next);
-        if (next.total > 0) markChecklist("search");
       }
     } catch {
       if (id === request) setResult(EMPTY);

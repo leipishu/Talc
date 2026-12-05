@@ -2,7 +2,6 @@ import { createMemo, createResource, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { joinPath, parentOf } from "../fs";
 import { createUntitled } from "../fileOps";
-import { markChecklist } from "../onboarding/checklistStore";
 import { renderTemplate } from "../daily/template";
 import { notesConfig } from "../store/config";
 import type { NewNoteLocation } from "../store/config";
@@ -60,7 +59,6 @@ export function useNewNoteTarget(dir: () => string | null) {
       async (stem) => renderTemplate(template, { title: stem, date: now }),
       name(),
     );
-    if (path !== null) markChecklist("note");
     return path !== null;
   };
 

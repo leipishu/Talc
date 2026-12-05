@@ -2178,75 +2178,6 @@
   font-size: var(--fs-meta);
 }
 
-/* ── 新手清单 ───────────────────────────────────────────── */
-
-.ncheck {
-  flex: none;
-  margin: 8px 8px 4px;
-  padding: 9px 10px 7px;
-  border: 1px solid var(--n-border);
-  border-radius: 9px;
-  background: var(--n-panel);
-}
-
-.ncheck__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-  color: var(--text-1);
-  font-size: var(--fs-meta);
-}
-
-.ncheck__head strong {
-  font-weight: 600;
-}
-
-.ncheck__head span {
-  color: var(--text-3);
-}
-
-.ncheck__x {
-  margin-left: auto;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  color: var(--text-3);
-  line-height: 1;
-}
-
-.ncheck__x:hover {
-  background: var(--n-hover);
-  color: var(--text-1);
-}
-
-.ncheck__row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 22px;
-  color: var(--text-2);
-  font-size: var(--fs-meta);
-}
-
-.ncheck__dot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border: 1px solid var(--text-3);
-  border-radius: 50%;
-}
-
-.ncheck__row.is-done {
-  color: var(--text-3);
-  text-decoration: line-through;
-}
-
-.ncheck__row.is-done .ncheck__dot {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
 /* ── F1 帮助 / 概念卡 ───────────────────────────────────── */
 
 .nhelp__steps {
@@ -2320,4 +2251,98 @@
 .nonboard__importRow em {
   color: var(--text-1);
   font-style: normal;
+}
+
+/* ── 功能导览（聚焦式） ─────────────────────────────────── */
+
+/* 整层吃掉点击：导览期间不允许改界面，否则下一步量到的矩形对不上讲的内容。 */
+.ntour {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+
+.ntour__dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* 压暗用超大扩散的阴影做，洞本身保持透明：目标元素仍然可见、可见即所见。 */
+.ntour__spot {
+  position: fixed;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transition:
+    left 0.16s var(--ease),
+    top 0.16s var(--ease),
+    width 0.16s var(--ease),
+    height 0.16s var(--ease);
+}
+
+.ntour__card {
+  position: fixed;
+  z-index: 2;
+  max-height: min(60vh, 420px);
+  padding: 14px 16px 12px;
+  overflow: auto;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+  color: var(--text-2);
+}
+
+.ntour__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.ntour__title {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-ui-lg);
+  font-weight: 600;
+}
+
+.ntour__count {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.ntour__list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-meta);
+  line-height: 1.75;
+}
+
+.ntour__list li + li {
+  margin-top: 2px;
+}
+
+.ntour__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ntour__skip {
+  margin-right: auto;
+  padding: 0;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ntour__skip:hover {
+  color: var(--text-1);
+  text-decoration: underline;
 }

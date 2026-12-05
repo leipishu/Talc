@@ -31,7 +31,11 @@ export function Aside() {
   const view = (): AsideView => workspace.right.view as AsideView;
 
   return (
-    <aside class="nside nside--right" style={{ width: `${workspace.right.width}px` }}>
+    <aside
+      class="nside nside--right"
+      data-tour="aside"
+      style={{ width: `${workspace.right.width}px` }}
+    >
       <div class="naside__tabs" role="tablist">
         <For each={VIEWS}>
           {(item) => (

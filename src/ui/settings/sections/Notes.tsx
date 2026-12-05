@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
-import type { DefaultView } from "../../../app/settings";
+import { setSettingsOpen, type DefaultView } from "../../../app/settings";
 import { t } from "../../../i18n";
+import { replayTour } from "../../../notes/onboarding/tourStore";
 import { notesConfig, updateNotesConfig, type NewNoteLocation } from "../../../notes/store/config";
 import { setWorkspace, workspace } from "../../../notes/store/workspace";
 import { pickVault } from "../../../notes/io";
@@ -135,6 +136,25 @@ function NotesBehavior() {
   );
 }
 
+/** 导览重放：与“重放引导”分开。那个会把库关掉重来，这个只重讲界面。 */
+function NotesTour() {
+  return (
+    <Section title={t("settings.tourTitle")}>
+      <Row label={t("settings.tour")} hint={t("settings.tourHint")}>
+        <button
+          class="btn btn--tiny"
+          onClick={() => {
+            setSettingsOpen(false);
+            replayTour();
+          }}
+        >
+          {t("settings.tourAction")}
+        </button>
+      </Row>
+    </Section>
+  );
+}
+
 export function NotesSection() {
   return (
     <Show
@@ -150,6 +170,7 @@ export function NotesSection() {
       <NotesPaths />
       <NotesNewNote />
       <NotesBehavior />
+      <NotesTour />
     </Show>
   );
 }

@@ -21,12 +21,14 @@ import { closeGraph, graphOpen, openGraph } from "../graph/store";
 import { setWorkspace, workspace } from "../store/workspace";
 import type { SideView } from "../store/types";
 
-/** 活动条上的一个按钮。`on` 用访问器：`classList` 才会跟着状态变。 */
+/** 活动条上的一个按钮。`on` 用访问器：`classList` 才会跟着状态变。
+ *  `tour` 是功能导览的锚点，值与 `onboarding/tourSteps.ts` 里的 `target` 对应。 */
 function RibbonButton(props: {
   label: string;
   icon: JSX.Element;
   onClick: () => void;
   on?: () => boolean;
+  tour?: string;
 }) {
   return (
     <button
@@ -35,6 +37,7 @@ function RibbonButton(props: {
       title={props.label}
       aria-label={props.label}
       aria-pressed={props.on?.() ?? false}
+      data-tour={props.tour}
       onClick={props.onClick}
     >
       {props.icon}
@@ -104,6 +107,7 @@ export function Ribbon() {
         <RibbonButton
           label={t("notes.daily.today")}
           icon={<IconCalendar size={18} />}
+          tour="ribbon-daily"
           onClick={() => void openDaily(0)}
         />
       </Show>
@@ -113,6 +117,7 @@ export function Ribbon() {
         <RibbonButton
           label={t("notes.graph.title")}
           icon={<IconGraph size={18} />}
+          tour="ribbon-graph"
           on={graphOpen}
           onClick={() => (graphOpen() ? closeGraph() : openGraph(null))}
         />

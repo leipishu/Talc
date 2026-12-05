@@ -5,6 +5,7 @@ import { helpOpen } from "../help/store";
 import { activeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { dismissHint, hintHidden, type HintId } from "./hints";
+import { tourStep } from "./tourStore";
 
 const COPY: Record<HintId, { title: MessageKey; body: MessageKey }> = {
   link: { title: "notes.hint.linkTitle", body: "notes.hint.linkBody" },
@@ -17,7 +18,8 @@ export function ConceptHints() {
   const [active, setActive] = createSignal<HintId | null>(null);
 
   createEffect(() => {
-    if (helpOpen()) {
+    // 导览正在讲同一批概念，两张浮层叠在一起只会互相挡
+    if (helpOpen() || tourStep() !== null) {
       setActive(null);
       return;
     }

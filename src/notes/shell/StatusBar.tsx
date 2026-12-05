@@ -39,7 +39,7 @@ export function StatusBar() {
   };
 
   return (
-    <footer class="nstatus">
+    <footer class="nstatus" data-tour="status">
       <span class="nstatus__item">{t("notes.status.notes", { count: noteCount() })}</span>
 
       <Show when={activeTab()}>
