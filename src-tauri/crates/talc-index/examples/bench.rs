@@ -73,6 +73,9 @@ fn run() -> Result<(), String> {
     let generated = fixture(&dir, notes, reuse)?;
     let fixture_ms = elapsed(fixture_start);
 
+    // 夹具生成完毕后先记一个进程基线：80MB 的预算说的是"索引占用的增量"，
+    // 不是把运行时与分配器的固定开销也算进去。
+    let base_rss = rss_mb();
     let build_start = Instant::now();
     let mut index = Index::build(&dir).map_err(app_error)?;
     let build_ms = elapsed(build_start);
@@ -112,7 +115,8 @@ fn run() -> Result<(), String> {
         .flatten()
         .fold(None::<f64>, |max, value| {
             Some(max.map_or(value, |m| m.max(value)))
-        });
+        })
+        .map(|peak| (peak - base_rss.unwrap_or(0.0)).max(0.0));
     let origin = if generated {
         "重新生成"
     } else {

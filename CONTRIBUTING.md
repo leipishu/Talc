@@ -107,7 +107,8 @@ pnpm bench:ui --enforce
 ```
 
 它读页面里的 `talcPerf`：启动、进入笔记、冷开、切标签、按键到状态更新五项，逐项对表。
-夜间 job 会跑 `--enforce`。
+本地用 `--enforce` 对绝对预算；夜间 job 用 `--relative` 对比上一次报告，只看 20% 回归
+（CI runner 的绝对耗时不是目标机器）。
 
 前端埋点只在开发构建、`?profile=1` 或 `localStorage.talc.perf=1` 时生效：
 

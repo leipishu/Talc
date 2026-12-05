@@ -9,7 +9,7 @@
 // 只依赖本机 Chrome 与 Node 的 WebSocket（Node 22+），不额外装浏览器。
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -123,6 +123,9 @@ function latest(snapshot, name) {
 async function main() {
   const args = process.argv.slice(2);
   const enforce = args.includes("--enforce");
+  const relativeOnly = args.includes("--relative");
+  const baselineFlag = args.indexOf("--baseline");
+  const baselinePath = baselineFlag >= 0 ? args[baselineFlag + 1] : null;
   const jsonFlag = args.indexOf("--json");
   const out = jsonFlag >= 0 ? args[jsonFlag + 1] : ".perf/ui-latest.json";
 
@@ -226,11 +229,32 @@ async function main() {
       };
     });
 
+    const baseline =
+      baselinePath && existsSync(baselinePath)
+        ? JSON.parse(readFileSync(baselinePath, "utf8"))
+        : null;
+    const deltas = baseline
+      ? Object.keys(BUDGETS)
+          .map((key) => {
+            const before = baseline.metrics?.[key];
+            const now = metrics[key];
+            if (typeof before !== "number" || typeof now !== "number" || before <= 0) return null;
+            const ratio = now / before;
+            return { key, before, now, ratio, ok: ratio <= 1.2 };
+          })
+          .filter(Boolean)
+      : [];
+
     console.log("指标                实测      预算      结果");
     for (const check of checks) {
       const value = check.value === null ? "—" : check.value.toFixed(1);
       console.log(
         `${check.key.padEnd(18)} ${value.padStart(8)}ms ${String(check.budget).padStart(6)}ms  ${check.ok ? "ok" : "超预算"}`,
+      );
+    }
+    for (const delta of deltas) {
+      console.log(
+        `${delta.key} 相对基线 ${delta.before.toFixed(1)}ms → ${delta.now.toFixed(1)}ms（×${delta.ratio.toFixed(2)}）${delta.ok ? "" : " 超过 20%"}`,
       );
     }
     console.log(
@@ -243,17 +267,26 @@ async function main() {
       metrics,
       checks,
       samples: { tabs: tabs.length, keys: keys.length },
-      pass: checks.every((item) => item.ok),
+      deltas,
+      absolutePass: checks.every((item) => item.ok),
+      relativePass: deltas.every((item) => item.ok),
+      pass: relativeOnly
+        ? deltas.every((item) => item.ok)
+        : checks.every((item) => item.ok) && deltas.every((item) => item.ok),
+      mode: relativeOnly ? "relative" : "absolute",
     };
     mkdirSync(dirname(resolve(out)), { recursive: true });
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
 
     cdp.close();
-    if (!report.pass && enforce) {
-      console.error("前端预算未达标");
+    if (!report.pass && (enforce || relativeOnly)) {
+      console.error(relativeOnly ? "前端相对基线回归超过 20%" : "前端预算未达标");
       process.exitCode = 1;
     } else if (!report.pass) {
-      console.warn("（未加 --enforce，本次只报告，不失败）");
+      console.warn("（未加 --enforce / --relative，本次只报告，不失败）");
+    }
+    if (relativeOnly && deltas.length === 0) {
+      console.warn("没有基线：本次只建立报告，下一次开始比较");
     }
   } finally {
     child.kill();

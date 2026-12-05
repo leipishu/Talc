@@ -99,12 +99,30 @@ jobs:
           cat /tmp/preview.log
           exit 1
 
+      # 上一次的 UI 报告当基线：CI runner 的绝对耗时不是目标机器，只盯 20% 回归
+      - uses: actions/cache/restore@v4
+        with:
+          path: .perf/ui-last.json
+          key: ui-bench-${{ github.run_id }}
+          restore-keys: ui-bench-
+
       - name: run ui bench
-        run: node tools/ui-bench.mjs --enforce --json .perf/ui-report.json
+        shell: bash
+        run: |
+          if [ -f .perf/ui-last.json ]; then
+            cp .perf/ui-last.json .perf/ui-baseline.json
+          fi
+          node tools/ui-bench.mjs --relative --baseline .perf/ui-baseline.json --json .perf/ui-last.json
+
+      - uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: .perf/ui-last.json
+          key: ui-bench-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-bench-report
-          path: .perf/ui-report.json
+          path: .perf/ui-last.json
           if-no-files-found: ignore
