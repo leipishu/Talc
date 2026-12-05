@@ -3,11 +3,11 @@ import { setSettingsOpen } from "../../app/settings";
 import { route } from "../../app/modes";
 import { t, type MessageKey } from "../../i18n";
 import { IconX } from "../icons";
-import { Empty } from "./controls";
 import { AboutSection } from "./sections/About";
 import { AdvancedSection } from "./sections/Advanced";
 import { Appearance } from "./sections/Appearance";
 import { BlogSection } from "./sections/Blog";
+import { CapabilitiesSection } from "./sections/Capabilities";
 import { EditorSettings } from "./sections/Editor";
 import { NotesSection } from "./sections/Notes";
 import "./settings.css";
@@ -65,7 +65,7 @@ function SettingsPane(props: { active: SectionId }) {
         <NotesSection />
       </Show>
       <Show when={props.active === "capabilities"}>
-        <Empty title={t("settings.capabilitiesTitle")} body={t("settings.capabilitiesHint")} />
+        <CapabilitiesSection />
       </Show>
       <Show when={props.active === "advanced"}>
         <AdvancedSection />

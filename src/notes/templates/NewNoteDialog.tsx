@@ -1,6 +1,7 @@
 import { Show, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
+import { capabilities } from "../../app/capabilities";
 import { baseName } from "../fs";
 import { Select } from "../../ui/Select";
 import type { NewNoteLocation } from "../store/config";
@@ -125,12 +126,14 @@ export function NewNoteDialog(props: { dir: string | null; onClose: () => void }
           <header class="ndiff__head">{t("notes.newNote.title")}</header>
 
           <div class="nnew">
-            <TemplateList
-              selected={choice.selected()}
-              files={choice.files() ?? []}
-              onPick={choice.setSelected}
-              onNew={() => setTplOpen(true)}
-            />
+            <Show when={capabilities().templates}>
+              <TemplateList
+                selected={choice.selected()}
+                files={choice.files() ?? []}
+                onPick={choice.setSelected}
+                onNew={() => setTplOpen(true)}
+              />
+            </Show>
             <div class="nnew__previewWrap">
               <div class="nnew__group">{t("notes.newNote.preview")}</div>
               <pre class="nnew__preview">{choice.body()}</pre>

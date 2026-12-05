@@ -1,4 +1,5 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
+import { capabilities } from "../../app/capabilities";
 import type { JSX } from "solid-js";
 import { setSettingsOpen } from "../../app/settings";
 import { t } from "../../i18n";
@@ -77,7 +78,7 @@ export function Ribbon() {
 
   return (
     <nav class="nribbon" aria-label={t("notes.side.files")}>
-      <For each={SIDES}>
+      <For each={SIDES.filter((entry) => entry.view !== "bookmarks" || capabilities().bookmarks)}>
         {(entry) => (
           <SideButton view={entry.view} label={t(entry.label)} icon={entry.icon} onShow={show} />
         )}
@@ -99,19 +100,23 @@ export function Ribbon() {
 
       {/* 日记是个动作而不是面板：点一下跳到今天那一篇，不存在就建。
           命令面板里也有，但藏在那里等于没有入口。 */}
-      <RibbonButton
-        label={t("notes.daily.today")}
-        icon={<IconCalendar size={18} />}
-        onClick={() => void openDaily(0)}
-      />
+      <Show when={capabilities().daily}>
+        <RibbonButton
+          label={t("notes.daily.today")}
+          icon={<IconCalendar size={18} />}
+          onClick={() => void openDaily(0)}
+        />
+      </Show>
 
       {/* 图谱铺在主区域上，不是侧栏视图：它要占满宽度才看得清结构 */}
-      <RibbonButton
-        label={t("notes.graph.title")}
-        icon={<IconGraph size={18} />}
-        on={graphOpen}
-        onClick={() => (graphOpen() ? closeGraph() : openGraph(null))}
-      />
+      <Show when={capabilities().graph}>
+        <RibbonButton
+          label={t("notes.graph.title")}
+          icon={<IconGraph size={18} />}
+          on={graphOpen}
+          onClick={() => (graphOpen() ? closeGraph() : openGraph(null))}
+        />
+      </Show>
 
       <div class="nribbon__gap" />
 
