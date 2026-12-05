@@ -170,6 +170,12 @@ pub fn notes_snapshot_read(root: String, path: String, id: u64) -> Result<String
 
 /// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。
 #[tauri::command]
+pub fn notes_probe_obsidian(root: String) -> Result<talc_vault::ObsidianProfile> {
+    let base = normalize(&root)?;
+    talc_vault::probe_obsidian(&base)
+}
+
+#[tauri::command]
 pub fn save_attachment(
     root: String,
     name: String,

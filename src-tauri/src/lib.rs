@@ -58,6 +58,7 @@ pub fn run() {
             commands::trash_path,
             commands::list_tree,
             commands::save_attachment,
+            commands::notes_probe_obsidian,
             commands::write_conflict,
             commands::rewrite_links,
             commands::list_trash,

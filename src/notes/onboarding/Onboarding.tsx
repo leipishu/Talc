@@ -1,15 +1,17 @@
 import { Show, createSignal } from "solid-js";
 import { locale, t } from "../../i18n";
-import { loadInto, openVault, pickVault } from "../io";
+import { loadInto, openVault } from "../io";
 import { chooseVault, createFolder, createNoteFile } from "../fs";
 import { updateNotesConfig } from "../store/config";
 import { markOnboardingDone } from "./store";
 import { sampleVault } from "./sample";
 import { isDesktop } from "../../ipc";
 import { DEMO_ROOT } from "../demo";
-import { IconFolder, IconNote, IconPlus } from "../../ui/icons";
+import { IconNote } from "../../ui/icons";
+import { ImportStep, NewStep, PresetStep, StartStep } from "./OnboardingSteps";
+import { useImportFlow } from "./useImportFlow";
 
-type Step = "start" | "new" | "preset";
+type Step = "start" | "new" | "preset" | "import";
 
 function join(parent: string, name: string): string {
   const separator = parent.includes("\\") ? "\\" : "/";
@@ -37,129 +39,6 @@ async function scaffold(root: string, preset: "sample" | "blank"): Promise<void>
   }
   updateNotesConfig(sample.config);
   await loadInto(sample.start);
-}
-
-function StartStep(props: { onNew: () => void }) {
-  return (
-    <div class="nonboard__choices">
-      <button class="nonboard__choice nonboard__choice--primary" onClick={props.onNew}>
-        <IconPlus size={14} />
-        <span>
-          <strong>{t("notes.onboarding.new")}</strong>
-          <em>{t("notes.onboarding.newHint")}</em>
-        </span>
-      </button>
-      <button class="nonboard__choice" onClick={() => void pickVault()}>
-        <IconFolder size={14} />
-        <span>
-          <strong>{t("notes.onboarding.open")}</strong>
-          <em>{t("notes.onboarding.openHint")}</em>
-        </span>
-      </button>
-      <button class="nonboard__choice" onClick={() => void pickVault()}>
-        <IconFolder size={14} />
-        <span>
-          <strong>{t("notes.onboarding.import")}</strong>
-          <em>{t("notes.onboarding.importHint")}</em>
-        </span>
-      </button>
-    </div>
-  );
-}
-
-function NewStep(props: {
-  parent: string;
-  name: string;
-  onChooseParent: () => void;
-  onName: (value: string) => void;
-  onBack: () => void;
-  onNext: () => void;
-}) {
-  return (
-    <>
-      <div class="nonboard__form">
-        <label class="nonboard__label">{t("notes.onboarding.location")}</label>
-        <div class="nonboard__row">
-          <button class="nbtn" onClick={props.onChooseParent}>
-            <IconFolder size={12} />
-            <span>{t("notes.onboarding.chooseParent")}</span>
-          </button>
-          <span class="nonboard__path">{props.parent || t("notes.onboarding.noParent")}</span>
-        </div>
-        <label class="nonboard__label" for="onboarding-name">
-          {t("notes.onboarding.name")}
-        </label>
-        <input
-          id="onboarding-name"
-          class="sheet__input"
-          value={props.name}
-          placeholder={t("notes.onboarding.namePlaceholder")}
-          onInput={(event) => props.onName(event.currentTarget.value)}
-        />
-      </div>
-      <div class="nonboard__actions">
-        <button class="nbtn" onClick={props.onBack}>
-          {t("notes.onboarding.back")}
-        </button>
-        <button
-          class="nbtn nbtn--primary"
-          disabled={!props.parent || !props.name.trim()}
-          onClick={props.onNext}
-        >
-          {t("notes.onboarding.next")}
-        </button>
-      </div>
-    </>
-  );
-}
-
-function PresetStep(props: {
-  preset: "sample" | "blank";
-  error: string;
-  busy: boolean;
-  onPreset: (next: "sample" | "blank") => void;
-  onBack: () => void;
-  onCreate: () => void;
-}) {
-  return (
-    <>
-      <div class="nonboard__choices">
-        <button
-          class="nonboard__choice"
-          classList={{ "is-on": props.preset === "sample" }}
-          onClick={() => props.onPreset("sample")}
-        >
-          <IconNote size={14} />
-          <span>
-            <strong>{t("notes.onboarding.sample")}</strong>
-            <em>{t("notes.onboarding.sampleHint")}</em>
-          </span>
-        </button>
-        <button
-          class="nonboard__choice"
-          classList={{ "is-on": props.preset === "blank" }}
-          onClick={() => props.onPreset("blank")}
-        >
-          <IconFolder size={14} />
-          <span>
-            <strong>{t("notes.onboarding.blank")}</strong>
-            <em>{t("notes.onboarding.blankHint")}</em>
-          </span>
-        </button>
-      </div>
-      <Show when={props.error}>
-        <p class="nonboard__error">{props.error}</p>
-      </Show>
-      <div class="nonboard__actions">
-        <button class="nbtn" onClick={props.onBack} disabled={props.busy}>
-          {t("notes.onboarding.back")}
-        </button>
-        <button class="nbtn nbtn--primary" onClick={props.onCreate} disabled={props.busy}>
-          {props.busy ? t("notes.onboarding.creating") : t("notes.onboarding.create")}
-        </button>
-      </div>
-    </>
-  );
 }
 
 async function createVault(options: {
@@ -194,6 +73,18 @@ async function createVault(options: {
   }
 }
 
+function OnboardingHeader() {
+  return (
+    <>
+      <span class="nwelcome__icon">
+        <IconNote size={22} />
+      </span>
+      <h1 class="nwelcome__title">{t("notes.onboarding.title")}</h1>
+      <p class="nwelcome__body">{t("notes.onboarding.body")}</p>
+    </>
+  );
+}
+
 /** 首次进入笔记模式的向导：选库 → 预置 → 开始写。 */
 export function Onboarding() {
   const [step, setStep] = createSignal<Step>("start");
@@ -208,6 +99,11 @@ export function Onboarding() {
     if (picked) setParent(picked);
   };
 
+  const { importing, startImport, openImported } = useImportFlow({
+    setError,
+    onReady: () => setStep("import"),
+  });
+
   const create = () =>
     createVault({
       parent: parent(),
@@ -220,13 +116,9 @@ export function Onboarding() {
   return (
     <div class="nwelcome">
       <div class="nwelcome__card nonboard">
-        <span class="nwelcome__icon">
-          <IconNote size={22} />
-        </span>
-        <h1 class="nwelcome__title">{t("notes.onboarding.title")}</h1>
-        <p class="nwelcome__body">{t("notes.onboarding.body")}</p>
+        <OnboardingHeader />
         <Show when={step() === "start"}>
-          <StartStep onNew={() => setStep("new")} />
+          <StartStep onNew={() => setStep("new")} onImport={() => void startImport()} />
         </Show>
         <Show when={step() === "new"}>
           <NewStep
@@ -237,6 +129,11 @@ export function Onboarding() {
             onBack={() => setStep("start")}
             onNext={() => setStep("preset")}
           />
+        </Show>
+        <Show when={step() === "import" && importing()}>
+          {(item) => (
+            <ImportStep item={item()} onBack={() => setStep("start")} onOpen={openImported} />
+          )}
         </Show>
         <Show when={step() === "preset"}>
           <PresetStep

@@ -11,3 +11,4 @@ workspace = true
 [dependencies]
 talc-core = { path = "../talc-core" }
 serde.workspace = true
+serde_json.workspace = true
