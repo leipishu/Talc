@@ -5,17 +5,18 @@ import {
   IconBookmark,
   IconFolder,
   IconGear,
+  IconGraph,
   IconLinks,
   IconSearch,
   IconTag,
   IconTrash,
 } from "../../ui/icons";
 import { showAside } from "../aside/Aside";
+import { closeGraph, graphOpen, openGraph } from "../graph/store";
 import { setWorkspace, workspace } from "../store/workspace";
 import type { SideView } from "../store/types";
 
-/** 活动条：只放已经可用的入口。
- *  图谱在 M4 接入，不提前摆一个点了没反应的图标。 */
+/** 活动条：只放已经可用的入口。 */
 export function Ribbon() {
   /** 点同一个入口再点一次就收起侧栏；点另一个入口则换视图并展开。 */
   const show = (view: SideView): void => {
@@ -56,6 +57,18 @@ export function Ribbon() {
       </button>
 
       {item("trash", t("notes.trash.title"), <IconTrash size={18} />)}
+
+      {/* 图谱铺在主区域上，不是侧栏视图：它要占满宽度才看得清结构 */}
+      <button
+        class="nribbon__btn"
+        classList={{ "is-on": graphOpen() }}
+        title={t("notes.graph.title")}
+        aria-label={t("notes.graph.title")}
+        aria-pressed={graphOpen()}
+        onClick={() => (graphOpen() ? closeGraph() : openGraph(null))}
+      >
+        <IconGraph size={18} />
+      </button>
 
       <div class="nribbon__gap" />
 

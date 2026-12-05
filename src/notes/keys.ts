@@ -3,6 +3,7 @@ import { runFormat } from "../editor/format";
 import { showAside } from "./aside/Aside";
 import { viewOf } from "./editor/cache";
 import { createUntitled } from "./fileOps";
+import { closeGraph, graphOpen } from "./graph/store";
 import { saveTab } from "./io";
 import { navigate, openPath } from "./links/open";
 import { openPalette } from "./palette/store";
@@ -113,6 +114,12 @@ function handleViewKey(key: string, shift: boolean): boolean {
 }
 
 function handle(event: KeyboardEvent): void {
+  // Esc 先关图谱：它是盖在编辑区上的一层，用户按 Esc 的意思就是"退回去"
+  if (event.key === "Escape" && graphOpen()) {
+    event.preventDefault();
+    closeGraph();
+    return;
+  }
   if (!(event.ctrlKey || event.metaKey)) return;
 
   const key = event.key.toLowerCase();

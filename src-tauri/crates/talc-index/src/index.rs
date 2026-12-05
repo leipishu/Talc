@@ -10,8 +10,8 @@ use rayon::prelude::*;
 use talc_core::{AppError, Result};
 
 use crate::model::{
-    BacklinkRef, GraphData, GraphEdge, GraphNode, Heading, IndexStatus, LinkInfo, NoteBrief,
-    NoteMeta, OutgoingRef, RenameReport, ReplaceReport, SearchResult, TagNode,
+    BacklinkRef, GraphData, GraphEdge, GraphNode, GraphQuery, Heading, IndexStatus, LinkInfo,
+    NoteBrief, NoteMeta, OutgoingRef, RenameReport, ReplaceReport, SearchResult, TagNode,
 };
 use crate::parse;
 use crate::resolve::{self, Lookups};
@@ -389,58 +389,109 @@ impl Index {
         build_tags(&prefix, "", 1)
     }
 
-    pub fn graph(&self, tag: Option<&str>, include_orphans: bool) -> GraphData {
+    /// 图谱。节点是笔记（可选未解析目标），边是已解析的链接；自链接不画。
+    ///
+    /// 过滤顺序是"先建全图、再裁剪"：局部图谱要在完整的邻接关系上做 BFS，
+    /// 先按标签裁掉节点再算跳数，跳数会因为中间节点被删而凭空变长。
+    pub fn graph(&self, query: &GraphQuery) -> GraphData {
         let mut edges: Vec<GraphEdge> = Vec::new();
         let mut seen: HashSet<(String, String)> = HashSet::new();
         let mut degree: HashMap<String, usize> = HashMap::new();
 
         for (path, entry) in &self.notes {
             for link in &entry.meta.links {
-                let Some(target) = &link.resolved else {
-                    continue;
+                let target = match &link.resolved {
+                    Some(target) => target.clone(),
+                    None if query.unresolved => unresolved_id(&link.target),
+                    None => continue,
                 };
-                if target == path || !seen.insert((path.clone(), target.clone())) {
+                if target == *path || !seen.insert((path.clone(), target.clone())) {
                     continue;
                 }
                 *degree.entry(path.clone()).or_default() += 1;
                 *degree.entry(target.clone()).or_default() += 1;
                 edges.push(GraphEdge {
                     source: path.clone(),
-                    target: target.clone(),
+                    target,
                 });
             }
         }
 
-        let matches_tag = |tags: &[String]| match tag {
-            None => true,
-            Some(wanted) => tags
-                .iter()
-                .any(|item| item == wanted || item.starts_with(&format!("{wanted}/"))),
-        };
-
-        let mut nodes = Vec::new();
+        let mut nodes: BTreeMap<String, GraphNode> = BTreeMap::new();
         for (path, entry) in &self.notes {
-            if !matches_tag(&entry.meta.tags) {
-                continue;
+            nodes.insert(
+                path.clone(),
+                GraphNode {
+                    id: path.clone(),
+                    label: entry.meta.title.clone(),
+                    tags: entry.meta.tags.clone(),
+                    degree: 0,
+                    resolved: true,
+                },
+            );
+        }
+        if query.unresolved {
+            for edge in &edges {
+                for id in [&edge.source, &edge.target] {
+                    let Some(name) = id.strip_prefix(UNRESOLVED_PREFIX) else {
+                        continue;
+                    };
+                    nodes.entry(id.clone()).or_insert(GraphNode {
+                        id: id.clone(),
+                        label: name.to_string(),
+                        tags: Vec::new(),
+                        degree: 0,
+                        resolved: false,
+                    });
+                }
             }
-            let links = degree.get(path).copied().unwrap_or(0);
-            if links == 0 && !include_orphans {
-                continue;
-            }
-            nodes.push(GraphNode {
-                id: path.clone(),
-                label: entry.meta.title.clone(),
-                tags: entry.meta.tags.clone(),
-                degree: links,
-            });
+        }
+        for (id, node) in nodes.iter_mut() {
+            node.degree = degree.get(id).copied().unwrap_or(0);
         }
 
-        let kept: HashSet<&str> = nodes.iter().map(|node| node.id.as_str()).collect();
+        let reachable = query
+            .focus
+            .as_deref()
+            .filter(|_| query.depth > 0)
+            .map(|focus| reachable_within(&edges, focus, query.depth.min(3)));
+
+        let needle = query
+            .search
+            .as_deref()
+            .map(|text| text.trim().to_lowercase())
+            .filter(|text| !text.is_empty());
+
+        nodes.retain(|id, node| {
+            if let Some(keep) = &reachable {
+                if !keep.contains(id) {
+                    return false;
+                }
+            }
+            if !matches_tag(&node.tags, query.tag.as_deref()) {
+                return false;
+            }
+            // 局部图谱的中心节点可能度数为 0，它必须留下，否则视图是空的
+            if reachable.is_none() && node.degree == 0 && !query.orphans {
+                return false;
+            }
+            match &needle {
+                Some(needle) => format!("{}\n{}", node.label, node.id)
+                    .to_lowercase()
+                    .contains(needle),
+                None => true,
+            }
+        });
+
+        let kept: HashSet<&str> = nodes.keys().map(String::as_str).collect();
         edges.retain(|edge| {
             kept.contains(edge.source.as_str()) && kept.contains(edge.target.as_str())
         });
 
-        GraphData { nodes, edges }
+        GraphData {
+            nodes: nodes.into_values().collect(),
+            edges,
+        }
     }
 
     /// 只解析与反向索引。增量更新与全量构建共用同一段，少一条路径就少一类不一致。
@@ -716,6 +767,59 @@ fn build_tags(
     out
 }
 
+/// 未解析节点的 id 前缀。`?` 不会出现在合法路径里（Windows 禁用、POSIX 也少见），
+/// 用它把"磁盘上还没有的笔记"和真实路径分开，前端据此画虚线。
+const UNRESOLVED_PREFIX: &str = "?";
+
+fn unresolved_id(target: &str) -> String {
+    format!("{UNRESOLVED_PREFIX}{target}")
+}
+
+fn matches_tag(tags: &[String], wanted: Option<&str>) -> bool {
+    match wanted {
+        None => true,
+        Some(wanted) => tags
+            .iter()
+            .any(|item| item == wanted || item.starts_with(&format!("{wanted}/"))),
+    }
+}
+
+/// 从 `focus` 出发、最多 `depth` 跳能到达的节点（无向 BFS）。
+/// 图谱里的"距离"是链接关系，方向不重要——A 链到 B，看 A 时 B 就在一跳内。
+fn reachable_within(edges: &[GraphEdge], focus: &str, depth: usize) -> HashSet<String> {
+    let mut adjacency: HashMap<&str, Vec<&str>> = HashMap::new();
+    for edge in edges {
+        adjacency
+            .entry(edge.source.as_str())
+            .or_default()
+            .push(edge.target.as_str());
+        adjacency
+            .entry(edge.target.as_str())
+            .or_default()
+            .push(edge.source.as_str());
+    }
+
+    let mut visited: HashSet<String> = HashSet::new();
+    visited.insert(focus.to_string());
+    let mut frontier = vec![focus.to_string()];
+
+    for _ in 0..depth {
+        let mut next: Vec<String> = Vec::new();
+        for id in &frontier {
+            for neighbor in adjacency.get(id.as_str()).into_iter().flatten() {
+                if visited.insert((*neighbor).to_string()) {
+                    next.push((*neighbor).to_string());
+                }
+            }
+        }
+        if next.is_empty() {
+            break;
+        }
+        frontier = next;
+    }
+    visited
+}
+
 pub fn line_text(text: &str, line: usize) -> String {
     text.lines()
         .nth(line.saturating_sub(1))
@@ -821,9 +925,86 @@ mod tests {
     fn graph_links_notes_once() {
         let dir = sandbox("graph");
         let index = Index::build(&dir).unwrap();
-        let graph = index.graph(None, true);
+        let graph = index.graph(&GraphQuery::default());
         assert_eq!(graph.nodes.len(), 3);
         assert_eq!(graph.edges.len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn graph_local_depth_expands_one_hop_at_a_time() {
+        let dir = sandbox("graph-local");
+        std::fs::write(dir.join("链.md"), "# 链\n\n[[笔记]]\n").unwrap();
+        let index = Index::build(&dir).unwrap();
+
+        let near = index.graph(&GraphQuery {
+            focus: Some("索引.md".to_string()),
+            depth: 1,
+            ..GraphQuery::default()
+        });
+        // 索引 -> 笔记、项目/设计；链 只连到笔记，一跳之外
+        assert_eq!(near.nodes.len(), 3);
+        assert!(!near.nodes.iter().any(|node| node.id == "链.md"));
+
+        let far = index.graph(&GraphQuery {
+            focus: Some("索引.md".to_string()),
+            depth: 2,
+            ..GraphQuery::default()
+        });
+        assert_eq!(far.nodes.len(), 4);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn graph_can_draw_unresolved_targets() {
+        let dir = sandbox("graph-unresolved");
+        let index = Index::build(&dir).unwrap();
+
+        let plain = index.graph(&GraphQuery::default());
+        assert!(!plain.nodes.iter().any(|node| !node.resolved));
+
+        let with_holes = index.graph(&GraphQuery {
+            unresolved: true,
+            ..GraphQuery::default()
+        });
+        let hole = with_holes.nodes.iter().find(|node| !node.resolved).unwrap();
+        assert_eq!(hole.label, "不存在");
+        assert_eq!(hole.id, "?不存在");
+        assert_eq!(hole.degree, 1);
+        // 多出来的是那一个未解析目标
+        assert_eq!(with_holes.nodes.len(), plain.nodes.len() + 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn graph_filters_by_tag_search_and_orphans() {
+        let dir = sandbox("graph-filter");
+        std::fs::write(dir.join("孤.md"), "# 孤岛\n").unwrap();
+        let index = Index::build(&dir).unwrap();
+
+        let tagged = index.graph(&GraphQuery {
+            tag: Some("项目".to_string()),
+            ..GraphQuery::default()
+        });
+        assert_eq!(tagged.nodes.len(), 1);
+        assert_eq!(tagged.nodes[0].id, "笔记.md");
+        assert!(tagged.edges.is_empty());
+
+        let found = index.graph(&GraphQuery {
+            search: Some("设计".to_string()),
+            ..GraphQuery::default()
+        });
+        assert_eq!(found.nodes.len(), 1);
+        assert_eq!(found.nodes[0].id, "项目/设计.md");
+
+        let with_orphan = index.graph(&GraphQuery::default());
+        assert!(with_orphan.nodes.iter().any(|node| node.id == "孤.md"));
+
+        let without_orphan = index.graph(&GraphQuery {
+            orphans: false,
+            ..GraphQuery::default()
+        });
+        assert!(!without_orphan.nodes.iter().any(|node| node.id == "孤.md"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

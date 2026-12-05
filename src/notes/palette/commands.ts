@@ -1,11 +1,15 @@
 import { setSettingsOpen } from "../../app/settings";
 import type { MessageKey } from "../../i18n";
+import { insertTemplate, newFromTemplate, openDaily } from "../daily/daily";
 import { createUntitled } from "../fileOps";
 import { relativeOf } from "../fs";
+import { openGraph } from "../graph/store";
 import { titleOf } from "../index/lookup";
 import { rebuildIndex } from "../index/state";
 import { pickVault } from "../io";
 import { navigate } from "../links/open";
+import { openRandom } from "../random";
+import { openSnapshots } from "../snapshots/store";
 import { toggleBookmark } from "../store/bookmarks";
 import { closeLeaf, splitActive } from "../store/pane";
 import { activeTab, closeActiveTab, toggleTabMode } from "../store/tabs";
@@ -65,6 +69,12 @@ function noteGroup(): NotesCommand[] {
         toggleBookmark({ path: relativeOf(root, tab.path), title: titleOf(tab.path) });
       },
     },
+    {
+      id: "note.random",
+      label: "notes.cmd.random",
+      group: "notes.cmd.group.note",
+      run: () => openRandom(),
+    },
   ];
 }
 
@@ -115,6 +125,63 @@ function viewGroup(): NotesCommand[] {
   ];
 }
 
+function dailyGroup(): NotesCommand[] {
+  return [
+    {
+      id: "daily.today",
+      label: "notes.cmd.daily.today",
+      group: "notes.cmd.group.daily",
+      run: () => void openDaily(0),
+    },
+    {
+      id: "daily.prev",
+      label: "notes.cmd.daily.prev",
+      group: "notes.cmd.group.daily",
+      run: () => void openDaily(-1),
+    },
+    {
+      id: "daily.next",
+      label: "notes.cmd.daily.next",
+      group: "notes.cmd.group.daily",
+      run: () => void openDaily(1),
+    },
+    {
+      id: "template.insert",
+      label: "notes.cmd.template.insert",
+      group: "notes.cmd.group.daily",
+      run: () => void insertTemplate(),
+    },
+    {
+      id: "template.new",
+      label: "notes.cmd.template.new",
+      group: "notes.cmd.group.daily",
+      run: () => void newFromTemplate(),
+    },
+  ];
+}
+
+function graphCommands(): NotesCommand[] {
+  return [
+    {
+      id: "view.graph",
+      label: "notes.cmd.graph",
+      group: "notes.cmd.group.view",
+      run: () => openGraph(null),
+    },
+    {
+      id: "view.graphLocal",
+      label: "notes.cmd.graphLocal",
+      group: "notes.cmd.group.view",
+      run: () => {
+        const tab = activeTab();
+        const root = workspace.vault;
+        if (!tab?.path || !root) return;
+        openGraph(relativeOf(root, tab.path));
+      },
+    },
+  ];
+}
+
 function navGroup(): NotesCommand[] {
   return [
     {
@@ -144,6 +211,15 @@ function fileGroup(): NotesCommand[] {
       run: () => closeActiveTab(),
     },
     {
+      id: "file.snapshots",
+      label: "notes.cmd.snapshots",
+      group: "notes.cmd.group.file",
+      run: () => {
+        const path = activeTab()?.path;
+        if (path) openSnapshots(path);
+      },
+    },
+    {
       id: "file.vault",
       label: "notes.cmd.vault",
       group: "notes.cmd.group.file",
@@ -171,5 +247,13 @@ function helpGroup(): NotesCommand[] {
 }
 
 export function notesCommands(): NotesCommand[] {
-  return [...noteGroup(), ...viewGroup(), ...navGroup(), ...fileGroup(), ...helpGroup()];
+  return [
+    ...noteGroup(),
+    ...dailyGroup(),
+    ...viewGroup(),
+    ...graphCommands(),
+    ...navGroup(),
+    ...fileGroup(),
+    ...helpGroup(),
+  ];
 }

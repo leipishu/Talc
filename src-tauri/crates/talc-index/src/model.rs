@@ -151,6 +151,8 @@ pub struct GraphNode {
     pub label: String,
     pub tags: Vec<String>,
     pub degree: usize,
+    /// false = 未解析的目标（磁盘上还没有这一篇），前端画成虚线
+    pub resolved: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -165,6 +167,39 @@ pub struct GraphEdge {
 pub struct GraphData {
     pub nodes: Vec<GraphNode>,
     pub edges: Vec<GraphEdge>,
+}
+
+/// 图谱的取数条件。一次请求拿全：过滤、局部跳数、未解析节点都在 Rust 侧算完，
+/// 前端只做布局与绘制，不为了"换个过滤"再来回传一遍边表。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GraphQuery {
+    /// 只看带这个标签（含子标签）的笔记
+    pub tag: Option<String>,
+    /// 标题或路径包含这段文字
+    pub search: Option<String>,
+    /// 局部图谱的中心笔记（库内相对路径）
+    pub focus: Option<String>,
+    /// 0 = 全库；1..=3 = 从 `focus` 出发的跳数，超出按 3 处理
+    pub depth: usize,
+    /// 是否保留孤立节点（度数为 0）
+    pub orphans: bool,
+    /// 是否把未解析的链接目标也画成节点
+    pub unresolved: bool,
+}
+
+impl Default for GraphQuery {
+    fn default() -> Self {
+        // 与旧行为一致：全库、保留孤立节点、不画未解析
+        Self {
+            tag: None,
+            search: None,
+            focus: None,
+            depth: 0,
+            orphans: true,
+            unresolved: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -195,4 +230,30 @@ pub struct IndexStatus {
     pub links: usize,
     pub root: Option<String>,
     pub built_at: u64,
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// IPC 传的是 JS 对象：字段可能只给一部分，名字是 camelCase。
+    /// 这条用例守住命令层的入参形状——签名收成一个 `GraphQuery` 之后，
+    /// 少了它就只能靠手动点界面才发现字段对不上。
+    #[test]
+    fn graph_query_accepts_partial_camel_case_json() {
+        let query: GraphQuery =
+            serde_json::from_str(r#"{"tag":"项目","focus":"索引.md","depth":2}"#).unwrap();
+        assert_eq!(query.tag.as_deref(), Some("项目"));
+        assert_eq!(query.focus.as_deref(), Some("索引.md"));
+        assert_eq!(query.depth, 2);
+        // 没给的字段走 Default：保留孤立节点、不画未解析
+        assert!(query.orphans);
+        assert!(!query.unresolved);
+        assert!(query.search.is_none());
+
+        let empty: GraphQuery = serde_json::from_str("{}").unwrap();
+        assert!(empty.orphans);
+        assert_eq!(empty.depth, 0);
+    }
 }

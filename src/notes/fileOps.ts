@@ -6,6 +6,7 @@ import {
   createFolder,
   createNoteFile,
   joinPath,
+  parentOf,
   readNote,
   relativeOf,
   revealNote,
@@ -15,8 +16,9 @@ import * as index from "./index/api";
 import { bumpIndex } from "./index/state";
 import { dirtyPaths, refreshTabs } from "./index/sync";
 import { loadInto } from "./io";
+import { notesConfig } from "./store/config";
 import { bumpFs } from "./store/status";
-import { closeTab } from "./store/tabs";
+import { activeTab, closeTab } from "./store/tabs";
 import { schedulePersist, setWorkspace, workspace } from "./store/workspace";
 
 /** 文件操作：新建、改名、移动、删除、定位、改引用。
@@ -24,14 +26,37 @@ import { schedulePersist, setWorkspace, workspace } from "./store/workspace";
  *  与 `io.ts`（打开/读取/保存）分开是因为这两类东西的心智模型不同：
  *  那边管"一篇笔记的内容"，这边管"库里的目录结构"。 */
 
-export async function createUntitled(dir?: string): Promise<string | null> {
+/** 新建笔记的落点：库根 / 当前笔记所在目录 / 指定目录。
+ *  目录在右键菜单里给过就按给的来，默认位置只影响"没指定"的那些入口。 */
+function defaultDir(root: string): string {
+  const config = notesConfig();
+  if (config.newNoteLocation === "current") {
+    const path = activeTab()?.path;
+    const parent = path ? parentOf(path) : "";
+    if (parent) return parent;
+  }
+  if (config.newNoteLocation === "folder") {
+    const dir = config.newNoteDir.trim().replace(/\\/g, "/");
+    if (dir) return joinPath(root, dir);
+  }
+  return root;
+}
+
+/** 新建笔记：`未命名.md`、`未命名 2.md`…，挑第一个没被占用的名字。
+ *
+ *  `content` 拿到最终文件名后返回正文：模板里的 `{{title}}` 必须等于
+ *  真正落盘的名字，先写空再改名会让标题和文件名对不上。 */
+export async function createUntitled(
+  dir?: string,
+  content?: (stem: string) => Promise<string>,
+): Promise<string | null> {
   const root = workspace.vault;
   if (!root) {
     showToast(t("notes.toast.noVault"));
     return null;
   }
 
-  const base = dir ?? root;
+  const base = dir ?? defaultDir(root);
   const stem = t("notes.tree.newNoteName");
   for (let attempt = 1; attempt < 100; attempt++) {
     const name = attempt === 1 ? stem : `${stem} ${attempt}`;
@@ -39,7 +64,7 @@ export async function createUntitled(dir?: string): Promise<string | null> {
     if (await exists(root, path)) continue;
 
     try {
-      await createNoteFile(root, path, "");
+      await createNoteFile(root, path, content ? await content(name) : "");
       await loadInto(path);
       bumpFs();
       bumpIndex();

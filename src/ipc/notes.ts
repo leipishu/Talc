@@ -94,6 +94,46 @@ export interface ReplaceReport {
   skipped: string[];
 }
 
+export interface GraphNode {
+  id: string;
+  label: string;
+  tags: string[];
+  degree: number;
+  /** false = 未解析的目标，磁盘上还没有这一篇 */
+  resolved: boolean;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+/** 图谱的取数条件。与 Rust 侧 `GraphQuery` 一一对应：
+ *  过滤与跳数都在后端算完，前端只负责布局与绘制。 */
+export interface GraphFilter {
+  tag?: string | null;
+  search?: string | null;
+  /** 局部图谱的中心笔记（库内相对路径） */
+  focus?: string | null;
+  /** 0 = 全库；1..=3 = 跳数 */
+  depth?: number;
+  orphans?: boolean;
+  unresolved?: boolean;
+}
+
+/** 一份历史快照。`id` 是文件名里的毫秒时间戳，读与回滚时原样传回。 */
+export interface Snapshot {
+  id: number;
+  /** unix 秒 */
+  at: number;
+  size: number;
+}
+
 export async function notesIndexOpen(root: string): Promise<IndexStatus> {
   requireDesktop();
   return invoke<IndexStatus>("notes_index_open", { root });
@@ -169,4 +209,40 @@ export async function notesResolve(
 ): Promise<string | null> {
   requireDesktop();
   return invoke<string | null>("notes_resolve", { root, from, target });
+}
+
+/** 图谱：一次拿回节点与边。`filter` 里的字段都可以缺省，缺省即"全库、保留孤立"。 */
+export async function notesGraph(root: string, filter: GraphFilter = {}): Promise<GraphData> {
+  requireDesktop();
+  return invoke<GraphData>("notes_graph", {
+    root,
+    query: {
+      tag: filter.tag ?? null,
+      search: filter.search ?? null,
+      focus: filter.focus ?? null,
+      depth: filter.depth ?? 0,
+      orphans: filter.orphans ?? true,
+      unresolved: filter.unresolved ?? false,
+    },
+  });
+}
+
+/** 保存正文：覆盖前先在 `.talc/snapshots/` 留一份，返回快照 id（新建文件为 null）。 */
+export async function notesSave(
+  root: string,
+  path: string,
+  content: string,
+): Promise<number | null> {
+  requireDesktop();
+  return invoke<number | null>("notes_save", { root, path, content });
+}
+
+export async function notesSnapshots(root: string, path: string): Promise<Snapshot[]> {
+  requireDesktop();
+  return invoke<Snapshot[]>("notes_snapshots", { root, path });
+}
+
+export async function notesSnapshotRead(root: string, path: string, id: number): Promise<string> {
+  requireDesktop();
+  return invoke<string>("notes_snapshot_read", { root, path, id });
 }

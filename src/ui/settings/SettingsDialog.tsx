@@ -1,4 +1,4 @@
-import { For, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import {
   ACCENTS,
   setSettingsOpen,
@@ -11,7 +11,9 @@ import {
   type WidthName,
 } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
+import { route } from "../../app/modes";
 import { t } from "../../i18n";
+import { notesConfig, updateNotesConfig, type NewNoteLocation } from "../../notes/store/config";
 import { IconX } from "../icons";
 
 function Section(props: { title: string; children: JSX.Element }) {
@@ -167,7 +169,77 @@ function Writing() {
   );
 }
 
-/** 设置页：外观、编辑器、写作三组，改动立即生效。 */
+function TextRow(props: {
+  label: string;
+  hint?: string;
+  value: string;
+  placeholder?: string;
+  onCommit: (value: string) => void;
+}) {
+  return (
+    <Row label={props.label} hint={props.hint}>
+      <input
+        class="sheet__input"
+        value={props.value}
+        placeholder={props.placeholder ?? ""}
+        spellcheck={false}
+        // 失焦/回车才写回：每敲一个字都落一次 localStorage 没有意义
+        onChange={(event) => props.onCommit(event.currentTarget.value)}
+      />
+    </Row>
+  );
+}
+
+/** 笔记组只在笔记模式下出现：博客与简单模式没有日记、模板这些概念，
+ *  摆在这里只会让人问"这个日记是给谁的"。 */
+function NotesSettings() {
+  const config = () => notesConfig();
+
+  return (
+    <Section title={t("notes.settings.title")}>
+      <TextRow
+        label={t("notes.settings.dailyDir")}
+        hint={t("notes.settings.dailyDirHint")}
+        value={config().dailyDir}
+        onCommit={(dailyDir) => updateNotesConfig({ dailyDir })}
+      />
+      <TextRow
+        label={t("notes.settings.dailyFormat")}
+        hint={t("notes.settings.dailyFormatHint")}
+        value={config().dailyFormat}
+        onCommit={(dailyFormat) => updateNotesConfig({ dailyFormat })}
+      />
+      <TextRow
+        label={t("notes.settings.dailyTemplate")}
+        hint={t("notes.settings.dailyTemplateHint")}
+        value={config().dailyTemplate}
+        placeholder="模板/日记模板.md"
+        onCommit={(dailyTemplate) => updateNotesConfig({ dailyTemplate })}
+      />
+      <Row label={t("notes.settings.newNote")}>
+        <Segmented
+          value={config().newNoteLocation}
+          options={[
+            { id: "root" as const, label: t("notes.settings.newNoteRoot") },
+            { id: "current" as const, label: t("notes.settings.newNoteCurrent") },
+            { id: "folder" as const, label: t("notes.settings.newNoteFolder") },
+          ]}
+          onPick={(id) => updateNotesConfig({ newNoteLocation: id as NewNoteLocation })}
+        />
+      </Row>
+      <Show when={config().newNoteLocation === "folder"}>
+        <TextRow
+          label={t("notes.settings.newNoteDir")}
+          hint={t("notes.settings.newNoteDirHint")}
+          value={config().newNoteDir}
+          onCommit={(newNoteDir) => updateNotesConfig({ newNoteDir })}
+        />
+      </Show>
+    </Section>
+  );
+}
+
+/** 设置页：外观、编辑器、写作三组，改动立即生效；笔记模式下多一组笔记配置。 */
 export function SettingsDialog() {
   const close = () => setSettingsOpen(false);
 
@@ -184,6 +256,9 @@ export function SettingsDialog() {
           <Appearance />
           <EditorSettings />
           <Writing />
+          <Show when={route() === "notes"}>
+            <NotesSettings />
+          </Show>
         </div>
       </div>
     </div>

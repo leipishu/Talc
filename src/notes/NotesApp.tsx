@@ -4,12 +4,16 @@ import { Aside } from "./aside/Aside";
 import { BookmarksPane } from "./bookmarks/BookmarksPane";
 import { FileExplorer } from "./explorer/FileExplorer";
 import { TrashPanel } from "./explorer/TrashPanel";
+import { GraphView } from "./graph/GraphView";
+import { graphOpen } from "./graph/store";
 import { closeIndex, openIndex, useIndexEvents } from "./index/state";
 import { useNotesKeys } from "./keys";
 import { PaneGrid } from "./layout/PaneGrid";
 import { useNotesLifecycle } from "./lifecycle";
 import { Palette } from "./palette/Palette";
 import { SearchView } from "./search/SearchView";
+import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
+import { closeSnapshots, snapshotPath } from "./snapshots/store";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
@@ -76,6 +80,10 @@ export function NotesApp() {
           </Show>
           <main class="nmain">
             <PaneGrid />
+            {/* 图谱铺在编辑区之上：切回编辑只要关掉它，标签与光标都还在 */}
+            <Show when={graphOpen()}>
+              <GraphView />
+            </Show>
           </main>
           <Show when={workspace.right.open}>
             <Aside />
@@ -87,6 +95,10 @@ export function NotesApp() {
       </Show>
 
       <Palette />
+
+      <Show when={snapshotPath()}>
+        {(path) => <SnapshotsDialog path={path()} onClose={closeSnapshots} />}
+      </Show>
     </div>
   );
 }

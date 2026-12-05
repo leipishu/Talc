@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use talc_core::{normalize, AppError, Result};
 use talc_git::RepoStatus;
 use talc_index::{
-    GraphData, Heading, IndexStatus, LinkInfo, NoteBrief, RenameReport, ReplaceReport,
+    GraphData, GraphQuery, Heading, IndexStatus, LinkInfo, NoteBrief, RenameReport, ReplaceReport,
     SearchResult, TagNode,
 };
 use talc_site::{Article, Issue, SiteProfile};
@@ -128,6 +128,30 @@ pub fn purge_trash(root: String, path: String) -> Result<()> {
 pub fn empty_trash(root: String) -> Result<()> {
     let base = normalize(&root)?;
     talc_vault::empty_trash(&base)
+}
+
+/// 保存正文：覆盖之前先在 `.talc/snapshots/` 留一份，返回快照 id。
+#[tauri::command]
+pub fn notes_save(root: String, path: String, content: String) -> Result<Option<u64>> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::write_text_with_snapshot(&base, &target, &content)
+}
+
+#[tauri::command]
+pub fn notes_snapshots(root: String, path: String) -> Result<Vec<talc_vault::Snapshot>> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::list_snapshots(&base, &target)
+}
+
+/// 读某一版快照。回滚由前端把文本放回编辑器，后端不直接写盘——
+/// 否则会覆盖用户还没保存的改动。
+#[tauri::command]
+pub fn notes_snapshot_read(root: String, path: String, id: u64) -> Result<String> {
+    let base = normalize(&root)?;
+    let target = normalize(&path)?;
+    talc_vault::read_snapshot(&base, &target, id)
 }
 
 /// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。
@@ -540,19 +564,21 @@ pub async fn notes_tags(
     .await
 }
 
-/// 图谱数据。v1 只提供数据，渲染在 M4。
+/// 图谱数据。过滤与局部跳数都在索引里算，前端只拿节点与边。
+/// 取数条件收成一个 `GraphQuery` 参数：命令签名只留四个位置，
+/// 加一个过滤项不必再动前端与命令两处。
 #[tauri::command]
 pub async fn notes_graph(
     app: AppHandle,
     host: State<'_, IndexHost>,
     root: String,
-    tag: Option<String>,
-    orphans: Option<bool>,
+    query: Option<GraphQuery>,
 ) -> Result<GraphData> {
     let host = host.inner().clone();
     host.run(move |host| {
         ensure_index(&app, &host, &root)?;
-        host.read(|index| index.graph(tag.as_deref(), orphans.unwrap_or(true)))
+        let query = query.unwrap_or_default();
+        host.read(|index| index.graph(&query))
     })
     .await
 }

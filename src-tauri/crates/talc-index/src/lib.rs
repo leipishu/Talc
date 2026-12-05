@@ -18,8 +18,8 @@ mod yaml;
 
 pub use index::{line_text, now_secs, Index};
 pub use model::{
-    BacklinkRef, GraphData, GraphEdge, GraphNode, Heading, IndexStatus, LinkInfo, LinkKind,
-    LinkRef, NoteBrief, NoteMeta, OutgoingRef, RenameReport, ReplaceReport, SearchHit,
+    BacklinkRef, GraphData, GraphEdge, GraphNode, GraphQuery, Heading, IndexStatus, LinkInfo,
+    LinkKind, LinkRef, NoteBrief, NoteMeta, OutgoingRef, RenameReport, ReplaceReport, SearchHit,
     SearchResult, Span, TagNode, TaskRef,
 };
 pub use query::{parse as parse_query, Query};

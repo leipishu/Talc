@@ -160,6 +160,7 @@
 }
 
 .nmain {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -1666,5 +1667,157 @@
 
 /* 只有筛选条件（`tag:` / `path:`）时没有可高亮的行，用标题占位 */
 .nsearch__muted {
+  color: var(--text-3);
+}
+
+/* ── 图谱 ───────────────────────────────────────────────── */
+
+/* 铺在编辑区之上而不是替换它：关掉图谱时标签、光标、滚动位置都还在原处 */
+.ngraph {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--n-canvas);
+}
+
+.ngraph__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--n-border);
+  background: var(--bg-bar);
+}
+
+.ngraph__input {
+  width: 160px;
+  height: var(--h-ctl);
+  padding: 0 8px;
+  border: 1px solid var(--n-border);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+}
+
+.ngraph__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ngraph__input--tag {
+  width: 118px;
+}
+
+.ngraph__toggle {
+  height: var(--h-ctl);
+  padding: 0 9px;
+  border: 1px solid var(--n-border);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+}
+
+.ngraph__toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.ngraph__toggle.is-on {
+  background: var(--bg-active);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--n-border));
+  color: var(--text-1);
+}
+
+.ngraph__toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ngraph__depth {
+  display: flex;
+  gap: 4px;
+}
+
+.ngraph__depth .ngraph__toggle {
+  padding: 0 7px;
+}
+
+.ngraph__gap {
+  flex: 1;
+}
+
+.ngraph__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.ngraph__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ngraph__canvas:active {
+  cursor: grabbing;
+}
+
+.ngraph__foot {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--n-border);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+/* ── 历史版本 ───────────────────────────────────────────── */
+
+.nsnap__list {
+  overflow: auto;
+  padding-bottom: 8px;
+}
+
+.nsnap__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+}
+
+.nsnap__row:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.nsnap__row.is-on {
+  border-left-color: var(--accent);
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.nsnap__row em {
+  font-style: normal;
+  font-size: var(--fs-meta);
   color: var(--text-3);
 }

@@ -1,5 +1,7 @@
 import { isDesktop } from "../../ipc";
 import type {
+  GraphData,
+  GraphFilter,
   Heading,
   IndexStatus,
   LinkInfo,
@@ -102,4 +104,10 @@ export async function resolve(root: string, from: string, target: string): Promi
   const source = rel(root, from);
   if (isDemoVault(root)) return demo.demoResolve(target);
   return ipc.notesResolve(root, source, target);
+}
+
+/** 图谱。`focus` 传的是库内相对路径，与索引同一口径。 */
+export async function graph(root: string, filter: GraphFilter = {}): Promise<GraphData> {
+  if (isDemoVault(root)) return demo.demoGraph(filter);
+  return ipc.notesGraph(root, filter);
 }
