@@ -216,12 +216,14 @@ export async function notesGraph(root: string, filter: GraphFilter = {}): Promis
   requireDesktop();
   return invoke<GraphData>("notes_graph", {
     root,
-    tag: filter.tag ?? null,
-    search: filter.search ?? null,
-    focus: filter.focus ?? null,
-    depth: filter.depth ?? 0,
-    orphans: filter.orphans ?? true,
-    unresolved: filter.unresolved ?? false,
+    query: {
+      tag: filter.tag ?? null,
+      search: filter.search ?? null,
+      focus: filter.focus ?? null,
+      depth: filter.depth ?? 0,
+      orphans: filter.orphans ?? true,
+      unresolved: filter.unresolved ?? false,
+    },
   });
 }
 

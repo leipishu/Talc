@@ -231,3 +231,29 @@ pub struct IndexStatus {
     pub root: Option<String>,
     pub built_at: u64,
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// IPC 传的是 JS 对象：字段可能只给一部分，名字是 camelCase。
+    /// 这条用例守住命令层的入参形状——签名收成一个 `GraphQuery` 之后，
+    /// 少了它就只能靠手动点界面才发现字段对不上。
+    #[test]
+    fn graph_query_accepts_partial_camel_case_json() {
+        let query: GraphQuery =
+            serde_json::from_str(r#"{"tag":"项目","focus":"索引.md","depth":2}"#).unwrap();
+        assert_eq!(query.tag.as_deref(), Some("项目"));
+        assert_eq!(query.focus.as_deref(), Some("索引.md"));
+        assert_eq!(query.depth, 2);
+        // 没给的字段走 Default：保留孤立节点、不画未解析
+        assert!(query.orphans);
+        assert!(!query.unresolved);
+        assert!(query.search.is_none());
+
+        let empty: GraphQuery = serde_json::from_str("{}").unwrap();
+        assert!(empty.orphans);
+        assert_eq!(empty.depth, 0);
+    }
+}

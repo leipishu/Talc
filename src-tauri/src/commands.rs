@@ -154,7 +154,8 @@ pub fn notes_snapshot_read(root: String, path: String, id: u64) -> Result<String
     talc_vault::read_snapshot(&base, &target, id)
 }
 
-/// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。#[tauri::command]
+/// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。
+#[tauri::command]
 pub fn save_attachment(root: String, name: String, data: String) -> Result<String> {
     let base = normalize(&root)?;
     talc_vault::save_attachment(&base, &name, &data)
@@ -564,29 +565,19 @@ pub async fn notes_tags(
 }
 
 /// 图谱数据。过滤与局部跳数都在索引里算，前端只拿节点与边。
+/// 取数条件收成一个 `GraphQuery` 参数：命令签名只留四个位置，
+/// 加一个过滤项不必再动前端与命令两处。
 #[tauri::command]
 pub async fn notes_graph(
     app: AppHandle,
     host: State<'_, IndexHost>,
     root: String,
-    tag: Option<String>,
-    search: Option<String>,
-    focus: Option<String>,
-    depth: Option<usize>,
-    orphans: Option<bool>,
-    unresolved: Option<bool>,
+    query: Option<GraphQuery>,
 ) -> Result<GraphData> {
     let host = host.inner().clone();
     host.run(move |host| {
         ensure_index(&app, &host, &root)?;
-        let query = GraphQuery {
-            tag,
-            search,
-            focus,
-            depth: depth.unwrap_or(0),
-            orphans: orphans.unwrap_or(true),
-            unresolved: unresolved.unwrap_or(false),
-        };
+        let query = query.unwrap_or_default();
         host.read(|index| index.graph(&query))
     })
     .await
