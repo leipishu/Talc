@@ -80,8 +80,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
   `panic` 为 `deny`。测试模块可用 `#[allow(clippy::unwrap_used)]` 局部豁免（见
   `talc-core/src/lib.rs`）。CI 执行 `cargo fmt --all -- --check` 与
   `cargo clippy --workspace --all-targets -- -D warnings`。
-- 校验命令：`pnpm check`（typecheck + lint + format:check）。提交前 lefthook 会检查暂存文件的
-  Prettier 格式并运行 typecheck；commit-msg 运行 commitlint。
+- 校验命令：`pnpm check`（typecheck + lint + format:check）与 `pnpm test`（vitest）。提交前
+  lefthook 会检查暂存文件的 Prettier 格式并运行 typecheck；commit-msg 运行 commitlint。
 
 ## Git 与 CI
 

@@ -29,14 +29,14 @@ LGPL-2.1 提供相应源码。本项目通过 cargo registry 获取未修改的 
 
 ## TypeScript 侧
 
-| 组件                                                              | 许可              |
-| ----------------------------------------------------------------- | ----------------- |
-| CodeMirror 6 系列（`@codemirror/*`）                              | MIT               |
-| Lezer 系列（`@lezer/*`）                                          | MIT               |
-| `solid-js`、`markdown-it`、`vite`                                 | MIT               |
-| `@tauri-apps/api`、`@tauri-apps/cli`、`@tauri-apps/plugin-dialog` | MIT OR Apache-2.0 |
-| `highlight.js`                                                    | BSD-3-Clause      |
-| 开发工具（`typescript`、`eslint`、`prettier`、`lefthook` 等）     | MIT / Apache-2.0  |
+| 组件                                                                    | 许可              |
+| ----------------------------------------------------------------------- | ----------------- |
+| CodeMirror 6 系列（`@codemirror/*`）                                    | MIT               |
+| Lezer 系列（`@lezer/*`）                                                | MIT               |
+| `solid-js`、`markdown-it`、`vite`                                       | MIT               |
+| `@tauri-apps/api`、`@tauri-apps/cli`、`@tauri-apps/plugin-dialog`       | MIT OR Apache-2.0 |
+| `highlight.js`                                                          | BSD-3-Clause      |
+| 开发工具（`typescript`、`eslint`、`prettier`、`lefthook`、`vitest` 等） | MIT / Apache-2.0  |
 
 ## 平台组件
 
