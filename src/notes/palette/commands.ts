@@ -7,6 +7,7 @@ import { titleOf } from "../index/lookup";
 import { rebuildIndex } from "../index/state";
 import { pickVault } from "../io";
 import { navigate } from "../links/open";
+import { openRandom } from "../random";
 import { toggleBookmark } from "../store/bookmarks";
 import { closeLeaf, splitActive } from "../store/pane";
 import { activeTab, closeActiveTab, toggleTabMode } from "../store/tabs";
@@ -65,6 +66,12 @@ function noteGroup(): NotesCommand[] {
         // 书签存相对路径：库整体搬走之后还能用，面板里也不必显示一长串盘符
         toggleBookmark({ path: relativeOf(root, tab.path), title: titleOf(tab.path) });
       },
+    },
+    {
+      id: "note.random",
+      label: "notes.cmd.random",
+      group: "notes.cmd.group.note",
+      run: () => openRandom(),
     },
   ];
 }

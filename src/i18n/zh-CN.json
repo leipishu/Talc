@@ -454,6 +454,8 @@
   "notes.cmd.switch": "快速切换",
   "notes.cmd.search": "全局搜索",
   "notes.cmd.bookmark": "收藏当前笔记",
+  "notes.cmd.random": "随机笔记",
+  "notes.toast.randomEmpty": "没有可抽的笔记（归档目录已排除）",
   "notes.cmd.mode": "切换视图模式",
   "notes.cmd.split": "向右分屏",
   "notes.cmd.backlinks": "打开反链面板",

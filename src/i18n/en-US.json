@@ -454,6 +454,8 @@
   "notes.cmd.switch": "Quick switcher",
   "notes.cmd.search": "Search all notes",
   "notes.cmd.bookmark": "Bookmark current note",
+  "notes.cmd.random": "Random note",
+  "notes.toast.randomEmpty": "No note to pick (archive folders are excluded)",
   "notes.cmd.mode": "Cycle view mode",
   "notes.cmd.split": "Split right",
   "notes.cmd.backlinks": "Show backlinks",
