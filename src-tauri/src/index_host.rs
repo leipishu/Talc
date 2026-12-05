@@ -96,16 +96,6 @@ impl IndexHost {
         }
     }
 
-    pub fn status(&self) -> IndexStatus {
-        let Ok(state) = self.state.lock() else {
-            return empty_status();
-        };
-        match &state.index {
-            Some(index) => index.status("ready"),
-            None => empty_status(),
-        }
-    }
-
     pub fn root(&self) -> Option<PathBuf> {
         self.state.lock().ok().and_then(|state| state.root.clone())
     }

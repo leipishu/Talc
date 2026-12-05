@@ -31,12 +31,6 @@ function togglePanel(): void {
   patch(id, { panelOpen: !sessions[id].panelOpen });
 }
 
-function toggleAside(): void {
-  const id = currentMode();
-  if (!id || MODES[id].id !== "notes") return;
-  patch(id, { asideOpen: !sessions[id].asideOpen });
-}
-
 function handleFile(key: string, shift: boolean): boolean {
   if (key === "s" && !shift) {
     void saveFile();
@@ -166,10 +160,9 @@ function handle(event: KeyboardEvent): void {
     event.preventDefault();
     return;
   }
-  if (key === "b") {
+  if (key === "b" && !shift) {
     event.preventDefault();
-    if (shift) toggleAside();
-    else togglePanel();
+    togglePanel();
   }
 }
 

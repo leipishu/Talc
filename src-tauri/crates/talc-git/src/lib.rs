@@ -751,10 +751,6 @@ pub fn resolve(root: &Path, path: &str, side: &str) -> Result<()> {
     run(root, &["add", "--", path]).map(|_| ())
 }
 
-pub fn conflicts(root: &Path) -> Result<Vec<String>> {
-    Ok(conflicted_paths(root))
-}
-
 fn rev_parse(root: &Path, reference: &str) -> Result<String> {
     Ok(run(root, &["rev-parse", reference])?.trim().to_string())
 }
@@ -964,7 +960,7 @@ mod tests {
         assert_eq!(outcome.conflicts, vec!["note.md".to_string()]);
 
         resolve(&dir, "note.md", "ours").unwrap();
-        assert!(conflicts(&dir).unwrap().is_empty());
+        assert!(conflicted_paths(&dir).is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 

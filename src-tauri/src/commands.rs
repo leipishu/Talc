@@ -10,7 +10,7 @@ use talc_index::{
     SearchResult, TagNode,
 };
 use talc_site::{Article, Issue, SiteProfile};
-use talc_vault::{Backlink, Hit, Node, Stamp, TrashEntry};
+use talc_vault::{Node, Stamp, TrashEntry};
 use tauri::{AppHandle, State};
 
 use crate::index_host::IndexHost;
@@ -210,13 +210,6 @@ pub fn write_conflict(root: String, name: String, content: String) -> Result<Str
     talc_vault::write_conflict(&base, &name, &content)
 }
 
-/// 改名之后把全库的 `[[旧名]]` 改成新名，返回被改动的文件。
-#[tauri::command]
-pub fn rewrite_links(root: String, from: String, to: String) -> Result<Vec<String>> {
-    let base = normalize(&root)?;
-    talc_vault::rewrite_links(&base, &from, &to)
-}
-
 #[tauri::command]
 pub fn list_tree(path: String, depth: Option<usize>) -> Result<Vec<Node>> {
     let target = normalize(&path)?;
@@ -224,27 +217,9 @@ pub fn list_tree(path: String, depth: Option<usize>) -> Result<Vec<Node>> {
 }
 
 #[tauri::command]
-pub fn search_text(path: String, query: String, limit: Option<usize>) -> Result<Vec<Hit>> {
-    let root = normalize(&path)?;
-    talc_vault::search_text(&root, &query, limit.unwrap_or(80))
-}
-
-#[tauri::command]
-pub fn ensure_daily(path: String, date: String) -> Result<String> {
-    let root = normalize(&path)?;
-    talc_vault::ensure_daily(&root, &date)
-}
-
-#[tauri::command]
 pub fn detect_site(path: String) -> Result<Option<SiteProfile>> {
     let target = normalize(&path)?;
     Ok(talc_site::detect(&target))
-}
-
-#[tauri::command]
-pub fn render_markdown(source: String) -> Result<String> {
-    let front = talc_md::split(&source);
-    Ok(talc_md::render(&front.body))
 }
 
 /// 用系统默认浏览器打开链接。
@@ -313,22 +288,6 @@ pub fn git_log(
     talc_git::log_cached(&target, limit.unwrap_or(60), skip.unwrap_or(0))
 }
 
-#[tauri::command]
-pub fn git_diff(
-    path: String,
-    file: Option<String>,
-    staged: Option<bool>,
-    commit: Option<String>,
-) -> Result<String> {
-    let target = normalize(&path)?;
-    talc_git::diff(
-        &target,
-        file.as_deref(),
-        staged.unwrap_or(false),
-        commit.as_deref(),
-    )
-}
-
 /// 结构化 diff：行号、hunk 边界、文件状态都在 Rust 侧算好。
 #[tauri::command]
 pub fn git_diff_structured(
@@ -389,12 +348,6 @@ pub fn git_merge_abort(path: String) -> Result<()> {
 }
 
 #[tauri::command]
-pub fn git_conflicts(path: String) -> Result<Vec<String>> {
-    let target = normalize(&path)?;
-    talc_git::conflicts(&target)
-}
-
-#[tauri::command]
 pub fn git_resolve(path: String, file: String, side: String) -> Result<()> {
     let target = normalize(&path)?;
     talc_git::resolve(&target, &file, &side)
@@ -428,12 +381,6 @@ pub fn git_commit(path: String, message: String, files: Option<Vec<String>>) -> 
 pub fn git_push(path: String) -> Result<()> {
     let target = normalize(&path)?;
     talc_git::push(&target)
-}
-
-#[tauri::command]
-pub fn find_backlinks(path: String, target: String) -> Result<Vec<Backlink>> {
-    let root = normalize(&path)?;
-    talc_vault::find_backlinks(&root, &target)
 }
 
 #[tauri::command]
@@ -488,11 +435,6 @@ pub async fn notes_index_open(
         host.open(&app, &base)
     })
     .await
-}
-
-#[tauri::command]
-pub fn notes_index_status(host: State<'_, IndexHost>) -> IndexStatus {
-    host.status()
 }
 
 #[tauri::command]

@@ -140,11 +140,6 @@ export async function notesIndexOpen(root: string): Promise<IndexStatus> {
   return invoke<IndexStatus>("notes_index_open", { root });
 }
 
-export async function notesIndexStatus(): Promise<IndexStatus> {
-  requireDesktop();
-  return invoke<IndexStatus>("notes_index_status");
-}
-
 export async function notesIndexRebuild(root: string): Promise<IndexStatus> {
   requireDesktop();
   return invoke<IndexStatus>("notes_index_rebuild", { root });

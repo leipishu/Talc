@@ -1,4 +1,4 @@
-//! File tree listing, text IO and backlink scanning.
+//! File tree listing, text IO and the trash/attachment/snapshot side of the vault.
 
 mod snapshot;
 
@@ -16,8 +16,6 @@ pub use obsidian::{probe_obsidian, ObsidianProfile};
 const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "dist", "target", ".next", ".cache"];
 const SKIP_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 const MAX_ENTRIES: usize = 5_000;
-const MAX_SCAN_BYTES: u64 = 1024 * 1024;
-const MAX_BACKLINKS: usize = 100;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -35,15 +33,6 @@ pub struct Node {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct Backlink {
-    /// Path relative to the vault root, with `/` separators.
-    pub path: String,
-    /// 1-based line number.
-    pub line: usize,
-    pub text: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashEntry {
     /// 回收站里的实际路径，恢复/彻底删除时原样传回。
@@ -58,22 +47,12 @@ pub struct TrashEntry {
     pub size: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct Hit {
-    /// Path relative to the vault root, with `/` separators.
-    pub path: String,
-    /// 1-based line number.
-    pub line: usize,
-    pub text: String,
-}
-
 /// Where deleted files go: a dot-directory, so `should_skip` keeps it out of the
 /// tree and git ignores it once the user adds it to `.gitignore`.
 const TRASH_DIR: &str = ".talc/trash";
 const CONFLICT_DIR: &str = ".talc/conflicts";
 const ASSET_DIR: &str = "assets";
 const TRASH_META: &str = ".meta";
-const MAX_HITS: usize = 200;
 
 fn should_skip(name: &str, kind: NodeKind) -> bool {
     match kind {
@@ -272,67 +251,6 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
         mtime,
         size: meta.len(),
     })
-}
-
-/// Find every `[[target` reference under `root`.
-///
-/// A linear scan is enough here: vaults are thousands of files at most, and the
-/// scan only runs when the panel is opened. An index becomes worthwhile once we
-/// need live updates while typing.
-pub fn find_backlinks(root: &Path, target: &str) -> Result<Vec<Backlink>> {
-    let needle = target.trim().to_lowercase();
-    if needle.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let mut out = Vec::new();
-    let nodes = list_tree(root, 8)?;
-    // 探针只造一次：原来在每行循环里 format!，等于给全文每一行都分配一个字符串
-    let probe = format!("[[{needle}");
-
-    for node in nodes {
-        if out.len() >= MAX_BACKLINKS {
-            break;
-        }
-        if node.kind != NodeKind::File || !node.name.ends_with(".md") {
-            continue;
-        }
-
-        let path = PathBuf::from(&node.path);
-        let Ok(meta) = path.metadata() else { continue };
-        if meta.len() > MAX_SCAN_BYTES {
-            continue;
-        }
-        let Ok(content) = fs::read_to_string(&path) else {
-            continue;
-        };
-
-        let relative = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-
-        for (index, line) in content.lines().enumerate() {
-            if out.len() >= MAX_BACKLINKS {
-                break;
-            }
-            // 正文里绝大多数行没有 `[[`，先做一次零分配的字符判断，
-            // 省掉每行一次 to_lowercase 分配
-            if !line.contains('[') {
-                continue;
-            }
-            if line.to_lowercase().contains(&probe) {
-                out.push(Backlink {
-                    path: relative.clone(),
-                    line: index + 1,
-                    text: line.trim().to_string(),
-                });
-            }
-        }
-    }
-
-    Ok(out)
 }
 
 /// 新建一个文件。父目录不存在就补上；目标已存在则报错，绝不静默覆盖。
@@ -591,59 +509,6 @@ fn unique_path(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-/// 全文搜索：大小写不敏感的子串匹配，只扫 markdown，跳过超大文件。
-/// 目录树与反链用的是同一套 skip 规则，所以结果里不会混进 node_modules。
-pub fn search_text(root: &Path, query: &str, limit: usize) -> Result<Vec<Hit>> {
-    let needle = query.trim().to_lowercase();
-    if needle.is_empty() {
-        return Ok(Vec::new());
-    }
-    let cap = limit.clamp(1, MAX_HITS);
-
-    let mut out = Vec::new();
-    for node in list_tree(root, 8)? {
-        if out.len() >= cap {
-            break;
-        }
-        if node.kind != NodeKind::File || !node.name.ends_with(".md") {
-            continue;
-        }
-
-        let path = PathBuf::from(&node.path);
-        let Ok(meta) = path.metadata() else { continue };
-        if meta.len() > MAX_SCAN_BYTES {
-            continue;
-        }
-        let Ok(content) = fs::read_to_string(&path) else {
-            continue;
-        };
-
-        let relative = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-
-        // 整篇只小写一次再按行比对：原来是每行一次 to_lowercase 分配，
-        // 一篇长文就是几千次分配。两个视图的行数一致，zip 起来行号不会错。
-        let lowered = content.to_lowercase();
-        for (index, (line, lower)) in content.lines().zip(lowered.lines()).enumerate() {
-            if out.len() >= cap {
-                break;
-            }
-            if lower.contains(&needle) {
-                out.push(Hit {
-                    path: relative.clone(),
-                    line: index + 1,
-                    text: line.trim().to_string(),
-                });
-            }
-        }
-    }
-
-    Ok(out)
-}
-
 /// 用户给的目标目录只能是库内相对路径：绝对路径、盘符、`..` 都拒绝。
 fn safe_relative(input: &str) -> Result<PathBuf> {
     let path = Path::new(input.trim());
@@ -708,109 +573,6 @@ pub fn write_conflict(root: &Path, name: &str, content: &str) -> Result<String> 
     Ok(format!("{CONFLICT_DIR}/{file}"))
 }
 
-/// 把全库里 `[[旧名]]` / `[[旧名|别名]]` / `[[旧名#标题]]` 改成新名。
-/// 返回被改动的文件（相对库根的路径）。没有索引时就是一次全量扫描——
-/// 一万篇的库会慢，但改名是低频操作，正确比快重要。
-pub fn rewrite_links(root: &Path, from: &str, to: &str) -> Result<Vec<String>> {
-    let mut changed = Vec::new();
-    rewrite_walk(root, root, from, to, &mut changed)?;
-    Ok(changed)
-}
-
-fn rewrite_walk(
-    root: &Path,
-    dir: &Path,
-    from: &str,
-    to: &str,
-    changed: &mut Vec<String>,
-) -> Result<()> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(_) => return Ok(()),
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().to_string();
-        let kind = if path.is_dir() {
-            NodeKind::Dir
-        } else {
-            NodeKind::File
-        };
-        if should_skip(&name, kind) || name.starts_with('.') {
-            continue;
-        }
-
-        if kind == NodeKind::Dir {
-            rewrite_walk(root, &path, from, to, changed)?;
-            continue;
-        }
-
-        let is_markdown = matches!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("md") | Some("markdown") | Some("mdx")
-        );
-        if !is_markdown {
-            continue;
-        }
-
-        let Ok(text) = read_text(&path) else { continue };
-        let (next, hits) = replace_links(&text, from, to);
-        if hits == 0 {
-            continue;
-        }
-
-        write_text(&path, &next)?;
-        let rel = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        changed.push(rel);
-    }
-
-    Ok(())
-}
-
-/// `[[from]]`、`[[from|别名]]`、`[[from#标题]]` 三种写法一起换。
-fn replace_links(text: &str, from: &str, to: &str) -> (String, usize) {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    let mut hits = 0;
-
-    while let Some(start) = rest.find("[[") {
-        out.push_str(&rest[..start]);
-        let after = &rest[start + 2..];
-        let Some(end) = after.find("]]") else {
-            out.push_str(&rest[start..]);
-            return (out, hits);
-        };
-
-        let inner = &after[..end];
-        let split = inner.find(['|', '#']);
-        let target = match split {
-            Some(at) => &inner[..at],
-            None => inner,
-        };
-
-        if target.trim() == from {
-            out.push_str("[[");
-            out.push_str(to);
-            if let Some(at) = split {
-                out.push_str(&inner[at..]);
-            }
-            out.push_str("]]");
-            hits += 1;
-        } else {
-            out.push_str(&rest[start..start + 2 + end + 2]);
-        }
-        rest = &after[end + 2..];
-    }
-
-    out.push_str(rest);
-    (out, hits)
-}
-
 /// 文件名里不允许出现分隔符，其余保留——中文、空格都交给文件系统。
 fn sanitize_name(name: &str) -> String {
     let cleaned: String = name
@@ -867,16 +629,6 @@ fn decode_base64(input: &str) -> Result<Vec<u8>> {
     }
 
     Ok(out)
-}
-
-/// 今日日记：`<root>/<date>.md`。没有就用标题起一份，有就原样返回。
-pub fn ensure_daily(root: &Path, date: &str) -> Result<String> {
-    let name = format!("{date}.md");
-    let path = root.join(&name);
-    if !path.exists() {
-        create_note(&path, &format!("# {date}\n\n"))?;
-    }
-    Ok(path.to_string_lossy().to_string())
 }
 
 #[cfg(test)]
@@ -953,31 +705,6 @@ mod tests {
     }
 
     #[test]
-    fn finds_wikilink_references() {
-        let dir = sandbox("links");
-        fs::write(
-            dir.join("posts/note.md"),
-            "# note\n\n参见 [[目标]] 与 [[目标|别名]]。\n无关一行\n",
-        )
-        .unwrap();
-        fs::write(dir.join("other.md"), "没有链接\n").unwrap();
-
-        let found = find_backlinks(&dir, "目标").unwrap();
-        // One entry per line, even when a line links twice.
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].path, "posts/note.md");
-        assert_eq!(found[0].line, 3);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn ignores_empty_target() {
-        let dir = sandbox("empty-target");
-        assert!(find_backlinks(&dir, "   ").unwrap().is_empty());
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn refuses_to_overwrite_on_create() {
         let dir = sandbox("create");
         create_note(&dir.join("new.md"), "内容\n").unwrap();
@@ -1032,19 +759,6 @@ mod tests {
             .map(|n| n.name)
             .collect();
         assert!(!names.iter().any(|n| n == ".talc"));
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn searches_body_text_with_line_numbers() {
-        let dir = sandbox("search");
-        fs::write(dir.join("b.md"), "# b\n\n这里提到 Talc 一次\n无关\n").unwrap();
-
-        let hits = search_text(&dir, "talc", 10).unwrap();
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].path, "b.md");
-        assert_eq!(hits[0].line, 3);
-        assert!(search_text(&dir, "  ", 10).unwrap().is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1112,25 +826,6 @@ mod tests {
     }
 
     #[test]
-    fn rewrites_every_wikilink_form() {
-        let dir = sandbox("links-rewrite");
-        fs::write(
-            dir.join("posts/a.md"),
-            "见 [[旧名]] 与 [[旧名|别名]] 与 [[旧名#小节]]，还有 [[别的]]。\n",
-        )
-        .unwrap();
-        fs::write(dir.join("b.md"), "没有链接\n").unwrap();
-
-        let changed = rewrite_links(&dir, "旧名", "新名").unwrap();
-        assert_eq!(changed, vec!["posts/a.md"]);
-        assert_eq!(
-            read_text(&dir.join("posts/a.md")).unwrap(),
-            "见 [[新名]] 与 [[新名|别名]] 与 [[新名#小节]]，还有 [[别的]]。\n"
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn decodes_base64_payloads() {
         assert_eq!(decode_base64("aGVsbG8=").unwrap(), b"hello");
         assert_eq!(
@@ -1174,19 +869,6 @@ mod tests {
         let rel = write_conflict(&dir, "a.md", "磁盘上的版本\n").unwrap();
         assert!(rel.starts_with(".talc/conflicts/"));
         assert_eq!(read_text(&dir.join(&rel)).unwrap(), "磁盘上的版本\n");
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn daily_is_created_once() {
-        let dir = sandbox("daily");
-        let path = ensure_daily(&dir, "2026-12-01").unwrap();
-        assert_eq!(read_text(Path::new(&path)).unwrap(), "# 2026-12-01\n\n");
-
-        fs::write(Path::new(&path), "改过了\n").unwrap();
-        let again = ensure_daily(&dir, "2026-12-01").unwrap();
-        assert_eq!(again, path);
-        assert_eq!(read_text(Path::new(&again)).unwrap(), "改过了\n");
         let _ = fs::remove_dir_all(&dir);
     }
 }

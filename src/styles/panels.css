@@ -965,51 +965,10 @@
 
 /* ── Backlinks ──────────────────────────────────────────── */
 
-.bl {
-  padding: 4px 8px 8px;
-}
-.bl-head {
-  padding: 6px 4px;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-.bl-head b {
-  color: var(--text-1);
-  font-weight: 500;
-}
 .bl-empty {
   margin: 12px 4px;
   font-size: var(--fs-ui);
   color: var(--text-3);
-}
-.bl-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.bl-list li {
-  padding: 6px;
-  border-radius: 4px;
-}
-.bl-list li:hover {
-  background: var(--bg-hover);
-}
-.bl-path {
-  display: block;
-  font-size: var(--fs-meta);
-  color: var(--accent);
-}
-.bl-line {
-  color: var(--text-3);
-}
-.bl-text {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-ui);
-  color: var(--text-2);
 }
 .pv a[href^="#wikilink:"] {
   text-decoration-style: dotted;
@@ -1246,75 +1205,6 @@
   height: 5px;
   border-radius: 50%;
   background: var(--modified);
-}
-
-.search {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 6px;
-}
-.search__input {
-  height: 26px;
-  margin-bottom: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-sm);
-  background: var(--bg-inset);
-  font: inherit;
-  font-size: var(--fs-ui);
-  color: var(--text-1);
-  outline: none;
-}
-.search__input:focus {
-  border-color: var(--accent);
-  background: var(--bg-canvas);
-}
-.search__count {
-  padding: 2px 8px 4px;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-.search__item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: var(--r-sm);
-  text-align: left;
-}
-.search__item:hover {
-  background: var(--bg-hover);
-}
-.search__head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: 100%;
-}
-.search__name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-ui);
-  color: var(--text-1);
-}
-.search__line {
-  flex: none;
-  font-size: var(--fs-meta);
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-/* 命中行本身：一行截断，保留高亮词的位置感 */
-.search__text {
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
 }
 
 /* ── Publish check ──────────────────────────────────────── */

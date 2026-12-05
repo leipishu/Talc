@@ -136,16 +136,6 @@ export async function gitLog(path: string, limit = 60, skip = 0): Promise<Commit
   return invoke<Commit[]>("git_log", { path, limit, skip });
 }
 
-export async function gitDiff(
-  path: string,
-  file: string | null,
-  staged = false,
-  commit: string | null = null,
-): Promise<string> {
-  requireDesktop();
-  return invoke<string>("git_diff", { path, file, staged, commit });
-}
-
 /** 结构化 diff：行号与 hunk 边界由 Rust 解析，前端只负责排版。 */
 export async function gitDiffStructured(
   path: string,
@@ -190,11 +180,6 @@ export async function gitMerge(path: string, reference: string): Promise<MergeOu
 export async function gitMergeAbort(path: string): Promise<void> {
   requireDesktop();
   await invoke("git_merge_abort", { path });
-}
-
-export async function gitConflicts(path: string): Promise<string[]> {
-  requireDesktop();
-  return invoke<string[]>("git_conflicts", { path });
 }
 
 export async function gitResolve(
