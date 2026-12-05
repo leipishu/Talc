@@ -5,14 +5,50 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # 只改文档的 PR 不值得开 Windows runner。这里算一次「除文档外有没有改动」，
+  # 比给整个工作流加 paths-ignore 稳：触发被整体跳过时，必需检查会一直挂起，
+  # PR 反而卡在"等待状态"上。
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: diff
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # 新分支、force push 之后 before 可能是空值或已不存在的提交
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 用 merge-base：PR 期间 base 分支可能前进，直接 diff base..HEAD 会把别人的改动算进来
+          COMMON="$(git merge-base "$BASE" HEAD 2>/dev/null || echo "$BASE")"
+          if git diff --quiet "$COMMON" HEAD -- . ':(exclude)docs/**' ':(exclude)**/*.md'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   web:
     name: web
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -25,24 +61,30 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: typecheck
-        run: pnpm typecheck
-
       - name: lint
         run: pnpm lint
 
       - name: format
         run: pnpm format:check
 
+      # vitest 的纯逻辑单测。--if-present：测试夹具与 CI 改动分开落地时也能先合这个 PR
+      - name: test
+        run: pnpm run --if-present test
+
+      # build 脚本是 `tsc --noEmit && vite build`：typecheck 已经在这里跑过，
+      # 不再单独排一步，省一次全量 tsc。
       - name: build
         run: pnpm build
 
       - name: bundle budget
         run: pnpm bench:bundle:check
 
-  rust:
-    name: rust
-    runs-on: windows-latest
+  # 格式化、lint 与单测都不依赖 Windows：`talc` 之外的 crate 只用到 serde / git2 /
+  # notify 这些可移植依赖。放到 Ubuntu 上跑，Windows runner 只留给真正需要 WebView2 的应用壳。
+  rust-lint:
+    name: rust-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -56,11 +98,28 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude talc --all-targets -- -D warnings
 
-      # generate_context! embeds the frontend, so the crates are built first.
+      # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。
       - name: test crates
-        run: cargo test -p talc-core -p talc-md -p talc-vault -p talc-site
+        run: cargo test --workspace --exclude talc
+
+  # 应用壳要链接 WebView2，只能在 Windows 上编译。`generate_context!` 会嵌入 dist，
+  # 所以前端必须先构建。这里用 clippy 覆盖 `cargo check`，顺带把应用壳的 lint 也做了。
+  rust-app:
+    name: rust-app
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
 
       - uses: pnpm/action-setup@v4
 
@@ -71,15 +130,45 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm build
+      - name: build frontend
+        run: pnpm build
 
-      - name: check app
-        run: cargo check -p talc
+      - name: clippy app shell
+        run: cargo clippy -p talc --all-targets -- -D warnings
+
+  # 依赖许可门禁，先只报告（continue-on-error），确认现状后再收紧为失败。
+  licenses:
+    name: licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans
+          log-level: warn
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: frontend licenses
+        run: pnpm licenses list --prod
 
   commits:
     name: commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,7 +181,8 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      # 只要 commitlint，不要 lefthook 装钩子那套 postinstall
+      - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: commitlint
         run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose

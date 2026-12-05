@@ -1,0 +1,25 @@
+# 依赖许可与禁用门禁（cargo-deny）。CI 里先只报告，不拦 PR。
+#
+# 允许清单与 NOTICE.md 对齐：MIT / Apache-2.0 / BSD / ISC 为常态，Zlib / Unicode 这类
+# 只在工具链间接依赖里出现。新增一条就说明用途，别默默放宽。
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "CC0-1.0",
+  "Unlicense",
+]
+
+[bans]
+# 同一个 crate 出现多个版本通常是依赖没对齐，先只警告，避免第一次接入就红一片。
+multiple-versions = "warn"
+wildcards = "warn"
