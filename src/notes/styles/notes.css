@@ -1453,6 +1453,9 @@
 
 .nsearch__file {
   margin-bottom: 4px;
+  /* 搜索结果最多 500 条，整列全量布局会拖慢滚动；离屏分组交给浏览器跳过 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
 }
 
 .nsearch__filehead {
