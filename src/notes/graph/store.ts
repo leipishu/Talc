@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { notesConfig } from "../store/config";
+import { markChecklist } from "../onboarding/checklistStore";
 
 /** 图谱的视图状态。
  *
@@ -36,6 +37,7 @@ export const [filters, setFilters] = createSignal<GraphFilters>(defaults());
 export function openGraph(focus: string | null = null): void {
   setFilters({ ...defaults(), focus, depth: focus ? 1 : 0 });
   setGraphOpen(true);
+  markChecklist("graph");
 }
 
 export function closeGraph(): void {
