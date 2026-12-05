@@ -19,6 +19,8 @@ export interface NotesConfig {
   dailyFormat: string;
   /** 日记模板文件，相对库根；空串表示只用默认标题 */
   dailyTemplate: string;
+  /** 模板目录，相对库根。目录里的每个 .md 都是"新建笔记"里可选的模板 */
+  templateDir: string;
   /** 新建笔记默认落在哪 */
   newNoteLocation: NewNoteLocation;
   /** `newNoteLocation === "folder"` 时的目标目录 */
@@ -31,6 +33,7 @@ export const DEFAULT_CONFIG: NotesConfig = {
   dailyDir: "日记",
   dailyFormat: "YYYY-MM-DD",
   dailyTemplate: "",
+  templateDir: "模板",
   newNoteLocation: "root",
   newNoteDir: "",
   archiveDirs: ["归档"],
@@ -54,6 +57,7 @@ function sanitize(raw: unknown): NotesConfig {
     dailyDir: text(item.dailyDir, DEFAULT_CONFIG.dailyDir),
     dailyFormat: text(item.dailyFormat, DEFAULT_CONFIG.dailyFormat),
     dailyTemplate: text(item.dailyTemplate, DEFAULT_CONFIG.dailyTemplate),
+    templateDir: text(item.templateDir, DEFAULT_CONFIG.templateDir),
     newNoteLocation: location,
     newNoteDir: text(item.newNoteDir, DEFAULT_CONFIG.newNoteDir),
     archiveDirs: Array.isArray(item.archiveDirs)

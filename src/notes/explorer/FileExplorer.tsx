@@ -2,13 +2,13 @@ import { Show, createMemo, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import {
   createFolderIn,
-  createUntitled,
   moveNoteFiles,
   refreshTree,
   renameNoteFile,
   trashNoteFiles,
 } from "../fileOps";
 import { loadInto } from "../io";
+import { openNewNote } from "../templates/store";
 import { activeTab } from "../store/tabs";
 import { TreeBody, TreeHead } from "./TreeBody";
 import { TreeMenu } from "./TreeMenu";
@@ -56,7 +56,7 @@ export function FileExplorer() {
         query={tree.query()}
         onQuery={tree.setQuery}
         onRefresh={() => refreshTree()}
-        onNewNote={() => void createUntitled()}
+        onNewNote={() => openNewNote()}
         onNewFolder={() => void createFolderIn().then((path) => setRenaming(path))}
       />
 

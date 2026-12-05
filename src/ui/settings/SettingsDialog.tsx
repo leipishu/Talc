@@ -216,6 +216,12 @@ function NotesSettings() {
         placeholder="模板/日记模板.md"
         onCommit={(dailyTemplate) => updateNotesConfig({ dailyTemplate })}
       />
+      <TextRow
+        label={t("notes.settings.templateDir")}
+        hint={t("notes.settings.templateDirHint")}
+        value={config().templateDir}
+        onCommit={(templateDir) => updateNotesConfig({ templateDir })}
+      />
       <Row label={t("notes.settings.newNote")}>
         <Segmented
           value={config().newNoteLocation}

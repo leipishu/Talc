@@ -49,6 +49,7 @@ function defaultDir(root: string): string {
 export async function createUntitled(
   dir?: string,
   content?: (stem: string) => Promise<string>,
+  preferred?: string,
 ): Promise<string | null> {
   const root = workspace.vault;
   if (!root) {
@@ -57,7 +58,8 @@ export async function createUntitled(
   }
 
   const base = dir ?? defaultDir(root);
-  const stem = t("notes.tree.newNoteName");
+  // 用户在弹窗里打了名字就按他给的来；重名时加序号，不覆盖已有笔记
+  const stem = (preferred?.trim() || t("notes.tree.newNoteName")).replace(/[\\/]/g, "-");
   for (let attempt = 1; attempt < 100; attempt++) {
     const name = attempt === 1 ? stem : `${stem} ${attempt}`;
     const path = joinPath(base, `${name}.md`);
