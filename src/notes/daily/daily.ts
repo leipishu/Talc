@@ -10,7 +10,7 @@ import { bumpFs } from "../store/status";
 import { notesConfig } from "../store/config";
 import { activeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
-import { offsetDate, renderTemplate } from "./template";
+import { formatDate, offsetDate, renderTemplate } from "./template";
 
 /** 日记与模板的入口。
  *
@@ -27,7 +27,10 @@ function safeName(name: string): string {
 /** 某一天日记的库内相对路径；格式被清空时返回 null。 */
 export function dailyRelPath(date: Date): string | null {
   const config = notesConfig();
-  const name = safeName(renderTemplate(config.dailyFormat || "YYYY-MM-DD", { title: "", date }));
+  // 文件名格式是日期模板（YYYY-MM-DD），不是正文模板：这里直接格式化。
+  // 走 renderTemplate 会把 `YYYY-MM-DD` 当成"没有变量"的字面量原样返回，
+  // 于是每篇日记都叫 YYYY-MM-DD.md，第二篇还会撞名。
+  const name = safeName(formatDate(date, config.dailyFormat || "YYYY-MM-DD"));
   if (!name) return null;
   const dir = config.dailyDir
     .trim()
