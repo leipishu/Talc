@@ -1599,6 +1599,22 @@ body.is-resizing-row {
   font-size: var(--fs-meta);
   color: var(--text-3);
 }
+/* 设置里的单行输入：宽度固定，避免长路径把整行撑开导致标签换行 */
+.sheet__input {
+  width: 220px;
+  height: var(--h-ctl);
+  padding: 0 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+}
+.sheet__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
 .accents {
   display: flex;
   gap: 8px;

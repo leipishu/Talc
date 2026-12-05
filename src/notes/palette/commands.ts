@@ -1,5 +1,6 @@
 import { setSettingsOpen } from "../../app/settings";
 import type { MessageKey } from "../../i18n";
+import { insertTemplate, newFromTemplate, openDaily } from "../daily/daily";
 import { createUntitled } from "../fileOps";
 import { relativeOf } from "../fs";
 import { titleOf } from "../index/lookup";
@@ -115,6 +116,41 @@ function viewGroup(): NotesCommand[] {
   ];
 }
 
+function dailyGroup(): NotesCommand[] {
+  return [
+    {
+      id: "daily.today",
+      label: "notes.cmd.daily.today",
+      group: "notes.cmd.group.daily",
+      run: () => void openDaily(0),
+    },
+    {
+      id: "daily.prev",
+      label: "notes.cmd.daily.prev",
+      group: "notes.cmd.group.daily",
+      run: () => void openDaily(-1),
+    },
+    {
+      id: "daily.next",
+      label: "notes.cmd.daily.next",
+      group: "notes.cmd.group.daily",
+      run: () => void openDaily(1),
+    },
+    {
+      id: "template.insert",
+      label: "notes.cmd.template.insert",
+      group: "notes.cmd.group.daily",
+      run: () => void insertTemplate(),
+    },
+    {
+      id: "template.new",
+      label: "notes.cmd.template.new",
+      group: "notes.cmd.group.daily",
+      run: () => void newFromTemplate(),
+    },
+  ];
+}
+
 function navGroup(): NotesCommand[] {
   return [
     {
@@ -171,5 +207,12 @@ function helpGroup(): NotesCommand[] {
 }
 
 export function notesCommands(): NotesCommand[] {
-  return [...noteGroup(), ...viewGroup(), ...navGroup(), ...fileGroup(), ...helpGroup()];
+  return [
+    ...noteGroup(),
+    ...dailyGroup(),
+    ...viewGroup(),
+    ...navGroup(),
+    ...fileGroup(),
+    ...helpGroup(),
+  ];
 }
