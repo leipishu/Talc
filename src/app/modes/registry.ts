@@ -30,10 +30,6 @@ const GitPanel = Async("chunk:git", chunk.gitPanel);
 const SitePanel = Async("chunk:site", chunk.sitePanel);
 const CheckPanel = Async("chunk:preflight", chunk.checkPanel);
 
-/** 打开仓库 / 文件也按需取：dialog 插件只有真的点了「打开」才需要。 */
-const openFolder = () => void import("../document").then((module) => module.openFolder());
-const openFile = () => void import("../document").then((module) => module.openFile());
-
 /** 三个模式各自的全部界面。侧栏只列本模式的工具，
  *  所以"简单模式里冒出搜索标签"这种事在结构上不可能发生。 */
 export const MODES: Record<ModeId, ModeDef> = {
@@ -52,7 +48,6 @@ export const MODES: Record<ModeId, ModeDef> = {
     ],
     Workspace: BlogWorkspace,
     Footer: BlogFooter,
-    open: { label: t("cmd.openFolder"), run: openFolder },
   },
   notes: {
     id: "notes",
@@ -65,7 +60,6 @@ export const MODES: Record<ModeId, ModeDef> = {
     tools: [],
     Workspace: () => null,
     Footer: () => null,
-    open: { label: t("cmd.openFolder"), run: openFolder },
   },
   simple: {
     id: "simple",
@@ -77,7 +71,6 @@ export const MODES: Record<ModeId, ModeDef> = {
     Workspace: SimpleWorkspace,
     // 简单模式没有侧栏，脚注贴在纸的右下角（见 SimpleFoot）
     Footer: () => null,
-    open: { label: t("cmd.openFile"), run: openFile },
   },
 };
 

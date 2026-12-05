@@ -43,13 +43,6 @@ export interface FileStamp {
   size: number;
 }
 
-export interface Backlink {
-  path: string;
-  line: number;
-  text: string;
-}
-
-/** 全文搜索命中：行号从 1 开始，路径相对仓库根。 */
 /** 回收站条目。`original` 是删除时在库里的相对路径。 */
 export interface TrashEntry {
   path: string;
@@ -57,12 +50,6 @@ export interface TrashEntry {
   original: string;
   deletedAt: number;
   size: number;
-}
-
-export interface Hit {
-  path: string;
-  line: number;
-  text: string;
 }
 
 export async function readDocument(path: string): Promise<string> {
@@ -151,12 +138,6 @@ export async function writeConflict(root: string, name: string, content: string)
   return invoke<string>("write_conflict", { root, name, content });
 }
 
-/** 改名后把全库 `[[旧名]]` 改成新名，返回被改动的文件。 */
-export async function rewriteLinks(root: string, from: string, to: string): Promise<string[]> {
-  requireDesktop();
-  return invoke<string[]>("rewrite_links", { root, from, to });
-}
-
 export async function listTrash(root: string): Promise<TrashEntry[]> {
   requireDesktop();
   return invoke<TrashEntry[]>("list_trash", { root });
@@ -178,30 +159,9 @@ export async function emptyTrash(root: string): Promise<void> {
   await invoke("empty_trash", { root });
 }
 
-export async function searchText(root: string, query: string, limit = 80): Promise<Hit[]> {
-  requireDesktop();
-  return invoke<Hit[]>("search_text", { path: root, query, limit });
-}
-
-/** 今日日记：没有就建一份，返回路径。 */
-export async function ensureDaily(root: string, date: string): Promise<string> {
-  requireDesktop();
-  return invoke<string>("ensure_daily", { path: root, date });
-}
-
 export async function detectSite(path: string): Promise<SiteProfile | null> {
   requireDesktop();
   return invoke<SiteProfile | null>("detect_site", { path });
-}
-
-export async function renderMarkdown(source: string): Promise<string> {
-  requireDesktop();
-  return invoke<string>("render_markdown", { source });
-}
-
-export async function findBacklinks(path: string, target: string): Promise<Backlink[]> {
-  requireDesktop();
-  return invoke<Backlink[]>("find_backlinks", { path, target });
 }
 
 export async function listArticles(path: string): Promise<Article[]> {
