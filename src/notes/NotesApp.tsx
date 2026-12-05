@@ -12,8 +12,12 @@ import { PaneGrid } from "./layout/PaneGrid";
 import { useNotesLifecycle } from "./lifecycle";
 import { Palette } from "./palette/Palette";
 import { SearchView } from "./search/SearchView";
+import { DailySetupDialog } from "./daily/DailySetupDialog";
+import { dailySetupOffset } from "./daily/setup";
 import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
 import { closeSnapshots, snapshotPath } from "./snapshots/store";
+import { NewNoteDialog } from "./templates/NewNoteDialog";
+import { closeNewNote, newNoteRequest } from "./templates/store";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
@@ -98,6 +102,14 @@ export function NotesApp() {
 
       <Show when={snapshotPath()}>
         {(path) => <SnapshotsDialog path={path()} onClose={closeSnapshots} />}
+      </Show>
+
+      <Show when={newNoteRequest()}>
+        {(request) => <NewNoteDialog dir={request().dir} onClose={closeNewNote} />}
+      </Show>
+
+      <Show when={dailySetupOffset() !== null}>
+        <DailySetupDialog />
       </Show>
     </div>
   );

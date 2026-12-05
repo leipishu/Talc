@@ -2,8 +2,8 @@ import { onCleanup, onMount } from "solid-js";
 import { runFormat } from "../editor/format";
 import { showAside } from "./aside/Aside";
 import { viewOf } from "./editor/cache";
-import { createUntitled } from "./fileOps";
 import { openDaily } from "./daily/daily";
+import { openNewNote } from "./templates/store";
 import { closeGraph, graphOpen } from "./graph/store";
 import { saveTab } from "./io";
 import { navigate, openPath } from "./links/open";
@@ -77,7 +77,7 @@ function handleGlobal(key: string, shift: boolean, alt: boolean): boolean {
 
 function handleNoteKey(key: string, shift: boolean): boolean {
   if (key === "n" && !shift) {
-    void createUntitled();
+    openNewNote();
     return true;
   }
   if (key === "w" && !shift) {

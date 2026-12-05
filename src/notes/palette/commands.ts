@@ -1,7 +1,6 @@
 import { setSettingsOpen } from "../../app/settings";
 import type { MessageKey } from "../../i18n";
-import { insertTemplate, newFromTemplate, openDaily } from "../daily/daily";
-import { createUntitled } from "../fileOps";
+import { insertTemplate, openDaily } from "../daily/daily";
 import { relativeOf } from "../fs";
 import { openGraph } from "../graph/store";
 import { titleOf } from "../index/lookup";
@@ -10,6 +9,7 @@ import { pickVault } from "../io";
 import { navigate } from "../links/open";
 import { openRandom } from "../random";
 import { openSnapshots } from "../snapshots/store";
+import { openNewNote } from "../templates/store";
 import { toggleBookmark } from "../store/bookmarks";
 import { closeLeaf, splitActive } from "../store/pane";
 import { activeTab, closeActiveTab, toggleTabMode } from "../store/tabs";
@@ -41,7 +41,7 @@ function noteGroup(): NotesCommand[] {
       label: "notes.cmd.new",
       hint: "Ctrl+N",
       group: "notes.cmd.group.note",
-      run: () => void createUntitled(),
+      run: () => openNewNote(),
     },
     {
       id: "note.switch",
@@ -156,7 +156,7 @@ function dailyGroup(): NotesCommand[] {
       id: "template.new",
       label: "notes.cmd.template.new",
       group: "notes.cmd.group.daily",
-      run: () => void newFromTemplate(),
+      run: () => openNewNote(),
     },
   ];
 }

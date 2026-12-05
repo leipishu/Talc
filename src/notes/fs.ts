@@ -60,6 +60,13 @@ export async function listNotes(root: string): Promise<VaultNode[]> {
   return listTree(root, 8);
 }
 
+/** 库根的第一层。只用来判断"某个目录在不在"，所以不往下走。
+ *  `list_tree` 的 depth 语义是"往下几层"，取 1 再按路径过滤更稳。 */
+export async function listRoot(root: string): Promise<VaultNode[]> {
+  const nodes = isDemoVault(root) ? demoTree() : await listTree(root, 1);
+  return nodes.filter((node) => !node.path.includes("/"));
+}
+
 export async function readNote(root: string, path: string): Promise<string> {
   if (isDemoVault(root)) {
     const file = demoFiles.find((item) => item.path === path);

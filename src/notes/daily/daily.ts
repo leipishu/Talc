@@ -2,14 +2,14 @@ import { t } from "../../i18n";
 import { showToast } from "../../app/store";
 import { viewOf } from "../editor/cache";
 import { codeOf } from "../errors";
-import { baseName, createNoteFile, readNote } from "../fs";
-import { createUntitled } from "../fileOps";
+import { baseName, createNoteFile, listRoot, readNote } from "../fs";
 import { loadInto } from "../io";
 import { bumpIndex } from "../index/state";
 import { bumpFs } from "../store/status";
 import { notesConfig } from "../store/config";
 import { activeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
+import { openDailySetup } from "./setup";
 import { formatDate, offsetDate, renderTemplate } from "./template";
 
 /** 日记与模板的入口。
@@ -57,12 +57,35 @@ async function templateText(root: string, title: string, date: Date): Promise<st
   }
 }
 
+/** 这个库开过日记没有：日记目录存在就算开过。
+ *
+ *  用"目录在不在"而不是配置里存一个开关：用户删掉目录就是真的不要了，
+ *  再点就该重新问一次；而升级前已经在用日记的库，目录本来就在，
+ *  不会被弹窗打扰。 */
+async function dailyReady(root: string): Promise<boolean> {
+  const first = notesConfig().dailyDir.trim().split(/[\\/]/)[0];
+  if (!first) return true; // 放库根：没有"目录还没建"这回事
+  try {
+    const nodes = await listRoot(root);
+    return nodes.some((node) => node.kind === "dir" && node.name === first);
+  } catch {
+    // 列不出来就别拦着，让它照常尝试创建
+    return true;
+  }
+}
+
 /** 打开某一天的日记：不存在就建目录、建文件、套模板。
- *  `offset` 是相对今天的天数，昨日 -1、明日 +1。 */
-export async function openDaily(offset = 0): Promise<void> {
+ *  `offset` 是相对今天的天数，昨日 -1、明日 +1。
+ *  `force` 跳过"这个库开过日记没有"的询问，供开启面板回调用。 */
+export async function openDaily(offset = 0, force = false): Promise<void> {
   const root = workspace.vault;
   if (!root) {
     showToast(t("notes.toast.noVault"));
+    return;
+  }
+
+  if (!force && !(await dailyReady(root))) {
+    openDailySetup(offset);
     return;
   }
 
@@ -112,16 +135,4 @@ export async function insertTemplate(): Promise<void> {
   const text = await templateText(root, title, new Date());
   view.dispatch(view.state.replaceSelection(text));
   view.focus();
-}
-
-/** 从模板新建。文件名先定下来，`{{title}}` 才有值可填，
- *  所以内容是在命名循环里算出来的，不是建完再补一遍。 */
-export async function newFromTemplate(): Promise<void> {
-  const root = workspace.vault;
-  if (!root) {
-    showToast(t("notes.toast.noVault"));
-    return;
-  }
-  const date = new Date();
-  await createUntitled(undefined, (stem) => templateText(root, stem, date));
 }

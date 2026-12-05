@@ -8,7 +8,7 @@ import { Preview } from "../../preview/Preview";
 import { NotesEditor } from "../editor/NotesEditor";
 import { viewOf } from "../editor/cache";
 import { ConflictBar } from "./ConflictBar";
-import { createUntitled } from "../fileOps";
+import { openNewNote } from "../templates/store";
 import { findLeaf } from "../layout/layoutTree";
 import { focusLeaf } from "../store/pane";
 import { activateTab, closeTab } from "../store/tabs";
@@ -20,7 +20,7 @@ function Empty() {
     <div class="nempty">
       <p class="nempty__title">{t("notes.tab.empty")}</p>
       <p class="nempty__hint">{t("notes.tab.emptyHint")}</p>
-      <button class="nbtn nbtn--primary" onClick={() => void createUntitled()}>
+      <button class="nbtn nbtn--primary" onClick={() => openNewNote()}>
         {t("notes.tree.newNote")}
       </button>
     </div>
@@ -145,7 +145,7 @@ export function Leaf(props: { leafId: string }) {
             class="icon-btn"
             title={t("notes.tree.newNote")}
             aria-label={t("notes.tree.newNote")}
-            onClick={() => void createUntitled()}
+            onClick={() => openNewNote()}
           >
             <IconPlus size={14} />
           </button>
