@@ -50,11 +50,12 @@ export function activeTab(): NotesTab | null {
  *
  *  会话恢复出来的标签可能只存了路径（stale），也可能指向一个在外面被删掉又
  *  重建过的文件；有未保存改动时不动它——用户的字比磁盘新。 */
-function reuseTab(existing: NotesTab, path: string, text: string): void {
+function reuseTab(existing: NotesTab, path: string, text: string, encoding: string): void {
   if (!existing.dirty && (existing.text !== text || existing.stale || existing.external)) {
     setWorkspace("tabs", existing.id, {
       path,
       text,
+      encoding,
       saved: text,
       dirty: false,
       stale: false,
@@ -70,7 +71,13 @@ function reuseTab(existing: NotesTab, path: string, text: string): void {
   activateTab(existing.id);
 }
 
-export function openNote(path: string, text: string, leafId?: string, force = false): void {
+export function openNote(
+  path: string,
+  text: string,
+  leafId?: string,
+  force = false,
+  encoding = "utf-8",
+): void {
   const root = workspace.vault;
   // 最近列表存相对路径：面板里不必显示一长串盘符，库整体搬走也还能用
   if (root) pushRecent(relativeOf(root, path));
@@ -81,7 +88,7 @@ export function openNote(path: string, text: string, leafId?: string, force = fa
 
   // 分屏时同一篇要能在两个窗格里各开一份：force 跳过"已经开着就切过去"
   if (!force && existing && leafOfTab(existing.id)) {
-    reuseTab(existing, path, text);
+    reuseTab(existing, path, text, encoding);
     return;
   }
 
@@ -93,6 +100,7 @@ export function openNote(path: string, text: string, leafId?: string, force = fa
   const tab = {
     ...sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() }),
     mode: notesConfig().notesView,
+    encoding,
     stale: false,
   };
   setWorkspace("tabs", tab.id, tab);

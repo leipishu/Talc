@@ -142,23 +142,86 @@ fn walk(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec<Node>) -> Resu
 /// "文件不存在"必须单独报 `file.not_found`：调用方（今日日记、从模板新建）
 /// 靠这个码决定"没就建一个"。全都报 `file.unreadable` 的话，空库第一次点
 /// 今日日记会变成一个错误弹窗，而不是把日记建出来。
-pub fn read_text(path: &Path) -> Result<String> {
+#[derive(Debug, Clone, Serialize)]
+pub struct DecodedText {
+    pub text: String,
+    /// "utf-8" | "utf-8-bom" | "gb18030" | "utf-16le" | "utf-16be"
+    pub encoding: String,
+}
+
+/// 读文本并识别编码：BOM → UTF-8 → GB18030。GB18030 是超集，
+/// 非法 UTF-8 一律按它解，避免中文笔记直接打不开。
+pub fn read_text_detected(path: &Path) -> Result<DecodedText> {
     let bytes = fs::read(path).map_err(|err| match err.kind() {
         std::io::ErrorKind::NotFound => AppError::new("file.not_found", path.display().to_string()),
         _ => AppError::io("file.unreadable", &err),
     })?;
-    String::from_utf8(bytes).map_err(|_| {
-        AppError::new(
-            "file.not_utf8",
-            "only UTF-8 is supported; transcoding lands with encoding_rs",
-        )
-    })
+
+    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        let (text, _, _) = encoding_rs::UTF_8.decode(&bytes[3..]);
+        return Ok(DecodedText {
+            text: text.into_owned(),
+            encoding: "utf-8-bom".to_string(),
+        });
+    }
+    if bytes.starts_with(&[0xFF, 0xFE]) {
+        let (text, _, _) = encoding_rs::UTF_16LE.decode(&bytes[2..]);
+        return Ok(DecodedText {
+            text: text.into_owned(),
+            encoding: "utf-16le".to_string(),
+        });
+    }
+    if bytes.starts_with(&[0xFE, 0xFF]) {
+        let (text, _, _) = encoding_rs::UTF_16BE.decode(&bytes[2..]);
+        return Ok(DecodedText {
+            text: text.into_owned(),
+            encoding: "utf-16be".to_string(),
+        });
+    }
+    match std::str::from_utf8(&bytes) {
+        Ok(text) => Ok(DecodedText {
+            text: text.to_string(),
+            encoding: "utf-8".to_string(),
+        }),
+        Err(_) => {
+            let (text, _, _) = encoding_rs::GB18030.decode(&bytes);
+            Ok(DecodedText {
+                text: text.into_owned(),
+                encoding: "gb18030".to_string(),
+            })
+        }
+    }
+}
+
+pub fn read_text(path: &Path) -> Result<String> {
+    Ok(read_text_detected(path)?.text)
 }
 
 /// Write through a sibling temp file so a crash never truncates the original.
 pub fn write_text(path: &Path, content: &str) -> Result<()> {
+    write_text_encoded(path, content, "utf-8")
+}
+
+/// 按原编码写回：UTF-8 BOM 保留，GB18030 重新编码。
+pub fn write_text_encoded(path: &Path, content: &str, encoding: &str) -> Result<()> {
+    let bytes = match encoding {
+        "utf-8" => content.as_bytes().to_vec(),
+        "utf-8-bom" => {
+            let mut out = vec![0xEF, 0xBB, 0xBF];
+            out.extend_from_slice(content.as_bytes());
+            out
+        }
+        "gb18030" => encoding_rs::GB18030.encode(content).0.into_owned(),
+        "utf-16le" | "utf-16be" => {
+            return Err(AppError::new(
+                "file.encoding_unsupported",
+                "UTF-16 write-back is not supported yet",
+            ))
+        }
+        other => return Err(AppError::new("file.encoding_unknown", other.to_string())),
+    };
     let temp = path.with_extension("talc-tmp");
-    fs::write(&temp, content).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::write(&temp, bytes).map_err(|err| AppError::io("file.unwritable", &err))?;
     fs::rename(&temp, path).map_err(|err| AppError::io("file.unwritable", &err))
 }
 
@@ -167,8 +230,17 @@ pub fn write_text(path: &Path, content: &str) -> Result<()> {
 /// 顺序不能反：先读旧内容再覆盖。快照失败不阻塞保存——用户要的是把字存住，
 /// 安全网破了不该连带正文一起丢。
 pub fn write_text_with_snapshot(root: &Path, path: &Path, content: &str) -> Result<Option<u64>> {
+    write_text_with_snapshot_encoded(root, path, content, "utf-8")
+}
+
+pub fn write_text_with_snapshot_encoded(
+    root: &Path,
+    path: &Path,
+    content: &str,
+    encoding: &str,
+) -> Result<Option<u64>> {
     let id = snapshot::save_before_write(root, path).unwrap_or(None);
-    write_text(path, content)?;
+    write_text_encoded(path, content, encoding)?;
     Ok(id)
 }
 
@@ -828,6 +900,30 @@ mod tests {
         let nodes = list_tree(&dir, 3).unwrap();
         let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
         assert_eq!(names, vec!["posts", "a.md", "b.md"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn roundtrips_gb18030_and_bom() {
+        let dir = sandbox("encoding");
+        let gb = dir.join("gb.md");
+        let (bytes, _, _) = encoding_rs::GB18030.encode("# 中文标题\n");
+        fs::write(&gb, &bytes).unwrap();
+        let decoded = read_text_detected(&gb).unwrap();
+        assert_eq!(decoded.encoding, "gb18030");
+        assert_eq!(decoded.text, "# 中文标题\n");
+
+        write_text_encoded(&gb, "# 修改后的中文\n", "gb18030").unwrap();
+        let raw = fs::read(&gb).unwrap();
+        let (text, _, _) = encoding_rs::GB18030.decode(&raw);
+        assert_eq!(text, "# 修改后的中文\n");
+
+        let bom = dir.join("bom.md");
+        write_text_encoded(&bom, "hello\n", "utf-8-bom").unwrap();
+        assert!(fs::read(&bom).unwrap().starts_with(&[0xEF, 0xBB, 0xBF]));
+        let decoded = read_text_detected(&bom).unwrap();
+        assert_eq!(decoded.encoding, "utf-8-bom");
+        assert_eq!(decoded.text, "hello\n");
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -14,6 +14,7 @@ Talc 本身采用 MIT / Apache-2.0 双许可。本项目依赖的组件均采用
 | `libgit2`（上述 crate 链接的原生库）          | 1.9  | LGPL-2.1，带 linking exception |
 | `pulldown-cmark`                              | 0.12 | MIT                            |
 | `serde`、`serde_json`                         | 1.x  | MIT OR Apache-2.0              |
+| `encoding_rs`                                 | 0.8  | MIT OR Apache-2.0              |
 
 libgit2 以 LGPL-2.1 发布，但其 `COPYING` 文件附有 linking exception：允许将编译后的
 库链接进其他程序并分发组合产物，不受 GPL/LGPL 的链接限制。分发二进制时仍须随附

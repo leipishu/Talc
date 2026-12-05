@@ -44,6 +44,7 @@ export function sanitizeTab(raw: Partial<NotesTab>): NotesTab {
     external: false,
     // 老会话里存的是 "live"（当时只有两档），迁移成"直观"
     mode: raw.mode === "source" ? "source" : raw.mode === "hybrid" ? "hybrid" : "wysiwyg",
+    encoding: typeof raw.encoding === "string" && raw.encoding ? raw.encoding : "utf-8",
     scroll: typeof raw.scroll === "number" ? raw.scroll : 0,
     cursor: raw.cursor ?? null,
     pinned: raw.pinned === true,

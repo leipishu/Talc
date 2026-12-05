@@ -16,7 +16,7 @@ import {
   writeConflict,
 } from "../ipc";
 import type { TrashEntry, VaultNode } from "../ipc";
-import { notesSave, notesSnapshotRead, notesSnapshots } from "../ipc/notes";
+import { notesReadEncoded, notesSave, notesSnapshotRead, notesSnapshots } from "../ipc/notes";
 import type { Snapshot } from "../ipc/notes";
 import {
   DEMO_ROOT,
@@ -67,6 +67,16 @@ export async function listRoot(root: string): Promise<VaultNode[]> {
   return nodes.filter((node) => !node.path.includes("/"));
 }
 
+export async function readNoteEncoded(
+  root: string,
+  path: string,
+): Promise<{ text: string; encoding: string }> {
+  if (isDemoVault(root)) {
+    return { text: await readNote(root, path), encoding: "utf-8" };
+  }
+  return notesReadEncoded(root, notePath(root, path));
+}
+
 export async function readNote(root: string, path: string): Promise<string> {
   if (isDemoVault(root)) {
     const file = demoFiles.find((item) => item.path === path);
@@ -76,7 +86,12 @@ export async function readNote(root: string, path: string): Promise<string> {
   return readDocument(notePath(root, path));
 }
 
-export async function writeNote(root: string, path: string, text: string): Promise<void> {
+export async function writeNote(
+  root: string,
+  path: string,
+  text: string,
+  encoding = "utf-8",
+): Promise<void> {
   if (isDemoVault(root)) {
     const file = demoFiles.find((item) => item.path === path);
     if (file) file.text = text;
@@ -84,7 +99,7 @@ export async function writeNote(root: string, path: string, text: string): Promi
   }
   // 桌面端走带快照的保存：覆盖之前先在 `.talc/snapshots/` 留一份，
   // 改坏了还能退回来。这是笔记模式的安全网，博客模式仍用 `writeDocument`。
-  await notesSave(root, notePath(root, path), text);
+  await notesSave(root, notePath(root, path), text, encoding);
 }
 
 /** 历史版本。示例库没有磁盘，也就没有快照。 */
