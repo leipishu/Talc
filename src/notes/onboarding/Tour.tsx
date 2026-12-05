@@ -106,6 +106,7 @@ function useTourLayout() {
   const [spot, setSpot] = createSignal<DOMRect | null>(null);
   const [place, setPlace] = createSignal<Placement | null>(null);
   let card: HTMLDivElement | undefined;
+  let shown: { at: number; step: TourStep } | null = null;
 
   const measure = (): void => {
     const target = currentStep();
@@ -117,6 +118,14 @@ function useTourLayout() {
 
   createEffect(() => {
     const at = tourStep();
+    // 离开上一步：先收掉它为讲解临时打开的东西（图谱是整页，不关会盖住下一步）
+    untrack(() => {
+      if (shown && shown.at !== at) {
+        shown.step.cleanup?.();
+        shown = null;
+      }
+    });
+
     if (at === null) {
       restoreLayout();
       setSpot(null);
@@ -128,6 +137,7 @@ function useTourLayout() {
     untrack(rememberLayout);
     const step = stepAt(at);
     step?.prepare?.();
+    shown = step ? { at, step } : null;
     // 面板展开、图谱挂载都在下一帧之后；量两次才拿到最终矩形
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {

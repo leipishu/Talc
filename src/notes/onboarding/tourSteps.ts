@@ -1,5 +1,6 @@
 import type { MessageKey } from "../../i18n";
 import { capabilities } from "../../app/capabilities";
+import { closeGraph, openGraph } from "../graph/store";
 import { setWorkspace } from "../store/workspace";
 
 /** 导览的一步：把某块界面亮出来，旁边放一张卡。
@@ -16,6 +17,8 @@ export interface TourStep {
   available?: () => boolean;
   /** 跳到这一步先把对应面板打开，否则没有可聚焦的目标 */
   prepare?: () => void;
+  /** 离开这一步时收掉 prepare 打开的东西，别让它盖住下一步 */
+  cleanup?: () => void;
 }
 
 export const TOUR_STEPS: TourStep[] = [
@@ -58,10 +61,17 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: "graph",
-    target: "ribbon-graph",
+    target: "graph",
     title: "notes.hint.graphTitle",
-    body: ["notes.hint.graphBody", "notes.help.organize2"],
+    body: ["notes.hint.graphBody", "notes.graph.tip"],
     available: () => capabilities().graph,
+    // 图谱是整页：先把侧栏让开再进去，讲完退出来（下一步会把标签栏重新拉开）
+    prepare: () => {
+      setWorkspace("left", "open", false);
+      setWorkspace("right", "open", false);
+      openGraph(null);
+    },
+    cleanup: closeGraph,
   },
   {
     id: "organize",

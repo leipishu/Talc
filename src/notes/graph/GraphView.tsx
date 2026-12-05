@@ -157,7 +157,7 @@ export function GraphView() {
   const [menu, setMenu] = createSignal<{ x: number; y: number; id: string } | null>(null);
 
   return (
-    <section class="ngraph" aria-label={t("notes.graph.title")}>
+    <section class="ngraph" data-tour="graph" aria-label={t("notes.graph.title")}>
       <GraphBar current={current()} />
       <GraphStage
         data={graph()}

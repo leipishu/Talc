@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { graphOpen, setGraphOpen } from "../graph/store";
 import { setWorkspace, workspace } from "../store/workspace";
 
 const KEY = "talc.tour.v1";
@@ -25,6 +26,7 @@ interface Layout {
   leftView: string;
   rightOpen: boolean;
   rightView: string;
+  graph: boolean;
 }
 
 let layout: Layout | null = null;
@@ -36,6 +38,7 @@ export function rememberLayout(): void {
     leftView: workspace.left.view,
     rightOpen: workspace.right.open,
     rightView: workspace.right.view,
+    graph: graphOpen(),
   };
 }
 
@@ -45,6 +48,7 @@ export function restoreLayout(): void {
   setWorkspace("left", "view", layout.leftView);
   setWorkspace("right", "open", layout.rightOpen);
   setWorkspace("right", "view", layout.rightView);
+  setGraphOpen(layout.graph);
   layout = null;
 }
 
