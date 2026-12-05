@@ -146,9 +146,12 @@ export function GraphView() {
     return path && vault ? relativeOf(vault, path) : null;
   });
 
-  // 未解析节点在磁盘上还没有文件：点它只忽略，不顺手建一个空文件
+  // 未解析节点在磁盘上还没有文件：点它只忽略，不顺手建一个空文件。
+  // 点节点是"带我去看这篇"：先关掉图谱，否则笔记在下面打开了也看不见。
   const openNode = (id: string): void => {
-    if (!id.startsWith("?")) void openPath(id);
+    if (id.startsWith("?")) return;
+    closeGraph();
+    void openPath(id);
   };
 
   const [menu, setMenu] = createSignal<{ x: number; y: number; id: string } | null>(null);

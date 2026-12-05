@@ -6,7 +6,7 @@ import { baseName, notePath } from "../fs";
 import { createFromLink, openPath } from "../links/open";
 import { openSnapshots } from "../snapshots/store";
 import { workspace } from "../store/workspace";
-import { filters, patchFilters } from "./store";
+import { closeGraph, filters, patchFilters } from "./store";
 
 /** 图谱节点的右键菜单。
  *
@@ -29,14 +29,37 @@ function stemOf(path: string): string {
 export function nodeMenu(id: string): MenuItem[] {
   if (id.startsWith("?")) {
     const name = id.slice(1);
-    return [{ label: t("notes.graph.create"), run: () => void createFromLink(name) }];
+    // 建完就打开，同样要先关掉图谱：它盖在编辑区上，不关等于没跳转
+    return [
+      {
+        label: t("notes.graph.create"),
+        run: () => {
+          closeGraph();
+          void createFromLink(name);
+        },
+      },
+    ];
   }
 
   const root = workspace.vault;
   const path = root ? notePath(root, id) : id;
   return [
-    { label: t("notes.graph.open"), run: () => void openPath(id) },
-    { label: t("notes.graph.openSplit"), run: () => void openPath(id, 1, { split: true }) },
+    {
+      label: t("notes.graph.open"),
+      run: () => {
+        // 图谱是盖在编辑区上的一层：不关掉它，笔记打开了也看不见，
+        // 用户看到的就是"点了没反应"
+        closeGraph();
+        void openPath(id);
+      },
+    },
+    {
+      label: t("notes.graph.openSplit"),
+      run: () => {
+        closeGraph();
+        void openPath(id, 1, { split: true });
+      },
+    },
     {
       label: t("notes.graph.focusHere"),
       run: () => patchFilters({ focus: id, depth: filters().depth || 1 }),
