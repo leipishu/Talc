@@ -1,4 +1,4 @@
-import { Show, createEffect } from "solid-js";
+import { Show, createEffect, on } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
@@ -15,6 +15,7 @@ import { immersive, settingsOpen, toggleImmersive } from "./settings";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 import { useLifecycle } from "./lifecycle";
+import { mark } from "../perf/marks";
 
 /** 笔记模式有自己的外壳，整块按需加载：博客用户永远不会下载它。
  *
@@ -61,6 +62,13 @@ export function App() {
   createEffect(() => {
     document.documentElement.dataset.theme = theme();
   });
+
+  // 笔记入口到挂载之间的耗时：单独一块异步加载，值得和冷启动区分开
+  createEffect(
+    on(route, (next) => {
+      if (next === "notes") mark("notes:route");
+    }),
+  );
 
   return (
     <div

@@ -2,13 +2,19 @@ import { render } from "solid-js/web";
 import { invoke } from "@tauri-apps/api/core";
 import { App } from "./app/App";
 import { isDesktop } from "./ipc";
+import { mark, measure } from "./perf/marks";
 import "./styles/tokens.css";
 import "./styles/panels.css";
 import "./styles/app.css";
 import "./styles/motion.css";
 
+mark("app:boot");
+
 const root = document.getElementById("root");
 if (root) render(() => <App />, root);
+
+mark("app:render");
+measure("app:first-render", "app:boot");
 
 /** 界面画完之后才让窗口露面：用户看到的第一眼就是排好版的界面，
  *  中间没有白底、没有加载器。
@@ -28,6 +34,9 @@ function reveal(): void {
   if (isDesktop) {
     void invoke("app_ready").catch(() => undefined);
   }
+
+  mark("app:revealed");
+  measure("app:reveal", "app:boot");
 }
 
 window.setTimeout(reveal, 0);

@@ -8,6 +8,7 @@ src-tauri/target/
 .vscode/*
 !.vscode/extensions.json
 *.log
+.perf/
 
 src-tauri/icons/android/
 src-tauri/icons/ios/

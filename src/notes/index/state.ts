@@ -4,6 +4,7 @@ import { isDesktop } from "../../ipc";
 import type { IndexEvent, IndexStatus, NoteBrief } from "../../ipc/notes";
 import { bumpFs, setNoteCount } from "../store/status";
 import { workspace } from "../store/workspace";
+import { spanAsync } from "../../perf/marks";
 import * as api from "./api";
 
 /** 索引的全局状态。
@@ -56,7 +57,7 @@ async function refreshBriefs(): Promise<void> {
 /** 打开库的索引。失败不阻塞编辑：面板会退化成空态，正文照常读写。 */
 export async function openIndex(root: string): Promise<void> {
   try {
-    const status = await api.openIndex(root);
+    const status = await spanAsync("notes:index-open", () => api.openIndex(root));
     setIndexStatus(status);
     setIndexRev(status.rev);
   } catch {
@@ -69,7 +70,7 @@ export async function rebuildIndex(): Promise<void> {
   const root = workspace.vault;
   if (!root) return;
   try {
-    const status = await api.rebuildIndex(root);
+    const status = await spanAsync("notes:index-rebuild", () => api.rebuildIndex(root));
     setIndexStatus(status);
     setIndexRev(status.rev);
     await refreshBriefs();

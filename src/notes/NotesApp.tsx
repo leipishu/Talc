@@ -1,4 +1,4 @@
-import { Match, Show, Switch, createEffect, on } from "solid-js";
+import { Match, Show, Switch, createEffect, on, onMount } from "solid-js";
 import { setAssetRoot } from "../editor/assets";
 import { Aside } from "./aside/Aside";
 import { BookmarksPane } from "./bookmarks/BookmarksPane";
@@ -24,6 +24,7 @@ import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { TagsPane } from "./tags/TagsPane";
 import { workspace } from "./store/workspace";
+import { measure } from "../perf/marks";
 import "./styles/notes.css";
 
 function SidePanel() {
@@ -57,6 +58,10 @@ export function NotesApp() {
   useNotesKeys();
   useIndexEvents();
   useNotesLifecycle();
+
+  onMount(() => {
+    measure("notes:mount", "notes:route");
+  });
 
   // 图片相对路径按库根解析；换库时跟着换
   createEffect(() => setAssetRoot(workspace.vault));

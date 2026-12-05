@@ -4,6 +4,7 @@ import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
 import { createLoader } from "../editor/kit/loader";
 import { isDesktop } from "../ipc";
+import { spanAsync } from "../perf/marks";
 import { clearViews } from "./editor/cache";
 import { codeOf } from "./errors";
 import { baseName, chooseVault, readNote, writeNote } from "./fs";
@@ -53,7 +54,7 @@ export async function loadInto(
   if (!root) return;
 
   try {
-    const raw = await readNote(root, path);
+    const raw = await spanAsync("notes:open", () => readNote(root, path));
     openNote(path, normalizeEol(path, raw), options.leafId, options.force);
   } catch (error) {
     showToast(t("notes.toast.openFailed", { code: codeOf(error) }));

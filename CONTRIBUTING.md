@@ -65,6 +65,58 @@ cargo check -p talc          # 先执行 pnpm build，命令会嵌入 dist/
 
 lefthook 会在 `pre-commit` 检查暂存文件的格式并跑 typecheck，在 `commit-msg` 跑 commitlint。
 
+## 性能
+
+预算来自 RFC-0007 §5.9，由 `.github/workflows/bench.yml` 每晚跑一次；PR 不跑基准，
+但下面这些约束在评审时必查。
+
+| 指标                     | 预算（p95） | 测量方式              |
+| ------------------------ | ----------- | --------------------- |
+| 首次索引 1 万篇          | ≤ 3s        | `pnpm bench`          |
+| 单文件增量索引           | ≤ 30ms      | `pnpm bench`          |
+| 全文搜索 1 万篇          | ≤ 80ms      | `pnpm bench`          |
+| 冷开笔记                 | ≤ 120ms     | 前端埋点（见下）      |
+| 切换标签（缓存命中）     | ≤ 30ms      | 前端埋点              |
+| 按键到装饰更新（1 万行） | ≤ 8ms       | 前端埋点 + 长任务观察 |
+| 启动到可输入             | ≤ 800ms     | 前端埋点              |
+
+本地跑基准：
+
+```bash
+pnpm bench                       # 生成/复用夹具，打印实测值，写 .perf/latest.json
+pnpm bench:enforce               # 超预算时退出码 1（与夜间 job 一致）
+pnpm bench --baseline .perf/baseline.json --enforce
+pnpm bench --update-baseline     # 把本机结果写成基线，后续对比超过 20% 会失败
+```
+
+前端体积：`pnpm build && pnpm bench:bundle`。它量两个数：`NotesApp-*.js` 本身（60KB 预算）
+与它的静态 import 闭包（棘轮，基线在 `tools/bundle-baseline.json`，增长超过 5% 失败）。
+闭包目前是 300KB 量级，主要是编辑器与预览，拆分它们是把闭包降到 60KB 的下一步。
+有意增大时先在本地跑 `pnpm bench:bundle --update-baseline` 并提交基线。
+
+夹具默认 1 万篇、固定随机种子，放在 `.perf/fixture`（已 gitignore），第二次运行直接复用。
+
+前端埋点只在开发构建、`?profile=1` 或 `localStorage.talc.perf=1` 时生效：
+
+```ts
+import { mark, measure, spanAsync } from "../perf/marks";
+
+mark("notes:route");
+measure("notes:mount", "notes:route");
+await spanAsync("notes:index-open", () => api.openIndex(root));
+```
+
+控制台执行 `talcPerf.report()` 按耗时倒序列出最近记录与长任务统计。
+
+写代码时守住这几条：
+
+1. 禁止每键 IPC；跨进程一次交互一次往返。
+2. 重量级组件必须按需加载 + 空闲预取，不塞进启动包（见 ADR-0012）。
+3. 列表超过 200 行必须虚拟滚动。
+4. 面板开合用 `transform/width` + `contain: layout paint`，不触发整树重排。
+5. 切换标签只 `setState`，不重建 `EditorView`。
+6. 每帧回调合并到 `requestAnimationFrame`，`ResizeObserver` 不得直接改布局。
+
 ## 提交与分支
 
 - Conventional Commits，**scope 必填**，header ≤ 72 字符：
