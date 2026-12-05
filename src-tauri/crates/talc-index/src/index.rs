@@ -692,6 +692,9 @@ impl Index {
             .collect();
         for rel in &gone {
             self.notes.remove(rel);
+            // 删掉的路径也要进 changed：前端按路径增量补元数据时，
+            // 只靠"后端没返回"推不出该删哪一条。
+            changed.push(rel.clone());
             dirty = true;
         }
 
@@ -928,7 +931,8 @@ mod tests {
         assert_eq!(index.links_of("笔记.md").backlinks.len(), 3);
 
         std::fs::remove_file(dir.join("新.md")).unwrap();
-        assert!(index.sync(&dir).unwrap().is_empty());
+        // 删除也要报出来：前端按 changed 增量补元数据，靠"没返回"推不出删哪条
+        assert_eq!(index.sync(&dir).unwrap(), vec!["新.md".to_string()]);
         assert_eq!(index.links_of("笔记.md").backlinks.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
