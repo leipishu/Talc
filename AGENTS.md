@@ -80,8 +80,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
   `panic` 为 `deny`。测试模块可用 `#[allow(clippy::unwrap_used)]` 局部豁免（见
   `talc-core/src/lib.rs`）。CI 执行 `cargo fmt --all -- --check` 与
   `cargo clippy --workspace --all-targets -- -D warnings`。
-- 校验命令：`pnpm check`（typecheck + lint + format:check）。提交前 lefthook 会检查暂存文件的
-  Prettier 格式并运行 typecheck；commit-msg 运行 commitlint。
+- 校验命令：`pnpm check`（typecheck + lint + format:check）与 `pnpm test`（vitest）。提交前
+  lefthook 会检查暂存文件的 Prettier 格式并运行 typecheck；commit-msg 运行 commitlint。
 
 ## Git 与 CI
 
@@ -92,7 +92,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 - CI 三个 job：`web`（Ubuntu：typecheck / lint / format / build）、`rust`（Windows：
   fmt / clippy / 四个 crate 的单测 / `pnpm build` / `cargo check -p talc`）、`commits`
   （仅 PR：commitlint）。
-- 前端当前没有测试框架；测试写在 Rust crate 内的 `#[cfg(test)]` 模块。
+- 前端测试用 vitest，只测纯逻辑（`src/**/*.test.ts`，node 环境，不引 jsdom）；Rust 侧测试
+  写在 crate 内的 `#[cfg(test)]` 模块。
 - 由于 `generate_context!` 会嵌入 `dist`，`cargo check -p talc` 前必须先 `pnpm build`。
   `talc-git` 的测试不在 CI 列表内，改动它时本地应显式运行 `cargo test -p talc-git`。
 
