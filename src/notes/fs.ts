@@ -151,9 +151,10 @@ export async function saveAttachmentFile(
   root: string,
   name: string,
   data: string,
+  dir?: string,
 ): Promise<string> {
   if (isDemoVault(root)) return data;
-  return saveAttachment(root, name, data);
+  return saveAttachment(root, name, data, dir);
 }
 
 export async function listTrashEntries(root: string): Promise<TrashEntry[]> {

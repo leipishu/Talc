@@ -99,3 +99,12 @@
     height: calc(100vh - 32px);
   }
 }
+
+.settings__path {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}

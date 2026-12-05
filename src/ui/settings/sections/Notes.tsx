@@ -1,11 +1,13 @@
 import { Show } from "solid-js";
+import type { DefaultView } from "../../../app/settings";
 import { t } from "../../../i18n";
 import { notesConfig, updateNotesConfig, type NewNoteLocation } from "../../../notes/store/config";
-import { workspace } from "../../../notes/store/workspace";
+import { setWorkspace, workspace } from "../../../notes/store/workspace";
 import { pickVault } from "../../../notes/io";
-import { Empty, Row, Section, Segmented, TextRow } from "../controls";
+import { ChipInput } from "../../ChipInput";
+import { Empty, Row, Section, Segmented, TextRow, Toggle } from "../controls";
 
-function NotesSettings() {
+function NotesPaths() {
   const config = () => notesConfig();
 
   return (
@@ -35,6 +37,15 @@ function NotesSettings() {
         value={config().templateDir}
         onCommit={(templateDir) => updateNotesConfig({ templateDir })}
       />
+    </Section>
+  );
+}
+
+function NotesNewNote() {
+  const config = () => notesConfig();
+
+  return (
+    <Section title={t("settings.notesCreate")}>
       <Row label={t("notes.settings.newNote")}>
         <Segmented
           value={config().newNoteLocation}
@@ -54,6 +65,72 @@ function NotesSettings() {
           onCommit={(newNoteDir) => updateNotesConfig({ newNoteDir })}
         />
       </Show>
+      <TextRow
+        label={t("settings.attachmentDir")}
+        hint={t("settings.attachmentDirHint")}
+        value={config().attachmentDir}
+        placeholder="assets"
+        onCommit={(attachmentDir) => updateNotesConfig({ attachmentDir })}
+      />
+      <Row label={t("settings.archiveDirs")} hint={t("settings.archiveDirsHint")}>
+        <ChipInput
+          values={config().archiveDirs}
+          placeholder={t("settings.archiveDirsPlaceholder")}
+          onChange={(archiveDirs) => updateNotesConfig({ archiveDirs })}
+        />
+      </Row>
+    </Section>
+  );
+}
+
+function NotesBehavior() {
+  const config = () => notesConfig();
+
+  return (
+    <Section title={t("settings.behavior")}>
+      <Row label={t("settings.notesView")}>
+        <Segmented
+          value={config().notesView}
+          options={[
+            { id: "wysiwyg" as const, label: t("mode.wysiwyg") },
+            { id: "hybrid" as const, label: t("mode.hybrid") },
+            { id: "source" as const, label: t("mode.source") },
+          ]}
+          onPick={(id) => updateNotesConfig({ notesView: id as DefaultView })}
+        />
+      </Row>
+      <Row label={t("settings.statusBar")}>
+        <Toggle
+          on={config().statusBar}
+          onChange={(statusBar) => {
+            updateNotesConfig({ statusBar });
+            setWorkspace("statusBar", statusBar);
+          }}
+        />
+      </Row>
+      <Row label={t("settings.graphOrphans")}>
+        <Toggle
+          on={config().graphOrphans}
+          onChange={(graphOrphans) => updateNotesConfig({ graphOrphans })}
+        />
+      </Row>
+      <Row label={t("settings.graphUnresolved")}>
+        <Toggle
+          on={config().graphUnresolved}
+          onChange={(graphUnresolved) => updateNotesConfig({ graphUnresolved })}
+        />
+      </Row>
+      <Row label={t("settings.notesAutosave")}>
+        <Segmented
+          value={String(config().autosaveDelayMs)}
+          options={[
+            { id: "500", label: "0.5s" },
+            { id: "1200", label: "1.2s" },
+            { id: "2000", label: "2s" },
+          ]}
+          onPick={(id) => updateNotesConfig({ autosaveDelayMs: Number(id) as 500 | 1200 | 2000 })}
+        />
+      </Row>
     </Section>
   );
 }
@@ -70,7 +147,9 @@ export function NotesSection() {
         />
       }
     >
-      <NotesSettings />
+      <NotesPaths />
+      <NotesNewNote />
+      <NotesBehavior />
     </Show>
   );
 }

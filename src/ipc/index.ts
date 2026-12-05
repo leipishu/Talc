@@ -119,9 +119,14 @@ export async function trashPath(root: string, path: string): Promise<string> {
 }
 
 /** 落一张附件（base64，可带 data: 前缀），返回相对库根的路径。 */
-export async function saveAttachment(root: string, name: string, data: string): Promise<string> {
+export async function saveAttachment(
+  root: string,
+  name: string,
+  data: string,
+  dir?: string,
+): Promise<string> {
   requireDesktop();
-  return invoke<string>("save_attachment", { root, name, data });
+  return invoke<string>("save_attachment", { root, name, data, dir });
 }
 
 /** 覆盖磁盘前先备份磁盘版本，返回备份的相对路径。 */
@@ -188,9 +193,15 @@ export async function listArticles(path: string): Promise<Article[]> {
   return invoke<Article[]>("list_articles", { path });
 }
 
-export async function newArticle(path: string, title: string, date: string): Promise<string> {
+export async function newArticle(
+  path: string,
+  title: string,
+  date: string,
+  dir?: string,
+  draft = true,
+): Promise<string> {
   requireDesktop();
-  return invoke<string>("new_article", { path, title, date });
+  return invoke<string>("new_article", { path, title, date, dir, draft });
 }
 
 export async function checkDocument(path: string | null, source: string): Promise<Issue[]> {

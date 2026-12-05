@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { notesConfig } from "../store/config";
 
 /** 图谱的视图状态。
  *
@@ -16,21 +17,24 @@ export interface GraphFilters {
   depth: number;
 }
 
-const EMPTY: GraphFilters = {
-  tag: "",
-  search: "",
-  orphans: true,
-  unresolved: false,
-  focus: null,
-  depth: 1,
-};
+function defaults(): GraphFilters {
+  const config = notesConfig();
+  return {
+    tag: "",
+    search: "",
+    orphans: config.graphOrphans,
+    unresolved: config.graphUnresolved,
+    focus: null,
+    depth: 1,
+  };
+}
 
 export const [graphOpen, setGraphOpen] = createSignal(false);
-export const [filters, setFilters] = createSignal<GraphFilters>(EMPTY);
+export const [filters, setFilters] = createSignal<GraphFilters>(defaults());
 
 /** 打开全局图谱；给了 `focus` 就是那篇笔记的局部图谱。 */
 export function openGraph(focus: string | null = null): void {
-  setFilters({ ...EMPTY, focus, depth: focus ? 1 : 0 });
+  setFilters({ ...defaults(), focus, depth: focus ? 1 : 0 });
   setGraphOpen(true);
 }
 

@@ -170,9 +170,14 @@ pub fn notes_snapshot_read(root: String, path: String, id: u64) -> Result<String
 
 /// 落一张附件（粘贴/拖入的图片），返回相对库根的路径。
 #[tauri::command]
-pub fn save_attachment(root: String, name: String, data: String) -> Result<String> {
+pub fn save_attachment(
+    root: String,
+    name: String,
+    data: String,
+    dir: Option<String>,
+) -> Result<String> {
     let base = normalize(&root)?;
-    talc_vault::save_attachment(&base, &name, &data)
+    talc_vault::save_attachment(&base, &name, &data, dir.as_deref())
 }
 
 /// 覆盖磁盘前把磁盘版本留一份到 `.talc/conflicts/`。
@@ -415,9 +420,15 @@ pub fn list_articles(path: String) -> Result<Vec<Article>> {
 }
 
 #[tauri::command]
-pub fn new_article(path: String, title: String, date: String) -> Result<String> {
+pub fn new_article(
+    path: String,
+    title: String,
+    date: String,
+    dir: Option<String>,
+    draft: Option<bool>,
+) -> Result<String> {
     let root = normalize(&path)?;
-    talc_site::create_article(&root, &title, &date)
+    talc_site::create_article(&root, &title, &date, dir.as_deref(), draft.unwrap_or(true))
 }
 
 #[tauri::command]

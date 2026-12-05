@@ -3,7 +3,9 @@ import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
-import { bracketMatching } from "@codemirror/language";
+import { bracketMatching, indentUnit } from "@codemirror/language";
+import { closeBrackets } from "@codemirror/autocomplete";
+import { settings } from "../../app/settings";
 import type { Extension } from "@codemirror/state";
 import type { ViewUpdate } from "@codemirror/view";
 import type { ViewMode } from "../../app/modes/types";
@@ -41,6 +43,11 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       fenceClickGuard,
       heightAudit(),
       bracketMatching(),
+      indentUnit.of(" ".repeat(settings().editor.tabSize)),
+      settings().editor.closeBrackets ? closeBrackets() : [],
+      EditorView.contentAttributes.of({
+        spellcheck: settings().editor.spellcheck ? "true" : "false",
+      }),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),
       markdownHighlight,

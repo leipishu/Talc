@@ -14,6 +14,7 @@ import { bumpIndex } from "./index/state";
 import { bumpFs, setSaving } from "./store/status";
 import { openNote, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
+import { notesConfig } from "./store/config";
 
 /** 打开一个库：标签与布局重置，编辑器缓存销毁（旧库的视图不该留在内存里）。
  *
@@ -31,6 +32,8 @@ export function openVault(root: string): void {
       state.activeLeaf = leaf.id;
     }),
   );
+  // 库级配置里的状态栏开关跟着库走；换库时恢复成这个库的偏好
+  setWorkspace("statusBar", notesConfig().statusBar);
   persistNow();
   bumpFs();
 }
@@ -111,7 +114,7 @@ export function scheduleSave(tabId: string): void {
     window.setTimeout(() => {
       timers.delete(tabId);
       void saveTab(tabId);
-    }, 1200),
+    }, notesConfig().autosaveDelayMs),
   );
 }
 

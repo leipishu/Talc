@@ -18,6 +18,7 @@ import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
 import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
+import { notesConfig } from "../store/config";
 import { dropState, keepState, keepView, stateOf, viewOf } from "./cache";
 import { notesWikiSource } from "./linkComplete";
 import { wikiLinks } from "./wikiLinks";
@@ -85,7 +86,8 @@ export function notesBuild(
         }),
         attachments({
           root: () => workspace.vault,
-          save: (name, data) => saveAttachmentFile(workspace.vault ?? "", name, data),
+          save: (name, data) =>
+            saveAttachmentFile(workspace.vault ?? "", name, data, notesConfig().attachmentDir),
           done: () => bumpFs(),
         }),
         // 键盘到状态更新：埋点只在 ?profile=1 时生效，生产是空调用
