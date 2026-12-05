@@ -3,6 +3,7 @@ import type { MessageKey } from "../../i18n";
 import { insertTemplate, newFromTemplate, openDaily } from "../daily/daily";
 import { createUntitled } from "../fileOps";
 import { relativeOf } from "../fs";
+import { openGraph } from "../graph/store";
 import { titleOf } from "../index/lookup";
 import { rebuildIndex } from "../index/state";
 import { pickVault } from "../io";
@@ -158,6 +159,28 @@ function dailyGroup(): NotesCommand[] {
   ];
 }
 
+function graphCommands(): NotesCommand[] {
+  return [
+    {
+      id: "view.graph",
+      label: "notes.cmd.graph",
+      group: "notes.cmd.group.view",
+      run: () => openGraph(null),
+    },
+    {
+      id: "view.graphLocal",
+      label: "notes.cmd.graphLocal",
+      group: "notes.cmd.group.view",
+      run: () => {
+        const tab = activeTab();
+        const root = workspace.vault;
+        if (!tab?.path || !root) return;
+        openGraph(relativeOf(root, tab.path));
+      },
+    },
+  ];
+}
+
 function navGroup(): NotesCommand[] {
   return [
     {
@@ -218,6 +241,7 @@ export function notesCommands(): NotesCommand[] {
     ...noteGroup(),
     ...dailyGroup(),
     ...viewGroup(),
+    ...graphCommands(),
     ...navGroup(),
     ...fileGroup(),
     ...helpGroup(),

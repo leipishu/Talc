@@ -1,6 +1,8 @@
-import { baseName } from "../fs";
+import { baseName, relativeOf } from "../fs";
 import { t } from "../../i18n";
 import { createFolderIn, createUntitled, revealNoteFile, trashNoteFile } from "../fileOps";
+import { openGraph } from "../graph/store";
+import { workspace } from "../store/workspace";
 import type { MenuItem } from "./TreeMenu";
 
 export interface Target {
@@ -72,7 +74,22 @@ export function menuItems(target: Target | null, actions: MenuActions): MenuItem
   return [
     ...head,
     ...copyItems(target),
+    ...graphItems(target),
     { label: t("notes.tree.rename"), run: () => actions.startRename(target.path) },
     { label: t("notes.tree.trash"), danger: true, run: () => void trashNoteFile(target.path) },
+  ];
+}
+
+/** 局部图谱：从这一篇出发看 1–3 跳的邻居。目录没有"邻居"的概念，只在文件上给。 */
+function graphItems(target: Target): MenuItem[] {
+  if (target.kind !== "file") return [];
+  return [
+    {
+      label: t("notes.tree.graph"),
+      run: () => {
+        const root = workspace.vault;
+        if (root) openGraph(relativeOf(root, target.path));
+      },
+    },
   ];
 }

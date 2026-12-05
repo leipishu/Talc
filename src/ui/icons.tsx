@@ -55,6 +55,18 @@ export const IconLinks = (p: Props) =>
     </>,
   );
 
+/** 图谱：三个节点连成一片，比"网络"那种地球图标更能说明"笔记之间的关系" */
+export const IconGraph = (p: Props) =>
+  svg(
+    p,
+    <>
+      <circle cx="8" cy="3.6" r="1.7" />
+      <circle cx="3.6" cy="12" r="1.7" />
+      <circle cx="12.4" cy="12" r="1.7" />
+      <path d="M6.7 4.9L4.7 10.4M9.3 4.9l2 5.5M5.3 12h5.4" />
+    </>,
+  );
+
 /** 标签：一个带小孔的票签，和"井号标签"的心智对得上 */
 export const IconTag = (p: Props) =>
   svg(
