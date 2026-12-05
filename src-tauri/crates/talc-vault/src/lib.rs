@@ -134,8 +134,16 @@ fn walk(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec<Node>) -> Resu
     Ok(())
 }
 
+/// 读文本。
+///
+/// "文件不存在"必须单独报 `file.not_found`：调用方（今日日记、从模板新建）
+/// 靠这个码决定"没就建一个"。全都报 `file.unreadable` 的话，空库第一次点
+/// 今日日记会变成一个错误弹窗，而不是把日记建出来。
 pub fn read_text(path: &Path) -> Result<String> {
-    let bytes = fs::read(path).map_err(|err| AppError::io("file.unreadable", &err))?;
+    let bytes = fs::read(path).map_err(|err| match err.kind() {
+        std::io::ErrorKind::NotFound => AppError::new("file.not_found", path.display().to_string()),
+        _ => AppError::io("file.unreadable", &err),
+    })?;
     String::from_utf8(bytes).map_err(|_| {
         AppError::new(
             "file.not_utf8",
@@ -805,6 +813,16 @@ mod tests {
         let file = dir.join("c.md");
         write_text(&file, "内容\n").unwrap();
         assert_eq!(read_text(&file).unwrap(), "内容\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// "没就建一个"的调用方靠这个码分支：缺文件必须报 not_found，
+    /// 不能和"读不了"混成同一个错误。
+    #[test]
+    fn missing_file_is_not_found() {
+        let dir = sandbox("missing");
+        let error = read_text(&dir.join("还没建.md")).unwrap_err();
+        assert_eq!(error.code, "file.not_found");
         let _ = fs::remove_dir_all(&dir);
     }
 
