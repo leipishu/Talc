@@ -7,6 +7,7 @@ import { loadInto } from "../io";
 import { bumpIndex } from "../index/state";
 import { bumpFs } from "../store/status";
 import { notesConfig } from "../store/config";
+import { markChecklist } from "../onboarding/checklistStore";
 import { activeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { openDailySetup } from "./setup";
@@ -119,6 +120,7 @@ export async function openDaily(offset = 0, force = false): Promise<void> {
   }
 
   await loadInto(rel);
+  markChecklist("daily");
 }
 
 /** 把模板插到光标处。与"从模板新建"共用同一份替换规则。 */

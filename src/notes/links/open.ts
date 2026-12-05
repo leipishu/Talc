@@ -11,6 +11,7 @@ import { activeTab, samePath } from "../store/tabs";
 import { goBack, goForward, pushHistory, settleHistory } from "../store/history";
 import { splitActive } from "../store/pane";
 import { workspace } from "../store/workspace";
+import { markChecklist } from "../onboarding/checklistStore";
 
 /** 笔记内部的导航：打开某篇的第几行、点未解析链接去创建、前进后退。
  *
@@ -140,7 +141,9 @@ export async function openWikiTarget(target: string): Promise<void> {
   const resolved = resolveTarget(from, target);
   if (resolved) {
     await openPath(resolved);
+    markChecklist("link");
     return;
   }
   await createFromLink(target.split("#")[0].trim(), from);
+  markChecklist("link");
 }

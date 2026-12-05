@@ -17,6 +17,9 @@ import { dailySetupOffset } from "./daily/setup";
 import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
 import { closeSnapshots, snapshotPath } from "./snapshots/store";
 import { NewNoteDialog } from "./templates/NewNoteDialog";
+import { Checklist } from "./onboarding/Checklist";
+import { ConceptHints } from "./onboarding/ConceptHints";
+import { HelpPanel } from "./help/HelpPanel";
 import { closeNewNote, newNoteRequest } from "./templates/store";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
@@ -32,6 +35,9 @@ function SidePanel() {
 
   return (
     <aside class="nside" style={{ width: `${workspace.left.width}px` }}>
+      <Show when={view() === "files"}>
+        <Checklist />
+      </Show>
       <Switch fallback={<FileExplorer />}>
         <Match when={view() === "trash"}>
           <TrashPanel />
@@ -104,6 +110,8 @@ export function NotesApp() {
       </Show>
 
       <Palette />
+      <HelpPanel />
+      <ConceptHints />
 
       <Show when={snapshotPath()}>
         {(path) => <SnapshotsDialog path={path()} onClose={closeSnapshots} />}
