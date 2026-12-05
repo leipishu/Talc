@@ -37,7 +37,7 @@ function SetupFields(props: {
       <label class="nnew__field">
         <span>{t("notes.settings.dailyTemplate")}</span>
         <select
-          class="nnew__input nnew__input--wide"
+          class="select nnew__input--wide"
           value={props.template}
           onChange={(event) => props.onTemplate(event.currentTarget.value)}
         >

@@ -45,7 +45,7 @@ function PlaceFields(props: {
         <label class="nnew__field">
           <span>{t("notes.newNote.where")}</span>
           <select
-            class="nnew__input"
+            class="select"
             value={props.location}
             onChange={(event) => props.onLocation(event.currentTarget.value as NewNoteLocation)}
           >

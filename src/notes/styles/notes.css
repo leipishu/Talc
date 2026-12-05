@@ -2012,3 +2012,9 @@
   color: var(--text-3);
   line-height: 1.6;
 }
+
+/* 新建笔记/开启日记里的下拉框：.select 负责外观，这里只管宽度——
+   选项文字长度差异大（"库根" vs "当前笔记所在目录"），不给上限会把脚撑开 */
+.nnew__foot .select {
+  max-width: 190px;
+}
