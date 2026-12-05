@@ -108,3 +108,26 @@
   color: var(--text-2);
   font-size: var(--fs-meta);
 }
+
+.settings__about {
+  padding: 10px 2px;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  line-height: 1.7;
+}
+
+.settings__about dl {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+}
+
+.settings__about dt {
+  color: var(--text-3);
+}
+
+.settings__about dd {
+  margin: 0;
+  color: var(--text-1);
+}

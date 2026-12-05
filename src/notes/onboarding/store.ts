@@ -1,4 +1,6 @@
 import { createSignal } from "solid-js";
+import { setWorkspace } from "../store/workspace";
+import { resetChecklist } from "./checklistStore";
 
 const KEY = "talc.onboarding.v1";
 
@@ -25,6 +27,8 @@ export function markOnboardingDone(): void {
 /** 设置里的“重放新手引导”：下次进入笔记模式重新走向导。 */
 export function replayOnboarding(): void {
   setOnboardingDone(false);
+  resetChecklist();
+  setWorkspace("vault", null);
   try {
     window.localStorage.removeItem(KEY);
   } catch {
