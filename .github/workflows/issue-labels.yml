@@ -1,0 +1,35 @@
+name: issue-labels
+
+# 关闭 issue 时按关闭原因打结案标签，并清掉状态与优先级标签；重开时反向清理。
+# 逻辑在 .github/scripts/issue-labels.cjs，这里只负责触发与权限。
+
+on:
+  issues:
+    types: [closed, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+# 同一个 issue 的关闭/重开串行执行，避免两次运行互相覆盖标签。
+concurrency:
+  group: issue-labels-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/github-script@v7
+        with:
+          retries: 2
+          script: |
+            const path = require("node:path");
+            const script = require(
+              path.join(process.env.GITHUB_WORKSPACE, ".github/scripts/issue-labels.cjs"),
+            );
+            await script.main({ github, context, core });

@@ -86,6 +86,18 @@ lefthook 会在 `pre-commit` 检查暂存文件的格式并跑 typecheck，在 `
 `待分类 | triage` 标签。标签统一采用「中文 | English」命名，描述为英文，按类型、状态、
 优先级、模块和贡献五个维度分类；新增标签时沿用同一格式。
 
+issue 关闭后由 `.github/workflows/issue-labels.yml` 自动收尾（逻辑在
+`.github/scripts/issue-labels.cjs`），按关闭原因落一个结案标签：
+
+- Completed → `已完成 | done`
+- Not planned → `不计划 | wontfix`
+- Duplicate → `重复 | duplicate`
+- 关闭前已手工打上 `无效 | invalid` 时以它为准，不再另加标签
+
+同时移除全部状态标签（待分类、已确认、进行中、已阻塞、待复审、已完成）与优先级标签，
+保留类型、模块、贡献标签。重开时反向清掉结案标签，没有状态标签则补回
+`已确认 | confirmed`。标签改名或新增档位后，同步更新脚本里的常量。
+
 ## 文档
 
 架构决策放在 `docs/adr/`，探索性方案放在 `docs/rfc/`，编号沿用现有序列。文档描述意图，
