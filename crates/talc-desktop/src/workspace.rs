@@ -10,8 +10,12 @@ use std::time::Instant;
 use gpui_kit::component::input::{EditorState, InputState};
 use gpui_kit::{AppContext, Context, Entity, Window};
 use talc_app::palette::{NoteBrief, initial_notes, rank_notes};
-use talc_app::prefs::RecentFiles;
-use talc_app::settings;
+use talc_app::prefs::{
+    BLOG_CONFIG_KEY, BlogConfig, BlogConfigPatch, BlogConfigs, CAPABILITIES_KEY, Capabilities,
+    Capability, RecentFiles,
+};
+use talc_app::settings::ThemeMode;
+use talc_app::settings::{self, AppSettings, SettingsPatch};
 use talc_vault::NodeKind;
 
 use crate::storage::{JsonStore, RECENT_KEY, SETTINGS_KEY};
@@ -21,6 +25,53 @@ pub enum ReadMode {
     Read,
     Hybrid,
     Source,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsTab {
+    Appearance,
+    Editor,
+    Notes,
+    Blog,
+    Capabilities,
+    Advanced,
+    About,
+}
+
+impl SettingsTab {
+    pub const ALL: [SettingsTab; 7] = [
+        SettingsTab::Appearance,
+        SettingsTab::Editor,
+        SettingsTab::Notes,
+        SettingsTab::Blog,
+        SettingsTab::Capabilities,
+        SettingsTab::Advanced,
+        SettingsTab::About,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SettingsTab::Appearance => "外观",
+            SettingsTab::Editor => "编辑器",
+            SettingsTab::Notes => "笔记",
+            SettingsTab::Blog => "博客",
+            SettingsTab::Capabilities => "能力",
+            SettingsTab::Advanced => "高级",
+            SettingsTab::About => "关于",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            SettingsTab::Appearance => "IconPen",
+            SettingsTab::Editor => "IconCode",
+            SettingsTab::Notes => "IconNote",
+            SettingsTab::Blog => "IconGlobe",
+            SettingsTab::Capabilities => "IconTask",
+            SettingsTab::Advanced => "IconGear",
+            SettingsTab::About => "IconHome",
+        }
+    }
 }
 
 pub struct OpenTab {
@@ -57,6 +108,13 @@ pub struct Workspace {
     editor_sub: Option<gpui_kit::Subscription>,
     pub palette_input: Option<Entity<InputState>>,
     palette_sub: Option<gpui_kit::Subscription>,
+    pub settings: AppSettings,
+    pub capabilities: Capabilities,
+    pub blog: BlogConfig,
+    blog_configs: BlogConfigs,
+    pub settings_open: bool,
+    pub settings_tab: SettingsTab,
+    system_dark: bool,
     last_saved: Instant,
 }
 
@@ -87,6 +145,8 @@ impl Workspace {
         }
 
         let recent = RecentFiles::parse(store.get(RECENT_KEY));
+        let capabilities = Capabilities::parse(store.get(CAPABILITIES_KEY));
+        let blog_configs = BlogConfigs::parse(store.get(BLOG_CONFIG_KEY));
 
         // 笔记工作区：复用 P2 的恢复规则，从里面取上次的库根。
         let mut counter = 0u64;
@@ -129,6 +189,13 @@ impl Workspace {
             editor_sub: None,
             palette_input: None,
             palette_sub: None,
+            settings: preferences.clone(),
+            capabilities,
+            blog: BlogConfig::default(),
+            blog_configs,
+            settings_open: false,
+            settings_tab: SettingsTab::Appearance,
+            system_dark: true,
             last_saved: Instant::now(),
         };
 
@@ -438,6 +505,87 @@ impl Workspace {
             self.theme.size,
             self.theme.width,
         );
+        self.settings.appearance.theme = match mode {
+            talc_app::settings::ResolvedTheme::Dark => ThemeMode::Dark,
+            talc_app::settings::ResolvedTheme::Light => ThemeMode::Light,
+            talc_app::settings::ResolvedTheme::Sepia => ThemeMode::Sepia,
+        };
+        if let Ok(text) = serde_json::to_string(&self.settings) {
+            self.store.put(SETTINGS_KEY, text);
+            self.store.save();
+        }
+    }
+
+    pub fn open_settings(&mut self, cx: &mut Context<Self>) {
+        self.settings_open = true;
+        cx.notify();
+    }
+
+    pub fn close_settings(&mut self, cx: &mut Context<Self>) {
+        self.settings_open = false;
+        cx.notify();
+    }
+
+    pub fn set_settings_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
+        self.settings_tab = tab;
+        cx.notify();
+    }
+
+    /// 改设置：合并 patch、重建主题、落盘。
+    pub fn update_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>) {
+        self.settings = self.settings.apply(&patch);
+        self.rebuild_theme();
+        if let Ok(text) = serde_json::to_string(&self.settings) {
+            self.store.put(SETTINGS_KEY, text);
+            self.store.save();
+        }
+        cx.notify();
+    }
+
+    pub fn rebuild_theme(&mut self) {
+        self.theme = Theme::new(
+            settings::resolve_theme(self.settings.appearance.theme, self.system_dark),
+            self.settings.appearance.accent,
+            self.settings.appearance.size,
+            self.settings.appearance.width,
+        );
+    }
+
+    pub fn toggle_capability(
+        &mut self,
+        capability: Capability,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.capabilities.set(capability, enabled);
+        if let Ok(text) = serde_json::to_string(&self.capabilities) {
+            self.store.put(CAPABILITIES_KEY, text);
+            self.store.save();
+        }
+        cx.notify();
+    }
+
+    pub fn set_blog_draft(&mut self, draft: bool, cx: &mut Context<Self>) {
+        let Some(root) = self
+            .vault
+            .as_ref()
+            .map(|root| root.to_string_lossy().to_string())
+        else {
+            return;
+        };
+        self.blog_configs.update(
+            &root,
+            &BlogConfigPatch {
+                article_dir: None,
+                draft: Some(draft),
+            },
+        );
+        self.blog = self.blog_configs.get(&root);
+        if let Ok(text) = serde_json::to_string(&self.blog_configs) {
+            self.store.put(BLOG_CONFIG_KEY, text);
+            self.store.save();
+        }
+        cx.notify();
     }
 
     pub fn font(&self) -> &'static str {

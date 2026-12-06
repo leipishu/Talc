@@ -20,6 +20,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_SETTINGS").is_ok() && !self.settings_open {
+            self.open_settings(cx);
+        }
         let editor = self.editor_for(window, cx);
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
@@ -45,6 +48,7 @@ impl Render for Workspace {
                     .child(self.main_area(cx, &editor)),
             )
             .child(self.status_bar())
+            .children(self.settings_overlay(cx))
             .children(self.quick_open_overlay(cx))
     }
 }
@@ -122,6 +126,17 @@ impl Workspace {
                                     this.quick_open(window, cx);
                                     cx.notify();
                                 }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconGear", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_settings(cx)),
                             ),
                     )
                     .child(self.theme_chip(cx)),
@@ -791,7 +806,7 @@ impl Workspace {
     }
 }
 
-fn icon(name: &'static str, size: f32, color: gpui_kit::Rgba) -> AnyElement {
+pub(crate) fn icon(name: &'static str, size: f32, color: gpui_kit::Rgba) -> AnyElement {
     gpui_kit::svg()
         .path(gpui_kit::SharedString::from(format!("icons/{name}.svg")))
         .size(px(size))

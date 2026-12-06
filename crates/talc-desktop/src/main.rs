@@ -3,6 +3,7 @@
 mod assets;
 mod icons;
 mod markdown;
+mod settings_panel;
 mod shell;
 mod storage;
 mod theme;
