@@ -254,18 +254,62 @@ impl Workspace {
     }
 
     /// 当前标签的编辑器实体：切标签时按需重建，保留各自的光标与撤销栈入口。
-    pub fn editor_for(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<EditorState> {
+    pub fn editor_for(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<EditorState> {
         let active = self.active;
         if self.editor_tab == Some(active)
             && let Some(editor) = &self.editor
         {
             return editor.clone();
         }
-        let text = self.active_tab().map(|tab| tab.text.clone()).unwrap_or_default();
+        let text = self
+            .active_tab()
+            .map(|tab| tab.text.clone())
+            .unwrap_or_default();
         let editor = cx.new(|cx| EditorState::new(window, cx).default_value(text));
         self.editor = Some(editor.clone());
         self.editor_tab = Some(active);
         editor
+    }
+
+    /// 组件库有自己的一套主题全局变量：把 `theme.rs` 的令牌同步过去，
+    /// 否则 Input / Editor / 菜单等控件会用组件库默认的浅色主题。
+    pub fn sync_component_theme(&self, cx: &mut Context<Self>) {
+        use gpui_kit::component::Theme;
+        use gpui_kit::px;
+
+        let colors = self.theme.colors;
+        let metrics = self.theme.metrics;
+        let theme = Theme::global_mut(cx);
+
+        theme.font_family = crate::theme::FONT_UI.into();
+        theme.mono_font_family = crate::theme::FONT_MONO.into();
+        theme.font_size = px(metrics.fs_body);
+        theme.mono_font_size = px(metrics.fs_code);
+        theme.radius = px(metrics.r_sm);
+        theme.radius_lg = px(metrics.r_lg);
+
+        theme.colors.background = colors.bg_canvas.into();
+        theme.colors.foreground = colors.text_body.into();
+        theme.colors.border = colors.stroke.into();
+        theme.colors.accent = colors.accent.into();
+        theme.colors.accent_foreground = colors.accent_ink.into();
+        theme.colors.muted = colors.bg_inset.into();
+        theme.colors.muted_foreground = colors.text_3.into();
+        theme.colors.primary = colors.accent.into();
+        theme.colors.primary_foreground = colors.accent_ink.into();
+        theme.colors.selection = colors.selection.into();
+        theme.colors.caret = colors.accent.into();
+        theme.colors.danger = colors.danger.into();
+        theme.colors.secondary = colors.bg_elevated.into();
+        theme.colors.secondary_foreground = colors.text_1.into();
+        theme.colors.button = colors.bg_elevated.into();
+        theme.colors.button_hover = colors.bg_hover.into();
+        theme.colors.button_active = colors.bg_active.into();
+        theme.colors.button_foreground = colors.text_1.into();
     }
 
     /// 把编辑器正文写回标签并落盘。切标签、关标签、切模式之前调用。

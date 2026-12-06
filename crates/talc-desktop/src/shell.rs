@@ -15,6 +15,7 @@ use crate::workspace::{FileNode, ReadMode, Workspace};
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_component_theme(cx);
         let editor = self.editor_for(window, cx);
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
@@ -483,15 +484,22 @@ impl Workspace {
                 )
                 .into_any_element(),
             Some(tab) => {
-                let reading = matches!(tab.mode, ReadMode::Read);
-                let body = match tab.mode {
-                    ReadMode::Read => self.render_blocks(&tab.text),
-                    ReadMode::Source => div()
+                // 源码模式不走阅读视图的滚动容器：编辑器自己管滚动与行高，
+                // 套在 padding + overflow 里会让它的视口算错、正文被裁。
+                if matches!(tab.mode, ReadMode::Source) {
+                    return div()
                         .flex_1()
                         .h_full()
-                        .child(Editor::new(editor).bordered(false))
-                        .into_any_element(),
-                };
+                        .p(px(metrics.sp_4))
+                        .child(
+                            Editor::new(editor)
+                                .bordered(false)
+                                .h(gpui_kit::DefiniteLength::Fraction(1.0)),
+                        )
+                        .into_any_element();
+                }
+                let reading = matches!(tab.mode, ReadMode::Read);
+                let body = self.render_blocks(&tab.text);
                 div()
                     .id("doc-scroll")
                     .flex_1()
