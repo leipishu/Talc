@@ -29,6 +29,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_ATTACHMENTS").is_ok() && !self.attachments_open {
+            self.open_attachments(cx);
+        }
         if std::env::var("TALC_GRAPH").is_ok() && !self.graph_open {
             self.open_graph(cx);
         }
@@ -83,6 +86,7 @@ impl Render for Workspace {
             )
             .child(self.status_bar())
             .children(self.settings_overlay(cx))
+            .children(self.attachments_overlay(cx))
             .children(self.graph_overlay(cx))
             .children(self.help_overlay(cx))
             .children(self.new_note_overlay(cx))
@@ -220,6 +224,17 @@ impl Workspace {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| this.open_snapshots(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconLinks", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_attachments(cx)),
                             ),
                     )
                     .child(self.theme_chip(cx)),

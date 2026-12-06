@@ -166,6 +166,9 @@ pub struct Workspace {
     pub graph_nodes: Vec<GraphNodeView>,
     pub graph_error: Option<String>,
     pub graph_edges: usize,
+    pub attachments_open: bool,
+    pub attachments: Vec<(String, String)>,
+    pub attachments_error: Option<String>,
     index: Option<talc_index::Index>,
     pub focus: Option<gpui_kit::FocusHandle>,
     pub new_note_open: bool,
@@ -279,6 +282,9 @@ impl Workspace {
             graph_nodes: Vec::new(),
             graph_error: None,
             graph_edges: 0,
+            attachments_open: false,
+            attachments: Vec::new(),
+            attachments_error: None,
             index: None,
             focus: None,
             new_note_open: false,
@@ -1009,6 +1015,81 @@ impl Workspace {
         };
         self.open_path(&root.join(id), cx);
         self.close_graph(cx);
+    }
+
+    /// 附件面板：列出库内 `attachments/` 下的文件，点一个就把 Markdown 链接插到当前笔记末尾。
+    pub fn open_attachments(&mut self, cx: &mut Context<Self>) {
+        self.attachments_open = true;
+        self.attachments.clear();
+        self.attachments_error = None;
+
+        let Some(root) = self.vault.clone() else {
+            self.attachments_error = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+
+        match talc_vault::list_tree(&root, 3) {
+            Ok(nodes) => {
+                for node in nodes {
+                    if matches!(node.kind, talc_vault::NodeKind::Dir) {
+                        continue;
+                    }
+                    let path = node.path.replace('\\', "/");
+                    if !path.contains("attachments/") {
+                        continue;
+                    }
+                    let relative = path
+                        .split("attachments/")
+                        .nth(1)
+                        .map(|tail| format!("attachments/{tail}"))
+                        .unwrap_or(path);
+                    self.attachments.push((node.name, relative));
+                }
+            }
+            Err(error) => self.attachments_error = Some(format!("{error:?}")),
+        }
+        cx.notify();
+    }
+
+    pub fn close_attachments(&mut self, cx: &mut Context<Self>) {
+        self.attachments_open = false;
+        cx.notify();
+    }
+
+    /// 把链接追加到当前笔记末尾并落盘；没有打开笔记时提示。
+    pub fn insert_attachment(&mut self, relative: &str, cx: &mut Context<Self>) {
+        let Some(index) = (!self.tabs.is_empty()).then_some(self.active) else {
+            self.attachments_error = Some("先打开一篇笔记".into());
+            cx.notify();
+            return;
+        };
+        let is_image = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]
+            .iter()
+            .any(|ext| relative.to_lowercase().ends_with(ext));
+        let snippet = if is_image {
+            format!("\n![]({relative})\n")
+        } else {
+            format!("\n[{relative}]({relative})\n")
+        };
+
+        if let Some(tab) = self.tabs.get_mut(index) {
+            if !tab.text.ends_with('\n') && !tab.text.is_empty() {
+                tab.text.push('\n');
+            }
+            tab.text.push_str(&snippet);
+            let text = tab.text.clone();
+            tab.dirty = false;
+            let path = tab.path.clone();
+            if let Err(error) = talc_vault::write_text(&path, &text) {
+                self.attachments_error = Some(format!("{error:?}"));
+            }
+        }
+        self.editor = None;
+        self.editor_tab = None;
+        self.editor_sub = None;
+        self.attachments_open = false;
+        cx.notify();
     }
 
     /// 全局快捷键：Ctrl+P 快速切换、Ctrl+, 设置、Ctrl+Shift+F 搜索、Ctrl+W 关标签。
