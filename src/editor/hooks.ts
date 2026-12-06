@@ -13,6 +13,7 @@ import {
   forgetView,
   paneTab,
   paneText,
+  paneView,
   saveState,
   setTabScroll,
   setTabText,
@@ -101,7 +102,7 @@ export function blogBuild(
 ) {
   return (doc: string): EditorState =>
     createEditorState(doc, {
-      mode: ctx.session.view,
+      mode: paneView(ctx.id, pane()),
       editable: paneTab(ctx.id, pane()) !== "",
       comps: COMPS,
       extra: [
@@ -121,10 +122,14 @@ export function blogBuild(
 }
 
 /** 行号是独立开关，和视图模式分开重配。 */
-function useLineNumbers(ctx: ModeContextValue, view: () => EditorView | null): void {
+function useLineNumbers(
+  ctx: ModeContextValue,
+  pane: () => Pane,
+  view: () => EditorView | null,
+): void {
   createEffect(() => {
     const numbered = settings().editor.lineNumbers;
-    const mode = ctx.session.view;
+    const mode = paneView(ctx.id, pane());
     const target = view();
     if (!target) return;
     void numbered;
@@ -154,7 +159,7 @@ export function useBlogSession(args: {
       source: {
         key: () => docKey(ctx.id, paneTab(ctx.id, pane())),
         text: () => paneText(ctx.id, pane()),
-        mode: () => ctx.session.view,
+        mode: () => paneView(ctx.id, pane()),
       },
       build,
     });
@@ -170,13 +175,13 @@ export function useBlogSession(args: {
   useEditorSync({
     session: () => session,
     key: () => docKey(ctx.id, paneTab(ctx.id, pane())),
-    mode: () => ctx.session.view,
+    mode: () => paneView(ctx.id, pane()),
     afterOpen: () => {
       whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));
     },
   });
 
-  useLineNumbers(ctx, () => session?.current ?? null);
+  useLineNumbers(ctx, pane, () => session?.current ?? null);
 
   createEffect(
     on(

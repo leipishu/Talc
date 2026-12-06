@@ -99,6 +99,41 @@
   color: var(--text-3);
 }
 
+/* 顶栏的"换文件夹"：与笔记顶栏的 .ntop__vault 同一套几何与层级。
+   模式在前（重），根目录在后（轻），点它换的是这个模式的根。 */
+.tb-folder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--h-ctl);
+  max-width: 260px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: default;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.tb-folder:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.tb-folder__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-folder svg {
+  flex: none;
+  color: var(--text-3);
+}
+
 /* 模式下拉 */
 .mode-menu {
   position: relative;

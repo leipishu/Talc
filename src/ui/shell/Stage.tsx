@@ -1,7 +1,7 @@
 import { Show, createEffect } from "solid-js";
 import { useMode } from "../../app/modes/context";
 import { useWidth } from "./useWidth";
-import { paneTab, paneText, setFocusPane, splitOpen } from "../../app/modes/store";
+import { paneTab, paneText, paneView, setFocusPane, splitOpen } from "../../app/modes/store";
 import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
@@ -131,7 +131,7 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
           <PaperEmpty pane={props.pane} />
         </div>
 
-        <Show when={props.preview && hasDoc() && ctx.session.view === "source"}>
+        <Show when={props.preview && hasDoc() && paneView(ctx.id, props.pane) === "source"}>
           <PanePreview
             text={() => paneText(ctx.id, props.pane)}
             open={view.open}

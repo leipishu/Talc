@@ -29,6 +29,9 @@ export interface TabState {
   external: boolean;
   scroll: number;
   group: Pane;
+  /** 这一篇自己的视图模式：同一栏的两篇可以一个源码一个直观。
+   *  老会话没有这个字段，读的时候退回 `ModeSession.view`。 */
+  view?: ViewMode;
   /** 正文还没从磁盘读回来：会话只存了路径，干净标签不重复存一份全文。
    *  编辑器挂载前必须先补读，否则看到的是空文档。 */
   stale?: boolean;
