@@ -7,13 +7,43 @@ let themeKey = "";
 let queue: Promise<unknown> = Promise.resolve();
 let seq = 0;
 
-const PIE = ["#6f9df0", "#d9a441", "#d9708a", "#4f9d6b", "#8f7bd8", "#93b29a"];
+/** 渲染结果缓存：同一段源码 + 同一主题只算一次。
+ *  编辑正文时预览每 160ms 重排一遍，没有缓存的话图会跟着重画。 */
+const CACHE = new Map<string, { id: string; svg: string }>();
+const CACHE_LIMIT = 24;
+
+const PIE = ["#6f9df0", "#d9a441", "#d9708a", "#4f9d6b", "#8f7bd8"];
 
 /** 从设计令牌取颜色。自定义属性里可能是 `color-mix()`，Mermaid 要的是
  *  能直接画的值，所以只取已经是具体颜色的那几个。 */
 function token(name: string, fallback: string): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
+}
+
+/** 饼图沿用白板的六色预设；超过六块就循环，和图例里的顺序一致。 */
+function pieVariables(
+  accent: string,
+  body: string,
+  elevated: string,
+  strokeStrong: string,
+): Record<string, string> {
+  // 第一个扇区用画布默认色（accent），其余按白板调色板的顺序循环
+  const palette = [accent, ...PIE];
+  const vars: Record<string, string> = {};
+  for (let index = 1; index <= 12; index += 1) {
+    vars[`pie${index}`] = palette[(index - 1) % palette.length] ?? accent;
+  }
+  return {
+    ...vars,
+    pieStrokeColor: elevated,
+    pieOuterStrokeColor: strokeStrong,
+    pieStrokeWidth: "1px",
+    pieOpacity: "0.92",
+    pieTitleTextColor: body,
+    pieSectionTextColor: token("--text-1", body),
+    pieLegendTextColor: body,
+  };
 }
 
 /** 图表的配色跟应用走：节点用内嵌底色 + 强调色描边，文字用正文色，
@@ -67,13 +97,7 @@ function themeVariables(): Record<string, string> {
     taskBkgColor: accent,
     taskTextColor: elevated,
     taskTextOutsideColor: body,
-    pie1: PIE[0] ?? accent,
-    pie2: PIE[1] ?? accent,
-    pie3: PIE[2] ?? accent,
-    pie4: PIE[3] ?? accent,
-    pie5: PIE[4] ?? accent,
-    pie6: PIE[5] ?? accent,
-    pie7: PIE[0] ?? accent,
+    ...pieVariables(accent, body, elevated, strokeStrong),
   };
 }
 
@@ -101,14 +125,25 @@ function ensureConfig(): void {
     themeCSS: THEME_CSS,
     fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
     flowchart: { htmlLabels: true, curve: "basis", padding: 12, useMaxWidth: false },
+    // 甘特图默认按窗口宽度铺开（1440），放进笔记栏会横向溢出；收窄到 720
+    gantt: { useWidth: 720 },
   });
 }
 
 /** Mermaid 算出来的 viewBox 有时比实际内容窄（中文标签测量偏小），
  *  右侧节点会被裁掉。渲染完按真实包围盒重设一次，永远不漏内容。 */
 function fit(svg: SVGSVGElement): void {
+  const declared = svg.viewBox.baseVal;
   const box = svg.getBBox();
   if (box.width <= 0 || box.height <= 0) return;
+  // 只修"略超出"的情况。甘特图的背景/时间轴会把 bbox 撑到几万像素，
+  // 而它自己的 viewBox 是对的——数量级不对就按它声明的尺寸定自然大小。
+  if (box.width > declared.width * 2 || box.height > declared.height * 2) {
+    svg.setAttribute("width", String(Math.ceil(declared.width)));
+    svg.setAttribute("height", String(Math.ceil(declared.height)));
+    svg.removeAttribute("style");
+    return;
+  }
   const pad = 6;
   const width = Math.ceil(box.width + pad * 2);
   const height = Math.ceil(box.height + pad * 2);
@@ -119,14 +154,36 @@ function fit(svg: SVGSVGElement): void {
   svg.removeAttribute("style");
 }
 
-async function draw(code: string): Promise<string> {
-  ensureConfig();
-  const { svg } = await mermaid.render(`talc-mermaid-${++seq}`, code);
-  return svg;
+async function draw(code: string): Promise<{ id: string; svg: string }> {
+  const id = `talc-mermaid-${++seq}`;
+  const { svg } = await mermaid.render(id, code);
+  return { id, svg };
+}
+
+function remember(key: string, value: { id: string; svg: string }): void {
+  if (CACHE.size >= CACHE_LIMIT) {
+    const oldest = CACHE.keys().next().value;
+    if (oldest !== undefined) CACHE.delete(oldest);
+  }
+  CACHE.set(key, value);
 }
 
 export function renderMermaid(code: string): Promise<string> {
-  const job = queue.then(() => draw(code));
+  ensureConfig();
+  const key = `${themeKey}\u0000${code}`;
+  const hit = CACHE.get(key);
+  if (hit) {
+    // 同一份 SVG 会在多个位置出现；换一个 id，避免文档里出现重复 id
+    const id = `talc-mermaid-${++seq}`;
+    return Promise.resolve(hit.svg.replaceAll(hit.id, id));
+  }
+
+  const job = queue
+    .then(() => draw(code))
+    .then((result) => {
+      remember(key, result);
+      return result.svg;
+    });
   // 队列本身不能因为一次语法错误断掉：后面还有别的图要画
   queue = job.catch(() => undefined);
   return job;

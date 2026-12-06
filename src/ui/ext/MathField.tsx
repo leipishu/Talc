@@ -1,5 +1,6 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../../i18n";
+import { openCustomMenu } from "../shell/menu";
 import { loadMathLive, stripPlaceholders, type MathFieldElementRef } from "./mathLive";
 
 /** 建字段并把输入、焦点接出来。程序化赋值不会触发 input，
@@ -22,6 +23,35 @@ function buildField(
     setEmpty(next.trim() === "");
     emit(next);
   });
+
+  // 右击不再弹 MathLive 自带的英文菜单，改用应用统一的那一份
+  element.addEventListener(
+    "contextmenu",
+    (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openCustomMenu({
+        x: event.clientX,
+        y: event.clientY,
+        title: t("ext.math.source"),
+        items: [
+          { label: t("ctx.cut"), run: () => void element.executeCommand("cutToClipboard") },
+          { label: t("ctx.copy"), run: () => void element.executeCommand("copyToClipboard") },
+          { label: t("ctx.paste"), run: () => void element.executeCommand("pasteFromClipboard") },
+          { label: t("ctx.selectAll"), run: () => void element.executeCommand("selectAll") },
+          {
+            label: t("ctx.clear"),
+            danger: true,
+            run: () => {
+              element.executeCommand("selectAll");
+              element.insert("");
+            },
+          },
+        ],
+      });
+    },
+    { capture: true },
+  );
   return element;
 }
 

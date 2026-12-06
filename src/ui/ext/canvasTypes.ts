@@ -10,6 +10,8 @@ export interface CanvasModel {
   apply: (next: Scene) => void;
   /** 改画布并记一步历史：离散操作。 */
   commit: (next: Scene) => void;
+  /** 把手势期间的改动写回文档（拖动结束才调用）。 */
+  flush: () => void;
   /** 手势结束：没有实际变化就把历史撤掉。 */
   finish: (origin: Scene) => void;
   undo: () => void;

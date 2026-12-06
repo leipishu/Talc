@@ -80,6 +80,7 @@ export class PointerEngine {
           index === gesture.index ? finishDraw(el) : el,
         ),
       });
+      this.ctx.model.flush();
       return;
     }
     this.ctx.model.finish(gesture.origin);

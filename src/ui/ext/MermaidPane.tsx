@@ -1,5 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { emitFlowchart, parseFlowchart, type Flowchart } from "../../ext/flowchart";
+import { diagramKind, specFor, type MermaidModel, type MermaidSpec } from "../../ext/diagrams";
+import { MermaidBuilder } from "./mermaid/MermaidBuilder";
 import { t, type MessageKey } from "../../i18n";
 import { FlowBuilder } from "./FlowBuilder";
 import { loadPaneMode, savePaneMode, type PaneMode } from "./paneMode";
@@ -67,6 +69,45 @@ function useMermaidPreview(value: () => string): (el: HTMLDivElement) => void {
 
 /** Mermaid 编辑器：可视化（流程图结构化表单）与源码双模式，预览始终在右侧。
  *  源码入口是常驻的——不用先"进到某个模式"才能改源码。 */
+function VisualBody(props: {
+  chart: Flowchart | null;
+  spec: MermaidSpec | null;
+  model: MermaidModel | null;
+  onFlow: (next: Flowchart) => void;
+  onModel: (next: MermaidModel) => void;
+}) {
+  return (
+    <Show
+      when={props.chart}
+      fallback={
+        <Show when={props.spec}>
+          {(spec) => (
+            <Show
+              when={props.model}
+              fallback={<p class="ext-note">{t("ext.mermaid.visualHint")}</p>}
+            >
+              {(model) => <MermaidBuilder spec={spec()} model={model()} onChange={props.onModel} />}
+            </Show>
+          )}
+        </Show>
+      }
+    >
+      {(flow) => <FlowBuilder chart={flow()} onChange={props.onFlow} />}
+    </Show>
+  );
+}
+
+function SourceBody(props: { value: string; onInput: (next: string) => void }) {
+  return (
+    <textarea
+      class="ext-code ext-mermaid__code"
+      spellcheck={false}
+      value={props.value}
+      onInput={(event) => props.onInput(event.currentTarget.value)}
+    />
+  );
+}
+
 function ModeBar(props: { mode: PaneMode; onPick: (mode: PaneMode) => void }) {
   return (
     <div class="ext-math__modes">
@@ -94,7 +135,13 @@ export function MermaidPane(props: {
   const attach = useMermaidPreview(() => props.value);
   const [mode, setMode] = createSignal<PaneMode>(props.initial ?? loadPaneMode("mermaid"));
   const chart = createMemo(() => parseFlowchart(props.value));
+  const spec = createMemo(() => specFor(diagramKind(props.value)));
+  const model = createMemo(() => spec()?.parse(props.value) ?? null);
   const change = (next: Flowchart): void => props.onInput(emitFlowchart(next));
+  const changeModel = (next: MermaidModel): void => {
+    const current = spec();
+    if (current) props.onInput(current.emit(next));
+  };
 
   const pick = (next: PaneMode): void => {
     setMode(next);
@@ -122,18 +169,15 @@ export function MermaidPane(props: {
 
           <Show
             when={mode() === "visual"}
-            fallback={
-              <textarea
-                class="ext-code ext-mermaid__code"
-                spellcheck={false}
-                value={props.value}
-                onInput={(event) => props.onInput(event.currentTarget.value)}
-              />
-            }
+            fallback={<SourceBody value={props.value} onInput={props.onInput} />}
           >
-            <Show when={chart()} fallback={<p class="ext-note">{t("ext.mermaid.visualHint")}</p>}>
-              {(flow) => <FlowBuilder chart={flow()} onChange={change} />}
-            </Show>
+            <VisualBody
+              chart={chart()}
+              spec={spec()}
+              model={model()}
+              onFlow={change}
+              onModel={changeModel}
+            />
           </Show>
         </div>
 

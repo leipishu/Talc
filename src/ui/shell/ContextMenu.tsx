@@ -5,6 +5,7 @@ import { activeView } from "../../app/modes/store";
 import { openExternal } from "../../ipc";
 import { runFormat } from "../../editor/format";
 import { t } from "../../i18n";
+import { closeCustomMenu, customMenu, type CustomMenu } from "./menu";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -201,6 +202,41 @@ function pickMenu(target: HTMLElement, point: { x: number; y: number }): MenuSta
   return null;
 }
 
+function edgeFor(x: number, y: number): string {
+  const flipX = x > window.innerWidth - 210 ? "-100%" : "0";
+  const flipY = y > window.innerHeight - 200 ? "-100%" : "0";
+  return `translate(${flipX}, ${flipY})`;
+}
+
+/** 局部菜单：内容由调用方给，外壳与应用自己的右键菜单完全一致。 */
+function CustomMenuView(props: { menu: CustomMenu }) {
+  return (
+    <div
+      class="ctx"
+      style={{
+        left: `${props.menu.x}px`,
+        top: `${props.menu.y}px`,
+        transform: edgeFor(props.menu.x, props.menu.y),
+      }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Show when={props.menu.title}>{(title) => <div class="ctx__title">{title()}</div>}</Show>
+      <For each={props.menu.items}>
+        {(item) => (
+          <Item
+            label={item.label}
+            danger={item.danger}
+            run={() => {
+              item.run();
+              closeCustomMenu();
+            }}
+          />
+        )}
+      </For>
+    </div>
+  );
+}
+
 /** 全局右键菜单。
  *
  *  每个 contextmenu 事件都 preventDefault：只在认识的区域拦截，其余地方就会
@@ -214,10 +250,14 @@ export function ContextMenu() {
       const target = event.target as HTMLElement | null;
       if (!target) return;
       event.preventDefault();
+      closeCustomMenu();
       setMenu(pickMenu(target, { x: event.clientX, y: event.clientY }));
     };
 
-    const close = () => setMenu(null);
+    const close = () => {
+      setMenu(null);
+      closeCustomMenu();
+    };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -236,34 +276,34 @@ export function ContextMenu() {
 
   const edge = () => {
     const state = menu();
-    if (!state) return "";
-    const flipX = state.x > window.innerWidth - 210 ? "-100%" : "0";
-    const flipY = state.y > window.innerHeight - 200 ? "-100%" : "0";
-    return `translate(${flipX}, ${flipY})`;
+    return state ? edgeFor(state.x, state.y) : "";
   };
 
   return (
-    <Show when={menu()}>
-      {(state) => (
-        <div
-          class="ctx"
-          style={{ left: `${state().x}px`, top: `${state().y}px`, transform: edge() }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <Show when={state().kind === "file"}>
-            <FileMenu path={(state() as { path: string }).path} onDone={() => setMenu(null)} />
-          </Show>
-          <Show when={state().kind === "editor"}>
-            <EditorMenu onDone={() => setMenu(null)} />
-          </Show>
-          <Show when={state().kind === "field"}>
-            <FieldMenu field={(state() as { field: Field }).field} onDone={() => setMenu(null)} />
-          </Show>
-          <Show when={state().kind === "link"}>
-            <LinkMenu href={(state() as { href: string }).href} onDone={() => setMenu(null)} />
-          </Show>
-        </div>
-      )}
-    </Show>
+    <>
+      <Show when={customMenu()}>{(menuState) => <CustomMenuView menu={menuState()} />}</Show>
+      <Show when={menu()}>
+        {(state) => (
+          <div
+            class="ctx"
+            style={{ left: `${state().x}px`, top: `${state().y}px`, transform: edge() }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Show when={state().kind === "file"}>
+              <FileMenu path={(state() as { path: string }).path} onDone={() => setMenu(null)} />
+            </Show>
+            <Show when={state().kind === "editor"}>
+              <EditorMenu onDone={() => setMenu(null)} />
+            </Show>
+            <Show when={state().kind === "field"}>
+              <FieldMenu field={(state() as { field: Field }).field} onDone={() => setMenu(null)} />
+            </Show>
+            <Show when={state().kind === "link"}>
+              <LinkMenu href={(state() as { href: string }).href} onDone={() => setMenu(null)} />
+            </Show>
+          </div>
+        )}
+      </Show>
+    </>
   );
 }

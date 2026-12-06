@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import {
   emptyScene,
   parseScene,
@@ -27,20 +27,23 @@ function useSceneModel(value: string, onInput: (next: string) => void): CanvasMo
   const history = new SceneHistory();
   const [tick, setTick] = createSignal(0);
 
+  // 拖动过程中只改内存里的场景；JSON 序列化与父级更新留到松手
   const apply = (next: Scene): void => {
     setScene(next);
-    onInput(sceneToJson(next));
   };
+  const flush = (): void => onInput(sceneToJson(scene()));
 
   const commit = (next: Scene): void => {
     history.push(scene());
-    apply(next);
+    setScene(next);
+    onInput(sceneToJson(next));
     setTick((n) => n + 1);
   };
 
   const finish = (origin: Scene): void => {
     if (JSON.stringify(origin) === JSON.stringify(scene())) history.drop();
     setTick((n) => n + 1);
+    flush();
   };
 
   const undo = (): void => {
@@ -62,6 +65,7 @@ function useSceneModel(value: string, onInput: (next: string) => void): CanvasMo
     history,
     apply,
     commit,
+    flush,
     finish,
     undo,
     redo,
@@ -76,6 +80,28 @@ function useSceneModel(value: string, onInput: (next: string) => void): CanvasMo
   };
 }
 
+/** 每帧最多重画一次：拖动时一次手势可能触发几十次场景更新。 */
+function useCanvasRender(
+  model: CanvasModel,
+  selected: () => number[],
+  board: () => HTMLDivElement | undefined,
+): void {
+  let frame = 0;
+  createEffect(() => {
+    model.scene();
+    selected();
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const el = board();
+      if (el) el.innerHTML = sceneSvg(model.scene(), { interactive: true, selected: selected() });
+    });
+  });
+  onCleanup(() => {
+    if (frame) cancelAnimationFrame(frame);
+  });
+}
+
 /** 白板的状态、历史与指针交互。布局留给组件，这里只保证"改模型就写回 JSON"。 */
 export function useCanvas(props: { value: string; onInput: (next: string) => void }): CanvasApi {
   const model = useSceneModel(props.value, props.onInput);
@@ -87,10 +113,7 @@ export function useCanvas(props: { value: string; onInput: (next: string) => voi
   let board: HTMLDivElement | undefined;
   let label: HTMLInputElement | undefined;
 
-  createEffect(() => {
-    const svg = sceneSvg(model.scene(), { interactive: true, selected: selected() });
-    if (board) board.innerHTML = svg;
-  });
+  useCanvasRender(model, selected, () => board);
 
   const ctx: ActionCtx = { model, selected, setSelected, color, setColor, snap, setSnap };
   const engine = new PointerEngine({

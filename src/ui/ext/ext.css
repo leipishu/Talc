@@ -60,6 +60,7 @@
 
 .ext-block--mermaid {
   padding: 12px;
+  overflow-x: auto;
   background: var(--bg-inset);
 }
 
@@ -67,7 +68,7 @@
   display: block;
   width: auto;
   height: auto;
-  max-width: 100%;
+  max-width: none;
   max-height: 460px;
   margin: 0 auto;
 }
@@ -289,7 +290,7 @@
 .ext-preview svg {
   width: auto;
   height: auto;
-  max-width: 100%;
+  max-width: none;
   max-height: 520px;
 }
 
@@ -809,4 +810,27 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
+}
+
+/* 结构化编辑器里的分组与标题输入 */
+.ext-flow__block {
+  margin-bottom: 14px;
+}
+
+.ext-flow__title {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+/* 多行单元格：类成员这类内容必须能换行编辑 */
+.ext-textarea {
+  height: auto;
+  min-height: 46px;
+  padding: 6px 8px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.ext-table__row:has(.ext-textarea) {
+  align-items: start;
 }
