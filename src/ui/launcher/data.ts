@@ -42,9 +42,12 @@ export function docOf(entry: WorkspaceEntry): string {
   return relativeTo(entry.root, entry.lastDoc) || entry.lastDoc;
 }
 
+export function tabsOf(entry: WorkspaceEntry): string {
+  return entry.tabs > 0 ? t("launcher.tabs", { count: entry.tabs }) : t("launcher.blank");
+}
+
 export function metaOf(entry: WorkspaceEntry): string {
-  const tabs = entry.tabs > 0 ? t("launcher.tabs", { count: entry.tabs }) : t("launcher.blank");
-  return t("launcher.rowMeta", { tabs, time: ago(entry.lastUsed) });
+  return t("launcher.rowMeta", { tabs: tabsOf(entry), time: ago(entry.lastUsed) });
 }
 
 export function openLabel(mode: ModeId): string {

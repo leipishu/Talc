@@ -9,11 +9,40 @@ import {
   type Filter,
 } from "./data";
 
+export type LauncherView = "cards" | "list";
+
+const VIEW_KEY = "talc.launcher.view";
+
+/** 默认卡片：一屏能看清每个仓库的样子；列表留给「仓库很多、只想找名字」的时候。 */
+function readView(): LauncherView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "cards";
+  } catch {
+    return "cards";
+  }
+}
+
 /** 启动台的全部视图状态。逻辑留在组件之外，组件只负责画。 */
 export function createLauncherState() {
   const [query, setQuery] = createSignal("");
   const [filter, setFilter] = createSignal<Filter>("all");
   const [selected, setSelected] = createSignal<string | null>(null);
+  const [view, setViewSignal] = createSignal<LauncherView>(readView());
+
+  const setView = (next: LauncherView) => {
+    setViewSignal(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // 配额不足时只影响本次会话
+    }
+  };
+
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("all");
+    setSelected(null);
+  };
 
   const counts = createMemo<Record<Filter, number>>(() => {
     const out: Record<Filter, number> = { all: 0, blog: 0, notes: 0, simple: 0 };
@@ -33,6 +62,9 @@ export function createLauncherState() {
   });
 
   return {
+    view,
+    setView,
+    clearFilters,
     query,
     setQuery,
     filter,

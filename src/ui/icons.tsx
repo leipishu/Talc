@@ -35,6 +35,9 @@ export const IconGlobe = (p: Props) =>
 export const IconPen = (p: Props) =>
   svg(p, <path d="M3.5 12.5l7-7a1.9 1.9 0 0 1 2.7 2.7l-7 7-3.4.7z" />);
 
+/** 调整尺寸：一条对角线加两个角。 */
+export const IconResize = (p: Props) => svg(p, <path d="M4 12l8-8M8 4h4v4M4 8v4h4" />);
+
 export const IconSearch = (p: Props) =>
   svg(
     p,
@@ -45,6 +48,18 @@ export const IconSearch = (p: Props) =>
   );
 
 export const IconList = (p: Props) => svg(p, <path d="M3 4.5h10M3 8h7M3 11.5h9" />);
+
+/** 卡片视图：四个方块。 */
+export const IconGrid = (p: Props) =>
+  svg(
+    p,
+    <>
+      <rect x="2.6" y="2.6" width="4.4" height="4.4" rx="1" />
+      <rect x="9" y="2.6" width="4.4" height="4.4" rx="1" />
+      <rect x="2.6" y="9" width="4.4" height="4.4" rx="1" />
+      <rect x="9" y="9" width="4.4" height="4.4" rx="1" />
+    </>,
+  );
 
 export const IconLinks = (p: Props) =>
   svg(

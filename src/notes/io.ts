@@ -1,4 +1,5 @@
 import { produce } from "solid-js/store";
+import { recordWriting } from "../app/activity";
 import { recordWorkspace } from "../app/workspaces";
 import { t } from "../i18n";
 import { showToast } from "../app/store";
@@ -159,6 +160,7 @@ export async function saveTab(tabId: string): Promise<void> {
   setSaving(true);
   try {
     await writeNote(root, tab.path, restoreEol(tab.path, text), tab.encoding);
+    recordWriting(tab.saved, tab.text);
     // 示例库没有文件监听：保存之后自己叫一声，面板与补全才会跟上
     if (isDemoVault(root)) bumpIndex();
     const now = workspace.tabs[tabId];

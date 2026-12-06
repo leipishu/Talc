@@ -25,6 +25,7 @@ import {
   setTabSaved,
 } from "./modes/store";
 import { absoluteOf } from "./paths";
+import { recordWriting } from "./activity";
 import { recordWorkspace } from "./workspaces";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
@@ -119,6 +120,7 @@ export async function saveFile(): Promise<void> {
     void fileStamp(target)
       .then((stamp) => noteStamp(target, stamp))
       .catch(() => undefined);
+    recordWriting(previous, next);
     // 存盘会改 git 变更列表，也会让「未保存」标记消失
     refreshGit();
     bumpFs();

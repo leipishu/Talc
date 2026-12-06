@@ -1,6 +1,7 @@
 import { enterRoute, openDoc } from "../../app/modes";
 import type { ModeId } from "../../app/modes/types";
-import { openWorkspaceAt } from "../../app/openWorkspace";
+import { openWorkspaceAt, pickWorkspace } from "../../app/openWorkspace";
+import { isDesktop } from "../../ipc";
 import { showToast } from "../../app/store";
 import { forgetWorkspace, togglePin, workspaceKey, workspaces } from "../../app/workspaces";
 import type { WorkspaceEntry } from "../../app/workspaces";
@@ -14,6 +15,14 @@ export function createLauncherActions(state: LauncherState) {
     void openWorkspaceAt(entry.mode, entry.root).catch(() =>
       showToast(t("toast.openFailed", { code: "workspace" })),
     );
+  };
+
+  const pick = (mode: ModeId) => {
+    if (!isDesktop) {
+      showToast(t("toast.noFs"));
+      return;
+    }
+    void pickWorkspace(mode).catch(() => showToast(t("toast.openFailed", { code: "dialog" })));
   };
 
   const pin = (entry: WorkspaceEntry) => {
@@ -46,7 +55,7 @@ export function createLauncherActions(state: LauncherState) {
 
   const latestOfMode = (mode: ModeId) => latestOf(workspaces(), mode);
 
-  return { open, pin, remove, newBlank, move, latestOfMode };
+  return { open, pick, pin, remove, newBlank, move, latestOfMode };
 }
 
 export type LauncherActions = ReturnType<typeof createLauncherActions>;
