@@ -11,7 +11,7 @@ import { chunk } from "./chunks";
 import { currentMode, route } from "./modes";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
-import { immersive, settingsOpen, toggleImmersive } from "./settings";
+import { applyTheme, immersive, settingsOpen, toggleImmersive } from "./settings";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 import { useLifecycle } from "./lifecycle";
@@ -67,7 +67,7 @@ export function App() {
   useLifecycle();
 
   createEffect(() => {
-    document.documentElement.dataset.theme = theme();
+    applyTheme(theme());
   });
 
   // 笔记入口到挂载之间的耗时：单独一块异步加载，值得和冷启动区分开

@@ -225,14 +225,21 @@ export const [settings, setSettingsSignal] = createSignal<AppSettings>(load());
 export const [immersive, setImmersive] = createSignal(false);
 export const [settingsOpen, setSettingsOpen] = createSignal(false);
 
-/** 设置落到 DOM 上：主题色、字号、密度、动效都靠属性驱动 CSS，不触发重渲染。 */
+/** 设置落到 DOM 上：主题色、字号、密度、动效都靠属性驱动 CSS，不触发重渲染。
+ *  只写变了的键：`dataset` 每写一次都会让整棵树作废一次样式，一次设置改动里
+ *  有五六个字段没变，没必要陪着一起失效。 */
+function setData(key: string, value: string): void {
+  const root = document.documentElement;
+  if (root.dataset[key] !== value) root.dataset[key] = value;
+}
+
 export function applySettings(next: AppSettings): void {
-  document.documentElement.dataset.size = next.appearance.size;
-  document.documentElement.dataset.accent = next.appearance.accent;
-  document.documentElement.dataset.width = next.appearance.width;
-  document.documentElement.dataset.paper = next.appearance.paper ? "on" : "off";
-  document.documentElement.dataset.density = next.appearance.density;
-  document.documentElement.dataset.motion = next.appearance.motion;
+  setData("size", next.appearance.size);
+  setData("accent", next.appearance.accent);
+  setData("width", next.appearance.width);
+  setData("paper", next.appearance.paper ? "on" : "off");
+  setData("density", next.appearance.density);
+  setData("motion", next.appearance.motion);
 }
 
 export function updateSettings(patch: SettingsPatch): void {
@@ -287,6 +294,27 @@ export function toggleImmersive(): void {
   setImmersive(!immersive());
 }
 
+/** 换主题要整棵树重算一次样式（主题色是挂在 `:root` 上的自定义属性）。
+ *  这一次重算躲不掉，但可以不让它带出一场动画：`.paper`、侧栏、几千行笔记
+ *  与预览里的每个元素都写了 `transition: background/color`，属性一变，
+ *  它们会各自开一条过渡，接下来每帧都要重新解析样式与重绘——切一次主题掉
+ *  几十帧，肉眼就是"卡"。
+ *
+ *  所以先把带过渡的元素冻住一帧：挂上 `data-theme-swap`，换掉 `data-theme`，
+ *  强制一次样式重算让新配色在没有过渡的情况下落地，再把标记摘掉。摘掉时
+ *  颜色已经换完，不会补一段动画。见 `motion.css` 里对应的规则。 */
+export function applyTheme(next: ResolvedTheme): void {
+  const root = document.documentElement;
+  if (root.dataset.theme === next) return;
+
+  root.dataset.themeSwap = "";
+  root.dataset.theme = next;
+  // 必须当场把样式重算推完：否则浏览器可能把重算推迟到标记摘掉之后，
+  // 过渡照样会被触发，白忙一场。读自定义属性只会强制样式，不强制布局。
+  void getComputedStyle(root).getPropertyValue("--bg-win");
+  delete root.dataset.themeSwap;
+}
+
 applySettings(settings());
 // 首帧之前就把主题属性挂上，避免刷新时先闪一下深色
-document.documentElement.dataset.theme = theme();
+applyTheme(theme());

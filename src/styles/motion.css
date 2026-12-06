@@ -70,6 +70,17 @@
     border-color var(--t-mid) var(--ease);
 }
 
+/* 换主题的那一帧：把过渡整块关掉（见 settings.ts 的 applyTheme）。
+   主题色挂在 :root 上，一次换色要让整棵树重算样式；如果这几千个元素
+   还各自跑一段 180ms 的底色 / 文字色过渡，接下来每一帧都要重新解析样式
+   再重绘，切一次主题就掉几十帧。标记只挂一帧，摘掉时颜色已经换完，
+   所以这里不会吞掉任何用户操作引发的过渡。 */
+[data-theme-swap] *,
+[data-theme-swap] *::before,
+[data-theme-swap] *::after {
+  transition: none !important;
+}
+
 /* ── 换模式：整块工作区淡入 ─────────────────────────────── */
 
 .ws {
