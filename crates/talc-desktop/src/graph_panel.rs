@@ -113,7 +113,8 @@ impl Workspace {
                 )
                 .child(
                     div()
-                        .w(px(CANVAS_W + 40.0))
+                        .w_full()
+                        .h_full()
                         .flex()
                         .flex_col()
                         .rounded(px(metrics.r_lg))
