@@ -25,6 +25,26 @@ impl Workspace {
             .h(px(CANVAS_H))
             .bg(colors.bg_canvas);
 
+        let edge_nodes = self.graph_nodes.clone();
+        let edge_links = self.graph_links.clone();
+        let stroke = colors.stroke_strong;
+        canvas = canvas.child(div().absolute().inset_0().child(gpui_kit::canvas(
+            move |_bounds, _window, _cx| (edge_nodes, edge_links),
+            move |_bounds, (nodes, links), window, _cx| {
+                let mut builder = gpui_kit::PathBuilder::stroke(px(1.0));
+                for (from, to) in links {
+                    let (Some(a), Some(b)) = (nodes.get(from), nodes.get(to)) else {
+                        continue;
+                    };
+                    builder.move_to(gpui_kit::Point::new(px(a.x * CANVAS_W), px(a.y * CANVAS_H)));
+                    builder.line_to(gpui_kit::Point::new(px(b.x * CANVAS_W), px(b.y * CANVAS_H)));
+                }
+                if let Ok(path) = builder.build() {
+                    window.paint_path(path, stroke);
+                }
+            },
+        )));
+
         for node in &self.graph_nodes {
             let id = node.id.clone();
             let resolved = node.resolved;

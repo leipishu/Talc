@@ -166,6 +166,7 @@ pub struct Workspace {
     pub graph_nodes: Vec<GraphNodeView>,
     pub graph_error: Option<String>,
     pub graph_edges: usize,
+    pub graph_links: Vec<(usize, usize)>,
     pub attachments_open: bool,
     pub attachments: Vec<(String, String)>,
     pub attachments_error: Option<String>,
@@ -282,6 +283,7 @@ impl Workspace {
             graph_nodes: Vec::new(),
             graph_error: None,
             graph_edges: 0,
+            graph_links: Vec::new(),
             attachments_open: false,
             attachments: Vec::new(),
             attachments_error: None,
@@ -938,7 +940,7 @@ impl Workspace {
 
         match index.replace(&query, &replacement, &skip) {
             Ok(report) => {
-                self.index = talc_index::Index::open(&root).ok();
+                self.index = talc_index::Index::build(&root).ok();
                 for tab in self.tabs.iter_mut().filter(|tab| !tab.dirty) {
                     if let Ok(text) = talc_vault::read_text(&tab.path) {
                         tab.text = text;
@@ -970,7 +972,7 @@ impl Workspace {
             return;
         };
         if self.index.is_none() {
-            match talc_index::Index::open(&root) {
+            match talc_index::Index::build(&root) {
                 Ok(index) => self.index = Some(index),
                 Err(error) => {
                     self.graph_error = Some(format!("{error:?}"));
@@ -999,7 +1001,23 @@ impl Workspace {
                 y: 0.5 + angle.sin() * 0.38,
             });
         }
+        let index_of: std::collections::HashMap<&str, usize> = nodes
+            .iter()
+            .enumerate()
+            .map(|(index, node)| (node.id.as_str(), index))
+            .collect();
+        let links: Vec<(usize, usize)> = data
+            .edges
+            .iter()
+            .filter_map(|edge| {
+                let from = *index_of.get(edge.source.as_str())?;
+                let to = *index_of.get(edge.target.as_str())?;
+                Some((from, to))
+            })
+            .collect();
+
         self.graph_nodes = nodes;
+        self.graph_links = links;
         self.graph_error = None;
         cx.notify();
     }
