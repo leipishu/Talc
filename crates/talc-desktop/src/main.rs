@@ -12,6 +12,8 @@ mod icons;
 mod launcher;
 mod markdown;
 mod new_note_panel;
+mod notes_misc;
+mod palette;
 mod settings_panel;
 mod shell;
 mod side_panels;

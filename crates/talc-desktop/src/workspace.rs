@@ -149,6 +149,8 @@ pub struct Workspace {
     pub sidebar_width: f32,
     pub side_open: bool,
     pub side_view: SideView,
+    pub palette_request: bool,
+    pub bookmarks: Vec<String>,
     pub aside_open: bool,
     pub aside_tab: AsideTab,
     pub tags: Vec<(String, usize)>,
@@ -289,6 +291,8 @@ impl Workspace {
             sidebar_width: 268.0,
             side_open: true,
             side_view: SideView::Files,
+            palette_request: false,
+            bookmarks: Vec::new(),
             aside_open: false,
             aside_tab: AsideTab::Backlinks,
             tags: Vec::new(),
@@ -1246,6 +1250,7 @@ impl Workspace {
 
         match keystroke.key.as_str() {
             "p" => self.quick_open(window, cx),
+            "k" => self.palette_request = true,
             "," => self.open_settings(cx),
             "w" => {
                 if !self.tabs.is_empty() {

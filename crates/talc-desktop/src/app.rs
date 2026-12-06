@@ -25,6 +25,15 @@ pub struct App {
     pub blog: Entity<BlogWorkspace>,
     pub simple: Entity<SimpleWorkspace>,
     pub menu_open: bool,
+    pub palette_open: bool,
+    pub palette_query: String,
+    pub(crate) palette_input: Option<Entity<gpui_kit::component::input::InputState>>,
+    pub(crate) palette_sub: Option<Subscription>,
+    pub vault_open: bool,
+    pub vault_query: String,
+    pub(crate) vault_input: Option<Entity<gpui_kit::component::input::InputState>>,
+    pub(crate) vault_sub: Option<Subscription>,
+
     _home: Subscription,
 }
 
@@ -36,6 +45,12 @@ impl App {
         let simple_theme = theme;
         let simple = cx.new(move |_| SimpleWorkspace::new(simple_theme));
 
+        notes.update(cx, |notes, _| {
+            notes.load_bookmarks();
+            if std::env::var("TALC_PALETTE").is_ok() {
+                notes.palette_request = true;
+            }
+        });
         let home_notes = notes.clone();
         let blog_theme = blog.clone();
         let simple_theme_sync = simple.clone();
@@ -73,6 +88,15 @@ impl App {
             blog,
             simple,
             menu_open: false,
+            palette_open: false,
+            palette_query: String::new(),
+            palette_input: None,
+            palette_sub: None,
+            vault_open: false,
+            vault_query: String::new(),
+            vault_input: None,
+            vault_sub: None,
+
             _home,
         }
     }
@@ -138,15 +162,28 @@ impl App {
 }
 
 impl Render for App {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.notes.read(cx).theme;
         crate::theme::sync_component_theme(&theme, cx);
+        if self.notes.read(cx).palette_request {
+            self.notes
+                .update(cx, |notes, _| notes.palette_request = false);
+            self.open_palette(window, cx);
+        }
+
+        if self.notes.read(cx).palette_request {
+            self.notes
+                .update(cx, |notes, _| notes.palette_request = false);
+            self.open_palette(window, cx);
+        }
 
         if self.route == Route::Notes {
             return div()
                 .size_full()
                 .child(self.notes.clone())
                 .when(self.menu_open, |el| el.child(self.mode_menu_overlay(cx)))
+                .children(self.palette_overlay(cx))
+                .children(self.vault_overlay(cx))
                 .into_any_element();
         }
 
@@ -164,6 +201,8 @@ impl Render for App {
             .when(!immersive, |el| el.child(self.titlebar(cx)))
             .child(self.current_body(cx))
             .when(self.menu_open, |el| el.child(self.mode_menu_overlay(cx)))
+            .children(self.palette_overlay(cx))
+            .children(self.vault_overlay(cx))
             .into_any_element()
     }
 }

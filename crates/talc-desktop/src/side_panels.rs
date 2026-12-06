@@ -161,12 +161,46 @@ impl Workspace {
                 }
                 column.into_any_element()
             }
-            SideView::Bookmarks => div()
-                .p(px(metrics.sp_3))
-                .text_size(px(metrics.fs_meta))
-                .text_color(colors.text_3)
-                .child("书签还没移植：先用「快速打开」按文件名找")
-                .into_any_element(),
+            SideView::Bookmarks => {
+                let mut column = div()
+                    .id("bookmarks-side")
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.0))
+                    .p(px(metrics.sp_2));
+                if self.bookmarks().is_empty() {
+                    column = column.child(
+                        div()
+                            .text_size(px(metrics.fs_meta))
+                            .text_color(colors.text_3)
+                            .child("还没有收藏：Ctrl+K → 收藏当前笔记"),
+                    );
+                }
+                for path in self.bookmarks() {
+                    let root = self.vault.clone();
+                    let relative = path.clone();
+                    column = column.child(
+                        div()
+                            .px(px(metrics.sp_2))
+                            .py(px(4.0))
+                            .rounded(px(metrics.r_sm))
+                            .text_size(px(metrics.fs_ui))
+                            .text_color(colors.text_body)
+                            .hover(move |style| style.bg(colors.bg_hover))
+                            .overflow_hidden()
+                            .child(path.clone())
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    if let Some(root) = &root {
+                                        this.open_path(&root.join(&relative), cx);
+                                    }
+                                }),
+                            ),
+                    );
+                }
+                column.into_any_element()
+            }
             SideView::Trash => {
                 let mut column = div()
                     .id("trash-side")
