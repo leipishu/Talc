@@ -29,6 +29,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_NEW").is_ok() && !self.new_note_open {
+            self.open_new_note(window, cx);
+        }
         if std::env::var("TALC_SEARCH").is_ok() && !self.search_open {
             self.open_search(window, cx);
         }
@@ -74,6 +77,7 @@ impl Render for Workspace {
             )
             .child(self.status_bar())
             .children(self.settings_overlay(cx))
+            .children(self.new_note_overlay(cx))
             .children(self.search_overlay(cx))
             .children(self.snapshots_overlay(cx))
             .children(self.quick_open_overlay(cx))
@@ -360,7 +364,27 @@ impl Workspace {
                     .text_size(px(metrics.fs_meta))
                     .text_color(colors.text_3)
                     .child("文件")
-                    .child(if has_vault { "F5 刷新" } else { "" }),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(metrics.sp_2))
+                            .child(
+                                div()
+                                    .p(px(2.0))
+                                    .rounded(px(metrics.r_sm))
+                                    .hover(|style| style.bg(colors.bg_hover))
+                                    .child(icon("IconFolderPlus", 13.0, colors.text_2))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, window, cx| {
+                                            this.open_new_note(window, cx)
+                                        }),
+                                    ),
+                            )
+                            .child(if has_vault { "F5 刷新" } else { "" }),
+                    ),
             )
             .child(list)
     }

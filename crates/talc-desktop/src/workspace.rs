@@ -150,6 +150,11 @@ pub struct Workspace {
     pub search_error: Option<String>,
     index: Option<talc_index::Index>,
     pub focus: Option<gpui_kit::FocusHandle>,
+    pub new_note_open: bool,
+    pub new_note_input: Option<Entity<InputState>>,
+    pub new_templates: Vec<(String, String)>,
+    pub new_template_selected: Option<usize>,
+    pub new_note_error: Option<String>,
     last_saved: Instant,
 }
 
@@ -248,6 +253,11 @@ impl Workspace {
             search_error: None,
             index: None,
             focus: None,
+            new_note_open: false,
+            new_note_input: None,
+            new_templates: Vec::new(),
+            new_template_selected: None,
+            new_note_error: None,
             last_saved: Instant::now(),
         };
 
@@ -673,6 +683,93 @@ impl Workspace {
         let target = root.join(path);
         self.open_path(&target, cx);
         self.close_search(cx);
+    }
+
+    /// 新建笔记：列出库内 `templates/` 下的模板，选一个套用。
+    pub fn open_new_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_note_open = true;
+        self.new_note_error = None;
+        self.new_templates.clear();
+
+        if let Some(root) = self.vault.clone()
+            && let Ok(nodes) = talc_vault::list_tree(&root, 3)
+        {
+            for node in nodes {
+                if matches!(node.kind, talc_vault::NodeKind::Dir) {
+                    continue;
+                }
+                if !node.path.contains("templates") || !node.path.ends_with(".md") {
+                    continue;
+                }
+                if let Ok(text) = talc_vault::read_text(std::path::Path::new(&node.path)) {
+                    self.new_templates.push((node.name, text));
+                }
+            }
+        }
+        self.new_template_selected = if self.new_templates.is_empty() {
+            None
+        } else {
+            Some(0)
+        };
+
+        if self.new_note_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("文件名（不含 .md）"));
+            self.new_note_input = Some(input);
+        }
+        cx.notify();
+    }
+
+    pub fn close_new_note(&mut self, cx: &mut Context<Self>) {
+        self.new_note_open = false;
+        cx.notify();
+    }
+
+    pub fn select_template(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.new_template_selected = Some(index);
+        cx.notify();
+    }
+
+    /// 按输入的名字建文件：套模板内容，建好直接打开。
+    pub fn create_note(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            self.new_note_error = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+        let name = self
+            .new_note_input
+            .as_ref()
+            .map(|input| input.read(cx).value().trim().to_string())
+            .unwrap_or_default();
+
+        if name.is_empty() {
+            self.new_note_error = Some("文件名不能为空".into());
+            cx.notify();
+            return;
+        }
+        if name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
+            self.new_note_error = Some("文件名包含非法字符".into());
+            cx.notify();
+            return;
+        }
+
+        let path = root.join(format!("{name}.md"));
+        let content = self
+            .new_template_selected
+            .and_then(|index| self.new_templates.get(index))
+            .map(|(_, text)| text.clone())
+            .unwrap_or_else(|| format!("# {name}\n\n"));
+
+        match talc_vault::create_note(&path, &content) {
+            Ok(()) => {
+                self.reload_tree();
+                self.open_path(&path, cx);
+                self.new_note_open = false;
+                self.new_note_error = None;
+            }
+            Err(error) => self.new_note_error = Some(format!("{error:?}")),
+        }
+        cx.notify();
     }
 
     /// 全局快捷键：Ctrl+P 快速切换、Ctrl+, 设置、Ctrl+Shift+F 搜索、Ctrl+W 关标签。
