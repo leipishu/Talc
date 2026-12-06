@@ -130,6 +130,7 @@ pub struct Workspace {
     pub active: usize,
     pub sidebar_width: f32,
     pub side_open: bool,
+    pub home_requested: bool,
     pub recent: RecentFiles,
     pub notice: Option<String>,
     pub quick_open: bool,
@@ -248,6 +249,7 @@ impl Workspace {
             active: 0,
             sidebar_width: 268.0,
             side_open: true,
+            home_requested: false,
             recent,
             notice: None,
             quick_open: false,
@@ -441,6 +443,11 @@ impl Workspace {
             self.check_external(cx);
             cx.notify();
         }
+    }
+
+    pub fn request_home(&mut self, cx: &mut Context<Self>) {
+        self.home_requested = true;
+        cx.notify();
     }
 
     pub fn toggle_side(&mut self, cx: &mut Context<Self>) {
