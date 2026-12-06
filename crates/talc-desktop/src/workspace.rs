@@ -6,7 +6,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use gpui_kit::Context;
+use gpui_kit::component::input::EditorState;
+use gpui_kit::{AppContext, Context, Entity, Window};
 use talc_app::palette::{NoteBrief, initial_notes};
 use talc_app::prefs::RecentFiles;
 use talc_app::settings;
@@ -48,6 +49,8 @@ pub struct Workspace {
     pub notice: Option<String>,
     pub quick_open: bool,
     pub quick_open_items: Vec<FileNode>,
+    editor: Option<Entity<EditorState>>,
+    editor_tab: Option<usize>,
 }
 
 impl Workspace {
@@ -114,6 +117,8 @@ impl Workspace {
             notice: None,
             quick_open: false,
             quick_open_items: Vec::new(),
+            editor: None,
+            editor_tab: None,
         };
 
         if let Some(root) = vault {
@@ -211,7 +216,11 @@ impl Workspace {
             path: path.to_path_buf(),
             title,
             text,
-            mode: ReadMode::Read,
+            mode: if std::env::var("TALC_SOURCE").is_ok() {
+                ReadMode::Source
+            } else {
+                ReadMode::Read
+            },
         });
         self.active = self.tabs.len() - 1;
 
@@ -225,6 +234,7 @@ impl Workspace {
     }
 
     pub fn close_tab(&mut self, index: usize, cx: &mut Context<Workspace>) {
+        self.save_editor(cx);
         if index >= self.tabs.len() {
             return;
         }
@@ -236,9 +246,39 @@ impl Workspace {
     }
 
     pub fn activate(&mut self, index: usize, cx: &mut Context<Workspace>) {
+        self.save_editor(cx);
         if index < self.tabs.len() {
             self.active = index;
             cx.notify();
+        }
+    }
+
+    /// 当前标签的编辑器实体：切标签时按需重建，保留各自的光标与撤销栈入口。
+    pub fn editor_for(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<EditorState> {
+        let active = self.active;
+        if self.editor_tab == Some(active)
+            && let Some(editor) = &self.editor
+        {
+            return editor.clone();
+        }
+        let text = self.active_tab().map(|tab| tab.text.clone()).unwrap_or_default();
+        let editor = cx.new(|cx| EditorState::new(window, cx).default_value(text));
+        self.editor = Some(editor.clone());
+        self.editor_tab = Some(active);
+        editor
+    }
+
+    /// 把编辑器正文写回标签并落盘。切标签、关标签、切模式之前调用。
+    pub fn save_editor(&mut self, cx: &mut Context<Self>) {
+        let (Some(editor), Some(index)) = (self.editor.clone(), self.editor_tab) else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        if let Some(tab) = self.tabs.get_mut(index)
+            && tab.text != text
+        {
+            tab.text = text.clone();
+            let _ = talc_vault::write_text(&tab.path, &text);
         }
     }
 

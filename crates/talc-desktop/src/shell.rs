@@ -3,8 +3,9 @@
 //! P3b 的范围：把笔记模式的主界面用 GPUI 画出来并接通真实文件。
 //! 分屏、命令面板搜索框、右键菜单与拖拽属于 P3c/P4（见 `docs/ui-component-map.md`）。
 
+use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::{
-    AnyElement, Context, IntoElement, MouseButton, Render, Window, div, prelude::*, px,
+    AnyElement, Context, Entity, IntoElement, MouseButton, Render, Window, div, prelude::*, px,
 };
 use talc_app::settings::ResolvedTheme;
 
@@ -13,7 +14,8 @@ use crate::theme::{FONT_MONO, FONT_SOURCE, FONT_UI};
 use crate::workspace::{FileNode, ReadMode, Workspace};
 
 impl Render for Workspace {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let editor = self.editor_for(window, cx);
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
         let font = self.font();
@@ -35,7 +37,7 @@ impl Render for Workspace {
                     .overflow_hidden()
                     .child(self.ribbon())
                     .child(self.sidebar(cx))
-                    .child(self.main_area(cx)),
+                    .child(self.main_area(cx, &editor)),
             )
             .child(self.status_bar())
             .children(self.quick_open_overlay(cx))
@@ -351,7 +353,7 @@ impl Workspace {
             )
     }
 
-    fn main_area(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn main_area(&self, cx: &mut Context<Self>, editor: &Entity<EditorState>) -> impl IntoElement {
         let colors = self.theme.colors;
 
         div()
@@ -362,7 +364,7 @@ impl Workspace {
             .bg(colors.bg_canvas)
             .overflow_hidden()
             .child(self.tab_strip(cx))
-            .child(self.content())
+            .child(self.content(editor))
     }
 
     fn tab_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -454,7 +456,7 @@ impl Workspace {
             )
     }
 
-    fn content(&self) -> impl IntoElement {
+    fn content(&self, editor: &Entity<EditorState>) -> impl IntoElement {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
         let measure = metrics.measure;
@@ -484,7 +486,11 @@ impl Workspace {
                 let reading = matches!(tab.mode, ReadMode::Read);
                 let body = match tab.mode {
                     ReadMode::Read => self.render_blocks(&tab.text),
-                    ReadMode::Source => self.render_source(&tab.text),
+                    ReadMode::Source => div()
+                        .flex_1()
+                        .h_full()
+                        .child(Editor::new(editor).bordered(false))
+                        .into_any_element(),
                 };
                 div()
                     .id("doc-scroll")
@@ -506,10 +512,6 @@ impl Workspace {
                     .into_any_element()
             }
         }
-    }
-
-    fn render_source(&self, text: &str) -> AnyElement {
-        div().child(text.to_string()).into_any_element()
     }
 
     fn render_blocks(&self, text: &str) -> AnyElement {
