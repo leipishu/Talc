@@ -1,4 +1,5 @@
-import { For, onCleanup, onMount } from "solid-js";
+import { For } from "solid-js";
+import { useDismiss } from "../dismiss";
 
 export interface TabMenuItem {
   label: string;
@@ -19,24 +20,10 @@ export function TabMenu(props: {
   items: TabMenuItem[];
   onDone: () => void;
 }) {
-  onMount(() => {
-    const close = () => props.onDone();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") props.onDone();
-    };
-    // 右键那一下之后紧跟的 click 不该立刻关掉菜单，挪到下一拍再挂监听
-    const timer = window.setTimeout(() => {
-      window.addEventListener("click", close);
-      window.addEventListener("contextmenu", close);
-      window.addEventListener("keydown", key);
-    }, 0);
-    onCleanup(() => {
-      window.clearTimeout(timer);
-      window.removeEventListener("click", close);
-      window.removeEventListener("contextmenu", close);
-      window.removeEventListener("keydown", key);
-    });
-  });
+  let root: HTMLDivElement | undefined;
+  // 点别处、Esc、窗口失焦都收起。用捕获阶段的 pointerdown，标签条上的
+  // stopPropagation 拦不住它。
+  useDismiss(() => props.onDone(), { keep: () => [root] });
 
   const edge = () => {
     const flipX = props.x > window.innerWidth - 210 ? "-100%" : "0";
@@ -46,6 +33,7 @@ export function TabMenu(props: {
 
   return (
     <div
+      ref={(el) => (root = el)}
       class="ctx"
       style={{ left: `${props.x}px`, top: `${props.y}px`, transform: edge() }}
       onClick={(event) => event.stopPropagation()}

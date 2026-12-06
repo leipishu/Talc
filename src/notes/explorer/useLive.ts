@@ -17,20 +17,3 @@ export function useLiveRefresh(): void {
     });
   });
 }
-
-/** 点别处 / 窗口失焦 / Esc 关掉浮层。 */
-export function useDismiss(close: () => void): void {
-  onMount(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("click", close);
-    window.addEventListener("blur", close);
-    window.addEventListener("keydown", onKey);
-    onCleanup(() => {
-      window.removeEventListener("click", close);
-      window.removeEventListener("blur", close);
-      window.removeEventListener("keydown", onKey);
-    });
-  });
-}

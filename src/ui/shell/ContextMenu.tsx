@@ -5,6 +5,7 @@ import { activeView } from "../../app/modes/store";
 import { openExternal } from "../../ipc";
 import { runFormat } from "../../editor/format";
 import { t } from "../../i18n";
+import { useDismiss } from "../dismiss";
 import { closeCustomMenu, customMenu, type CustomMenu } from "./menu";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -209,9 +210,10 @@ function edgeFor(x: number, y: number): string {
 }
 
 /** 局部菜单：内容由调用方给，外壳与应用自己的右键菜单完全一致。 */
-function CustomMenuView(props: { menu: CustomMenu }) {
+function CustomMenuView(props: { menu: CustomMenu; attach: (el: HTMLDivElement) => void }) {
   return (
     <div
+      ref={props.attach}
       class="ctx"
       style={{
         left: `${props.menu.x}px`,
@@ -244,6 +246,20 @@ function CustomMenuView(props: { menu: CustomMenu }) {
  *  文件项各自给自己的那一份。 */
 export function ContextMenu() {
   const [menu, setMenu] = createSignal<MenuState | null>(null);
+  let builtin: HTMLDivElement | undefined;
+  let custom: HTMLDivElement | undefined;
+
+  const close = (): void => {
+    setMenu(null);
+    closeCustomMenu();
+  };
+
+  // 两份菜单都靠"点别处"收起：捕获阶段的 pointerdown，绕过各处的
+  // stopPropagation；点菜单自己不算。
+  useDismiss(close, {
+    active: () => menu() !== null || customMenu() !== null,
+    keep: () => [builtin, custom],
+  });
 
   onMount(() => {
     const open = (event: MouseEvent) => {
@@ -254,24 +270,8 @@ export function ContextMenu() {
       setMenu(pickMenu(target, { x: event.clientX, y: event.clientY }));
     };
 
-    const close = () => {
-      setMenu(null);
-      closeCustomMenu();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-
     window.addEventListener("contextmenu", open);
-    window.addEventListener("click", close);
-    window.addEventListener("blur", close);
-    window.addEventListener("keydown", escape);
-    onCleanup(() => {
-      window.removeEventListener("contextmenu", open);
-      window.removeEventListener("click", close);
-      window.removeEventListener("blur", close);
-      window.removeEventListener("keydown", escape);
-    });
+    onCleanup(() => window.removeEventListener("contextmenu", open));
   });
 
   const edge = () => {
@@ -281,10 +281,13 @@ export function ContextMenu() {
 
   return (
     <>
-      <Show when={customMenu()}>{(menuState) => <CustomMenuView menu={menuState()} />}</Show>
+      <Show when={customMenu()}>
+        {(menuState) => <CustomMenuView menu={menuState()} attach={(el) => (custom = el)} />}
+      </Show>
       <Show when={menu()}>
         {(state) => (
           <div
+            ref={(el) => (builtin = el)}
             class="ctx"
             style={{ left: `${state().x}px`, top: `${state().y}px`, transform: edge() }}
             onClick={(event) => event.stopPropagation()}

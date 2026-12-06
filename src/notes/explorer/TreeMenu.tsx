@@ -1,5 +1,6 @@
 import { For } from "solid-js";
 import { Portal } from "solid-js/web";
+import { useDismiss } from "../../ui/dismiss";
 
 export interface MenuItem {
   label: string;
@@ -7,9 +8,15 @@ export interface MenuItem {
   run: () => void;
 }
 
-/** 文件树右键菜单。用的是全局 `.ctx` 那套样式，但自己管开关——
- *  全局菜单挂在博客的会话上（重命名/删除都走 blog store），笔记不能借用。 */
+/** 文件树与图谱共用的右键菜单。用的是全局 `.ctx` 那套样式，但自己管开关——
+ *  全局菜单挂在博客的会话上（重命名/删除都走 blog store），笔记不能借用。
+ *
+ *  收起逻辑挂在这里而不是调用方：图谱那边此前只在自己身上收，点空白处菜单
+ *  会一直挂着。捕获阶段的 pointerdown 也不会被文件行的 stopPropagation 拦掉。 */
 export function TreeMenu(props: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+  let root: HTMLDivElement | undefined;
+  useDismiss(() => props.onClose(), { keep: () => [root] });
+
   const flip = (): string => {
     const fx = props.x > window.innerWidth - 220 ? "-100%" : "0";
     const fy = props.y > window.innerHeight - 220 ? "-100%" : "0";
@@ -21,6 +28,7 @@ export function TreeMenu(props: { x: number; y: number; items: MenuItem[]; onClo
   return (
     <Portal>
       <div
+        ref={(el) => (root = el)}
         class="ctx"
         style={{ left: `${props.x}px`, top: `${props.y}px`, transform: flip() }}
         onClick={(event) => event.stopPropagation()}

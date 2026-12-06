@@ -1,6 +1,5 @@
 import { createSignal } from "solid-js";
 import type { Target } from "./actions";
-import { useDismiss } from "./useLive";
 
 export interface MenuState {
   x: number;
@@ -8,7 +7,8 @@ export interface MenuState {
   target: Target | null;
 }
 
-/** 右键菜单的开关与命中判定。点空白处、失焦、Esc 都关掉。 */
+/** 右键菜单的开关与命中判定。收起交给 `TreeMenu` 自己（点空白处、失焦、Esc），
+ *  这里只负责"这一次点在哪一行"。 */
 export function useTreeMenu(collapseTo: (path: string) => void) {
   const [menu, setMenu] = createSignal<MenuState | null>(null);
 
@@ -22,8 +22,6 @@ export function useTreeMenu(collapseTo: (path: string) => void) {
       : null;
     setMenu({ x: event.clientX, y: event.clientY, target });
   };
-
-  useDismiss(() => setMenu(null));
 
   return { menu, setMenu, onContext };
 }
