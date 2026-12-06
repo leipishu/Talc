@@ -31,28 +31,71 @@ const SitePanel = Async("chunk:site", chunk.sitePanel);
 const CheckPanel = Async("chunk:preflight", chunk.checkPanel);
 
 /** 三个模式各自的全部界面。侧栏只列本模式的工具，
- *  所以"简单模式里冒出搜索标签"这种事在结构上不可能发生。 */
+ *  所以"简单模式里冒出搜索标签"这种事在结构上不可能发生。
+ *
+ *  文案一律写成 getter，不要在这里直接调 `t()` 求值：这份表是模块级常量，
+ *  只在首次 import 时求值一次，那样切语言之后模式名与说明会停在旧语言上。
+ *  getter 把 `t()` 推迟到读取的那一刻，读取点在 JSX 里，于是 `locale()` 被订阅，
+ *  切语言时启动台、模式下拉、侧栏会跟着一起换。 */
 export const MODES: Record<ModeId, ModeDef> = {
   blog: {
     id: "blog",
-    label: t("mode.blog"),
-    blurb: t("mode.blogBlurb"),
+    get label() {
+      return t("mode.blog");
+    },
+    get blurb() {
+      return t("mode.blogBlurb");
+    },
     icon: IconGlobe,
     views: ["wysiwyg", "hybrid", "source"],
     tools: [
-      { id: "articles", label: t("tool.articles"), Panel: ArticleLibrary },
-      { id: "outline", label: t("tool.outline"), Panel: Outline },
-      { id: "changes", label: t("tool.changes"), Panel: GitPanel },
-      { id: "site", label: t("tool.site"), Panel: SitePanel },
-      { id: "preflight", label: t("tool.preflight"), Panel: CheckPanel },
+      {
+        id: "articles",
+        get label() {
+          return t("tool.articles");
+        },
+        Panel: ArticleLibrary,
+      },
+      {
+        id: "outline",
+        get label() {
+          return t("tool.outline");
+        },
+        Panel: Outline,
+      },
+      {
+        id: "changes",
+        get label() {
+          return t("tool.changes");
+        },
+        Panel: GitPanel,
+      },
+      {
+        id: "site",
+        get label() {
+          return t("tool.site");
+        },
+        Panel: SitePanel,
+      },
+      {
+        id: "preflight",
+        get label() {
+          return t("tool.preflight");
+        },
+        Panel: CheckPanel,
+      },
     ],
     Workspace: BlogWorkspace,
     Footer: BlogFooter,
   },
   notes: {
     id: "notes",
-    label: t("mode.notes"),
-    blurb: t("mode.notesBlurb"),
+    get label() {
+      return t("mode.notes");
+    },
+    get blurb() {
+      return t("mode.notesBlurb");
+    },
     icon: IconNote,
     // 自带外壳：顶栏、活动条、状态栏都在 NotesApp 里，不再套共享 TitleBar
     standalone: true,
@@ -63,8 +106,12 @@ export const MODES: Record<ModeId, ModeDef> = {
   },
   simple: {
     id: "simple",
-    label: t("mode.simple"),
-    blurb: t("mode.simpleBlurb"),
+    get label() {
+      return t("mode.simple");
+    },
+    get blurb() {
+      return t("mode.simpleBlurb");
+    },
     icon: IconPen,
     views: ["wysiwyg", "hybrid", "source"],
     tools: [],

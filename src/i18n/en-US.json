@@ -1,6 +1,8 @@
 {
   "app.untitled": "Untitled.md",
   "app.unsaved": "Unsaved changes",
+  "app.exitImmersive": "Exit immersive",
+  "app.exitImmersiveHint": "Exit immersive writing (Esc)",
   "tab.list": "Open files",
   "tab.open": "Open file",
   "tab.close": "Close tab",
@@ -148,6 +150,9 @@
   "launcher.resume": "Continue",
   "launcher.open": "Open →",
   "launcher.never": "Nothing opened yet",
+  "launcher.hintPalette": "Ctrl+K Commands",
+  "launcher.hintSettings": "Ctrl+, Settings",
+  "launcher.hintImmersive": "Ctrl+Shift+F Immersive writing",
   "status.changed": "{count} changed",
   "status.words": "{count} words",
   "status.chars": "{count} chars",

@@ -1,6 +1,8 @@
 {
   "app.untitled": "未命名.md",
   "app.unsaved": "有未保存修改",
+  "app.exitImmersive": "退出沉浸",
+  "app.exitImmersiveHint": "退出沉浸写作 Esc",
   "tab.list": "打开的文件",
   "tab.open": "打开文件",
   "tab.close": "关闭标签",
@@ -148,6 +150,9 @@
   "launcher.resume": "继续上次",
   "launcher.open": "打开 →",
   "launcher.never": "还没有打开过",
+  "launcher.hintPalette": "Ctrl+K 命令面板",
+  "launcher.hintSettings": "Ctrl+, 设置",
+  "launcher.hintImmersive": "Ctrl+Shift+F 沉浸写作",
   "status.changed": "{count} 处变更",
   "status.words": "{count} 字",
   "status.chars": "{count} 字符",

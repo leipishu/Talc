@@ -15,6 +15,7 @@ import { immersive, settingsOpen, toggleImmersive } from "./settings";
 import { theme, toastText } from "./store";
 import { useGlobalKeys } from "./useGlobalKeys";
 import { useLifecycle } from "./lifecycle";
+import { t } from "../i18n";
 import { mark } from "../perf/marks";
 
 /** 笔记模式有自己的外壳，整块按需加载：博客用户永远不会下载它。
@@ -90,8 +91,8 @@ export function App() {
       </Show>
 
       <Show when={immersive()}>
-        <button class="immersive-exit" title="退出沉浸写作 Esc" onClick={toggleImmersive}>
-          退出沉浸
+        <button class="immersive-exit" title={t("app.exitImmersiveHint")} onClick={toggleImmersive}>
+          {t("app.exitImmersive")}
         </button>
       </Show>
 

@@ -37,9 +37,9 @@ function setView(id: ModeId, view: "source" | "hybrid" | "wysiwyg"): void {
 
 function articleCommands(id: ModeId): Command[] {
   return [
-    { label: "新建文章", run: () => openTool(id, "articles") },
-    { label: "查看变更并提交", run: () => openTool(id, "changes") },
-    { label: "发布前检查", run: () => openTool(id, "preflight") },
+    { label: t("cmd.newArticle"), run: () => openTool(id, "articles") },
+    { label: t("cmd.changes"), run: () => openTool(id, "changes") },
+    { label: t("cmd.preflight"), run: () => openTool(id, "preflight") },
     {
       label: t("cmd.lastmod"),
       run: () => {
@@ -61,10 +61,10 @@ function articleCommands(id: ModeId): Command[] {
 
 function noteCommands(id: ModeId): Command[] {
   return [
-    { label: "打开今日日记", run: () => openTool(id, "daily") },
-    { label: "查看反链", run: () => patch(id, { aside: "links", asideOpen: true }) },
-    { label: "查看大纲", run: () => patch(id, { aside: "outline", asideOpen: true }) },
-    { label: "编辑属性", run: () => patch(id, { aside: "props", asideOpen: true }) },
+    { label: t("cmd.today"), run: () => openTool(id, "daily") },
+    { label: t("cmd.links"), run: () => patch(id, { aside: "links", asideOpen: true }) },
+    { label: t("cmd.outline"), run: () => patch(id, { aside: "outline", asideOpen: true }) },
+    { label: t("cmd.props"), run: () => patch(id, { aside: "props", asideOpen: true }) },
   ];
 }
 

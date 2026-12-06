@@ -60,9 +60,9 @@ export function Launcher() {
         </div>
 
         <footer class="launcher__foot">
-          <span>Ctrl+K 命令面板</span>
-          <span>Ctrl+, 设置</span>
-          <span>Ctrl+Shift+F 沉浸写作</span>
+          <span>{t("launcher.hintPalette")}</span>
+          <span>{t("launcher.hintSettings")}</span>
+          <span>{t("launcher.hintImmersive")}</span>
         </footer>
       </div>
     </div>
