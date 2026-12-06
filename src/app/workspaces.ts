@@ -24,8 +24,17 @@ const KEY = "talc.workspaces.v1";
 /** 与页脚提示保持一致：置顶的不参与淘汰。 */
 const MAX = 12;
 
+/** 同一个目录可能以 `D://a` 或 `D:/a` 进来：身份按归一化路径算，避免同一仓库两条历史。 */
+function normalizeRoot(root: string): string {
+  const slashed = root.replace(/\\/g, "/");
+  // UNC 的 `//server/share` 要保留双斜杠，其余重复斜杠折叠掉
+  const prefix = slashed.startsWith("//") ? "//" : "";
+  const rest = slashed.slice(prefix.length).replace(/\/+/g, "/").replace(/\/+$/, "");
+  return prefix + rest;
+}
+
 export function workspaceKey(entry: WorkspaceEntry): string {
-  return `${entry.mode}|${entry.root}`;
+  return `${entry.mode}|${normalizeRoot(entry.root)}`;
 }
 
 function isMode(value: unknown): value is ModeId {
@@ -100,7 +109,9 @@ export function recordWorkspace(
   info: { lastDoc?: string; tabs?: number } = {},
 ): void {
   if (!root) return;
-  const existing = state.items.find((entry) => entry.mode === mode && entry.root === root);
+  const existing = state.items.find(
+    (entry) => entry.mode === mode && normalizeRoot(entry.root) === normalizeRoot(root),
+  );
   const next: WorkspaceEntry = {
     mode,
     root,
@@ -110,12 +121,19 @@ export function recordWorkspace(
     lastDoc: info.lastDoc ?? existing?.lastDoc ?? "",
     tabs: info.tabs ?? existing?.tabs ?? 0,
   };
-  commit([next, ...state.items.filter((entry) => entry.mode !== mode || entry.root !== root)]);
+  commit([
+    next,
+    ...state.items.filter(
+      (entry) => entry.mode !== mode || normalizeRoot(entry.root) !== normalizeRoot(root),
+    ),
+  ]);
 }
 
 /** 返回切换后的状态，调用方据此决定提示文案。 */
 export function togglePin(mode: ModeId, root: string): boolean {
-  const existing = state.items.find((entry) => entry.mode === mode && entry.root === root);
+  const existing = state.items.find(
+    (entry) => entry.mode === mode && normalizeRoot(entry.root) === normalizeRoot(root),
+  );
   if (!existing) return false;
   const pinned = !existing.pinned;
   commit(
@@ -128,7 +146,11 @@ export function togglePin(mode: ModeId, root: string): boolean {
 
 /** 只从历史里移除，不碰磁盘。下次重新打开这个目录会再出现。 */
 export function forgetWorkspace(mode: ModeId, root: string): void {
-  commit(state.items.filter((entry) => entry.mode !== mode || entry.root !== root));
+  commit(
+    state.items.filter(
+      (entry) => entry.mode !== mode || normalizeRoot(entry.root) !== normalizeRoot(root),
+    ),
+  );
 }
 
 /** 第一次升级：种子块按需下载，只跑一次；用户删掉的条目不会在下次启动时复活。 */

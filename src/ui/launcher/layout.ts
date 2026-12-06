@@ -172,7 +172,10 @@ export function reconcile(layout: CardLayout[], entries: WorkspaceEntry[]): Card
   const known = new Set(entries.map(wsCardId));
   // 继续写已经代表最近一个仓库：不再重复放一张同仓库的小卡
   const skip = layout.some((item) => item.id === "continue") ? latestId(entries) : null;
+  const seen = new Set<string>();
   const out = layout.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
     if (item.id === "continue") return true;
     if (item.id.startsWith("ws:")) {
       if (skip && item.id === skip) return false;
@@ -262,8 +265,11 @@ export function readLayout(): CardLayout[] | null {
       });
     }
     if (out.length === 0) return null;
+    const unique = out.filter(
+      (item, index) => out.findIndex((row) => row.id === item.id) === index,
+    );
     // 旧版本只有顺序没有坐标：整份重排一次
-    return out.some((item) => item.x < 0 || item.y < 0) ? pack(out) : out;
+    return unique.some((item) => item.x < 0 || item.y < 0) ? pack(unique) : unique;
   } catch {
     return null;
   }
