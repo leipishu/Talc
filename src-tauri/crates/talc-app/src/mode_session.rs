@@ -200,13 +200,14 @@ fn sanitize_tab(raw: &Value, ids: IdGen<'_>) -> TabState {
         Some(id) if !id.is_empty() => id,
         _ => ids(),
     };
+    // 老会话可能没存 saved：把恢复出来的文本当成已保存版本
+    let saved = string_of(item.get("saved")).unwrap_or_else(|| text.clone());
     TabState {
         stale: path.is_some() && text.is_empty(),
         id,
         path,
         text,
-        // 老会话可能没存 saved：把恢复出来的文本当成已保存版本
-        saved: string_of(item.get("saved")).unwrap_or_default(),
+        saved,
         dirty: false,
         external: false,
         scroll: number_of(item.get("scroll"), 0.0),
@@ -264,6 +265,8 @@ pub fn restore_session(raw: &Value, defaults: SessionDefaults, ids: IdGen<'_>) -
         _ => SplitPlacement::Right,
     };
     session.split_size = number_of(item.get("splitSize"), session.split_size);
+    session.reload = number_of(item.get("reload"), 0.0) as u64;
+    session.reload_tab = string_of(item.get("reloadTab")).unwrap_or_default();
     session.preview = number_of(item.get("preview"), session.preview);
     session.preview_height = number_of(item.get("previewHeight"), session.preview_height);
     session.split_preview = number_of(item.get("splitPreview"), session.split_preview);
@@ -273,7 +276,6 @@ pub fn restore_session(raw: &Value, defaults: SessionDefaults, ids: IdGen<'_>) -
     session.split_preview_open = bool_of(item.get("splitPreviewOpen"), session.split_preview_open);
 
     let mut tabs = tabs_from(&item, ids);
-    let requested_open = bool_of(item.get("splitOpen"), false);
     let requested_split = string_of(item.get("splitTab")).unwrap_or_default();
 
     // 旧数据没有 group：splitTab 指的那一篇归到副栏
@@ -288,7 +290,7 @@ pub fn restore_session(raw: &Value, defaults: SessionDefaults, ids: IdGen<'_>) -
     let split = pick(&tabs, Pane::Split, Some(&requested_split)).cloned();
 
     // 没有副栏标签就不该有副栏：空窗格一律不恢复
-    session.split_open = requested_open && split.is_some();
+    session.split_open = split.is_some();
     if !session.split_open {
         for tab in tabs.iter_mut() {
             if tab.group == Pane::Split {
@@ -434,6 +436,7 @@ mod tests {
         assert_eq!(session.tabs.len(), 1, "单文档会话要补出一个标签");
         assert_eq!(session.doc_path.as_deref(), Some("/v/a.md"));
         assert_eq!(session.text, "body");
+        assert_eq!(session.saved, "body", "缺 saved 时把恢复文本当成已保存版本");
         assert_eq!(session.active_tab, session.tabs[0].id);
     }
 

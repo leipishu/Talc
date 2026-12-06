@@ -155,12 +155,14 @@ pub fn sanitize_tab(raw: &Value, ids: IdGen<'_>) -> NotesTab {
         _ => ViewMode::Wysiwyg,
     };
 
+    let saved = string_of(item.get("saved")).unwrap_or_else(|| text.clone());
+
     NotesTab {
         stale: path.is_some() && text.is_empty(),
         id,
         path,
         text,
-        saved: string_of(item.get("saved")).unwrap_or_default(),
+        saved,
         dirty: false,
         external: false,
         mode,
@@ -551,6 +553,11 @@ mod tests {
         assert_eq!(workspace.vault.as_deref(), Some("/vault"));
         assert_eq!(workspace.tabs.len(), 2);
         assert_eq!(workspace.tabs.get("a").unwrap().mode, ViewMode::Source);
+        assert_eq!(
+            workspace.tabs.get("b").unwrap().saved,
+            "B",
+            "缺 saved 的旧标签把正文当成已保存版本"
+        );
         assert_eq!(
             workspace.tabs.get("b").unwrap().mode,
             ViewMode::Wysiwyg,
