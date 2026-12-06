@@ -3,7 +3,7 @@
 //! P3b 的范围：把笔记模式的主界面用 GPUI 画出来并接通真实文件。
 //! 分屏、命令面板搜索框、右键菜单与拖拽属于 P3c/P4（见 `docs/ui-component-map.md`）。
 
-use gpui_kit::component::input::{Editor, EditorState};
+use gpui_kit::component::input::{Editor, EditorState, Input};
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement, MouseButton, Render, Window, div, prelude::*, px,
 };
@@ -16,6 +16,10 @@ use crate::workspace::{FileNode, ReadMode, Workspace};
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_component_theme(cx);
+        // 截图用：TALC_PALETTE=1 启动即打开快速切换。
+        if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
+            self.quick_open(window, cx);
+        }
         let editor = self.editor_for(window, cx);
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
@@ -114,8 +118,8 @@ impl Workspace {
                             .child("快速打开")
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    this.quick_open();
+                                cx.listener(|this, _, window, cx| {
+                                    this.quick_open(window, cx);
                                     cx.notify();
                                 }),
                             ),
@@ -402,7 +406,11 @@ impl Workspace {
                     })
                     .text_size(px(metrics.fs_ui))
                     .text_color(if active { colors.text_1 } else { colors.text_2 })
-                    .child(div().child(title))
+                    .child(div().child(if tab.dirty {
+                        format!("● {title}")
+                    } else {
+                        title.clone()
+                    }))
                     .child(
                         div()
                             .child(icon("IconX", 11.0, colors.text_3))
@@ -423,8 +431,9 @@ impl Workspace {
         }
 
         let mode_label = match self.active_tab().map(|tab| &tab.mode) {
-            Some(ReadMode::Read) => "源码",
-            Some(ReadMode::Source) => "阅读",
+            Some(ReadMode::Read) => "阅读",
+            Some(ReadMode::Hybrid) => "混合",
+            Some(ReadMode::Source) => "源码",
             None => "",
         };
 
@@ -449,8 +458,8 @@ impl Workspace {
                     .child(icon("IconPlus", 13.0, colors.text_3))
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            this.quick_open();
+                        cx.listener(|this, _, window, cx| {
+                            this.quick_open(window, cx);
                             cx.notify();
                         }),
                     ),
@@ -484,6 +493,33 @@ impl Workspace {
                 )
                 .into_any_element(),
             Some(tab) => {
+                // 混合：左源码右预览，两边同一份文本（预览随保存刷新）。
+                if matches!(tab.mode, ReadMode::Hybrid) {
+                    return div()
+                        .flex_1()
+                        .h_full()
+                        .flex()
+                        .flex_row()
+                        .child(
+                            div().flex_1().h_full().p(px(metrics.sp_4)).child(
+                                Editor::new(editor)
+                                    .bordered(false)
+                                    .h(gpui_kit::DefiniteLength::Fraction(1.0)),
+                            ),
+                        )
+                        .child(div().w(px(1.0)).h_full().bg(colors.stroke))
+                        .child(
+                            div()
+                                .id("hybrid-preview")
+                                .flex_1()
+                                .h_full()
+                                .overflow_y_scroll()
+                                .px(px(metrics.sp_6))
+                                .py(px(metrics.sp_6))
+                                .child(self.render_blocks(&tab.text)),
+                        )
+                        .into_any_element();
+                }
                 // 源码模式不走阅读视图的滚动容器：编辑器自己管滚动与行高，
                 // 套在 padding + overflow 里会让它的视口算错、正文被裁。
                 if matches!(tab.mode, ReadMode::Source) {
@@ -738,8 +774,14 @@ impl Workspace {
                             div()
                                 .text_size(px(metrics.fs_meta))
                                 .text_color(colors.text_3)
-                                .child("最近打开"),
+                                .child("快速切换"),
                         )
+                        .child(match &self.palette_input {
+                            Some(input) => {
+                                div().w_full().child(Input::new(input)).into_any_element()
+                            }
+                            None => div().into_any_element(),
+                        })
                         .child(list)
                         .on_mouse_down(MouseButton::Left, |_, _, cx| {
                             cx.stop_propagation();

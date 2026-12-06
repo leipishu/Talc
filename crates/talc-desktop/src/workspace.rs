@@ -5,10 +5,11 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
-use gpui_kit::component::input::EditorState;
+use gpui_kit::component::input::{EditorState, InputState};
 use gpui_kit::{AppContext, Context, Entity, Window};
-use talc_app::palette::{NoteBrief, initial_notes};
+use talc_app::palette::{NoteBrief, initial_notes, rank_notes};
 use talc_app::prefs::RecentFiles;
 use talc_app::settings;
 use talc_vault::NodeKind;
@@ -18,6 +19,7 @@ use crate::theme::{FONT_UI, Theme};
 
 pub enum ReadMode {
     Read,
+    Hybrid,
     Source,
 }
 
@@ -26,6 +28,7 @@ pub struct OpenTab {
     pub title: String,
     pub text: String,
     pub mode: ReadMode,
+    pub dirty: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -51,6 +54,10 @@ pub struct Workspace {
     pub quick_open_items: Vec<FileNode>,
     editor: Option<Entity<EditorState>>,
     editor_tab: Option<usize>,
+    editor_sub: Option<gpui_kit::Subscription>,
+    pub palette_input: Option<Entity<InputState>>,
+    palette_sub: Option<gpui_kit::Subscription>,
+    last_saved: Instant,
 }
 
 impl Workspace {
@@ -119,6 +126,10 @@ impl Workspace {
             quick_open_items: Vec::new(),
             editor: None,
             editor_tab: None,
+            editor_sub: None,
+            palette_input: None,
+            palette_sub: None,
+            last_saved: Instant::now(),
         };
 
         if let Some(root) = vault {
@@ -131,7 +142,7 @@ impl Workspace {
         self.vault = Some(root.clone());
         self.collapsed.clear();
         self.reload_tree();
-        self.refresh_quick_open();
+        self.recompute_palette("");
         // 记进最近列表的第一格，重启后还能回到同一个库。
         let path = root.to_string_lossy().to_string();
         if self
@@ -216,10 +227,12 @@ impl Workspace {
             path: path.to_path_buf(),
             title,
             text,
-            mode: if std::env::var("TALC_SOURCE").is_ok() {
-                ReadMode::Source
-            } else {
-                ReadMode::Read
+            dirty: false,
+            mode: match std::env::var("TALC_MODE").ok().as_deref() {
+                Some("source") => ReadMode::Source,
+                Some("hybrid") => ReadMode::Hybrid,
+                _ if std::env::var("TALC_SOURCE").is_ok() => ReadMode::Source,
+                _ => ReadMode::Read,
             },
         });
         self.active = self.tabs.len() - 1;
@@ -270,6 +283,7 @@ impl Workspace {
             .map(|tab| tab.text.clone())
             .unwrap_or_default();
         let editor = cx.new(|cx| EditorState::new(window, cx).default_value(text));
+        self.editor_sub = Some(cx.observe(&editor, |this, _, cx| this.on_editor_change(cx)));
         self.editor = Some(editor.clone());
         self.editor_tab = Some(active);
         editor
@@ -312,6 +326,26 @@ impl Workspace {
         theme.colors.button_foreground = colors.text_1.into();
     }
 
+    /// 编辑器内容变化：打脏标记，并按 800ms 的节奏落盘（与设置的自动保存同一档）。
+    fn on_editor_change(&mut self, cx: &mut Context<Self>) {
+        let (Some(editor), Some(index)) = (self.editor.clone(), self.editor_tab) else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        let Some(tab) = self.tabs.get_mut(index) else {
+            return;
+        };
+        if tab.text == text {
+            return;
+        }
+        tab.text = text;
+        tab.dirty = true;
+        if self.last_saved.elapsed().as_millis() >= 800 {
+            self.save_editor(cx);
+        }
+        cx.notify();
+    }
+
     /// 把编辑器正文写回标签并落盘。切标签、关标签、切模式之前调用。
     pub fn save_editor(&mut self, cx: &mut Context<Self>) {
         let (Some(editor), Some(index)) = (self.editor.clone(), self.editor_tab) else {
@@ -322,14 +356,17 @@ impl Workspace {
             && tab.text != text
         {
             tab.text = text.clone();
+            tab.dirty = false;
             let _ = talc_vault::write_text(&tab.path, &text);
+            self.last_saved = Instant::now();
         }
     }
 
     pub fn toggle_mode(&mut self, cx: &mut Context<Workspace>) {
         if let Some(tab) = self.tabs.get_mut(self.active) {
             tab.mode = match tab.mode {
-                ReadMode::Read => ReadMode::Source,
+                ReadMode::Read => ReadMode::Hybrid,
+                ReadMode::Hybrid => ReadMode::Source,
                 ReadMode::Source => ReadMode::Read,
             };
         }
@@ -340,16 +377,32 @@ impl Workspace {
         self.tabs.get(self.active)
     }
 
-    pub fn quick_open(&mut self) {
+    /// 打开快速切换：首次打开时建一个搜索输入框，之后复用。
+    pub fn quick_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quick_open = true;
-        self.refresh_quick_open();
+        if self.palette_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索文件…"));
+            self.palette_sub = Some(cx.observe(&input, |this, _, cx| this.refresh_palette(cx)));
+            self.palette_input = Some(input);
+        }
+        self.refresh_palette(cx);
     }
 
     pub fn close_quick_open(&mut self) {
         self.quick_open = false;
     }
 
-    fn refresh_quick_open(&mut self) {
+    fn refresh_palette(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .palette_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+        self.recompute_palette(&query);
+        cx.notify();
+    }
+
+    fn recompute_palette(&mut self, query: &str) {
         let order: Vec<String> = self
             .recent
             .recent_for(talc_app::mode_session::ModeId::Notes)
@@ -367,7 +420,11 @@ impl Workspace {
                 tags: Vec::new(),
             })
             .collect();
-        let picked = initial_notes(&briefs, &order);
+        let picked = if query.trim().is_empty() {
+            initial_notes(&briefs, &order)
+        } else {
+            rank_notes(&briefs, query)
+        };
         self.quick_open_items = picked
             .into_iter()
             .filter_map(|index| files.get(index).map(|node| (*node).clone()))
