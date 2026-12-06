@@ -160,7 +160,7 @@ impl Workspace {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
 
-        let button = move |glyph: &'static str| {
+        let button = move |name: &'static str| {
             div()
                 .w(px(30.0))
                 .h(px(metrics.h_ctl - 6.0))
@@ -170,7 +170,7 @@ impl Workspace {
                 .rounded(px(metrics.r_sm))
                 .text_color(colors.text_2)
                 .hover(move |style| style.bg(colors.bg_hover))
-                .child(glyph)
+                .child(icon(name, 14.0, colors.text_2))
         };
 
         div()
@@ -178,19 +178,19 @@ impl Workspace {
             .items_center()
             .gap(px(metrics.sp_1))
             .child(
-                button("–").on_mouse_down(MouseButton::Left, |_, window, cx| {
+                button("IconMinus").on_mouse_down(MouseButton::Left, |_, window, cx| {
                     cx.stop_propagation();
                     window.minimize_window();
                 }),
             )
             .child(
-                button("▢").on_mouse_down(MouseButton::Left, |_, window, cx| {
+                button("IconSquare").on_mouse_down(MouseButton::Left, |_, window, cx| {
                     cx.stop_propagation();
                     window.zoom_window();
                 }),
             )
             .child(
-                button("×").on_mouse_down(MouseButton::Left, |_, window, cx| {
+                button("IconX").on_mouse_down(MouseButton::Left, |_, window, cx| {
                     cx.stop_propagation();
                     window.remove_window();
                 }),
@@ -201,13 +201,15 @@ impl Workspace {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
 
-        let entry = move |label: &'static str, active: bool| {
+        let entry = move |name: &'static str, label: &'static str, active: bool| {
             div()
                 .w(px(44.0))
-                .h(px(44.0))
+                .h(px(46.0))
                 .flex()
+                .flex_col()
                 .items_center()
                 .justify_center()
+                .gap(px(2.0))
                 .rounded(px(metrics.r_md))
                 .bg(if active {
                     colors.bg_active
@@ -216,6 +218,11 @@ impl Workspace {
                 })
                 .text_size(px(metrics.fs_meta))
                 .text_color(if active { colors.text_1 } else { colors.text_3 })
+                .child(icon(
+                    name,
+                    16.0,
+                    if active { colors.accent } else { colors.text_2 },
+                ))
                 .child(label)
         };
 
@@ -230,11 +237,11 @@ impl Workspace {
             .bg(colors.bg_sidebar)
             .border_r(px(1.0))
             .border_color(colors.stroke)
-            .child(entry("文件", true))
-            .child(entry("搜索", false))
-            .child(entry("标签", false))
-            .child(entry("书签", false))
-            .child(entry("图谱", false))
+            .child(entry("IconFolder", "文件", true))
+            .child(entry("IconSearch", "搜索", false))
+            .child(entry("IconTag", "标签", false))
+            .child(entry("IconBookmark", "书签", false))
+            .child(entry("IconGraph", "图谱", false))
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -287,11 +294,16 @@ impl Workspace {
             .map(|tab| tab.path == node.path)
             .unwrap_or(false);
         let path = node.path.clone();
-        let glyph = if is_dir {
-            if collapsed { "▸" } else { "▾" }
+        let chevron = if is_dir {
+            Some(if collapsed {
+                "IconChevron"
+            } else {
+                "IconChevronDown"
+            })
         } else {
-            "·"
+            None
         };
+        let item_icon = if is_dir { "IconFolder" } else { "IconNote" };
 
         div()
             .flex()
@@ -317,7 +329,15 @@ impl Workspace {
                 colors.text_body
             })
             .hover(move |style| style.bg(colors.bg_hover))
-            .child(div().w(px(12.0)).text_color(colors.text_3).child(glyph))
+            .child(match chevron {
+                Some(name) => icon(name, 10.0, colors.text_3),
+                None => div().w(px(10.0)).into_any_element(),
+            })
+            .child(icon(
+                item_icon,
+                14.0,
+                if active { colors.accent } else { colors.text_3 },
+            ))
             .child(div().overflow_hidden().child(node.name))
             .on_mouse_down(
                 MouseButton::Left,
@@ -380,12 +400,16 @@ impl Workspace {
                     .text_size(px(metrics.fs_ui))
                     .text_color(if active { colors.text_1 } else { colors.text_2 })
                     .child(div().child(title))
-                    .child(div().text_color(colors.text_3).child("×").on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, _, cx| {
-                            this.close_tab(index, cx);
-                        }),
-                    ))
+                    .child(
+                        div()
+                            .child(icon("IconX", 11.0, colors.text_3))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    this.close_tab(index, cx);
+                                }),
+                            ),
+                    )
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
@@ -419,7 +443,7 @@ impl Workspace {
                     .px(px(metrics.sp_2))
                     .text_size(px(metrics.fs_meta))
                     .text_color(colors.text_3)
-                    .child("+")
+                    .child(icon("IconPlus", 13.0, colors.text_3))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, _, cx| {
@@ -713,4 +737,12 @@ impl Workspace {
                 ),
         )
     }
+}
+
+fn icon(name: &'static str, size: f32, color: gpui_kit::Rgba) -> AnyElement {
+    gpui_kit::svg()
+        .path(gpui_kit::SharedString::from(format!("icons/{name}.svg")))
+        .size(px(size))
+        .text_color(color)
+        .into_any_element()
 }

@@ -12,6 +12,7 @@ workspace = true
 talc-app = { path = "../talc-app" }
 talc-vault = { path = "../../src-tauri/crates/talc-vault" }
 serde_json.workspace = true
+anyhow = "1"
 
 # GPUI 生态仍是 pre-1.0：`gpui-kit` 锁定匹配的 GPUI 快照，并一并 re-export
 # `gpui` / `gpui-base` / `gpui-component`，应用只依赖它一个。
