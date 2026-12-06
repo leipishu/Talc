@@ -594,7 +594,7 @@ impl Workspace {
         };
         match talc_vault::list_snapshots(&root, &tab) {
             Ok(mut snapshots) => {
-                snapshots.sort_by(|left, right| right.at.cmp(&left.at));
+                snapshots.sort_by_key(|snapshot| std::cmp::Reverse(snapshot.at));
                 self.snapshots = snapshots;
                 self.snapshot_error = None;
                 self.snapshot_preview = None;
