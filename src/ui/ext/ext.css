@@ -271,12 +271,27 @@
 
 /* ── 公式 / 图表布局 ──────────────────────────────────────── */
 
-.ext-math,
+.ext-math {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
 .ext-mermaid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 18px;
   height: 100%;
+  min-height: 0;
+}
+
+.ext-math__source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  flex: 1;
   min-height: 0;
 }
 
@@ -297,6 +312,99 @@
 .ext-math__code {
   flex: 1;
   min-height: 140px;
+}
+
+/* 双模式切换：胶囊分段，和设置里的分段控件同一套观感 */
+.ext-math__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ext-math__modes {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--bg-inset);
+  border-radius: 999px;
+}
+
+.ext-math__modes button {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.ext-math__modes button.is-on {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.ext-math__hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-math__visual {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+/* MathLive 的画布：边框放在外层，字段本身透明，深色主题直接继承文字色 */
+.ext-mathfield {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 160px;
+  padding: 16px 20px;
+  overflow: auto;
+  background: var(--bg-inset);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+}
+
+.ext-mathfield:focus-within {
+  border-color: var(--accent);
+}
+
+.ext-mathfield__host {
+  width: 100%;
+}
+
+.ext-mathfield math-field {
+  display: block;
+  width: 100%;
+  /* MathLive 自带白底与灰边；用 !important 压掉，让画布跟着主题走 */
+  color: var(--text-body) !important;
+  font-size: 30px;
+  background: transparent !important;
+  border: 0 !important;
+  --caret-color: var(--accent);
+  --selection-background-color: var(--accent-soft);
+  --contains-highlight-background-color: transparent;
+}
+
+/* 浏览器默认的焦点框在深色底上是一圈白边，非常刺眼；焦点态由外层容器的
+   边框颜色表达，字段自己不再画 */
+.ext-mathfield math-field:focus,
+.ext-mathfield math-field:focus-visible {
+  outline: none;
+}
+
+/* 菜单与虚拟键盘开关在桌面端没有意义：模板与符号已经在下面 */
+.ext-mathfield math-field::part(menu-toggle),
+.ext-mathfield math-field::part(virtual-keyboard-toggle) {
+  display: none;
 }
 
 .ext-mermaid__code {
@@ -525,7 +633,7 @@
 }
 
 @media (max-width: 860px) {
-  .ext-math,
+  .ext-math__source,
   .ext-mermaid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);

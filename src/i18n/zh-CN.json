@@ -758,5 +758,9 @@
   "ext.canvas.hint": "选一个工具，在画布上拖动即可绘制",
   "fmt.math": "数学公式",
   "fmt.mermaid": "Mermaid 图表",
-  "fmt.canvas": "白板"
+  "fmt.canvas": "白板",
+  "ext.math.visual": "所见即所得",
+  "ext.math.visualHint": "像计算器一样直接敲：/ 变分式，^ 与 _ 变上下标，字母自动斜体",
+  "ext.math.loadFailed": "公式编辑器加载失败，请改用 LaTeX 源码",
+  "ext.math.placeholder": "在此输入公式，例如 a/b 会变成分式"
 }

@@ -1,42 +1,10 @@
-import { For, createEffect } from "solid-js";
-import { t, type MessageKey } from "../../i18n";
-
-const TEMPLATES: { label: MessageKey; tex: string }[] = [
-  { label: "ext.math.frac", tex: "\\frac{a}{b}" },
-  { label: "ext.math.sqrt", tex: "\\sqrt{x}" },
-  { label: "ext.math.sum", tex: "\\sum_{i=1}^{n} a_i" },
-  { label: "ext.math.integral", tex: "\\int_{a}^{b} f(x)\\,dx" },
-  { label: "ext.math.matrix", tex: "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}" },
-  { label: "ext.math.cases", tex: "\\begin{cases} x, & x>0 \\\\ 0, & x\\le 0 \\end{cases}" },
-  { label: "ext.math.vector", tex: "\\vec{v} = (x, y)" },
-];
-
-const SYMBOLS = [
-  "\\alpha",
-  "\\beta",
-  "\\gamma",
-  "\\pi",
-  "\\theta",
-  "\\lambda",
-  "\\sum",
-  "\\prod",
-  "\\int",
-  "\\infty",
-  "\\partial",
-  "\\nabla",
-  "\\le",
-  "\\ge",
-  "\\ne",
-  "\\approx",
-  "\\times",
-  "\\cdot",
-  "\\pm",
-  "\\rightarrow",
-  "\\Rightarrow",
-  "\\in",
-  "\\forall",
-  "\\exists",
-];
+import { For, Show, createSignal } from "solid-js";
+import { t } from "../../i18n";
+import { MathField } from "./MathField";
+import type { MathFieldElementRef } from "./mathLive";
+import { loadMathMode, saveMathMode, type MathMode } from "./mathMode";
+import { useMathPreview } from "./mathPreview";
+import { MATH_SYMBOLS, MATH_TEMPLATES } from "./mathTools";
 
 /** 插到光标处；没有光标（还没聚焦过）就追加到末尾。 */
 function insertSnippet(
@@ -59,77 +27,140 @@ function insertSnippet(
   });
 }
 
-/** 预览走 KaTeX，按需加载：第一次打开公式弹窗才会下载它。 */
-function useMathPreview(value: () => string): (el: HTMLDivElement) => void {
-  let box: HTMLDivElement | undefined;
-  let token = 0;
-
-  createEffect(() => {
-    const tex = value();
-    const current = ++token;
-    void import("../../ext/katex")
-      .then(({ renderMath }) => {
-        if (current !== token || !box) return;
-        box.innerHTML = tex.trim()
-          ? renderMath(tex, true)
-          : `<span class="ext-empty">${t("ext.math.empty")}</span>`;
-      })
-      .catch(() => {
-        if (box) box.textContent = tex;
-      });
-  });
-
-  return (el) => {
-    box = el;
-  };
+function MathTools(props: { mode: MathMode; onInsert: (snippet: string) => void }) {
+  return (
+    <>
+      <div class="ext-chips">
+        <For each={MATH_TEMPLATES}>
+          {(item) => (
+            <button
+              class="ext-chip"
+              onClick={() => props.onInsert(props.mode === "visual" ? item.visual : item.source)}
+            >
+              {t(item.label)}
+            </button>
+          )}
+        </For>
+      </div>
+      <label class="ext-label">{t("ext.math.symbols")}</label>
+      <div class="ext-symbols">
+        <For each={MATH_SYMBOLS}>
+          {(symbol) => (
+            <button class="ext-symbol" title={symbol} onClick={() => props.onInsert(`${symbol} `)}>
+              {symbol.replace("\\", "")}
+            </button>
+          )}
+        </For>
+      </div>
+    </>
+  );
 }
 
-/** 公式编辑器：左边写 LaTeX（模板与符号都是插到光标处），右边实时预览。 */
-export function MathPane(props: { value: string; onInput: (next: string) => void }) {
-  let area: HTMLTextAreaElement | undefined;
-  const attach = useMathPreview(() => props.value);
-  const insert = (snippet: string): void =>
-    insertSnippet(area, props.value, props.onInput, snippet);
-
+function MathVisual(props: {
+  value: string;
+  onInput: (next: string) => void;
+  onField: (field: MathFieldElementRef | null) => void;
+  onInsert: (snippet: string) => void;
+}) {
   return (
-    <div class="ext-math">
+    <div class="ext-math__visual">
+      <MathField
+        value={props.value}
+        onInput={props.onInput}
+        onField={props.onField}
+        label={t("ext.math.source")}
+      />
+      <MathTools mode="visual" onInsert={props.onInsert} />
+    </div>
+  );
+}
+
+function MathSource(props: {
+  value: string;
+  onInput: (next: string) => void;
+  onArea: (el: HTMLTextAreaElement) => void;
+  onInsert: (snippet: string) => void;
+}) {
+  const attach = useMathPreview(() => props.value);
+  return (
+    <div class="ext-math__source">
       <div class="ext-math__left">
         <label class="ext-label">{t("ext.math.source")}</label>
         <textarea
-          ref={(el) => {
-            area = el;
-          }}
+          ref={props.onArea}
           class="ext-code ext-math__code"
           spellcheck={false}
           placeholder={"E = mc^2"}
           value={props.value}
           onInput={(event) => props.onInput(event.currentTarget.value)}
         />
-        <div class="ext-chips">
-          <For each={TEMPLATES}>
-            {(item) => (
-              <button class="ext-chip" onClick={() => insert(item.tex)}>
-                {t(item.label)}
-              </button>
-            )}
-          </For>
-        </div>
-        <label class="ext-label">{t("ext.math.symbols")}</label>
-        <div class="ext-symbols">
-          <For each={SYMBOLS}>
-            {(symbol) => (
-              <button class="ext-symbol" title={symbol} onClick={() => insert(`${symbol} `)}>
-                {symbol.replace("\\", "")}
-              </button>
-            )}
-          </For>
-        </div>
+        <MathTools mode="source" onInsert={props.onInsert} />
       </div>
-
       <div class="ext-math__right">
         <label class="ext-label">{t("ext.math.preview")}</label>
         <div class="ext-preview ext-preview--math" ref={attach} />
       </div>
+    </div>
+  );
+}
+
+/** 公式编辑器：所见即所得（像计算器一样敲）与 LaTeX 源码双模式。
+ *  两种模式共用同一份 LaTeX，切换不丢内容；模板与符号按当前模式插入。 */
+export function MathPane(props: { value: string; onInput: (next: string) => void }) {
+  const [mode, setMode] = createSignal<MathMode>(loadMathMode());
+  let area: HTMLTextAreaElement | undefined;
+  let field: MathFieldElementRef | null = null;
+
+  const pick = (next: MathMode): void => {
+    setMode(next);
+    saveMathMode(next);
+  };
+
+  const insert = (snippet: string): void => {
+    if (mode() === "visual" && field) {
+      field.insert(snippet);
+      field.focus();
+      return;
+    }
+    insertSnippet(area, props.value, props.onInput, snippet);
+  };
+
+  return (
+    <div class="ext-math">
+      <div class="ext-math__bar">
+        <div class="ext-math__modes">
+          <button classList={{ "is-on": mode() === "visual" }} onClick={() => pick("visual")}>
+            {t("ext.math.visual")}
+          </button>
+          <button classList={{ "is-on": mode() === "source" }} onClick={() => pick("source")}>
+            {t("ext.math.source")}
+          </button>
+        </div>
+        <span class="ext-math__hint">{t("ext.math.visualHint")}</span>
+      </div>
+
+      <Show
+        when={mode() === "visual"}
+        fallback={
+          <MathSource
+            value={props.value}
+            onInput={props.onInput}
+            onArea={(el) => {
+              area = el;
+            }}
+            onInsert={insert}
+          />
+        }
+      >
+        <MathVisual
+          value={props.value}
+          onInput={props.onInput}
+          onField={(el) => {
+            field = el;
+          }}
+          onInsert={insert}
+        />
+      </Show>
     </div>
   );
 }

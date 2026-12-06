@@ -758,5 +758,9 @@
   "ext.canvas.hint": "Pick a tool and drag on the board to draw",
   "fmt.math": "Math",
   "fmt.mermaid": "Mermaid diagram",
-  "fmt.canvas": "Whiteboard"
+  "fmt.canvas": "Whiteboard",
+  "ext.math.visual": "WYSIWYG",
+  "ext.math.visualHint": "Type like a calculator: / makes a fraction, ^ and _ make scripts, letters turn italic",
+  "ext.math.loadFailed": "Could not load the visual editor — use LaTeX source instead",
+  "ext.math.placeholder": "Type a formula — a/b becomes a fraction"
 }
