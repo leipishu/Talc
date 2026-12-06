@@ -22,7 +22,11 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
   const id = item.id;
   if (id === "continue") {
     const last = state.latest();
-    return last ? <ContinueBody entry={last} h={item.h} /> : <ContinueEmptyBody />;
+    return last ? (
+      <ContinueBody entry={last} h={item.h} onOpen={() => actions.open(last)} />
+    ) : (
+      <ContinueEmptyBody />
+    );
   }
   if (id.startsWith("ws:")) {
     const entry = workspaces().find((row) => wsCardId(row) === id);
@@ -75,7 +79,7 @@ function CardFrame(props: {
         role={props.openable && !props.editing ? "button" : undefined}
         tabIndex={props.openable && !props.editing ? 0 : undefined}
         onClick={() => {
-          if (!props.editing) props.onOpen();
+          if (!props.editing && props.openable) props.onOpen();
         }}
         onKeyDown={(event) => {
           if (!props.openable || props.editing || event.target !== event.currentTarget) return;
@@ -146,7 +150,7 @@ export function Card(props: {
       item={props.item}
       editing={props.editing}
       dragging={props.dragging}
-      openable={Boolean(target())}
+      openable={Boolean(target()) && props.item.id !== "continue"}
       onOpen={open}
       onMenu={menu}
       onDragStart={(event) => props.onDragStart(event, titleOf(props.item))}

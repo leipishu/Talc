@@ -146,10 +146,19 @@ function pack(items: Array<{ id: string; w: number; h: number }>): CardLayout[] 
   return out;
 }
 
+function latestId(entries: WorkspaceEntry[]): string | null {
+  if (entries.length === 0) return null;
+  const latest = [...entries].sort((a, b) => b.lastUsed - a.lastUsed)[0];
+  return wsCardId(latest);
+}
+
 export function defaultLayout(entries: WorkspaceEntry[]): CardLayout[] {
+  const skip = latestId(entries);
   return pack([
     { id: "continue", w: 2, h: 2 },
-    ...entries.map((entry) => ({ id: wsCardId(entry), w: 1, h: 1 })),
+    ...entries
+      .filter((entry) => wsCardId(entry) !== skip)
+      .map((entry) => ({ id: wsCardId(entry), w: 1, h: 1 })),
     { id: "quick", w: 1, h: 1 },
     { id: "open", w: 1, h: 2 },
     { id: "favorites", w: 1, h: 2 },
@@ -161,14 +170,20 @@ export function defaultLayout(entries: WorkspaceEntry[]): CardLayout[] {
 /** 让布局跟上历史：新仓库补在第一个空位，删掉的仓库连同卡片一起消失。 */
 export function reconcile(layout: CardLayout[], entries: WorkspaceEntry[]): CardLayout[] {
   const known = new Set(entries.map(wsCardId));
+  // 继续写已经代表最近一个仓库：不再重复放一张同仓库的小卡
+  const skip = layout.some((item) => item.id === "continue") ? latestId(entries) : null;
   const out = layout.filter((item) => {
     if (item.id === "continue") return true;
-    if (item.id.startsWith("ws:")) return known.has(item.id);
+    if (item.id.startsWith("ws:")) {
+      if (skip && item.id === skip) return false;
+      return known.has(item.id);
+    }
     return Boolean(widgetDef(item.id));
   });
   const present = new Set(out.map((item) => item.id));
   for (const entry of entries) {
     const id = wsCardId(entry);
+    if (skip && id === skip) continue;
     if (present.has(id)) continue;
     out.push({ id, w: 1, h: 1, ...firstFit(out, 1, 1) });
     present.add(id);

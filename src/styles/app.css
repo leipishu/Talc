@@ -1407,6 +1407,22 @@ body.is-dragging * {
   color: var(--text-meta);
   font-variant-numeric: tabular-nums;
 }
+.ws-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--r-md);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  transition: background var(--t-fast) var(--ease);
+}
+.ws-cta:hover {
+  background: var(--accent-hover);
+}
 .wcard__foot .ws-cta {
   margin-left: auto;
 }

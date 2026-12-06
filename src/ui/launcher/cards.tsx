@@ -11,7 +11,7 @@ import type { LauncherState } from "./state";
 
 /** 卡片内部只负责内容；外框、尺寸与编辑按钮由 Board 统一提供。 */
 
-export function ContinueBody(props: { entry: WorkspaceEntry; h: number }) {
+export function ContinueBody(props: { entry: WorkspaceEntry; h: number; onOpen: () => void }) {
   const mode = () => MODES[props.entry.mode];
   return (
     <>
@@ -29,7 +29,9 @@ export function ContinueBody(props: { entry: WorkspaceEntry; h: number }) {
       </Show>
       <div class="wcard__foot">
         <span class="wcard__meta">{tabsOf(props.entry)}</span>
-        <span class="ws-cta">{t("launcher.resume")}</span>
+        <button class="ws-cta" onClick={props.onOpen}>
+          {t("launcher.resume")}
+        </button>
       </div>
     </>
   );
