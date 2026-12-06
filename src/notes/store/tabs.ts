@@ -2,11 +2,14 @@ import {
   collectLeaves,
   createLeaf,
   findLeaf,
+  findLeafContaining,
+  moveTabInTree,
   neighborOf,
   removeLeaf,
+  splitTabInTree,
   updateLeaf,
 } from "../layout/layoutTree";
-import type { LeafNode } from "../layout/layoutTree";
+import type { LeafNode, SplitSide } from "../layout/layoutTree";
 import { dropState } from "../editor/cache";
 import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
@@ -30,10 +33,7 @@ export function samePath(a: string | null, b: string | null): boolean {
 }
 
 export function leafOfTab(tabId: string): LeafNode | null {
-  for (const leaf of collectLeaves(workspace.layout)) {
-    if (leaf.tabs.includes(tabId)) return leaf;
-  }
-  return null;
+  return findLeafContaining(workspace.layout, tabId);
 }
 
 export function activeLeaf(): LeafNode | null {
@@ -170,6 +170,30 @@ export function closeTab(tabId: string): void {
 export function closeActiveTab(): void {
   const leaf = activeLeaf();
   if (leaf && leaf.active) closeTab(leaf.active);
+}
+
+/** 把标签搬到某个叶子的第 `index` 位（组内换位、跨组搬运都走这里）。
+ *  树上的搬运是纯函数（`moveTabInTree`），这里只负责落进 store 与持久化。 */
+export function moveTab(tabId: string, leafId: string, index: number): boolean {
+  const moved = moveTabInTree(workspace.layout, tabId, leafId, index);
+  if (!moved) return false;
+  setLayout(moved.layout);
+  setWorkspace("activeLeaf", moved.leafId);
+  setWorkspace("tabs", tabId, "lastActive", Date.now());
+  schedulePersist();
+  return true;
+}
+
+/** 拖到某个叶子的边缘：把那一栏一分为二，标签落进新栏。
+ *  做不成（到上限 / 同一栏只有这一篇）时返回 false，调用方退回"搬进那一栏"。 */
+export function splitWith(tabId: string, leafId: string, side: SplitSide): boolean {
+  const moved = splitTabInTree(workspace.layout, tabId, leafId, side, newId("leaf"));
+  if (!moved) return false;
+  setLayout(moved.layout);
+  setWorkspace("activeLeaf", moved.leafId);
+  setWorkspace("tabs", tabId, "lastActive", Date.now());
+  schedulePersist();
+  return true;
 }
 
 export function cycleTab(step: 1 | -1): void {

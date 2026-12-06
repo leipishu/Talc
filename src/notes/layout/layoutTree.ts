@@ -115,8 +115,73 @@ export function splitLeaf(
   });
 }
 
-/** 移除一个叶子；整棵树只剩它时返回 null，由调用方补一个空叶子。 */
-export function removeLeaf(node: LayoutNode, id: string): LayoutNode | null {
+/** 标签在哪一栏里。同一篇可能同时开在两个窗格，所以返回第一个命中的。 */
+export function findLeafContaining(root: LayoutNode, tabId: string): LeafNode | null {
+  return collectLeaves(root).find((leaf) => leaf.tabs.includes(tabId)) ?? null;
+}
+
+export interface TabMove {
+  layout: LayoutNode;
+  /** 标签最终落在哪一栏 */
+  leafId: string;
+}
+
+/** 把标签搬到目标叶子的第 `index` 位（下标按"去掉它之后"的列表算，与落点轮廓同一口径）。
+ *
+ *  搬空的来源叶子顺手收掉：空窗格只在"新建分屏"时才有意义，标签都搬走之后
+ *  留着只是一块什么都打不开的白板。目标叶子不存在时返回 null，调用方不动布局。 */
+export function moveTabInTree(
+  root: LayoutNode,
+  tabId: string,
+  leafId: string,
+  index: number,
+): TabMove | null {
+  const from = findLeafContaining(root, tabId);
+  const to = findLeaf(root, leafId);
+  if (!from || !to) return null;
+
+  const rest = from.tabs.filter((id) => id !== tabId);
+  const pool = from.id === to.id ? rest : to.tabs.filter((id) => id !== tabId);
+  const at = Math.min(Math.max(index, 0), pool.length);
+  const tabs = [...pool.slice(0, at), tabId, ...pool.slice(at)];
+
+  let layout = updateLeaf(root, to.id, (leaf) => ({ ...leaf, tabs, active: tabId }));
+  if (from.id === to.id) return { layout, leafId: to.id };
+
+  // 原来的位置空出来：先让同组的邻居顶上，整组空了再把叶子收掉
+  const was = from.tabs.indexOf(tabId);
+  const next = rest[Math.min(was, rest.length - 1)] ?? null;
+  layout = updateLeaf(layout, from.id, (leaf) => ({ ...leaf, tabs: rest, active: next }));
+  if (rest.length > 0) return { layout, leafId: to.id };
+
+  return { layout: normalize(removeLeaf(layout, from.id)) ?? createLeaf(from.id), leafId: to.id };
+}
+
+/** 在目标叶子的一侧开分屏，并把标签搬进新叶子。
+ *
+ *  两种情况做不成，返回 null 交给调用方退回"搬进那一栏"：叶子数到上限
+ *  （分屏收益小于认知成本），或者在同一栏里只有这一篇（搬过去主栏就空了）。 */
+export function splitTabInTree(
+  root: LayoutNode,
+  tabId: string,
+  leafId: string,
+  side: SplitSide,
+  newLeafId: string,
+): TabMove | null {
+  const from = findLeafContaining(root, tabId);
+  const target = findLeaf(root, leafId);
+  if (!from || !target) return null;
+  if (from.id === target.id && from.tabs.length < 2) return null;
+
+  const split = splitLeaf(root, leafId, side, newLeafId);
+  if (collectLeaves(split).length === collectLeaves(root).length) return null;
+  return moveTabInTree(split, tabId, newLeafId, 0);
+}
+
+/** 移除一个叶子；整棵树只剩它时返回 null，由调用方补一个空叶子。 */ export function removeLeaf(
+  node: LayoutNode,
+  id: string,
+): LayoutNode | null {
   if (isLeaf(node)) return node.id === id ? null : node;
 
   const first = removeLeaf(node.first, id);
