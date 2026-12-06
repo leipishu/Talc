@@ -151,7 +151,9 @@ impl App {
             )
             .child(div().flex_1())
             .child(right)
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+            .on_mouse_down(MouseButton::Left, |_, window, _| {
+                crate::window_drag::start_drag(window)
+            })
             .into_any_element()
     }
 

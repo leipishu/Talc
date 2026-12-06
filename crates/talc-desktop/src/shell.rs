@@ -301,7 +301,9 @@ impl Workspace {
                     .child(self.theme_chip(cx)),
             )
             .child(self.window_controls())
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+            .on_mouse_down(MouseButton::Left, |_, window, _| {
+                crate::window_drag::start_drag(window)
+            })
     }
 
     fn theme_chip(&self, cx: &mut Context<Self>) -> impl IntoElement {

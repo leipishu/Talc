@@ -19,6 +19,7 @@ mod snapshots_panel;
 mod storage;
 mod theme;
 mod titlebar;
+mod window_drag;
 mod workspace;
 
 use gpui_kit::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};

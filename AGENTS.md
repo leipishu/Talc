@@ -38,7 +38,7 @@
 
 ## 编码规范（工具强制）
 
-- Rust：workspace 级 `unsafe_code = forbid`；clippy `unwrap_used` / `expect_used` / `panic` 为 `deny`（测试可用 `#[allow(...)]` 局部豁免）。
+- Rust：workspace 级 `unsafe_code = deny`（仅 `window_drag.rs` 的 Win32 拖动一处 `#[allow(unsafe_code)]`）；clippy `unwrap_used` / `expect_used` / `panic` 为 `deny`（测试可用 `#[allow(...)]` 局部豁免）。
 - `cargo fmt --all -- --check` 与 `cargo clippy --workspace --exclude talc-desktop --all-targets -- -D warnings` 必须通过；桌面壳另行 `cargo clippy -p talc-desktop --all-targets -- -D warnings`。
 - 测试写在 crate 内 `#[cfg(test)]`；纯逻辑下沉的规则必须有边界用例。
 - 提交信息遵循 Conventional Commits，**scope 必填**取模块名（`desktop`、`app`、`index`、`vault`、`git` 等），header ≤ 72 字符。

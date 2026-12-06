@@ -20,3 +20,8 @@ anyhow = "1"
 # GPUI 生态仍是 pre-1.0：`gpui-kit` 锁定匹配的 GPUI 快照，并一并 re-export
 # `gpui` / `gpui-base` / `gpui-component`，应用只依赖它一个。
 gpui-kit = { version = "=0.12.0" }
+
+raw-window-handle = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
