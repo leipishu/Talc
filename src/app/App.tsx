@@ -1,7 +1,6 @@
 import { Show, createEffect, on } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { CommandPalette } from "../ui/CommandPalette";
-import { Launcher } from "../ui/Launcher";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { extEdit } from "../ui/ext/store";
@@ -26,6 +25,10 @@ import { mark } from "../perf/marks";
 const NotesApp = Async("chunk:notes-app", chunk.notesApp, () => (
   <div class="napp napp--boot" data-app="notes" />
 ));
+
+/** 启动台也按需：它带着工作区历史与打开动作，占着 index 会把笔记首屏撑过预算。
+ *  本地块，取回来之前先留一块同色画布，避免白闪。 */
+const Launcher = Async("chunk:launcher", chunk.launcher, () => <div class="launcher" />);
 
 /** 设置中心目录大，整块按需加载：没打开过设置的会话不会下载它。 */
 const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);

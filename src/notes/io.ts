@@ -1,4 +1,6 @@
 import { produce } from "solid-js/store";
+import { recordWriting } from "../app/activity";
+import { recordWorkspace } from "../app/workspaces";
 import { t } from "../i18n";
 import { showToast } from "../app/store";
 import { normalizeEol, restoreEol } from "../doc/eol";
@@ -36,6 +38,7 @@ export function openVault(root: string): void {
   // 库级配置里的状态栏开关跟着库走；换库时恢复成这个库的偏好
   setWorkspace("statusBar", notesConfig().statusBar);
   persistNow();
+  recordWorkspace("notes", root, { tabs: 0 });
   bumpFs();
 }
 
@@ -82,6 +85,10 @@ export async function loadInto(
       options.force,
       decoded.encoding,
     );
+    recordWorkspace("notes", root, {
+      lastDoc: path,
+      tabs: Object.keys(workspace.tabs).length,
+    });
   } catch (error) {
     showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
   }
@@ -153,6 +160,7 @@ export async function saveTab(tabId: string): Promise<void> {
   setSaving(true);
   try {
     await writeNote(root, tab.path, restoreEol(tab.path, text), tab.encoding);
+    recordWriting(tab.saved, tab.text);
     // 示例库没有文件监听：保存之后自己叫一声，面板与补全才会跟上
     if (isDemoVault(root)) bumpIndex();
     const now = workspace.tabs[tabId];

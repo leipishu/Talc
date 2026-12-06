@@ -1,70 +1,59 @@
-import { For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { currentMode, enterRoute, MODE_IDS } from "../app/modes";
-import { MODES } from "../app/modes/registry";
-import { t } from "../i18n";
-import { lastOpened, recentFor } from "../app/recent";
+import { Show } from "solid-js";
+import { createLauncherActions } from "./launcher/actions";
+import { Board, useBoardLayout } from "./launcher/board";
+import { Header } from "./launcher/header";
+import { Island } from "./launcher/island";
+import { useLauncherKeys } from "./launcher/keys";
+import { MinimalPanel } from "./launcher/minimal";
+import { createLauncherState } from "./launcher/state";
 
-function baseName(path: string): string {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] ?? path;
-}
-
-/** 启动台：最近一次写作优先，其次三选一。 */
+/** 启动台：卡片仪表盘是默认视图，极简视图只留继续写与新建。
+ *  右下角浮岛始终在：切视图、进编辑模式、加组件、恢复默认都在这里。 */
 export function Launcher() {
-  const last = () => lastOpened();
+  const state = createLauncherState();
+  const actions = createLauncherActions(state);
+  const board = useBoardLayout();
+  let searchEl: HTMLInputElement | undefined;
+  useLauncherKeys(state, actions, () => searchEl);
 
   return (
     <div class="launcher">
-      <div class="launcher__inner">
-        <header class="launcher__hero">
-          <h1>{t("launcher.title")}</h1>
-          <p>{t("launcher.subtitle")}</p>
-        </header>
-
-        <Show when={last()}>
-          {(entry) => (
-            <button class="resume" onClick={() => enterRoute(entry().id)}>
-              <span class="resume__label">{t("launcher.resume")}</span>
-              <span class="resume__name">{baseName(entry().path)}</span>
-              <span class="resume__meta">
-                {MODES[entry().id].label} · {entry().path}
-              </span>
-              <span class="resume__go">{t("launcher.open")}</span>
-            </button>
-          )}
+      <div
+        class="launcher__stage"
+        classList={{ "launcher__stage--minimal": state.view() === "minimal" }}
+      >
+        <Header
+          state={state}
+          minimal={state.view() === "minimal"}
+          onRef={(el) => {
+            searchEl = el;
+          }}
+        />
+        <Show
+          when={state.view() === "cards"}
+          fallback={<MinimalPanel state={state} actions={actions} />}
+        >
+          <Board state={state} actions={actions} board={board} editing={state.editing()} />
         </Show>
-
-        <div class="modes">
-          <For each={MODE_IDS}>
-            {(id) => {
-              const recent = () => recentFor(id)[0];
-              return (
-                <button
-                  class="mode-card"
-                  classList={{ "is-on": currentMode() === id }}
-                  onClick={() => enterRoute(id)}
-                >
-                  <span class="mode-card__icon">
-                    <Dynamic component={MODES[id].icon} size={18} />
-                  </span>
-                  <span class="mode-card__title">{MODES[id].label}</span>
-                  <span class="mode-card__desc">{MODES[id].blurb}</span>
-                  <span class="mode-card__recent">
-                    {recent() ? baseName(recent()) : t("launcher.never")}
-                  </span>
-                </button>
-              );
-            }}
-          </For>
-        </div>
-
-        <footer class="launcher__foot">
-          <span>Ctrl+K 命令面板</span>
-          <span>Ctrl+, 设置</span>
-          <span>Ctrl+Shift+F 沉浸写作</span>
-        </footer>
       </div>
+
+      <Island
+        view={state.view()}
+        onView={(view) => {
+          state.setEditing(false);
+          state.setView(view);
+        }}
+        editing={state.editing()}
+        onEdit={state.setEditing}
+        state={state}
+        actions={actions}
+        available={board.available()}
+        onAdd={board.add}
+        onReset={() => {
+          board.reset();
+          state.clearFilters();
+        }}
+      />
     </div>
   );
 }

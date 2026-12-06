@@ -1,3 +1,9 @@
+/** 路径最后一段：仓库名、文件名都用它。 */
+export function baseName(path: string): string {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
+}
+
 /** 仓库根与绝对路径之间的换算。git 给的一律是仓库相对路径（`/` 分隔），
  *  界面上的路径是绝对路径，两边都得能对上。 */
 export function relativeTo(root: string, path: string): string {
