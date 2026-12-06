@@ -74,6 +74,24 @@ impl SettingsTab {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GitTab {
+    Changes,
+    History,
+}
+
+/// 一次 Git 状态快照：分支、领先落后、变更、最近提交。
+#[derive(Debug, Clone, Default)]
+pub struct GitSnapshot {
+    pub branch: String,
+    pub ahead: u32,
+    pub behind: u32,
+    /// (porcelain code, path)
+    pub changes: Vec<(String, String)>,
+    /// (short hash, date, subject)
+    pub commits: Vec<(String, String, String)>,
+}
+
 pub struct OpenTab {
     pub path: PathBuf,
     pub title: String,
@@ -115,6 +133,10 @@ pub struct Workspace {
     pub settings_open: bool,
     pub settings_tab: SettingsTab,
     system_dark: bool,
+    pub git_panel_open: bool,
+    pub git_tab: GitTab,
+    pub git: Option<GitSnapshot>,
+    pub git_error: Option<String>,
     last_saved: Instant,
 }
 
@@ -196,6 +218,10 @@ impl Workspace {
             settings_open: false,
             settings_tab: SettingsTab::Appearance,
             system_dark: true,
+            git_panel_open: false,
+            git_tab: GitTab::Changes,
+            git: None,
+            git_error: None,
             last_saved: Instant::now(),
         };
 
@@ -523,6 +549,62 @@ impl Workspace {
 
     pub fn close_settings(&mut self, cx: &mut Context<Self>) {
         self.settings_open = false;
+        cx.notify();
+    }
+
+    pub fn toggle_git(&mut self, cx: &mut Context<Self>) {
+        if self.git_panel_open {
+            self.close_git(cx);
+        } else {
+            self.git_panel_open = true;
+            self.refresh_git(cx);
+        }
+    }
+
+    pub fn close_git(&mut self, cx: &mut Context<Self>) {
+        self.git_panel_open = false;
+        cx.notify();
+    }
+
+    pub fn set_git_tab(&mut self, tab: GitTab, cx: &mut Context<Self>) {
+        self.git_tab = tab;
+        cx.notify();
+    }
+
+    /// 刷新 Git 面板：状态走 `talc_git::status`，提交走 `log_cached`（40 条）。
+    pub fn refresh_git(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            self.git = None;
+            self.git_error = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+
+        match talc_git::status(&root) {
+            Ok(status) => {
+                let commits = talc_git::log_cached(&root, 40, 0)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|commit| (commit.short, commit.date, commit.subject))
+                    .collect();
+                self.git = Some(GitSnapshot {
+                    branch: status.branch,
+                    ahead: status.ahead,
+                    behind: status.behind,
+                    changes: status
+                        .changes
+                        .into_iter()
+                        .map(|change| (change.code, change.path))
+                        .collect(),
+                    commits,
+                });
+                self.git_error = None;
+            }
+            Err(error) => {
+                self.git = None;
+                self.git_error = Some(format!("{error:?}"));
+            }
+        }
         cx.notify();
     }
 

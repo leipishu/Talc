@@ -20,6 +20,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_GIT").is_ok() && !self.git_panel_open {
+            self.toggle_git(cx);
+        }
         if std::env::var("TALC_SETTINGS").is_ok() && !self.settings_open {
             self.open_settings(cx);
         }
@@ -45,7 +48,8 @@ impl Render for Workspace {
                     .overflow_hidden()
                     .child(self.ribbon())
                     .child(self.sidebar(cx))
-                    .child(self.main_area(cx, &editor)),
+                    .child(self.main_area(cx, &editor))
+                    .children(self.git_panel(cx)),
             )
             .child(self.status_bar())
             .children(self.settings_overlay(cx))
@@ -137,6 +141,17 @@ impl Workspace {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| this.open_settings(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconGit", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.toggle_git(cx)),
                             ),
                     )
                     .child(self.theme_chip(cx)),

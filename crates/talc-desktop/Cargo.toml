@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 talc-app = { path = "../talc-app" }
 talc-vault = { path = "../../src-tauri/crates/talc-vault" }
+talc-git = { path = "../../src-tauri/crates/talc-git" }
 serde_json.workspace = true
 anyhow = "1"
 
