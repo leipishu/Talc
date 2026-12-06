@@ -13,6 +13,7 @@ talc-app = { path = "../talc-app" }
 talc-vault = { path = "../talc-vault" }
 talc-git = { path = "../talc-git" }
 talc-index = { path = "../talc-index" }
+talc-site = { path = "../talc-site" }
 serde_json.workspace = true
 anyhow = "1"
 

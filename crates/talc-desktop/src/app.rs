@@ -6,6 +6,7 @@
 
 use gpui_kit::{AnyElement, Context, Entity, Render, Subscription, Window, div, prelude::*, px};
 
+use crate::blog::BlogWorkspace;
 use crate::mode_shell::ModeShell;
 use crate::workspace::Workspace;
 use talc_app::mode_session::{ModeId, ViewMode};
@@ -21,7 +22,7 @@ pub enum Route {
 pub struct App {
     pub route: Route,
     pub notes: Entity<Workspace>,
-    pub blog: Entity<ModeShell>,
+    pub blog: Entity<BlogWorkspace>,
     pub simple: Entity<ModeShell>,
     pub menu_open: bool,
     _home: Subscription,
@@ -30,11 +31,15 @@ pub struct App {
 impl App {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let notes = cx.new(|_| Workspace::new());
-        let blog = cx.new(|_| ModeShell::new(ModeId::Blog));
+        let theme = notes.read(cx).theme;
+        let blog = cx.new(move |_| BlogWorkspace::new(theme));
         let simple = cx.new(|_| ModeShell::new(ModeId::Simple));
 
         let home_notes = notes.clone();
+        let blog_theme = blog.clone();
         let _home = cx.observe(&notes, move |this, _, cx| {
+            let theme = home_notes.read(cx).theme;
+            blog_theme.update(cx, |blog, _| blog.theme = theme);
             if home_notes.read(cx).home_requested {
                 home_notes.update(cx, |workspace, cx| {
                     workspace.home_requested = false;
@@ -114,10 +119,7 @@ impl App {
     fn current_body(&self, cx: &mut Context<Self>) -> AnyElement {
         match self.route {
             Route::Home => self.launcher_page(cx),
-            Route::Blog => {
-                let mode = self.blog.read(cx).mode;
-                self.shell_body(mode, cx)
-            }
+            Route::Blog => self.blog.clone().into_any_element(),
             Route::Simple => {
                 let mode = self.simple.read(cx).mode;
                 self.shell_body(mode, cx)
@@ -172,6 +174,9 @@ impl App {
 
 impl Render for App {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.notes.read(cx).theme;
+        crate::theme::sync_component_theme(&theme, cx);
+
         if self.route == Route::Notes {
             return self.notes.clone().into_any_element();
         }

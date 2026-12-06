@@ -554,38 +554,7 @@ impl Workspace {
     /// 组件库有自己的一套主题全局变量：把 `theme.rs` 的令牌同步过去，
     /// 否则 Input / Editor / 菜单等控件会用组件库默认的浅色主题。
     pub fn sync_component_theme(&self, cx: &mut Context<Self>) {
-        use gpui_kit::component::Theme;
-        use gpui_kit::px;
-
-        let colors = self.theme.colors;
-        let metrics = self.theme.metrics;
-        let theme = Theme::global_mut(cx);
-
-        theme.font_family = crate::theme::FONT_UI.into();
-        theme.mono_font_family = crate::theme::FONT_MONO.into();
-        theme.font_size = px(metrics.fs_body);
-        theme.mono_font_size = px(metrics.fs_code);
-        theme.radius = px(metrics.r_sm);
-        theme.radius_lg = px(metrics.r_lg);
-
-        theme.colors.background = colors.bg_canvas.into();
-        theme.colors.foreground = colors.text_body.into();
-        theme.colors.border = colors.stroke.into();
-        theme.colors.accent = colors.accent.into();
-        theme.colors.accent_foreground = colors.accent_ink.into();
-        theme.colors.muted = colors.bg_inset.into();
-        theme.colors.muted_foreground = colors.text_3.into();
-        theme.colors.primary = colors.accent.into();
-        theme.colors.primary_foreground = colors.accent_ink.into();
-        theme.colors.selection = colors.selection.into();
-        theme.colors.caret = colors.accent.into();
-        theme.colors.danger = colors.danger.into();
-        theme.colors.secondary = colors.bg_elevated.into();
-        theme.colors.secondary_foreground = colors.text_1.into();
-        theme.colors.button = colors.bg_elevated.into();
-        theme.colors.button_hover = colors.bg_hover.into();
-        theme.colors.button_active = colors.bg_active.into();
-        theme.colors.button_foreground = colors.text_1.into();
+        crate::theme::sync_component_theme(&self.theme, cx);
     }
 
     /// 编辑器内容变化：打脏标记，并按 800ms 的节奏落盘（与设置的自动保存同一档）。
