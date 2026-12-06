@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { forgetWorkspace, workspaces } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import { Card } from "./card";
+import { createCardDrag } from "./drag";
 import { EmptyBody } from "./cards";
 import {
   WIDGETS,
@@ -47,6 +48,23 @@ export function useBoardLayout() {
   };
 }
 
+function Ghost(props: {
+  ghost: { x: number; y: number; w: number; h: number; title: string } | null;
+}) {
+  return (
+    <Show when={props.ghost}>
+      {(g) => (
+        <div
+          class="dragghost"
+          style={`left:${g().x}px;top:${g().y}px;width:${g().w}px;height:${g().h}px`}
+        >
+          {g().title}
+        </div>
+      )}
+    </Show>
+  );
+}
+
 /** 卡片仪表盘：4 列网格，编辑模式下可拖动排序。 */
 export function Board(props: {
   state: LauncherState;
@@ -55,7 +73,7 @@ export function Board(props: {
   editing: boolean;
 }) {
   const board = props.board;
-  const [dragging, setDragging] = createSignal<string | null>(null);
+  const drag = createCardDrag(board);
 
   const visible = createMemo(() => new Set(props.state.visible().map(wsCardId)));
   const cards = createMemo(() =>
@@ -77,14 +95,9 @@ export function Board(props: {
     board.remove(item.id);
   };
 
-  const drop = (target: string) => {
-    const from = dragging();
-    if (from && from !== target) board.move(from, target);
-    setDragging(null);
-  };
-
   return (
     <div class="launcher__grid">
+      <Ghost ghost={drag.ghost()} />
       <Show when={showEmpty()}>
         <div class="wcard wcard--empty" data-size="2x1" style="--w:2;--h:1">
           <div class="wcard__body">
@@ -99,12 +112,10 @@ export function Board(props: {
             state={props.state}
             actions={props.actions}
             editing={props.editing}
-            dragging={dragging() === item.id}
+            dragging={drag.ghost()?.id === item.id}
             onSize={(w, h) => board.setSize(item.id, w, h)}
             onRemove={() => remove(item)}
-            onDragStart={() => setDragging(item.id)}
-            onDrop={() => drop(item.id)}
-            onDragEnd={() => setDragging(null)}
+            onDragStart={(event, title) => drag.begin(event, item, title)}
           />
         )}
       </For>

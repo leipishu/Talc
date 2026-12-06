@@ -1296,6 +1296,20 @@ body.is-resizing-row {
 .wcard[data-kind="continue"]:hover {
   background: color-mix(in srgb, var(--accent) 10%, var(--bg-bar));
 }
+.wcard.is-editing {
+  border-style: dashed;
+  border-color: var(--stroke-strong);
+  cursor: grab;
+}
+.wcard.is-editing:active {
+  cursor: grabbing;
+}
+.wcard.is-editing .wcard__body {
+  pointer-events: none;
+}
+.wcard.is-dragging {
+  opacity: 0.35;
+}
 .wcard__body {
   display: flex;
   flex: 1;
@@ -1681,127 +1695,41 @@ body.is-resizing-row {
   right: 24px;
   bottom: 24px;
   z-index: 45;
-}
-.island__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--bg-bar);
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  box-shadow: var(--shadow-2);
 }
 .island__btn {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  color: var(--accent-ink);
-  background: var(--accent);
-  box-shadow: var(--shadow-2);
-  transition: background var(--t-fast) var(--ease);
-}
-.island__btn:hover {
-  background: var(--accent-hover);
-}
-.island__panel {
-  position: absolute;
-  right: 0;
-  bottom: 46px;
-  width: 220px;
-  max-height: 60vh;
-  overflow: auto;
-  padding: 6px;
-  background: var(--bg-bar);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
-}
-.island__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 7px 8px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-ui);
-  color: var(--text-1);
-}
-.island__row:hover {
-  background: var(--bg-hover);
-}
-.island__empty {
-  margin: 6px 8px;
-  font-size: var(--fs-meta);
-  color: var(--text-meta);
-}
-.island__reset {
-  width: 100%;
-  margin-top: 4px;
-  padding: 7px 8px;
-  border-top: 1px solid var(--stroke);
-  border-radius: 0;
-  font-size: 10.5px;
-  color: var(--text-meta);
-  text-align: left;
-}
-.island__reset:hover {
-  color: var(--text-1);
-}
-
-/* 卡片编辑、继续按钮与快捷键 */
-.ws-act {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-sm);
-  color: var(--text-3);
+  color: var(--text-2);
   transition:
     background var(--t-fast) var(--ease),
     color var(--t-fast) var(--ease);
 }
-.ws-act:hover {
-  background: var(--bg-active);
+.island__btn:hover {
   color: var(--text-1);
+  background: var(--bg-hover);
 }
-.ws-act.is-on {
-  color: var(--accent);
+.island__btn.is-on {
+  color: var(--text-1);
+  background: var(--bg-active);
 }
-.ws-act.is-on svg path,
-.wcard__pin svg path {
-  fill: currentColor;
-  fill-opacity: 0.2;
+.island__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--stroke);
 }
-.ws-act--danger:hover {
-  color: var(--danger);
-}
-.ws-cta {
-  display: inline-flex;
-  align-items: center;
-  height: var(--h-ctl);
-  padding: 0 12px;
-  border-radius: var(--r-md);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  color: var(--accent-ink);
-  background: var(--accent);
-  transition: background var(--t-fast) var(--ease);
-}
-.ws-cta:hover {
-  background: var(--accent-hover);
-}
-.wcard.is-editing {
-  border-style: dashed;
-  border-color: var(--stroke-strong);
-  cursor: grab;
-}
-.wcard.is-editing:hover {
-  background: var(--bg-bar);
-}
-.wcard.is-editing .wcard__body {
-  pointer-events: none;
-}
-.wcard.is-dragging {
-  opacity: 0.4;
-}
+
 .addw {
   position: fixed;
   inset: 0;
@@ -1901,35 +1829,25 @@ body.is-resizing-row {
   color: var(--text-meta);
   text-align: center;
 }
-.island__hint {
-  margin: 2px 8px 6px;
-  font-size: 10px;
-  color: var(--text-3);
-}
-.launcher__key {
+
+.dragghost {
+  position: fixed;
+  z-index: 80;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 4px 0;
-  font-size: var(--fs-meta);
-  color: var(--text-2);
+  justify-content: center;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-1);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  opacity: 0.92;
+  pointer-events: none;
 }
-.launcher__key span {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.launcher kbd {
-  padding: 1px 4px;
-  font-family: var(--font-ui);
-  font-size: 10px;
-  line-height: 1.3;
-  color: var(--text-2);
-  background: var(--bg-canvas);
-  border: 1px solid var(--stroke);
-  border-radius: 3px;
-}
+
 /* 极简模式：只有继续写与新建 */
 .launcher__stage--minimal {
   display: flex;

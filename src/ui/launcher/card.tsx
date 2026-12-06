@@ -55,9 +55,7 @@ function CardFrame(props: {
   openable: boolean;
   onOpen: () => void;
   onMenu: (event: MouseEvent) => void;
-  onDragStart: () => void;
-  onDrop: () => void;
-  onDragEnd: () => void;
+  onDragStart: (event: PointerEvent) => void;
   children: JSX.Element;
 }) {
   return (
@@ -65,24 +63,13 @@ function CardFrame(props: {
       class="wcard"
       classList={{ "is-editing": props.editing, "is-dragging": props.dragging }}
       data-kind={props.item.id}
+      data-card-id={props.item.id}
       data-size={`${props.item.w}x${props.item.h}`}
       style={`--w:${props.item.w};--h:${props.item.h}`}
-      draggable={props.editing}
       onContextMenu={props.onMenu}
-      onDragStart={(event) => {
-        if (!props.editing) return;
-        event.dataTransfer?.setData("text/plain", props.item.id);
-        props.onDragStart();
+      onPointerDown={(event) => {
+        if (props.editing) props.onDragStart(event);
       }}
-      onDragOver={(event) => {
-        if (props.editing) event.preventDefault();
-      }}
-      onDrop={(event) => {
-        if (!props.editing) return;
-        event.preventDefault();
-        props.onDrop();
-      }}
-      onDragEnd={props.onDragEnd}
     >
       <div
         class="wcard__body"
@@ -113,9 +100,7 @@ export function Card(props: {
   dragging: boolean;
   onSize: (w: number, h: number) => void;
   onRemove: () => void;
-  onDragStart: () => void;
-  onDrop: () => void;
-  onDragEnd: () => void;
+  onDragStart: (event: PointerEvent, title: string) => void;
 }) {
   const target = () => {
     if (props.item.id === "continue") return props.state.latest();
@@ -151,9 +136,7 @@ export function Card(props: {
       openable={Boolean(target())}
       onOpen={open}
       onMenu={menu}
-      onDragStart={props.onDragStart}
-      onDrop={props.onDrop}
-      onDragEnd={props.onDragEnd}
+      onDragStart={(event) => props.onDragStart(event, titleOf(props.item))}
     >
       {contentFor(props.item, props.state, props.actions)}
     </CardFrame>

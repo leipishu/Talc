@@ -1,90 +1,72 @@
-import { Show, createSignal } from "solid-js";
+import { Show, createSignal, type JSX } from "solid-js";
 import { t } from "../../i18n";
-import { IconCheck, IconPen, IconPlus } from "../icons";
+import { IconCheck, IconGrid, IconList, IconPen, IconPlus, IconRefresh } from "../icons";
 import type { LauncherActions } from "./actions";
 import { AddWidgets } from "./add-dialog";
 import type { WidgetDef } from "./layout";
 import type { LauncherState } from "./state";
 
-function ViewSwitch(props: {
-  view: "cards" | "minimal";
-  onView: (view: "cards" | "minimal") => void;
-}) {
+function Tool(props: { title: string; on?: boolean; onClick: () => void; children: JSX.Element }) {
   return (
-    <div class="island__views">
-      <button classList={{ "is-on": props.view === "cards" }} onClick={() => props.onView("cards")}>
-        {t("launcher.cards")}
-      </button>
-      <button
-        classList={{ "is-on": props.view === "minimal" }}
-        onClick={() => props.onView("minimal")}
-      >
-        {t("launcher.minimal")}
-      </button>
-    </div>
+    <button
+      class="island__btn"
+      classList={{ "is-on": props.on }}
+      title={props.title}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
   );
 }
 
-function EditRows(props: { onAdd: () => void; onReset: () => void; onDone: () => void }) {
-  return (
-    <>
-      <button class="island__row" onClick={props.onAdd}>
-        {t("launcher.addWidget")}
-        <IconPlus size={12} />
-      </button>
-      <p class="island__hint">{t("launcher.editHint")}</p>
-      <button class="island__reset" onClick={props.onReset}>
-        {t("launcher.resetLayout")}
-      </button>
-      <button class="island__row" onClick={props.onDone}>
-        {t("launcher.done")}
-        <IconCheck size={13} />
-      </button>
-    </>
-  );
-}
-
-function Panel(props: {
+function Tools(props: {
   view: "cards" | "minimal";
   onView: (view: "cards" | "minimal") => void;
   editing: boolean;
   onEdit: (editing: boolean) => void;
   onAdd: () => void;
   onReset: () => void;
-  onClose: () => void;
 }) {
   return (
-    <div class="island__panel">
-      <ViewSwitch view={props.view} onView={props.onView} />
+    <Show
+      when={props.view === "cards"}
+      fallback={
+        <Tool title={t("launcher.cards")} onClick={() => props.onView("cards")}>
+          <IconGrid size={15} />
+        </Tool>
+      }
+    >
       <Show
         when={props.editing}
         fallback={
-          <button
-            class="island__row"
-            onClick={() => {
-              props.onEdit(true);
-              props.onClose();
-            }}
-          >
-            {t("launcher.edit")}
-            <IconPen size={13} />
-          </button>
+          <>
+            <Tool title={t("launcher.minimal")} onClick={() => props.onView("minimal")}>
+              <IconList size={15} />
+            </Tool>
+            <span class="island__sep" />
+            <Tool title={t("launcher.edit")} onClick={() => props.onEdit(true)}>
+              <IconPen size={15} />
+            </Tool>
+          </>
         }
       >
-        <EditRows
-          onAdd={props.onAdd}
-          onReset={props.onReset}
-          onDone={() => {
-            props.onEdit(false);
-            props.onClose();
-          }}
-        />
+        <Tool title={t("launcher.addWidget")} onClick={props.onAdd}>
+          <IconPlus size={16} />
+        </Tool>
+        <Tool title={t("launcher.resetLayout")} onClick={props.onReset}>
+          <IconRefresh size={15} />
+        </Tool>
+        <span class="island__sep" />
+        <Tool title={t("launcher.done")} on onClick={() => props.onEdit(false)}>
+          <IconCheck size={15} />
+        </Tool>
       </Show>
-    </div>
+    </Show>
   );
 }
 
-/** 右下角浮岛：切视图、进编辑模式、添加组件、恢复布局。 */
+/** 右下角浮岛：一条常驻图标胶囊，不做二级菜单。
+ *  卡片模式：切极简、进编辑；编辑模式：加组件、恢复、完成。 */
 export function Island(props: {
   view: "cards" | "minimal";
   onView: (view: "cards" | "minimal") => void;
@@ -96,32 +78,19 @@ export function Island(props: {
   onAdd: (id: string) => void;
   onReset: () => void;
 }) {
-  const [open, setOpen] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
 
   return (
     <>
       <div class="island">
-        <Show when={open()}>
-          <div class="island__scrim" onClick={() => setOpen(false)} />
-          <Panel
-            view={props.view}
-            onView={props.onView}
-            editing={props.editing}
-            onEdit={props.onEdit}
-            onAdd={() => setAdding(true)}
-            onReset={props.onReset}
-            onClose={() => setOpen(false)}
-          />
-        </Show>
-        <button
-          class="island__btn"
-          title={t("launcher.edit")}
-          aria-expanded={open()}
-          onClick={() => setOpen(!open())}
-        >
-          <IconPlus size={16} />
-        </button>
+        <Tools
+          view={props.view}
+          onView={props.onView}
+          editing={props.editing}
+          onEdit={props.onEdit}
+          onAdd={() => setAdding(true)}
+          onReset={props.onReset}
+        />
       </div>
 
       <AddWidgets
