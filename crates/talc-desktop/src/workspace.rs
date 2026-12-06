@@ -149,6 +149,7 @@ pub struct Workspace {
     pub search_total: usize,
     pub search_error: Option<String>,
     index: Option<talc_index::Index>,
+    pub focus: Option<gpui_kit::FocusHandle>,
     last_saved: Instant,
 }
 
@@ -246,6 +247,7 @@ impl Workspace {
             search_total: 0,
             search_error: None,
             index: None,
+            focus: None,
             last_saved: Instant::now(),
         };
 
@@ -671,6 +673,33 @@ impl Workspace {
         let target = root.join(path);
         self.open_path(&target, cx);
         self.close_search(cx);
+    }
+
+    /// 全局快捷键：Ctrl+P 快速切换、Ctrl+, 设置、Ctrl+Shift+F 搜索、Ctrl+W 关标签。
+    pub fn handle_shortcut(
+        &mut self,
+        event: &gpui_kit::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let keystroke = &event.keystroke;
+        if !keystroke.modifiers.control {
+            return;
+        }
+
+        match keystroke.key.as_str() {
+            "p" => self.quick_open(window, cx),
+            "," => self.open_settings(cx),
+            "w" => {
+                if !self.tabs.is_empty() {
+                    self.close_tab(self.active, cx);
+                }
+            }
+            "f" if keystroke.modifiers.shift => self.open_search(window, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
     }
 
     pub fn open_snapshots(&mut self, cx: &mut Context<Self>) {

@@ -15,6 +15,15 @@ use crate::workspace::{FileNode, ReadMode, Workspace};
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.focus.is_none() {
+            let handle = cx.focus_handle();
+            window.focus(&handle, cx);
+            self.focus = Some(handle);
+        }
+        let focus = match self.focus.clone() {
+            Some(handle) => handle,
+            None => cx.focus_handle(),
+        };
         self.sync_component_theme(cx);
         // 截图用：TALC_PALETTE=1 启动即打开快速切换。
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
@@ -45,6 +54,12 @@ impl Render for Workspace {
             .text_color(colors.text_1)
             .text_size(px(metrics.fs_ui))
             .font_family(font)
+            .track_focus(&focus)
+            .on_key_down(
+                cx.listener(|this, event: &gpui_kit::KeyDownEvent, window, cx| {
+                    this.handle_shortcut(event, window, cx)
+                }),
+            )
             .child(self.title_bar(cx))
             .child(
                 div()
