@@ -6,10 +6,10 @@ import type { LauncherActions } from "./actions";
 import { CalendarBody } from "./calendar";
 import {
   ContinueBody,
+  ContinueEmptyBody,
   FavoritesBody,
   OpenBody,
   QuickBody,
-  ShortcutBody,
   WorkspaceBody,
 } from "./cards";
 import { CommitsHeatmap, WritingHeatmap } from "./heatmap";
@@ -22,7 +22,7 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
   const id = item.id;
   if (id === "continue") {
     const last = state.latest();
-    return last ? <ContinueBody entry={last} h={item.h} /> : null;
+    return last ? <ContinueBody entry={last} h={item.h} /> : <ContinueEmptyBody />;
   }
   if (id.startsWith("ws:")) {
     const entry = workspaces().find((row) => wsCardId(row) === id);
@@ -31,7 +31,6 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
   if (id === "quick") return <QuickBody actions={actions} h={item.h} />;
   if (id === "open") return <OpenBody actions={actions} />;
   if (id === "favorites") return <FavoritesBody actions={actions} />;
-  if (id === "shortcuts") return <ShortcutBody />;
   if (id === "calendar") return <CalendarBody />;
   if (id === "clock") return <ClockBody />;
   if (id === "writing") return <WritingHeatmap w={item.w} />;

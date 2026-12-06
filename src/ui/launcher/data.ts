@@ -85,15 +85,10 @@ export function latestOf(list: WorkspaceEntry[], mode?: ModeId): WorkspaceEntry 
   );
 }
 
-export function isLatestVisible(
-  latest: WorkspaceEntry | null,
-  visible: WorkspaceEntry[],
-  filter: Filter,
-): boolean {
+/** 继续写不参与搜索：搜索的是仓库名，不该把「继续」整块藏掉。 */
+export function isLatestVisible(latest: WorkspaceEntry | null, filter: Filter): boolean {
   if (!latest) return false;
-  if (filter !== "all" && latest.mode !== filter) return false;
-  const key = workspaceKey(latest);
-  return visible.some((entry) => workspaceKey(entry) === key);
+  return filter === "all" || latest.mode === filter;
 }
 
 export function excludeLatest(

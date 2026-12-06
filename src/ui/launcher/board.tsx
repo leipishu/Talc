@@ -83,7 +83,7 @@ export function Board(props: {
   const visible = createMemo(() => new Set(props.state.visible().map(wsCardId)));
   const cards = createMemo(() =>
     board.items().filter((item) => {
-      if (item.id === "continue") return props.state.showLatest();
+      if (item.id === "continue") return true;
       if (item.id.startsWith("ws:")) return visible().has(item.id);
       return true;
     }),

@@ -50,6 +50,10 @@ function Tools(props: {
           </>
         }
       >
+        <Tool title={t("launcher.minimal")} onClick={() => props.onView("minimal")}>
+          <IconList size={15} />
+        </Tool>
+        <span class="island__sep" />
         <Tool title={t("launcher.addWidget")} onClick={props.onAdd}>
           <IconPlus size={16} />
         </Tool>

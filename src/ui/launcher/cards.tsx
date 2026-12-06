@@ -35,6 +35,17 @@ export function ContinueBody(props: { entry: WorkspaceEntry; h: number }) {
   );
 }
 
+export function ContinueEmptyBody() {
+  return (
+    <>
+      <div class="wcard__top">
+        <span class="wcard__title">{t("launcher.resume")}</span>
+      </div>
+      <p class="continue__empty">{t("launcher.noRecent")}</p>
+    </>
+  );
+}
+
 export function WorkspaceBody(props: { entry: WorkspaceEntry; h: number }) {
   return (
     <>
@@ -135,38 +146,6 @@ export function FavoritesBody(props: { actions: LauncherActions }) {
           )}
         </For>
       </Show>
-    </>
-  );
-}
-
-export function ShortcutBody() {
-  return (
-    <>
-      <div class="wcard__top">
-        <span class="wcard__title">{t("launcher.shortcuts")}</span>
-      </div>
-      <div class="launcher__key">
-        {t("launcher.palette")}
-        <span>
-          <kbd>Ctrl</kbd>
-          <kbd>K</kbd>
-        </span>
-      </div>
-      <div class="launcher__key">
-        {t("cmd.openFile")}
-        <span>
-          <kbd>Ctrl</kbd>
-          <kbd>O</kbd>
-        </span>
-      </div>
-      <div class="launcher__key">
-        {t("cmd.openFolder")}
-        <span>
-          <kbd>Ctrl</kbd>
-          <kbd>Shift</kbd>
-          <kbd>O</kbd>
-        </span>
-      </div>
     </>
   );
 }

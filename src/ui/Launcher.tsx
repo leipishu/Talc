@@ -49,7 +49,10 @@ export function Launcher() {
         actions={actions}
         available={board.available()}
         onAdd={board.add}
-        onReset={board.reset}
+        onReset={() => {
+          board.reset();
+          state.clearFilters();
+        }}
       />
     </div>
   );

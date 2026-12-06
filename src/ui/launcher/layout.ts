@@ -21,6 +21,14 @@ export interface WidgetDef {
 /** 可以从浮岛添加的组件。工作区卡片由历史自动生成，不在这里。 */
 export const WIDGETS: WidgetDef[] = [
   {
+    id: "continue",
+    title: () => t("launcher.resume"),
+    sizes: [
+      [2, 2],
+      [4, 2],
+    ],
+  },
+  {
     id: "quick",
     title: () => t("launcher.quick"),
     sizes: [
@@ -39,14 +47,6 @@ export const WIDGETS: WidgetDef[] = [
   {
     id: "favorites",
     title: () => t("launcher.favorites"),
-    sizes: [
-      [1, 2],
-      [2, 2],
-    ],
-  },
-  {
-    id: "shortcuts",
-    title: () => t("launcher.shortcuts"),
     sizes: [
       [1, 2],
       [2, 2],
@@ -157,14 +157,17 @@ export function defaultLayout(entries: WorkspaceEntry[]): CardLayout[] {
     { id: "writing", w: 2, h: 2 },
     { id: "commits", w: 2, h: 2 },
     { id: "clock", w: 1, h: 1 },
-    { id: "shortcuts", w: 1, h: 2 },
   ]);
 }
 
 /** 让布局跟上历史：新仓库补在第一个空位，删掉的仓库连同卡片一起消失。 */
 export function reconcile(layout: CardLayout[], entries: WorkspaceEntry[]): CardLayout[] {
   const known = new Set(entries.map(wsCardId));
-  const out = layout.filter((item) => !item.id.startsWith("ws:") || known.has(item.id));
+  const out = layout.filter((item) => {
+    if (item.id === "continue") return true;
+    if (item.id.startsWith("ws:")) return known.has(item.id);
+    return Boolean(widgetDef(item.id));
+  });
   const present = new Set(out.map((item) => item.id));
   for (const entry of entries) {
     const id = wsCardId(entry);
