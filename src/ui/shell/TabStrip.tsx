@@ -40,22 +40,23 @@ function TabGhost() {
   );
 }
 
-function close(mode: ModeId, tabId: string): void {
-  if (closeTab(mode, tabId) === "dirty") showToast(t("tab.closeDirty"));
-}
-
-/** 一个标签。index 是"去掉被拖那一篇之后"的组内序号，拖放计算直接用它。 */
-function Tab(props: {
-  mode: ModeId;
-  tab: TabState;
-  index: number;
-  onMenu: (event: MouseEvent) => void;
-}) {
+/** 一个标签。index 是"去掉被拖那一篇之后"的组内序号，拖放计算直接用它。
+ *
+ *  模式在动作发生时才读，不在渲染时锁死：标签条不该因为一次模式信号的空档
+ *  （热更新期间模块实例不一致就是这种空档）整条消失。 */
+function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) => void }) {
   const active = () => {
-    const now = sessions[props.mode];
+    const mode = currentMode();
+    if (!mode) return false;
+    const now = sessions[mode];
     return props.tab.group === "split"
       ? now.splitTab === props.tab.id
       : now.activeTab === props.tab.id;
+  };
+  const close = () => {
+    const mode = currentMode();
+    if (!mode) return;
+    if (closeTab(mode, props.tab.id) === "dirty") showToast(t("tab.closeDirty"));
   };
 
   return (
@@ -70,12 +71,13 @@ function Tab(props: {
       onPointerDown={(event) => startTabDrag(event, props.tab.id, tabName(props.tab))}
       onClick={() => {
         if (clickSuppressed()) return;
-        activateTab(props.mode, props.tab.id);
+        const mode = currentMode();
+        if (mode) activateTab(mode, props.tab.id);
       }}
       onAuxClick={(event) => {
         if (event.button !== 1) return;
         event.preventDefault();
-        close(props.mode, props.tab.id);
+        close();
       }}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -93,7 +95,7 @@ function Tab(props: {
         aria-label={t("tab.close")}
         onClick={(event) => {
           event.stopPropagation();
-          close(props.mode, props.tab.id);
+          close();
         }}
       >
         <IconX size={9} />
@@ -142,30 +144,21 @@ function TabList(props: {
   onMenu: (event: MouseEvent, tab: TabState) => void;
 }) {
   return (
-    <Show when={currentMode()} keyed>
-      {(mode) => (
-        <>
-          <For each={props.tabs}>
-            {(tab, index) => (
-              <>
-                <Show when={props.insert === index()}>
-                  <TabGhost />
-                </Show>
-                <Tab
-                  mode={mode}
-                  tab={tab}
-                  index={index()}
-                  onMenu={(event) => props.onMenu(event, tab)}
-                />
-              </>
-            )}
-          </For>
-          <Show when={props.insert === props.tabs.length}>
-            <TabGhost />
-          </Show>
-        </>
-      )}
-    </Show>
+    <>
+      <For each={props.tabs}>
+        {(tab, index) => (
+          <>
+            <Show when={props.insert === index()}>
+              <TabGhost />
+            </Show>
+            <Tab tab={tab} index={index()} onMenu={(event) => props.onMenu(event, tab)} />
+          </>
+        )}
+      </For>
+      <Show when={props.insert === props.tabs.length}>
+        <TabGhost />
+      </Show>
+    </>
   );
 }
 
