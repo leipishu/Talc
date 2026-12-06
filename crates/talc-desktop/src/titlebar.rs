@@ -6,8 +6,8 @@
 use gpui_kit::{AnyElement, Context, MouseButton, div, prelude::*, px};
 
 use crate::app::{App, Route};
-use crate::mode_shell::{shell_views, view_label};
 use crate::shell::icon;
+use talc_app::mode_session::ViewMode;
 use talc_app::settings::ResolvedTheme;
 
 impl App {
@@ -291,4 +291,16 @@ fn icon_chip(name: &'static str, color: gpui_kit::Rgba, hover: gpui_kit::Rgba) -
         .rounded(px(6.0))
         .hover(move |style| style.bg(hover))
         .child(icon(name, 14.0, color))
+}
+
+fn view_label(view: ViewMode) -> &'static str {
+    match view {
+        ViewMode::Wysiwyg => "直观",
+        ViewMode::Hybrid => "混合",
+        ViewMode::Source => "源码",
+    }
+}
+
+fn shell_views() -> [ViewMode; 3] {
+    [ViewMode::Wysiwyg, ViewMode::Hybrid, ViewMode::Source]
 }
