@@ -148,6 +148,8 @@ pub struct Workspace {
     pub search_results: Vec<(String, usize, String)>,
     pub search_total: usize,
     pub search_error: Option<String>,
+    pub replace_input: Option<Entity<InputState>>,
+    pub replace_message: Option<String>,
     index: Option<talc_index::Index>,
     pub focus: Option<gpui_kit::FocusHandle>,
     pub new_note_open: bool,
@@ -251,6 +253,8 @@ impl Workspace {
             search_results: Vec::new(),
             search_total: 0,
             search_error: None,
+            replace_input: None,
+            replace_message: None,
             index: None,
             focus: None,
             new_note_open: false,
@@ -626,6 +630,10 @@ impl Workspace {
             self.search_sub = Some(cx.observe(&input, |this, _, cx| this.run_search(cx)));
             self.search_input = Some(input);
         }
+        if self.replace_input.is_none() {
+            self.replace_input =
+                Some(cx.new(|cx| InputState::new(window, cx).placeholder("替换为…")));
+        }
         // 截图与手动验收用：TALC_SEARCH_QUERY 预填关键词。
         if let Ok(query) = std::env::var("TALC_SEARCH_QUERY")
             && let Some(input) = self.search_input.clone()
@@ -768,6 +776,74 @@ impl Workspace {
                 self.new_note_error = None;
             }
             Err(error) => self.new_note_error = Some(format!("{error:?}")),
+        }
+        cx.notify();
+    }
+
+    /// 全部替换：跳过有未保存改动的标签，替换后刷新索引与已打开的干净标签。
+    pub fn replace_all(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .search_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+        let replacement = self
+            .replace_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+
+        if query.trim().is_empty() {
+            self.replace_message = Some("先输入搜索词".into());
+            cx.notify();
+            return;
+        }
+
+        let Some(root) = self.vault.clone() else {
+            self.replace_message = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+
+        let skip: Vec<String> = self
+            .tabs
+            .iter()
+            .filter(|tab| tab.dirty)
+            .filter_map(|tab| {
+                tab.path
+                    .strip_prefix(&root)
+                    .ok()
+                    .map(|path| path.to_string_lossy().replace('\\', "/"))
+            })
+            .collect();
+
+        let Some(index) = &self.index else {
+            self.replace_message = Some("索引不可用".into());
+            cx.notify();
+            return;
+        };
+
+        match index.replace(&query, &replacement, &skip) {
+            Ok(report) => {
+                self.index = talc_index::Index::open(&root).ok();
+                for tab in self.tabs.iter_mut().filter(|tab| !tab.dirty) {
+                    if let Ok(text) = talc_vault::read_text(&tab.path) {
+                        tab.text = text;
+                    }
+                }
+                self.replace_message = Some(format!(
+                    "替换 {} 处 · {} 个文件{}",
+                    report.count,
+                    report.files.len(),
+                    if report.skipped.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" · 跳过 {}", report.skipped.len())
+                    }
+                ));
+                self.run_search(cx);
+            }
+            Err(error) => self.replace_message = Some(format!("{error:?}")),
         }
         cx.notify();
     }

@@ -132,6 +132,45 @@ impl Workspace {
                                         ),
                                 ),
                         )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(metrics.sp_2))
+                                .px(px(metrics.sp_3))
+                                .py(px(metrics.sp_2))
+                                .border_b(px(1.0))
+                                .border_color(colors.stroke)
+                                .child(match &self.replace_input {
+                                    Some(input) => {
+                                        div().flex_1().child(Input::new(input)).into_any_element()
+                                    }
+                                    None => div().flex_1().into_any_element(),
+                                })
+                                .child(
+                                    div()
+                                        .px(px(metrics.sp_2))
+                                        .h(px(24.0))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(px(metrics.r_sm))
+                                        .bg(colors.bg_inset)
+                                        .text_size(px(metrics.fs_meta))
+                                        .text_color(colors.text_2)
+                                        .child("全部替换")
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(|this, _, _, cx| this.replace_all(cx)),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(metrics.fs_meta))
+                                        .text_color(colors.text_3)
+                                        .child(self.replace_message.clone().unwrap_or_default()),
+                                ),
+                        )
                         .child(list)
                         .child(
                             div()
