@@ -979,7 +979,7 @@ impl Workspace {
 
         let data = index.graph(&talc_index::GraphQuery::default());
         self.graph_edges = data.edges.len();
-        let limit = data.nodes.len().min(160).max(1);
+        let limit = data.nodes.len().clamp(1, 160);
         let mut nodes = Vec::with_capacity(limit);
         for (position, node) in data.nodes.iter().take(limit).enumerate() {
             let angle = position as f32 / limit as f32 * std::f32::consts::TAU
