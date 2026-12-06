@@ -99,6 +99,7 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
       raw.view === "source" || raw.view === "hybrid" || raw.view === "wysiwyg"
         ? raw.view
         : undefined,
+    cursor: raw.cursor ?? null,
     // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
     stale: raw.stale ?? (path !== null && text === ""),
   };
@@ -346,4 +347,11 @@ export function enterRoute(next: Route): void {
   if (route() === next) return;
   persist();
   setRoute(next);
+}
+
+/** 标签条上的文件名：只看路径最后一段，没有路径就当未命名。 */
+export function tabName(tab: TabState): string {
+  if (!tab.path) return "未命名.md";
+  const parts = tab.path.split(/[\\/]/);
+  return parts[parts.length - 1] || tab.path;
 }

@@ -7,7 +7,7 @@ import { isDesktop } from "../ipc";
 import { spanAsync } from "../perf/marks";
 import { clearViews } from "./editor/cache";
 import { codeOf } from "./errors";
-import { baseName, chooseVault, readNote, readNoteEncoded, writeNote } from "./fs";
+import { baseName, chooseNote, chooseVault, readNote, readNoteEncoded, writeNote } from "./fs";
 import { isDemoVault } from "./demo";
 import { createLeaf } from "./layout/layoutTree";
 import { bumpIndex } from "./index/state";
@@ -46,6 +46,21 @@ export async function pickVault(): Promise<void> {
     openVault(root);
     markOnboardingDone();
     if (!isDesktop) showToast(t("notes.toast.demo"));
+  } catch (error) {
+    showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+  }
+}
+
+/** 从系统对话框打开一篇库外的笔记：与博客的"打开文件"对齐。
+ *  浏览器预览里没有文件系统，给一条提示而不是让对话框静默失败。 */
+export async function pickNote(): Promise<void> {
+  if (!isDesktop) {
+    showToast(t("notes.toast.demo"));
+    return;
+  }
+  try {
+    const path = await chooseNote();
+    if (path) await loadInto(path);
   } catch (error) {
     showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
   }

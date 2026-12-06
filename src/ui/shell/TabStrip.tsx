@@ -1,8 +1,10 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { openFile } from "../../app/document";
 import {
   activateTab,
   closeGroup,
+  closeOthers,
+  closeRight,
   closeTab,
   currentMode,
   groupTabs,
@@ -15,6 +17,8 @@ import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
 import { attachStrip } from "./stripScroll";
+import { TabMenu } from "./TabMenu";
+import type { TabMenuItem } from "./TabMenu";
 import { useFlip, useReveal } from "./stripMotion";
 import {
   clickSuppressed,
@@ -41,7 +45,12 @@ function close(mode: ModeId, tabId: string): void {
 }
 
 /** 一个标签。index 是"去掉被拖那一篇之后"的组内序号，拖放计算直接用它。 */
-function Tab(props: { mode: ModeId; tab: TabState; index: number }) {
+function Tab(props: {
+  mode: ModeId;
+  tab: TabState;
+  index: number;
+  onMenu: (event: MouseEvent) => void;
+}) {
   const active = () => {
     const now = sessions[props.mode];
     return props.tab.group === "split"
@@ -67,6 +76,11 @@ function Tab(props: { mode: ModeId; tab: TabState; index: number }) {
         if (event.button !== 1) return;
         event.preventDefault();
         close(props.mode, props.tab.id);
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        props.onMenu(event);
       }}
     >
       <span class="tab__name">{tabName(props.tab)}</span>
@@ -121,10 +135,91 @@ function activeId(mode: ModeId | null, pane: Pane): string {
   return pane === "split" ? sessions[mode].splitTab : sessions[mode].activeTab;
 }
 
+/** 标签条的列表部分：拖动时被拖的那一篇从条上摘下，落点位置放一个同形的替身。 */
+function TabList(props: {
+  tabs: TabState[];
+  insert: number | null;
+  onMenu: (event: MouseEvent, tab: TabState) => void;
+}) {
+  return (
+    <Show when={currentMode()} keyed>
+      {(mode) => (
+        <>
+          <For each={props.tabs}>
+            {(tab, index) => (
+              <>
+                <Show when={props.insert === index()}>
+                  <TabGhost />
+                </Show>
+                <Tab
+                  mode={mode}
+                  tab={tab}
+                  index={index()}
+                  onMenu={(event) => props.onMenu(event, tab)}
+                />
+              </>
+            )}
+          </For>
+          <Show when={props.insert === props.tabs.length}>
+            <TabGhost />
+          </Show>
+        </>
+      )}
+    </Show>
+  );
+}
+
+interface StripMenuState {
+  x: number;
+  y: number;
+  tab: TabState;
+}
+
+/** 标签右键菜单：关闭拦脏标签，批量关闭里有一篇脏就整批拒绝。 */
+function StripMenu(props: { menu: StripMenuState | null; onDone: () => void }) {
+  const items = (tab: TabState): TabMenuItem[] => {
+    const mode = currentMode();
+    if (!mode) return [];
+    const list = groupTabs(mode, tab.group);
+    const at = list.findIndex((item) => item.id === tab.id);
+    const warn = (result: ReturnType<typeof closeTab>) => {
+      if (result === "dirty") showToast(t("tab.closeDirty"));
+    };
+    return [
+      { label: t("ctx.closeTab"), run: () => warn(closeTab(mode, tab.id)) },
+      {
+        label: t("ctx.closeOthers"),
+        disabled: list.length <= 1,
+        run: () => warn(closeOthers(mode, tab.id)),
+      },
+      {
+        label: t("ctx.closeRight"),
+        disabled: at < 0 || at === list.length - 1,
+        run: () => warn(closeRight(mode, tab.id)),
+      },
+    ];
+  };
+
+  return (
+    <Show when={props.menu}>
+      {(state) => (
+        <TabMenu
+          x={state().x}
+          y={state().y}
+          title={tabName(state().tab)}
+          items={items(state().tab)}
+          onDone={props.onDone}
+        />
+      )}
+    </Show>
+  );
+}
+
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
  *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。 */
 export function TabStrip(props: { pane: Pane }) {
   const id = () => currentMode();
+  const [menu, setMenu] = createSignal<StripMenuState | null>(null);
 
   // 去掉被拖那一篇之后的列表：元素还是同一批 store 对象，For 不会重建 DOM
   const list = () => {
@@ -145,7 +240,6 @@ export function TabStrip(props: { pane: Pane }) {
     () => strip,
     () => [list().length, insert()],
   );
-
   useReveal(
     () => strip,
     () => [list().length, activeId(id(), props.pane)],
@@ -163,27 +257,13 @@ export function TabStrip(props: { pane: Pane }) {
       aria-label={t("tab.list")}
       data-tab-group={props.pane}
     >
-      <Show when={id()} keyed>
-        {(mode) => (
-          <>
-            <For each={list()}>
-              {(tab, index) => (
-                <>
-                  <Show when={insert() === index()}>
-                    <TabGhost />
-                  </Show>
-                  <Tab mode={mode} tab={tab} index={index()} />
-                </>
-              )}
-            </For>
-            <Show when={insert() === list().length}>
-              <TabGhost />
-            </Show>
-          </>
-        )}
-      </Show>
-
+      <TabList
+        tabs={list()}
+        insert={insert()}
+        onMenu={(event, tab) => setMenu({ x: event.clientX, y: event.clientY, tab })}
+      />
       <GroupActions pane={props.pane} />
+      <StripMenu menu={menu()} onDone={() => setMenu(null)} />
     </div>
   );
 }

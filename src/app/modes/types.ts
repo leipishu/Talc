@@ -32,6 +32,8 @@ export interface TabState {
   /** 这一篇自己的视图模式：同一栏的两篇可以一个源码一个直观。
    *  老会话没有这个字段，读的时候退回 `ModeSession.view`。 */
   view?: ViewMode;
+  /** 光标位置：切回来落在原处，与笔记同构。只在会话里记，不参与保存。 */
+  cursor?: { anchor: number; head: number } | null;
   /** 正文还没从磁盘读回来：会话只存了路径，干净标签不重复存一份全文。
    *  编辑器挂载前必须先补读，否则看到的是空文档。 */
   stale?: boolean;

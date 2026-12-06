@@ -330,6 +330,14 @@ export function setTabView(id: ModeId, tabId: string, view: ViewMode): void {
   persist();
 }
 
+/** 光标按标签记：切回来落在原处，应用重启后也能恢复。 */
+export function setTabCursor(id: ModeId, tabId: string, anchor: number, head: number): void {
+  const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
+  if (index < 0) return;
+  setSessions(id, "tabs", index, "cursor", { anchor, head });
+  schedulePersist();
+}
+
 /** 副栏的滚动位置存在自己的标签记录里，切回来才回到原处。 */
 export function setTabScroll(id: ModeId, tabId: string, scroll: number): void {
   const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
@@ -357,10 +365,4 @@ export function setTabSaved(id: ModeId, tabId: string, next: { path: string; tex
     });
   }
   persist();
-}
-
-export function tabName(tab: TabState): string {
-  if (!tab.path) return "未命名.md";
-  const parts = tab.path.split(/[\\/]/);
-  return parts[parts.length - 1] || tab.path;
 }

@@ -172,6 +172,26 @@ export function closeActiveTab(): void {
   if (leaf && leaf.active) closeTab(leaf.active);
 }
 
+/** 关掉同一栏里的其它标签（右键菜单）。逐篇关：每关一篇都要重挑邻居。 */
+export function closeOthers(tabId: string): void {
+  const leaf = leafOfTab(tabId);
+  if (!leaf) return;
+  for (const id of [...leaf.tabs]) {
+    if (id !== tabId) closeTab(id);
+  }
+  activateTab(tabId);
+}
+
+/** 关掉同一栏里排在它右边的标签（右键菜单）。 */
+export function closeRight(tabId: string): void {
+  const leaf = leafOfTab(tabId);
+  if (!leaf) return;
+  const at = leaf.tabs.indexOf(tabId);
+  if (at < 0) return;
+  for (const id of leaf.tabs.slice(at + 1)) closeTab(id);
+  activateTab(tabId);
+}
+
 /** 把标签搬到某个叶子的第 `index` 位（组内换位、跨组搬运都走这里）。
  *  树上的搬运是纯函数（`moveTabInTree`），这里只负责落进 store 与持久化。 */
 export function moveTab(tabId: string, leafId: string, index: number): boolean {
