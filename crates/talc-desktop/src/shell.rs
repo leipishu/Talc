@@ -25,6 +25,9 @@ impl Render for Workspace {
             None => cx.focus_handle(),
         };
         self.sync_component_theme(cx);
+        if self.graph_open {
+            self.sync_graph_inputs(window, cx);
+        }
         // 截图用：TALC_PALETTE=1 启动即打开快速切换。
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
@@ -669,7 +672,7 @@ impl Workspace {
             .child(self.tab_strip(cx))
             .children(self.external_banner(cx))
             .child(self.content(editor))
-            .children(self.graph_overlay(cx))
+            .children(self.graph_view(cx))
     }
 
     fn tab_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {

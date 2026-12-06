@@ -5,6 +5,7 @@ mod assets;
 mod attachments_panel;
 mod blog;
 mod git_panel;
+mod graph_layout;
 mod graph_panel;
 mod help_panel;
 mod icons;

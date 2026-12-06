@@ -196,10 +196,21 @@ pub struct Workspace {
     pub graph_error: Option<String>,
     pub graph_edges: usize,
     pub graph_links: Vec<(usize, usize)>,
+    pub graph_search: String,
+    pub graph_tag: String,
+    pub graph_orphans: bool,
+    pub graph_unresolved: bool,
+    pub graph_focus: Option<String>,
+    pub graph_depth: usize,
+    pub graph_scale: f32,
+    pub(crate) graph_search_input: Option<Entity<InputState>>,
+    pub(crate) graph_tag_input: Option<Entity<InputState>>,
+    pub(crate) graph_input_sub: Option<gpui_kit::Subscription>,
+
     pub attachments_open: bool,
     pub attachments: Vec<(String, String)>,
     pub attachments_error: Option<String>,
-    index: Option<talc_index::Index>,
+    pub(crate) index: Option<talc_index::Index>,
     pub focus: Option<gpui_kit::FocusHandle>,
     pub new_note_open: bool,
     pub new_note_input: Option<Entity<InputState>>,
@@ -325,6 +336,17 @@ impl Workspace {
             graph_error: None,
             graph_edges: 0,
             graph_links: Vec::new(),
+            graph_search: String::new(),
+            graph_tag: String::new(),
+            graph_orphans: true,
+            graph_unresolved: false,
+            graph_focus: None,
+            graph_depth: 0,
+            graph_scale: 1.0,
+            graph_search_input: None,
+            graph_tag_input: None,
+            graph_input_sub: None,
+
             attachments_open: false,
             attachments: Vec::new(),
             attachments_error: None,
@@ -988,60 +1010,12 @@ impl Workspace {
     /// 图谱：环形布局，度数决定点的大小；边数只统计展示（绘制留后续）。
     pub fn open_graph(&mut self, cx: &mut Context<Self>) {
         self.graph_open = true;
-        let Some(root) = self.vault.clone() else {
-            self.graph_error = Some("先打开一个库".into());
-            cx.notify();
-            return;
-        };
-        if self.index.is_none() {
-            match talc_index::Index::build(&root) {
-                Ok(index) => self.index = Some(index),
-                Err(error) => {
-                    self.graph_error = Some(format!("{error:?}"));
-                    cx.notify();
-                    return;
-                }
-            }
-        }
-        let Some(index) = &self.index else {
-            return;
-        };
-
-        let data = index.graph(&talc_index::GraphQuery::default());
-        self.graph_edges = data.edges.len();
-        let limit = data.nodes.len().clamp(1, 160);
-        let mut nodes = Vec::with_capacity(limit);
-        for (position, node) in data.nodes.iter().take(limit).enumerate() {
-            let angle = position as f32 / limit as f32 * std::f32::consts::TAU
-                - std::f32::consts::FRAC_PI_2;
-            nodes.push(GraphNodeView {
-                id: node.id.clone(),
-                label: node.label.clone(),
-                degree: node.degree,
-                resolved: node.resolved,
-                x: 0.5 + angle.cos() * 0.38,
-                y: 0.5 + angle.sin() * 0.38,
-            });
-        }
-        let index_of: std::collections::HashMap<&str, usize> = nodes
-            .iter()
-            .enumerate()
-            .map(|(index, node)| (node.id.as_str(), index))
-            .collect();
-        let links: Vec<(usize, usize)> = data
-            .edges
-            .iter()
-            .filter_map(|edge| {
-                let from = *index_of.get(edge.source.as_str())?;
-                let to = *index_of.get(edge.target.as_str())?;
-                Some((from, to))
-            })
-            .collect();
-
-        self.graph_nodes = nodes;
-        self.graph_links = links;
-        self.graph_error = None;
-        cx.notify();
+        self.graph_focus = None;
+        self.graph_depth = 0;
+        self.graph_search.clear();
+        self.graph_tag.clear();
+        self.graph_scale = 1.0;
+        self.rebuild_graph(cx);
     }
 
     pub fn close_graph(&mut self, cx: &mut Context<Self>) {
