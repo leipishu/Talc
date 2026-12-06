@@ -29,6 +29,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_HELP").is_ok() && !self.help_open {
+            self.open_help(cx);
+        }
         if std::env::var("TALC_NEW").is_ok() && !self.new_note_open {
             self.open_new_note(window, cx);
         }
@@ -77,6 +80,7 @@ impl Render for Workspace {
             )
             .child(self.status_bar())
             .children(self.settings_overlay(cx))
+            .children(self.help_overlay(cx))
             .children(self.new_note_overlay(cx))
             .children(self.search_overlay(cx))
             .children(self.snapshots_overlay(cx))
@@ -168,6 +172,17 @@ impl Workspace {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| this.open_settings(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconHome", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_help(cx)),
                             ),
                     )
                     .child(
@@ -468,6 +483,7 @@ impl Workspace {
             .bg(colors.bg_canvas)
             .overflow_hidden()
             .child(self.tab_strip(cx))
+            .children(self.external_banner(cx))
             .child(self.content(editor))
     }
 
@@ -563,6 +579,66 @@ impl Workspace {
                         }),
                     ),
             )
+    }
+
+    fn external_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let notice = self.external_notice.clone()?;
+        let colors = self.theme.colors;
+        let metrics = self.theme.metrics;
+        let has_path = self.external_path.is_some();
+
+        Some(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .h(px(28.0))
+                .px(px(metrics.sp_3))
+                .bg(colors.bg_inset)
+                .border_b(px(1.0))
+                .border_color(colors.stroke)
+                .text_size(px(metrics.fs_meta))
+                .text_color(colors.text_body)
+                .child(div().overflow_hidden().child(notice))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(metrics.sp_2))
+                        .child(if has_path {
+                            div()
+                                .px(px(metrics.sp_2))
+                                .h(px(20.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(metrics.r_sm))
+                                .bg(colors.accent_soft)
+                                .text_color(colors.text_1)
+                                .child("重新加载")
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| this.reload_external(cx)),
+                                )
+                                .into_any_element()
+                        } else {
+                            div().into_any_element()
+                        })
+                        .child(
+                            div()
+                                .p(px(2.0))
+                                .rounded(px(metrics.r_sm))
+                                .hover(|style| style.bg(colors.bg_hover))
+                                .child(icon("IconX", 12.0, colors.text_3))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| this.dismiss_notice(cx)),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
 
     fn content(&self, editor: &Entity<EditorState>) -> impl IntoElement {

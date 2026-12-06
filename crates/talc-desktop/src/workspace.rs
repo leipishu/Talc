@@ -3,7 +3,7 @@
 //! 规则尽量复用 P2 的 `talc-app`（布局树、最近列表、排名），这里只做装配与 I/O：
 //! 文件树与正文读盘走 `talc-vault`，状态持久化走 [`JsonStore`]。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -157,6 +157,10 @@ pub struct Workspace {
     pub new_templates: Vec<(String, String)>,
     pub new_template_selected: Option<usize>,
     pub new_note_error: Option<String>,
+    pub help_open: bool,
+    pub external_notice: Option<String>,
+    pub external_path: Option<PathBuf>,
+    stamps: BTreeMap<PathBuf, (u64, u64)>,
     last_saved: Instant,
 }
 
@@ -262,6 +266,10 @@ impl Workspace {
             new_templates: Vec::new(),
             new_template_selected: None,
             new_note_error: None,
+            help_open: false,
+            external_notice: None,
+            external_path: None,
+            stamps: BTreeMap::new(),
             last_saved: Instant::now(),
         };
 
@@ -356,6 +364,11 @@ impl Workspace {
             .map(|name| name.to_string_lossy().to_string())
             .unwrap_or_else(|| path.to_string_lossy().to_string());
 
+        if let Ok(stamp) = talc_vault::stamp(path) {
+            self.stamps
+                .insert(path.to_path_buf(), (stamp.mtime, stamp.size));
+        }
+
         self.tabs.push(OpenTab {
             path: path.to_path_buf(),
             title,
@@ -395,8 +408,82 @@ impl Workspace {
         self.save_editor(cx);
         if index < self.tabs.len() {
             self.active = index;
+            self.check_external(cx);
             cx.notify();
         }
+    }
+
+    pub fn open_help(&mut self, cx: &mut Context<Self>) {
+        self.help_open = true;
+        cx.notify();
+    }
+
+    pub fn close_help(&mut self, cx: &mut Context<Self>) {
+        self.help_open = false;
+        cx.notify();
+    }
+
+    /// 检查当前标签有没有被外部改动：干净标签直接重载，脏标签给提示。
+    pub fn check_external(&mut self, cx: &mut Context<Self>) {
+        let active = self.active;
+        let Some(tab) = self.tabs.get(active) else {
+            return;
+        };
+        let path = tab.path.clone();
+        let Some(&(mtime, size)) = self.stamps.get(&path) else {
+            return;
+        };
+
+        let Ok(stamp) = talc_vault::stamp(&path) else {
+            return;
+        };
+        if stamp.mtime == mtime && stamp.size == size {
+            self.external_notice = None;
+            self.external_path = None;
+            return;
+        }
+
+        if tab.dirty {
+            self.external_notice = Some(format!("{} 已被外部修改，保存会覆盖磁盘版本", tab.title));
+            self.external_path = Some(path);
+        } else if let Ok(text) = talc_vault::read_text(&path) {
+            if let Some(tab) = self.tabs.get_mut(active) {
+                tab.text = text.clone();
+            }
+            self.stamps.insert(path.clone(), (stamp.mtime, stamp.size));
+            self.external_notice = Some("已重新加载外部修改".into());
+            self.external_path = None;
+            self.editor = None;
+            self.editor_tab = None;
+            self.editor_sub = None;
+        }
+        cx.notify();
+    }
+
+    pub fn reload_external(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.external_path.clone() else {
+            return;
+        };
+        if let Ok(text) = talc_vault::read_text(&path) {
+            if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.path == path) {
+                tab.text = text.clone();
+                tab.dirty = false;
+            }
+            if let Ok(stamp) = talc_vault::stamp(&path) {
+                self.stamps.insert(path, (stamp.mtime, stamp.size));
+            }
+            self.editor = None;
+            self.editor_tab = None;
+            self.editor_sub = None;
+        }
+        self.external_notice = None;
+        self.external_path = None;
+        cx.notify();
+    }
+
+    pub fn dismiss_notice(&mut self, cx: &mut Context<Self>) {
+        self.external_notice = None;
+        cx.notify();
     }
 
     /// 当前标签的编辑器实体：切标签时按需重建，保留各自的光标与撤销栈入口。

@@ -2,6 +2,7 @@
 
 mod assets;
 mod git_panel;
+mod help_panel;
 mod icons;
 mod markdown;
 mod new_note_panel;
