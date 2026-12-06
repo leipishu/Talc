@@ -228,7 +228,7 @@ fn layout(nodes: &mut [GraphNodeView], links: &[(usize, usize)]) {
     let span_y = (max_y - min_y).max(1.0);
 
     for (i, node) in nodes.iter_mut().enumerate() {
-        node.x = 0.08 + (px[i] - min_x) / span_x * 0.84;
-        node.y = 0.08 + (py[i] - min_y) / span_y * 0.84;
+        node.x = 0.12 + (px[i] - min_x) / span_x * 0.76;
+        node.y = 0.12 + (py[i] - min_y) / span_y * 0.76;
     }
 }

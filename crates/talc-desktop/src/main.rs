@@ -20,6 +20,7 @@ mod snapshots_panel;
 mod storage;
 mod theme;
 mod titlebar;
+mod widgets;
 mod window_drag;
 mod workspace;
 

@@ -2,7 +2,6 @@
 //!
 //! 对应原版 `SidePanel`（文件/回收站/搜索/标签/书签）与 `Aside`（反链/出链/大纲/属性）。
 
-use gpui_kit::component::input::Input;
 use gpui_kit::{AnyElement, Context, MouseButton, div, prelude::*, px};
 
 use crate::theme::FONT_MONO;
@@ -33,11 +32,11 @@ impl Workspace {
                     .gap(px(metrics.sp_1))
                     .p(px(metrics.sp_2));
                 column = column.child(match &self.search_input {
-                    Some(input) => div().child(Input::new(input)).into_any_element(),
+                    Some(input) => crate::widgets::field(input, colors, metrics, 0.0),
                     None => div().into_any_element(),
                 });
                 column = column.child(match &self.replace_input {
-                    Some(input) => div().child(Input::new(input)).into_any_element(),
+                    Some(input) => crate::widgets::field(input, colors, metrics, 0.0),
                     None => div().into_any_element(),
                 });
                 column = column.child(

@@ -3,7 +3,7 @@
 //! P3b 的范围：把笔记模式的主界面用 GPUI 画出来并接通真实文件。
 //! 分屏、命令面板搜索框、右键菜单与拖拽属于 P3c/P4（见 `docs/ui-component-map.md`）。
 
-use gpui_kit::component::input::{Editor, EditorState, Input};
+use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement, MouseButton, Render, Window, div, prelude::*, px,
 };
@@ -103,22 +103,62 @@ impl Workspace {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
         let vault_name = self.vault_name();
+        let mode = self.active_tab().map(|tab| tab.mode);
+
+        let mut seg = div()
+            .flex()
+            .flex_row()
+            .gap(px(1.0))
+            .p(px(2.0))
+            .rounded(px(8.0))
+            .bg(colors.bg_inset);
+        for (option, label) in [
+            (ReadMode::Read, "直观"),
+            (ReadMode::Hybrid, "混合"),
+            (ReadMode::Source, "源码"),
+        ] {
+            let active = mode == Some(option);
+            seg = seg.child(
+                div()
+                    .px(px(11.0))
+                    .h(px(22.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(6.0))
+                    .bg(if active {
+                        colors.bg_active
+                    } else {
+                        colors.bg_inset
+                    })
+                    .text_size(px(12.0))
+                    .text_color(if active { colors.text_1 } else { colors.text_2 })
+                    .child(label)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.set_mode(option, cx);
+                        }),
+                    ),
+            );
+        }
 
         div()
             .flex()
             .flex_row()
             .items_center()
             .h(px(metrics.h_bar))
-            .px(px(metrics.sp_3))
-            .gap(px(metrics.sp_2))
+            .px(px(10.0))
+            .gap(px(6.0))
             .bg(colors.titlebar_bg)
             .border_b(px(1.0))
             .border_color(colors.stroke)
             .child(
                 div()
                     .flex()
+                    .flex_row()
                     .items_center()
-                    .gap(px(metrics.sp_2))
+                    .gap(px(7.0))
                     .child(
                         div()
                             .w(px(10.0))
@@ -128,220 +168,91 @@ impl Workspace {
                     )
                     .child(
                         div()
-                            .text_size(px(metrics.fs_ui_lg))
+                            .text_size(px(13.0))
                             .text_color(colors.text_1)
                             .child("Talc"),
                     ),
             )
             .child(
                 div()
-                    .flex_1()
                     .flex()
                     .flex_row()
                     .items_center()
-                    .justify_center()
+                    .gap(px(6.0))
+                    .h(px(metrics.h_ctl))
+                    .px(px(8.0))
+                    .rounded(px(metrics.r_md))
+                    .hover(|style| style.bg(colors.bg_hover))
                     .child(
                         div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(6.0))
-                            .h(px(metrics.h_ctl))
-                            .px(px(8.0))
-                            .rounded(px(metrics.r_md))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(
-                                div()
-                                    .text_size(px(12.5))
-                                    .text_color(colors.text_1)
-                                    .child("笔记"),
-                            )
-                            .when(!vault_name.is_empty(), |el| {
-                                el.child(
-                                    div()
-                                        .text_size(px(11.5))
-                                        .text_color(colors.text_3)
-                                        .child(vault_name.clone()),
-                                )
-                            })
-                            .child(icon("IconChevronDown", 10.0, colors.text_3))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.request_menu(cx);
-                                }),
-                            ),
+                            .text_size(px(12.5))
+                            .text_color(colors.text_1)
+                            .child("笔记"),
+                    )
+                    .when(!vault_name.is_empty(), |el| {
+                        el.child(
+                            div()
+                                .text_size(px(11.5))
+                                .text_color(colors.text_3)
+                                .child(vault_name),
+                        )
+                    })
+                    .child(icon("IconChevronDown", 10.0, colors.text_3))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.request_menu(cx);
+                        }),
+                    ),
+            )
+            .child(div().flex_1())
+            .when(mode.is_some(), |el| el.child(seg))
+            .child(
+                div()
+                    .p(px(6.0))
+                    .rounded(px(6.0))
+                    .hover(|style| style.bg(colors.bg_hover))
+                    .child(icon(
+                        match self.theme.mode {
+                            ResolvedTheme::Dark => "IconMoon",
+                            _ => "IconSun",
+                        },
+                        14.0,
+                        colors.text_2,
+                    ))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            let next = match this.theme.mode {
+                                ResolvedTheme::Dark => ResolvedTheme::Light,
+                                ResolvedTheme::Light => ResolvedTheme::Sepia,
+                                ResolvedTheme::Sepia => ResolvedTheme::Dark,
+                            };
+                            this.set_theme_mode(next);
+                            cx.notify();
+                        }),
                     ),
             )
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(metrics.sp_1))
-                    .child(
-                        div()
-                            .px(px(metrics.sp_2))
-                            .h(px(metrics.h_ctl - 6.0))
-                            .flex()
-                            .items_center()
-                            .gap(px(4.0))
-                            .rounded(px(metrics.r_sm))
-                            .text_size(px(metrics.fs_meta))
-                            .text_color(colors.text_2)
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconHome", 12.0, colors.text_3))
-                            .child("主页")
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.request_home(cx);
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .px(px(metrics.sp_2))
-                            .h(px(metrics.h_ctl - 6.0))
-                            .flex()
-                            .items_center()
-                            .rounded(px(metrics.r_sm))
-                            .text_size(px(metrics.fs_meta))
-                            .text_color(colors.text_2)
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child("快速打开")
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.quick_open(window, cx);
-                                    cx.notify();
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(px(metrics.sp_1))
-                            .rounded(px(metrics.r_sm))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconGear", 14.0, colors.text_2))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.open_settings(cx)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(px(metrics.sp_1))
-                            .rounded(px(metrics.r_sm))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconHome", 14.0, colors.text_2))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.open_help(cx)
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(px(metrics.sp_1))
-                            .rounded(px(metrics.r_sm))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconGit", 14.0, colors.text_2))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.toggle_git(cx)
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(px(metrics.sp_1))
-                            .rounded(px(metrics.r_sm))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconSearch", 14.0, colors.text_2))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.open_search(window, cx)
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(px(metrics.sp_1))
-                            .rounded(px(metrics.r_sm))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconCalendar", 14.0, colors.text_2))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.open_snapshots(cx)
-                                }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p(px(metrics.sp_1))
-                            .rounded(px(metrics.r_sm))
-                            .hover(|style| style.bg(colors.bg_hover))
-                            .child(icon("IconLinks", 14.0, colors.text_2))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.open_attachments(cx)
-                                }),
-                            ),
-                    )
-                    .child(self.theme_chip(cx)),
+                    .p(px(6.0))
+                    .rounded(px(6.0))
+                    .hover(|style| style.bg(colors.bg_hover))
+                    .child(icon("IconGear", 14.0, colors.text_2))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.open_settings(cx);
+                        }),
+                    ),
             )
             .child(self.window_controls())
             .on_mouse_down(MouseButton::Left, |_, window, _| {
                 crate::window_drag::start_drag(window)
             })
-    }
-
-    fn theme_chip(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = self.theme.colors;
-        let metrics = self.theme.metrics;
-        let current = self.theme.mode;
-        let label = match current {
-            ResolvedTheme::Dark => "深色",
-            ResolvedTheme::Light => "浅色",
-            ResolvedTheme::Sepia => "米色",
-        };
-        let next = match current {
-            ResolvedTheme::Dark => ResolvedTheme::Light,
-            ResolvedTheme::Light => ResolvedTheme::Sepia,
-            ResolvedTheme::Sepia => ResolvedTheme::Dark,
-        };
-
-        div()
-            .px(px(metrics.sp_2))
-            .h(px(metrics.h_ctl - 6.0))
-            .flex()
-            .items_center()
-            .rounded(px(metrics.r_sm))
-            .bg(colors.bg_active)
-            .text_size(px(metrics.fs_meta))
-            .text_color(colors.text_1)
-            .child(label)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.set_theme_mode(next);
-                    cx.notify();
-                }),
-            )
     }
 
     fn window_controls(&self) -> impl IntoElement {
@@ -1113,9 +1024,7 @@ impl Workspace {
                                 .child("快速切换"),
                         )
                         .child(match &self.palette_input {
-                            Some(input) => {
-                                div().w_full().child(Input::new(input)).into_any_element()
-                            }
+                            Some(input) => crate::widgets::field(input, colors, metrics, 0.0),
                             None => div().into_any_element(),
                         })
                         .child(list)

@@ -3,7 +3,6 @@
 //! 对应原 `templates/{NewNoteDialog,TemplateList}.tsx`。模板取自库内 `templates/` 目录
 //! （`.md`），选中后整段作为新文件内容；不选就用标题空文档。
 
-use gpui_kit::component::input::Input;
 use gpui_kit::{AnyElement, Context, MouseButton, div, prelude::*, px};
 
 use crate::shell::icon;
@@ -147,7 +146,7 @@ impl Workspace {
                                 .p(px(metrics.sp_3))
                                 .child(match &self.new_note_input {
                                     Some(input) => {
-                                        div().w_full().child(Input::new(input)).into_any_element()
+                                        crate::widgets::field(input, colors, metrics, 0.0)
                                     }
                                     None => div().into_any_element(),
                                 })

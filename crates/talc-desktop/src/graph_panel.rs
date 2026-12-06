@@ -3,7 +3,6 @@
 //! 对应原版 `GraphView.tsx`：搜索 / 标签 / 孤立 / 未解析 / 局部（1–3 跳）都通过
 //! `talc-index::GraphQuery` 取数，布局在 `graph_layout.rs`。
 
-use gpui_kit::component::input::Input;
 use gpui_kit::{AnyElement, Context, MouseButton, div, prelude::*, px};
 
 use crate::shell::icon;
@@ -62,22 +61,28 @@ impl Workspace {
 
         bar = bar
             .child(match &self.graph_search_input {
-                Some(input) => div().w(px(160.0)).child(Input::new(input)).into_any_element(),
+                Some(input) => crate::widgets::field(input, colors, metrics, 160.0),
                 None => div().into_any_element(),
             })
             .child(match &self.graph_tag_input {
-                Some(input) => div().w(px(118.0)).child(Input::new(input)).into_any_element(),
+                Some(input) => crate::widgets::field(input, colors, metrics, 118.0),
                 None => div().into_any_element(),
             })
-            .child(pill!("孤立", self.graph_orphans, cx.listener(|this, _, _, cx| {
-                this.toggle_graph_orphans(cx)
-            })))
-            .child(pill!("未解析", self.graph_unresolved, cx.listener(|this, _, _, cx| {
-                this.toggle_graph_unresolved(cx)
-            })))
-            .child(pill!("局部", self.graph_focus.is_some(), cx.listener(|this, _, _, cx| {
-                this.toggle_graph_local(cx)
-            })));
+            .child(pill!(
+                "孤立",
+                self.graph_orphans,
+                cx.listener(|this, _, _, cx| { this.toggle_graph_orphans(cx) })
+            ))
+            .child(pill!(
+                "未解析",
+                self.graph_unresolved,
+                cx.listener(|this, _, _, cx| { this.toggle_graph_unresolved(cx) })
+            ))
+            .child(pill!(
+                "局部",
+                self.graph_focus.is_some(),
+                cx.listener(|this, _, _, cx| { this.toggle_graph_local(cx) })
+            ));
 
         if self.graph_focus.is_some() {
             for step in 1..=3 {
@@ -90,11 +95,7 @@ impl Workspace {
                         .items_center()
                         .rounded(px(metrics.r_md))
                         .border_1()
-                        .border_color(if active {
-                            colors.accent
-                        } else {
-                            colors.stroke
-                        })
+                        .border_color(if active { colors.accent } else { colors.stroke })
                         .bg(if active {
                             colors.bg_active
                         } else {
@@ -121,10 +122,22 @@ impl Workspace {
                     .text_color(colors.text_3)
                     .child(format!("{}%", (scale * 100.0).round() as i32)),
             )
-            .child(zoom!("IconMinus", cx.listener(|this, _, _, cx| this.zoom_graph(-0.15, cx))))
-            .child(zoom!("IconPlus", cx.listener(|this, _, _, cx| this.zoom_graph(0.15, cx))))
-            .child(zoom!("IconRefresh", cx.listener(|this, _, _, cx| this.reset_graph_view(cx))))
-            .child(zoom!("IconX", cx.listener(|this, _, _, cx| this.close_graph(cx))));
+            .child(zoom!(
+                "IconMinus",
+                cx.listener(|this, _, _, cx| this.zoom_graph(-0.15, cx))
+            ))
+            .child(zoom!(
+                "IconPlus",
+                cx.listener(|this, _, _, cx| this.zoom_graph(0.15, cx))
+            ))
+            .child(zoom!(
+                "IconRefresh",
+                cx.listener(|this, _, _, cx| this.reset_graph_view(cx))
+            ))
+            .child(zoom!(
+                "IconX",
+                cx.listener(|this, _, _, cx| this.close_graph(cx))
+            ));
 
         let mut canvas = div()
             .relative()
@@ -135,26 +148,24 @@ impl Workspace {
         let edge_nodes = self.graph_nodes.clone();
         let edge_links = self.graph_links.clone();
         let stroke = colors.stroke_strong;
-        canvas = canvas.child(
-            div().absolute().inset_0().child(gpui_kit::canvas(
-                move |_bounds, _window, _cx| (edge_nodes, edge_links),
-                move |_bounds, (nodes, links), window, _cx| {
-                    for (from, to) in links {
-                        let (Some(a), Some(b)) = (nodes.get(from), nodes.get(to)) else {
-                            continue;
-                        };
-                        let (ax, ay) = scaled(a.x, a.y, scale);
-                        let (bx, by) = scaled(b.x, b.y, scale);
-                        let mut builder = gpui_kit::PathBuilder::stroke(px(1.0));
-                        builder.move_to(gpui_kit::Point::new(px(ax * CANVAS_W), px(ay * CANVAS_H)));
-                        builder.line_to(gpui_kit::Point::new(px(bx * CANVAS_W), px(by * CANVAS_H)));
-                        if let Ok(path) = builder.build() {
-                            window.paint_path(path, stroke);
-                        }
+        canvas = canvas.child(div().absolute().inset_0().child(gpui_kit::canvas(
+            move |_bounds, _window, _cx| (edge_nodes, edge_links),
+            move |_bounds, (nodes, links), window, _cx| {
+                for (from, to) in links {
+                    let (Some(a), Some(b)) = (nodes.get(from), nodes.get(to)) else {
+                        continue;
+                    };
+                    let (ax, ay) = scaled(a.x, a.y, scale);
+                    let (bx, by) = scaled(b.x, b.y, scale);
+                    let mut builder = gpui_kit::PathBuilder::stroke(px(1.0));
+                    builder.move_to(gpui_kit::Point::new(px(ax * CANVAS_W), px(ay * CANVAS_H)));
+                    builder.line_to(gpui_kit::Point::new(px(bx * CANVAS_W), px(by * CANVAS_H)));
+                    if let Ok(path) = builder.build() {
+                        window.paint_path(path, stroke);
                     }
-                },
-            )),
-        );
+                }
+            },
+        )));
 
         let active_id = self.active_relative_path();
         for node in &self.graph_nodes {
@@ -188,7 +199,11 @@ impl Workspace {
                                 colors.bg_inset
                             })
                             .border_1()
-                            .border_color(if resolved { colors.accent } else { colors.text_3 }),
+                            .border_color(if resolved {
+                                colors.accent
+                            } else {
+                                colors.text_3
+                            }),
                     )
                     .child(
                         div()

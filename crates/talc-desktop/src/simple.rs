@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::component::input::{Editor, EditorState, Input, InputState};
+use gpui_kit::component::input::{Editor, EditorState, InputState};
 use gpui_kit::{
     AnyElement, Context, Entity, FocusHandle, MouseButton, Render, Subscription, Window, div,
     prelude::*, px,
@@ -561,9 +561,7 @@ impl SimpleWorkspace {
                             .border_color(colors.stroke)
                             .child(icon("IconSearch", 12.0, colors.text_3))
                             .child(match &self.filter_input {
-                                Some(input) => {
-                                    div().flex_1().child(Input::new(input)).into_any_element()
-                                }
+                                Some(input) => crate::widgets::field(input, colors, metrics, 0.0),
                                 None => div().flex_1().into_any_element(),
                             }),
                     )

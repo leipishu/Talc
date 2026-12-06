@@ -21,6 +21,7 @@ use talc_vault::NodeKind;
 use crate::storage::{JsonStore, RECENT_KEY, SETTINGS_KEY};
 use crate::theme::{FONT_UI, Theme};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMode {
     Read,
     Hybrid,
@@ -511,11 +512,6 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn request_home(&mut self, cx: &mut Context<Self>) {
-        self.home_requested = true;
-        cx.notify();
-    }
-
     pub fn open_help(&mut self, cx: &mut Context<Self>) {
         self.help_open = true;
         cx.notify();
@@ -652,6 +648,13 @@ impl Workspace {
             let _ = talc_vault::write_text(&tab.path, &text);
             self.last_saved = Instant::now();
         }
+    }
+
+    pub fn set_mode(&mut self, mode: ReadMode, cx: &mut Context<Workspace>) {
+        if let Some(tab) = self.tabs.get_mut(self.active) {
+            tab.mode = mode;
+        }
+        cx.notify();
     }
 
     pub fn toggle_mode(&mut self, cx: &mut Context<Workspace>) {
