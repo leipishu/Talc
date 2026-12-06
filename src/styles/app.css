@@ -1956,9 +1956,9 @@ body.is-resizing-row {
   display: flex;
   flex: 0 1 300px;
   flex-direction: column;
-  gap: 5px;
-  min-height: 150px;
-  padding: 22px 24px;
+  gap: 3px;
+  min-height: 104px;
+  padding: 15px 18px;
   text-align: left;
   background: var(--bg-bar);
   border: 1px solid var(--stroke);
@@ -1978,21 +1978,12 @@ body.is-resizing-row {
 .minimal__card--recent:hover {
   background: color-mix(in srgb, var(--accent) 10%, var(--bg-bar));
 }
-.minimal__spine {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background: var(--accent);
-  border-radius: var(--r-lg) 0 0 var(--r-lg);
-}
 .minimal__label {
   font-size: 10.5px;
   color: var(--text-meta);
 }
 .minimal__name {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.012em;
   color: var(--text-1);
@@ -2007,8 +1998,8 @@ body.is-resizing-row {
 }
 .minimal__time {
   position: absolute;
-  top: 22px;
-  right: 24px;
+  top: 15px;
+  right: 18px;
   font-size: 10.5px;
   color: var(--text-meta);
 }

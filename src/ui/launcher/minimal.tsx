@@ -16,7 +16,6 @@ export function MinimalPanel(props: { state: LauncherState; actions: LauncherAct
             class="minimal__card minimal__card--recent"
             onClick={() => props.actions.open(entry())}
           >
-            <span class="minimal__spine" />
             <span class="minimal__label">{t("launcher.resume")}</span>
             <span class="minimal__name">{entry().name}</span>
             <span class="minimal__meta">
