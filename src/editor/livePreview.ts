@@ -5,6 +5,8 @@ import { TaskWidget } from "./taskWidget";
 import { EmbedWidget, scanEmbeds, type Embed } from "./embed";
 import { handleInline, INLINE, isWikiMark } from "./inline";
 import { silentJump } from "./silent";
+import type { FeatureMode } from "../app/features";
+import { extBlockClick } from "./extClick";
 import { blockField, handleBlock, pushTableLines } from "./blocks";
 import {
   inside,
@@ -259,15 +261,16 @@ function atomicOf(blockSet: DecorationSet, markSet: DecorationSet): DecorationSe
   return atomic;
 }
 
-export function livePreview(level: PreviewLevel = "wysiwyg"): Extension {
+export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
   const plugin = pluginFor(level);
-  const blocks = blockField(level);
+  const blocks = blockField(level, mode);
   return [
     frontMatterField,
     revealField,
     openLineField,
     blocks,
     plugin,
+    extBlockClick,
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

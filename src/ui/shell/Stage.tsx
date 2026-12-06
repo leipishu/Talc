@@ -1,5 +1,6 @@
 import { Show, createEffect } from "solid-js";
 import { reportFocused } from "../../app/cursor";
+import type { FeatureMode } from "../../app/features";
 import { useMode } from "../../app/modes/context";
 import { useWidth } from "./useWidth";
 import { paneTab, paneText, paneView, setFocusPane, splitOpen } from "../../app/modes/store";
@@ -45,6 +46,7 @@ function usePanePreview(pane: Pane, width: () => number, enabled?: boolean) {
 
 interface PanePreviewProps {
   text: () => string;
+  mode: FeatureMode;
   open: () => boolean;
   setOpen: (value: boolean) => void;
   stacked: () => boolean;
@@ -82,6 +84,7 @@ function PanePreview(props: PanePreviewProps) {
 
       <Preview
         text={props.text}
+        mode={props.mode}
         open={props.open}
         size={props.size}
         stacked={props.stacked}
@@ -139,6 +142,7 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
         <Show when={props.preview && hasDoc() && paneView(ctx.id, props.pane) === "source"}>
           <PanePreview
             text={() => paneText(ctx.id, props.pane)}
+            mode={ctx.id}
             open={view.open}
             setOpen={view.setOpen}
             stacked={view.stacked}

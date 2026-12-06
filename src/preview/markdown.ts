@@ -16,6 +16,8 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
+import type { FeatureFlags } from "../app/features";
+import { installExtensions } from "../ext/markdownRules";
 import { replaceWikilinks } from "./wikilink";
 
 /** 只注册常用语言：完整包会把所有语法都塞进包里。 */
@@ -124,6 +126,7 @@ function tables(instance: MarkdownIt): void {
 }
 
 md.use(callouts).use(tables);
+installExtensions(md);
 
 export interface Article {
   title: string;
@@ -141,11 +144,15 @@ function asList(value: string | string[] | undefined): string[] {
   return typeof value === "string" && value ? [value] : [];
 }
 
-function renderBody(body: string): string {
-  return md.render(replaceWikilinks(body));
+const NO_FEATURES: FeatureFlags = { math: false, mermaid: false, canvas: false };
+
+function renderBody(body: string, flags: FeatureFlags): string {
+  return md.render(replaceWikilinks(body), { flags });
 }
 
-export function renderArticle(src: string): Article {
+/** 三个模式共用这一份渲染。`flags` 决定公式 / 图表 / 白板块是渲染还是按普通
+ *  代码块显示——开关是模式级的，渲染器本身不持有状态。 */
+export function renderArticle(src: string, flags: FeatureFlags = NO_FEATURES): Article {
   const front = splitFrontMatter(src);
   const fields = parseFields(front.inner);
   const read = (key: string) => fields.find((field) => field.key === key)?.value;
@@ -154,6 +161,6 @@ export function renderArticle(src: string): Article {
     title: asText(read("title")),
     date: asText(read("date")),
     tags: asList(read("tags")),
-    html: renderBody(front.body),
+    html: renderBody(front.body, flags),
   };
 }

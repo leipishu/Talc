@@ -36,6 +36,9 @@ LGPL-2.1 提供相应源码。本项目通过 cargo registry 获取未修改的 
 | `solid-js`、`markdown-it`、`vite`                                       | MIT               |
 | `@tauri-apps/api`、`@tauri-apps/cli`、`@tauri-apps/plugin-dialog`       | MIT OR Apache-2.0 |
 | `highlight.js`                                                          | BSD-3-Clause      |
+| `katex`（数学公式渲染）                                                 | MIT               |
+| `mathlive`（公式所见即所得输入，字体为 KaTeX 字体）                     | MIT               |
+| `mermaid`（图表渲染，含 `cytoscape` 等间接依赖）                        | MIT               |
 | 开发工具（`typescript`、`eslint`、`prettier`、`lefthook`、`vitest` 等） | MIT / Apache-2.0  |
 
 ## 平台组件

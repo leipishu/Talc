@@ -1,0 +1,836 @@
+/* 扩展块：预览 / 编辑器里的渲染结果，以及三块的可视化编辑器。
+   颜色一律走令牌，浅色 / 深色 / 护眼三套主题共用同一份。 */
+
+/* ── 渲染结果 ─────────────────────────────────────────────── */
+
+.ext-block {
+  position: relative;
+  margin: 16px 0;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+/* 块上的常驻入口：可视化 / 源码。只在编辑器里的块出现，预览不显示 */
+.ext-block__tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.ext-block--editor:hover .ext-block__tools,
+.ext-block--editor:focus-within .ext-block__tools {
+  opacity: 1;
+}
+
+.ext-block__tool {
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.ext-block__tool:hover {
+  border-color: var(--stroke-strong);
+  color: var(--text-1);
+}
+
+.ext-block--editor {
+  cursor: pointer;
+  transition: box-shadow var(--t-fast) var(--ease);
+}
+
+.ext-block--editor:hover {
+  box-shadow: 0 0 0 1px var(--accent-soft);
+}
+
+.ext-block--math {
+  padding: 10px 4px;
+  text-align: center;
+  overflow-x: auto;
+  background: var(--bg-inset);
+}
+
+.ext-block--mermaid {
+  padding: 12px;
+  overflow-x: auto;
+  background: var(--bg-inset);
+}
+
+.ext-block--mermaid svg {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: 460px;
+  margin: 0 auto;
+}
+
+.ext-block--canvas {
+  background: var(--bg-inset);
+}
+
+.ext-block.is-error {
+  border: 1px dashed var(--stroke-strong);
+  padding: 8px;
+}
+
+.ext-block__raw {
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+
+.ext-math-inline {
+  display: inline-block;
+  padding: 0 2px;
+  vertical-align: baseline;
+}
+
+.ext-math-error {
+  color: var(--danger, #d9708a);
+}
+
+/* ── 白板图形 ─────────────────────────────────────────────── */
+
+.ext-canvas__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ext-canvas__svg [data-color="accent"] {
+  --shape: var(--accent);
+}
+.ext-canvas__svg [data-color="blue"] {
+  --shape: #6f9df0;
+}
+.ext-canvas__svg [data-color="amber"] {
+  --shape: #d9a441;
+}
+.ext-canvas__svg [data-color="rose"] {
+  --shape: #d9708a;
+}
+.ext-canvas__svg [data-color="green"] {
+  --shape: #4f9d6b;
+}
+.ext-canvas__svg [data-color="violet"] {
+  --shape: #8f7bd8;
+}
+
+.ext-canvas__shape {
+  fill: color-mix(in srgb, var(--shape, var(--accent)) 16%, transparent);
+  stroke: var(--shape, var(--accent));
+  stroke-width: 1.6;
+}
+
+.ext-canvas__label {
+  fill: var(--text-body);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.ext-canvas__line {
+  stroke: var(--shape, var(--accent));
+  stroke-width: 1.8;
+}
+
+.ext-canvas__head {
+  fill: var(--shape, var(--accent));
+}
+
+.ext-canvas__text {
+  fill: var(--text-body);
+  font-family: var(--font-ui);
+  font-size: 15px;
+}
+
+.ext-canvas__svg .is-on .ext-canvas__shape,
+.ext-canvas__svg .is-on .ext-canvas__line {
+  stroke-width: 2.8;
+}
+
+/* ── 弹窗 ─────────────────────────────────────────────────── */
+
+.ext-dialog {
+  width: min(1080px, calc(100vw - 56px));
+  height: min(720px, calc(100vh - 56px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.ext-dialog__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 14px 20px;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.ext-dialog__head h2 {
+  margin: 0;
+  font-size: var(--fs-ui-lg);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.ext-dialog__body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+.ext-dialog__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--stroke);
+}
+
+.ext-dialog__hint {
+  margin-right: auto;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ext-label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.02em;
+}
+
+.ext-code {
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 12px;
+  resize: none;
+  background: var(--bg-inset);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: 1.6;
+}
+
+.ext-code:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ext-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+
+.ext-chip {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.ext-chip:hover {
+  border-color: var(--stroke-strong);
+  color: var(--text-1);
+}
+
+.ext-note {
+  margin: 0 0 12px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+}
+
+.ext-preview {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+  background: var(--bg-inset);
+  border-radius: var(--r-md);
+}
+
+.ext-preview--math {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+
+.ext-preview svg {
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: 520px;
+}
+
+.ext-empty {
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ext-error {
+  margin: 0;
+  color: #d9708a;
+  font-size: var(--fs-ui);
+}
+
+/* ── 公式 / 图表布局 ──────────────────────────────────────── */
+
+.ext-math,
+.ext-mermaid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.ext-mermaid__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ext-mermaid__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ext-math__source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ext-math__left,
+.ext-math__right,
+.ext-mermaid__left,
+.ext-mermaid__right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ext-mermaid__left {
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.ext-math__code {
+  flex: 1;
+  min-height: 140px;
+}
+
+/* 双模式切换：胶囊分段，和设置里的分段控件同一套观感 */
+.ext-math__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ext-math__modes {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--bg-inset);
+  border-radius: 999px;
+}
+
+.ext-math__modes button {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.ext-math__modes button.is-on {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.ext-math__hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-math__visual {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+/* MathLive 的画布：边框放在外层，字段本身透明，深色主题直接继承文字色 */
+.ext-mathfield {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 160px;
+  padding: 16px 20px;
+  overflow: auto;
+  background: var(--bg-inset);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+}
+
+.ext-mathfield:focus-within {
+  border-color: var(--accent);
+}
+
+.ext-mathfield__host {
+  width: 100%;
+}
+
+.ext-mathfield__ph {
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  color: var(--text-3);
+  font-size: var(--fs-ui);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.ext-mathfield math-field {
+  display: block;
+  width: 100%;
+  /* MathLive 自带白底与灰边；用 !important 压掉，让画布跟着主题走 */
+  color: var(--text-body) !important;
+  font-size: 30px;
+  background: transparent !important;
+  border: 0 !important;
+  --caret-color: var(--accent);
+  --selection-background-color: var(--accent-soft);
+  --contains-highlight-background-color: transparent;
+}
+
+/* 浏览器默认的焦点框在深色底上是一圈白边，非常刺眼；焦点态由外层容器的
+   边框颜色表达，字段自己不再画 */
+.ext-mathfield math-field:focus,
+.ext-mathfield math-field:focus-visible {
+  outline: none;
+}
+
+/* 菜单与虚拟键盘开关在桌面端没有意义：模板与符号已经在下面 */
+.ext-mathfield math-field::part(menu-toggle),
+.ext-mathfield math-field::part(virtual-keyboard-toggle) {
+  display: none;
+}
+
+.ext-mermaid__code {
+  flex: 1;
+  min-height: 200px;
+}
+
+.ext-symbols {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ext-symbols__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ext-symbols__tabs button {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ext-symbols__tabs button:hover {
+  color: var(--text-1);
+}
+
+.ext-symbols__tabs button.is-on {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.ext-symbols__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
+}
+
+.ext-symbol {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ext-symbol:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.ext-symbol .katex {
+  font-size: 15px;
+}
+
+/* ── 流程图结构表 ─────────────────────────────────────────── */
+
+.ext-flow {
+  margin-bottom: 14px;
+}
+
+.ext-flow__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ext-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.ext-table__row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 54px 24px;
+  gap: 6px;
+  align-items: center;
+}
+
+.ext-table__row--edge {
+  grid-template-columns: 64px 14px 64px minmax(0, 1fr) 24px;
+}
+
+.ext-table__id {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.ext-table__arrow {
+  color: var(--text-3);
+  text-align: center;
+}
+
+.ext-input,
+.ext-select {
+  height: 26px;
+  padding: 0 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  color: var(--text-body);
+  font-size: var(--fs-ui);
+}
+
+.ext-input:focus,
+.ext-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ext-x {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.ext-x:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* ── 白板编辑器 ───────────────────────────────────────────── */
+
+.ext-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.ext-canvas__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ext-tool--icon {
+  min-width: 30px;
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ext-tool {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.ext-tool:hover:not(:disabled) {
+  color: var(--text-1);
+  border-color: var(--stroke-strong);
+}
+
+.ext-tool.is-on {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--text-1);
+}
+
+.ext-tool:disabled {
+  opacity: 0.4;
+}
+
+.ext-canvas__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--stroke);
+}
+
+.ext-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--stroke-strong);
+  background: var(--shape, var(--accent));
+}
+
+.ext-swatch[data-color="accent"] {
+  --shape: var(--accent);
+}
+.ext-swatch[data-color="blue"] {
+  --shape: #6f9df0;
+}
+.ext-swatch[data-color="amber"] {
+  --shape: #d9a441;
+}
+.ext-swatch[data-color="rose"] {
+  --shape: #d9708a;
+}
+.ext-swatch[data-color="green"] {
+  --shape: #4f9d6b;
+}
+.ext-swatch[data-color="violet"] {
+  --shape: #8f7bd8;
+}
+
+.ext-swatch.is-on {
+  box-shadow:
+    0 0 0 2px var(--bg-elevated),
+    0 0 0 3px var(--accent);
+}
+
+.ext-canvas__stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ext-canvas__frame {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.ext-canvas__board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--bg-inset);
+  background-image: radial-gradient(var(--stroke-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border-radius: var(--r-md);
+  touch-action: none;
+}
+
+.ext-canvas__board:focus {
+  outline: none;
+}
+
+.ext-canvas__board[data-tool="select"] {
+  cursor: default;
+}
+
+.ext-canvas__board[data-tool="rect"],
+.ext-canvas__board[data-tool="ellipse"],
+.ext-canvas__board[data-tool="arrow"] {
+  cursor: crosshair;
+}
+
+.ext-canvas__board[data-tool="text"] {
+  cursor: text;
+}
+
+.ext-canvas__handle {
+  fill: var(--bg-elevated);
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+.ext-canvas__handle[data-handle="nw"],
+.ext-canvas__handle[data-handle="se"] {
+  cursor: nwse-resize;
+}
+
+.ext-canvas__handle[data-handle="ne"],
+.ext-canvas__handle[data-handle="sw"] {
+  cursor: nesw-resize;
+}
+
+.ext-canvas__handle[data-handle="n"],
+.ext-canvas__handle[data-handle="s"] {
+  cursor: ns-resize;
+}
+
+.ext-canvas__handle[data-handle="e"],
+.ext-canvas__handle[data-handle="w"] {
+  cursor: ew-resize;
+}
+
+.ext-canvas__handle[data-handle="p1"],
+.ext-canvas__handle[data-handle="p2"] {
+  cursor: move;
+}
+
+.ext-canvas__selectbox {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 6 4;
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
+.ext-canvas__marquee {
+  position: absolute;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.ext-canvas__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-ui);
+  pointer-events: none;
+}
+
+.ext-canvas__inspector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ext-canvas__inspector .ext-input {
+  flex: 1;
+}
+
+@media (max-width: 860px) {
+  .ext-math__source,
+  .ext-mermaid__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* 结构化编辑器里的分组与标题输入 */
+.ext-flow__block {
+  margin-bottom: 14px;
+}
+
+.ext-flow__title {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+/* 多行单元格：类成员这类内容必须能换行编辑 */
+.ext-textarea {
+  height: auto;
+  min-height: 46px;
+  padding: 6px 8px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.ext-table__row:has(.ext-textarea) {
+  align-items: start;
+}

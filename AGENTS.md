@@ -24,6 +24,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 | `src/notes/graph/`                     | 图谱：Worker 力导向、Canvas 绘制、过滤与位置缓存       |
 | `src/notes/daily/`                     | 日记路径、模板变量替换；纯字符串处理，不读写磁盘       |
 | `src/notes/snapshots/`                 | 历史版本：列表、预览、回滚（回滚不直接写盘）           |
+| `src/ext/`                             | 扩展块：公式 / Mermaid / 白板的渲染、开关读取与补渲染  |
+| `src/ui/ext/`                          | 扩展块的可视化编辑器（公式 / 图表 / 白板三个面板）     |
 | `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方 |
 | `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                       |
 | `src-tauri/src/`                       | Tauri 命令层：参数校验 + 转发 + 注册，不写业务逻辑     |
@@ -64,7 +66,13 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
     `talc-index::Index::graph` 里算；前端只做布局与绘制。布局必须留在 Worker
     （`src/notes/graph/graph.worker.ts`），不要把力导向搬回主线程——依据见
     `docs/adr/0013`。
-11. **快照是安全网，不是版本库。** 笔记的保存走 `notes_save`（覆盖前留一份），
+11. **扩展能力按模式开关、按需下载。** 公式 / 图表 / 白板的默认值在
+    `src/app/features.ts`，持久化在 `src/app/extensions.ts`，读取只经
+    `src/ext/features.ts`。KaTeX 与 Mermaid 只能动态 `import`；`markdown-it`
+    只输出占位元素，由 `src/ext/hydrate.ts` 在 DOM 挂上之后补渲染。新增一类块要
+    同时改：`blockSource` 的别名、`markdownRules` 的占位、`hydrate` 的补渲染、
+    `extBlocks` 的块装饰、`ui/ext` 的编辑器。依据见 `docs/adr/0015`。
+12. **快照是安全网，不是版本库。** 笔记的保存走 `notes_save`（覆盖前留一份），
     回滚只把文本放回缓冲区、由保存落盘；不要让新的写盘路径绕开快照，也不要
     放宽"20 份 / 7 天 / 15 秒最小间隔"而不改 RFC-0007 §4.9。
 

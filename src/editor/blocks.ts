@@ -2,6 +2,11 @@ import { syntaxTree } from "@codemirror/language";
 import { frontMatterRange } from "./frontMatterField";
 import { CalloutWidget } from "./callout";
 import { HIDE, lineOf } from "./deco";
+import type { FeatureMode } from "../app/features";
+import type { SyntaxNode } from "@lezer/common";
+import { extKindOf } from "../ext/blockSource";
+import { pushExtBlocks } from "./extBlocks";
+import { fenceClosed } from "./fence";
 import { mayCreateBlock } from "./structural";
 import { parseTable, TableWidget } from "./tableWidget";
 import { EditorView, Decoration, WidgetType, type DecorationSet } from "@codemirror/view";
@@ -61,7 +66,7 @@ function tableDecoration(state: EditorState, from: number, to: number): Range<De
 }
 
 /** 块级装饰不能由 ViewPlugin 提供，必须是 StateField。 */
-function buildBlocks(state: EditorState, level: PreviewLevel): DecorationSet {
+function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode): DecorationSet {
   if (level !== "wysiwyg") return Decoration.none;
 
   const out: Range<Decoration>[] = [];
@@ -81,6 +86,9 @@ function buildBlocks(state: EditorState, level: PreviewLevel): DecorationSet {
       }
     },
   });
+
+  // 公式 / 图表 / 白板：整块换成渲染结果，点击进可视化编辑器
+  pushExtBlocks(state, mode, out);
 
   return Decoration.set(out, true);
 }
@@ -104,6 +112,26 @@ function looksLikeRule(state: EditorState, line: number): boolean {
   return /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(state.doc.line(line).text);
 }
 
+/** 这一行在不在扩展块里。光标停在块内时装饰被撤掉（露出源码），
+ *  所以集合里查不到；光标离开时要靠源码判断"刚才那一行是不是块的一部分"，
+ *  否则图表 / 白板块会一直停在源码状态，再也不变回渲染结果。 */
+function insideExt(state: EditorState, line: number): boolean {
+  if (line < 1 || line > state.doc.lines) return false;
+  const target = state.doc.line(line).from;
+
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(target, 1);
+  while (node && node.name !== "FencedCode" && node.name !== "CodeBlock") node = node.parent;
+  if (node && extKindOf(state.doc.lineAt(node.from).text)) return true;
+
+  // `$$` 块不在语法树里：往上找最近的 `$$`，数奇偶。最多回溯 400 行，
+  // 够覆盖常见公式块；再长就当作不在块里，最多多撤一次装饰。
+  let open = false;
+  for (let number = Math.max(1, line - 400); number < line; number++) {
+    if (state.doc.line(number).text.trim() === "$$") open = !open;
+  }
+  return open;
+}
+
 /** 光标离开的那一行 / 刚进入的那一行有没有块级装饰。 */
 function blockAtCursor(
   value: DecorationSet,
@@ -117,13 +145,14 @@ function blockAtCursor(
   // 分割线的装饰和光标有关：光标停在这一行上时线是被撤掉的（露出 --- 好让人改），
   // 集合里自然查不到它。所以还得按源码再看一眼——否则光标移开也不会把线画回来，
   // 非要在这一行再敲一次回车才行。
-  return looksLikeRule(tr.startState, before) || looksLikeRule(tr.state, after);
+  if (looksLikeRule(tr.startState, before) || looksLikeRule(tr.state, after)) return true;
+  return insideExt(tr.startState, before) || insideExt(tr.state, after);
 }
 
 /** 块级装饰：表格整块换成可编辑的表格，分割线画成线。 */
-export function blockField(level: PreviewLevel): StateField<DecorationSet> {
+export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<DecorationSet> {
   return StateField.define<DecorationSet>({
-    create: (state) => buildBlocks(state, level),
+    create: (state) => buildBlocks(state, level, mode),
     // 光标移开意味着那一行落定了，块级装饰要跟着重算一次
     update: (value, tr) => {
       const before = tr.startState.field(openLineField, false) ?? -1;
@@ -133,13 +162,13 @@ export function blockField(level: PreviewLevel): StateField<DecorationSet> {
         if (before === after) return value;
         // 只有"刚离开的那一行 / 刚进入的那一行"本身带着块级装饰时才需要重扫，
         // 否则光标在正文里走来走去不会改变任何块。
-        return blockAtCursor(value, tr, before, after) ? buildBlocks(tr.state, level) : value;
+        return blockAtCursor(value, tr, before, after) ? buildBlocks(tr.state, level, mode) : value;
       }
 
       // 这篇里没有表格也没有分割线，改动里又凑不出它们：重扫全文只会得到空集合。
       // 普通打字走的就是这条路，省掉一次整篇语法树遍历。
       if (!mayCreateBlock(tr)) return value.map(tr.changes);
-      return buildBlocks(tr.state, level);
+      return buildBlocks(tr.state, level, mode);
     },
     provide: (field) => EditorView.decorations.from(field),
   });
@@ -208,16 +237,6 @@ function handleQuote(from: number, to: number, ctx: BlockCtx): boolean {
   quoteLines(ctx, first, last, kind);
   if (kind && ctx.hideMarks) calloutBadge(ctx, from, kind);
   return true;
-}
-
-/** 围栏是否已经闭合：末行必须是围栏行，且不能是开头那一行自己。
- *  没闭合的围栏在 markdown 里会一路吃到文末——正文立刻变成代码块，
- *  看起来就像"敲了三个反引号，下文全被吞了"。 */
-function fenceClosed(state: EditorState, from: number, to: number): boolean {
-  const first = state.doc.lineAt(from).number;
-  const last = state.doc.lineAt(lastPos(state, to)).number;
-  if (first === last) return false;
-  return /^\s{0,3}(`{3,}|~{3,})\s*$/.test(state.doc.line(last).text);
 }
 
 /** 围栏整段（含缩进后的三个反引号）换成零宽 widget，并登记起点：

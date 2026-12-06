@@ -1,5 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import type { FeatureMode } from "../../app/features";
 import type { ViewMode } from "../../app/modes/types";
 import { applyMode } from "./modes";
 import type { Comps } from "./modes";
@@ -29,6 +30,8 @@ export interface SessionSource {
 
 export interface SessionOptions {
   host: HTMLElement;
+  /** 哪个模式：装饰里的扩展块按模式开关 */
+  modeId: FeatureMode;
   comps: Comps;
   store: SessionStore;
   source: SessionSource;
@@ -51,6 +54,7 @@ function isEmpty(stateLength: number, text: string): boolean {
 export class EditorSession {
   private readonly host: HTMLElement;
   private readonly comps: Comps;
+  private readonly modeId: FeatureMode;
   private readonly store: SessionStore;
   private readonly source: SessionSource;
   private readonly build: (doc: string) => EditorState;
@@ -63,6 +67,7 @@ export class EditorSession {
   constructor(options: SessionOptions) {
     this.host = options.host;
     this.comps = options.comps;
+    this.modeId = options.modeId;
     this.store = options.store;
     this.source = options.source;
     this.build = options.build;
@@ -103,7 +108,7 @@ export class EditorSession {
 
     view.setState(this.stateFor(next, this.source.text()));
     // 每个标签的状态里各存了一份视图模式，换过去之后按当前模式重配一次
-    applyMode(view, this.source.mode(), this.comps);
+    applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
     this.restoreScroll();
   }
@@ -113,7 +118,15 @@ export class EditorSession {
   setMode(mode: ViewMode): void {
     const view = this.view;
     if (!view) return;
-    applyMode(view, mode, this.comps);
+    applyMode(view, mode, this.comps, this.modeId);
+    this.store.saveState(this.key, view.state);
+  }
+
+  /** 扩展开关变了：重配装饰。已打开的块立刻跟着开关走，不用重开标签。 */
+  refresh(): void {
+    const view = this.view;
+    if (!view) return;
+    applyMode(view, this.source.mode(), this.comps, this.modeId);
     this.store.saveState(this.key, view.state);
   }
 
@@ -122,7 +135,7 @@ export class EditorSession {
     const view = this.view;
     if (!view || view.state.doc.length > 0) return;
     view.setState(this.build(text));
-    applyMode(view, this.source.mode(), this.comps);
+    applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
   }
 
@@ -132,7 +145,7 @@ export class EditorSession {
     if (!view) return;
     this.store.dropState(this.key);
     view.setState(this.build(text));
-    applyMode(view, this.source.mode(), this.comps);
+    applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
   }
 

@@ -1,4 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
+import type { FeatureMode } from "../app/features";
+import { featuresOf } from "../ext/features";
+import { hydrateExt } from "../ext/hydrate";
 import { t } from "../i18n";
 import { IconChevron } from "../ui/icons";
 import type { Article } from "./markdown";
@@ -22,23 +25,28 @@ function whenIdle(run: () => void): void {
   else window.setTimeout(run, 32);
 }
 
-function useArticle(source: () => string, active: () => boolean) {
+function useArticle(source: () => string, active: () => boolean, mode: () => FeatureMode) {
   const [article, setArticle] = createSignal<Article>(EMPTY);
   /** 上一次真正渲染过的原文：只是光标移动、内容没变时不该重排整篇。 */
   let rendered = "";
+  /** 开关变了也要重排：关掉的块在上一版里是普通代码块，不能只补渲染。 */
+  let flagsKey = "";
 
   createEffect(() => {
     const text = source();
+    const flags = featuresOf(mode());
+    const key = `${flags.math}|${flags.mermaid}|${flags.canvas}`;
     // 收起来的时候不解析：预览是滑出去藏起来的，没必要为看不见的东西跑 markdown。
     // 重新展开时 active 一变，这个 effect 会再跑一次，把期间改过的内容补上。
     if (!active()) return;
-    if (text === rendered) return;
+    if (text === rendered && key === flagsKey) return;
     const timer = window.setTimeout(() => {
       whenIdle(() => {
         // 等待空闲期间又改了：这一版已经过期，交给下一轮
         if (source() !== text) return;
         rendered = text;
-        void loadRenderer().then((module) => setArticle(module.renderArticle(text)));
+        flagsKey = key;
+        void loadRenderer().then((module) => setArticle(module.renderArticle(text, flags)));
       });
     }, DEBOUNCE_MS);
     onCleanup(() => window.clearTimeout(timer));
@@ -52,8 +60,35 @@ function useArticle(source: () => string, active: () => boolean) {
  *  收起不是卸载：它和侧栏一样靠滑 margin 出场，所以展开时能原路滑回来。
  *
  *  `text` 由调用方给：博客传那一栏的文档，笔记传当前标签的正文。 */
+/** HTML 换掉之后补渲染公式 / 图表 / 白板。这些渲染器都是按需下载的，
+ *  markdown-it 同步渲染只能先留占位块，这里再把占位块换成真内容。 */
+function useHydrate(
+  html: () => string,
+  body: () => HTMLDivElement | undefined,
+  mode: () => FeatureMode,
+): void {
+  createEffect(() => {
+    const value = html();
+    if (!value) return;
+    queueMicrotask(() => {
+      const el = body();
+      if (el) hydrateExt(el, featuresOf(mode()));
+    });
+  });
+}
+
+/** --pv-size 给"收起时滑出去多少"用，和真实尺寸永远同源。 */
+function panelStyle(size: number, stacked: boolean): Record<string, string> {
+  const value = `${size}px`;
+  return (
+    stacked ? { height: value, "--pv-size": value } : { width: value, "--pv-size": value }
+  ) as Record<string, string>;
+}
+
 export function Preview(props: {
   text: () => string;
+  /** 哪个模式的预览：公式 / 图表 / 白板的开关按模式取 */
+  mode: FeatureMode;
   /** 没有 front-matter 时用它当标题（笔记用文件名） */
   title?: string;
   /** 是否显示顶部元信息块。笔记没有 front-matter，标题已经在正文里，不需要再补一个 */
@@ -63,20 +98,20 @@ export function Preview(props: {
   stacked: () => boolean;
   onCollapse: () => void;
 }) {
-  const article = useArticle(props.text, props.open);
-  // --pv-size 给"收起时滑出去多少"用，和真实尺寸永远同源
-  const style = () => {
-    const size = `${props.size()}px`;
-    return (
-      props.stacked() ? { height: size, "--pv-size": size } : { width: size, "--pv-size": size }
-    ) as Record<string, string>;
-  };
+  const article = useArticle(props.text, props.open, () => props.mode);
+  let body: HTMLDivElement | undefined;
+
+  useHydrate(
+    () => article().html,
+    () => body,
+    () => props.mode,
+  );
 
   return (
     <section
       class="pane pane--preview"
       classList={{ "is-stacked": props.stacked(), "is-off": !props.open() }}
-      style={style()}
+      style={panelStyle(props.size(), props.stacked())}
       aria-hidden={props.open() ? undefined : "true"}
     >
       <div class="pv-head">
@@ -105,7 +140,12 @@ export function Preview(props: {
               </Show>
             </header>
           </Show>
-          <div innerHTML={article().html} />
+          <div
+            ref={(el) => {
+              body = el;
+            }}
+            innerHTML={article().html}
+          />
         </article>
       </div>
     </section>

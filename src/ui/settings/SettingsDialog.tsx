@@ -9,14 +9,17 @@ import { Appearance } from "./sections/Appearance";
 import { BlogSection } from "./sections/Blog";
 import { CapabilitiesSection } from "./sections/Capabilities";
 import { EditorSettings } from "./sections/Editor";
+import { ExtensionsSection } from "./sections/Extensions";
 import { NotesSection } from "./sections/Notes";
 import "./settings.css";
 
-type SectionId = "appearance" | "editor" | "blog" | "notes" | "capabilities" | "advanced" | "about";
+type SectionId =
+  "appearance" | "editor" | "extensions" | "blog" | "notes" | "capabilities" | "advanced" | "about";
 
 const SECTIONS: { id: SectionId; label: MessageKey }[] = [
   { id: "appearance", label: "settings.nav.appearance" },
   { id: "editor", label: "settings.nav.editor" },
+  { id: "extensions", label: "settings.nav.extensions" },
   { id: "blog", label: "settings.nav.blog" },
   { id: "notes", label: "settings.nav.notes" },
   { id: "capabilities", label: "settings.nav.capabilities" },
@@ -57,6 +60,9 @@ function SettingsPane(props: { active: SectionId }) {
       </Show>
       <Show when={props.active === "editor"}>
         <EditorSettings />
+      </Show>
+      <Show when={props.active === "extensions"}>
+        <ExtensionsSection />
       </Show>
       <Show when={props.active === "blog"}>
         <BlogSection />

@@ -31,7 +31,7 @@ export function LeafBody(props: { leafId: string; tabId: string }) {
   return (
     <div class="nleaf__body" ref={host}>
       <Show when={mode() === "wysiwyg"}>
-        <FormatBar view={() => viewOf(props.leafId)} />
+        <FormatBar view={() => viewOf(props.leafId)} mode="notes" />
       </Show>
 
       <div class="nleaf__main" classList={{ "is-stacked": stacked() }}>
@@ -62,6 +62,7 @@ export function LeafBody(props: { leafId: string; tabId: string }) {
             />
             <Preview
               text={() => tab()?.text ?? ""}
+              mode="notes"
               title={tabName(tab()?.path ?? null)}
               meta={false}
               open={() => true}
