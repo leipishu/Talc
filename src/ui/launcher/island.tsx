@@ -1,7 +1,26 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
 import { widgetDef, type CardLayout, type WidgetDef } from "./layout";
+
+function ViewSwitch(props: {
+  view: "cards" | "minimal";
+  onView: (view: "cards" | "minimal") => void;
+}) {
+  return (
+    <div class="island__views">
+      <button classList={{ "is-on": props.view === "cards" }} onClick={() => props.onView("cards")}>
+        {t("launcher.cards")}
+      </button>
+      <button
+        classList={{ "is-on": props.view === "minimal" }}
+        onClick={() => props.onView("minimal")}
+      >
+        {t("launcher.minimal")}
+      </button>
+    </div>
+  );
+}
 
 function ManagedList(props: {
   items: CardLayout[];
@@ -33,24 +52,32 @@ function ManagedList(props: {
 
 /** 右下角浮岛：只放「添加」与「恢复默认」，不抢卡片的注意力。 */
 export function Island(props: {
-  open: boolean;
+  view: "cards" | "minimal";
+  onView: (view: "cards" | "minimal") => void;
   available: WidgetDef[];
   managed: CardLayout[];
-  onToggle: () => void;
   onAdd: (id: string) => void;
   onResize: (id: string) => void;
   onRemove: (id: string) => void;
   onReset: () => void;
 }) {
+  const [open, setOpen] = createSignal(false);
   return (
     <div class="island">
-      <Show when={props.open}>
-        <div class="island__scrim" onClick={props.onToggle} />
+      <Show when={open()}>
+        <div class="island__scrim" onClick={() => setOpen(!open())} />
         <div class="island__panel">
-          <Show when={props.available.length > 0}>
+          <ViewSwitch view={props.view} onView={props.onView} />
+          <Show when={props.view === "cards" && props.available.length > 0}>
             <For each={props.available}>
               {(widget) => (
-                <button class="island__row" onClick={() => props.onAdd(widget.id)}>
+                <button
+                  class="island__row"
+                  onClick={() => {
+                    props.onAdd(widget.id);
+                    setOpen(false);
+                  }}
+                >
                   {widget.title()}
                   <IconPlus size={12} />
                 </button>
@@ -69,8 +96,8 @@ export function Island(props: {
       <button
         class="island__btn"
         title={t("launcher.addCard")}
-        aria-expanded={props.open}
-        onClick={props.onToggle}
+        aria-expanded={open()}
+        onClick={() => setOpen(!open())}
       >
         <IconPlus size={16} />
       </button>

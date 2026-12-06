@@ -9,14 +9,15 @@ import {
   type Filter,
 } from "./data";
 
-export type LauncherView = "cards" | "list";
+export type LauncherView = "cards" | "minimal";
 
 const VIEW_KEY = "talc.launcher.view";
 
 /** 默认卡片：一屏能看清每个仓库的样子；列表留给「仓库很多、只想找名字」的时候。 */
 function readView(): LauncherView {
   try {
-    return window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "cards";
+    const saved = window.localStorage.getItem(VIEW_KEY);
+    return saved === "minimal" || saved === "list" ? "minimal" : "cards";
   } catch {
     return "cards";
   }

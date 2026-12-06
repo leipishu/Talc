@@ -47,8 +47,6 @@ export const IconSearch = (p: Props) =>
     </>,
   );
 
-export const IconList = (p: Props) => svg(p, <path d="M3 4.5h10M3 8h7M3 11.5h9" />);
-
 /** 卡片视图：四个方块。 */
 export const IconGrid = (p: Props) =>
   svg(

@@ -3,8 +3,6 @@ import { workspaces } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import { Card } from "./card";
 import { EmptyBody } from "./cards";
-import { FilterChips } from "./chips";
-import { Island } from "./island";
 import {
   WIDGETS,
   cycleSize,
@@ -19,7 +17,7 @@ import {
 import type { LauncherState } from "./state";
 
 /** 布局状态：读存储、跟上历史、保存改动。 */
-function useBoardLayout() {
+export function useBoardLayout() {
   const [layout, setLayout] = createSignal<CardLayout[] | null>(readLayout());
   const items = createMemo(() => reconcile(layout() ?? defaultLayout(workspaces()), workspaces()));
   const save = (next: CardLayout[]) => {
@@ -36,6 +34,10 @@ function useBoardLayout() {
     const [w, h] = cycleSize(item.id, item.w, item.h);
     save(items().map((row) => (row.id === item.id ? { ...row, w, h } : row)));
   };
+  const resizeById = (id: string) => {
+    const item = items().find((row) => row.id === id);
+    if (item) resize(item);
+  };
   const available = createMemo(() =>
     WIDGETS.filter((widget) => !items().some((item) => item.id === widget.id)),
   );
@@ -45,6 +47,7 @@ function useBoardLayout() {
     add,
     remove,
     resize,
+    resizeById,
     available,
     managed,
     reset: () => save(defaultLayout(workspaces())),
@@ -52,9 +55,12 @@ function useBoardLayout() {
 }
 
 /** 卡片仪表盘：4 列网格，组件从右下角浮岛添加。 */
-export function Board(props: { state: LauncherState; actions: LauncherActions }) {
-  const [adding, setAdding] = createSignal(false);
-  const board = useBoardLayout();
+export function Board(props: {
+  state: LauncherState;
+  actions: LauncherActions;
+  board: ReturnType<typeof useBoardLayout>;
+}) {
+  const board = props.board;
 
   const visible = createMemo(() => new Set(props.state.visible().map(wsCardId)));
   const cards = createMemo(() =>
@@ -69,10 +75,6 @@ export function Board(props: { state: LauncherState; actions: LauncherActions })
 
   return (
     <>
-      <div class="launcher__bar">
-        <FilterChips state={props.state} />
-      </div>
-
       <div class="launcher__grid">
         <Show when={showEmpty()}>
           <div class="wcard wcard--empty" data-size="2x1" style="--w:2;--h:1">
@@ -93,23 +95,6 @@ export function Board(props: { state: LauncherState; actions: LauncherActions })
           )}
         </For>
       </div>
-
-      <Island
-        open={adding()}
-        available={board.available()}
-        managed={board.managed()}
-        onToggle={() => setAdding(!adding())}
-        onAdd={(id) => {
-          board.add(id);
-          setAdding(false);
-        }}
-        onResize={(id) => {
-          const item = board.items().find((row) => row.id === id);
-          if (item) board.resize(item);
-        }}
-        onRemove={board.remove}
-        onReset={board.reset}
-      />
     </>
   );
 }
