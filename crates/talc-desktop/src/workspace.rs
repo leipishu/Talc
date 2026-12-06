@@ -137,6 +137,11 @@ pub struct Workspace {
     pub git_tab: GitTab,
     pub git: Option<GitSnapshot>,
     pub git_error: Option<String>,
+    pub snapshots_open: bool,
+    pub snapshots: Vec<talc_vault::Snapshot>,
+    pub snapshot_preview: Option<String>,
+    pub snapshot_error: Option<String>,
+    pub snapshot_selected: Option<u64>,
     last_saved: Instant,
 }
 
@@ -222,6 +227,11 @@ impl Workspace {
             git_tab: GitTab::Changes,
             git: None,
             git_error: None,
+            snapshots_open: false,
+            snapshots: Vec::new(),
+            snapshot_preview: None,
+            snapshot_error: None,
+            snapshot_selected: None,
             last_saved: Instant::now(),
         };
 
@@ -568,6 +578,83 @@ impl Workspace {
 
     pub fn set_git_tab(&mut self, tab: GitTab, cx: &mut Context<Self>) {
         self.git_tab = tab;
+        cx.notify();
+    }
+
+    /// 打开当前笔记的历史版本：`notes_save` 在覆盖前留下的快照。
+    pub fn open_snapshots(&mut self, cx: &mut Context<Self>) {
+        let (Some(root), Some(tab)) = (
+            self.vault.clone(),
+            self.active_tab().map(|t| t.path.clone()),
+        ) else {
+            self.snapshot_error = Some("先打开一篇笔记".into());
+            self.snapshots_open = true;
+            cx.notify();
+            return;
+        };
+        match talc_vault::list_snapshots(&root, &tab) {
+            Ok(mut snapshots) => {
+                snapshots.sort_by(|left, right| right.at.cmp(&left.at));
+                self.snapshots = snapshots;
+                self.snapshot_error = None;
+                self.snapshot_preview = None;
+                self.snapshot_selected = None;
+            }
+            Err(error) => {
+                self.snapshots.clear();
+                self.snapshot_error = Some(format!("{error:?}"));
+            }
+        }
+        self.snapshots_open = true;
+        cx.notify();
+    }
+
+    pub fn close_snapshots(&mut self, cx: &mut Context<Self>) {
+        self.snapshots_open = false;
+        cx.notify();
+    }
+
+    /// 选中一条快照：读出来放在右侧预览里，不写盘。
+    pub fn select_snapshot(&mut self, id: u64, cx: &mut Context<Self>) {
+        let (Some(root), Some(tab)) = (
+            self.vault.clone(),
+            self.active_tab().map(|t| t.path.clone()),
+        ) else {
+            return;
+        };
+        match talc_vault::read_snapshot(&root, &tab, id) {
+            Ok(text) => {
+                self.snapshot_selected = Some(id);
+                self.snapshot_preview = Some(text);
+                self.snapshot_error = None;
+            }
+            Err(error) => self.snapshot_error = Some(format!("{error:?}")),
+        }
+        cx.notify();
+    }
+
+    /// 把预览里的版本写回磁盘与当前标签。
+    pub fn restore_snapshot(&mut self, cx: &mut Context<Self>) {
+        let (Some(text), Some(tab)) = (
+            self.snapshot_preview.clone(),
+            self.active_tab().map(|t| t.path.clone()),
+        ) else {
+            return;
+        };
+        if let Err(error) = talc_vault::write_text(&tab, &text) {
+            self.snapshot_error = Some(format!("{error:?}"));
+            cx.notify();
+            return;
+        }
+        if let Some(open) = self.tabs.get_mut(self.active) {
+            open.text = text.clone();
+            open.dirty = false;
+        }
+        // 编辑器缓存里的旧正文已经过期：丢掉实体，下次渲染按新正文重建。
+        self.editor = None;
+        self.editor_tab = None;
+        self.editor_sub = None;
+        self.close_snapshots(cx);
         cx.notify();
     }
 

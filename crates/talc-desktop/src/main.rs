@@ -6,6 +6,7 @@ mod icons;
 mod markdown;
 mod settings_panel;
 mod shell;
+mod snapshots_panel;
 mod storage;
 mod theme;
 mod workspace;
