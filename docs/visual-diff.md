@@ -190,6 +190,20 @@ Tauri 窗口装饰 + `ui/shell/TitleBar.tsx`。因此这一轮记录的是「基
 | 外部修改检测 | `watch.ts` 轮询指纹，干净标签重载、脏标签提示 | 切标签时比对 `talc_vault::stamp`：干净标签自动重载，脏标签顶部横幅 + 「重新加载」 | 近似（非轮询，依赖切换标签触发） |
 | 冲突横幅     | 冲突条 + 操作按钮                             | 顶部 28px 提示条 + 重新加载 + 关闭                                                | 近似                             |
 
+## P3d-7：Tauri 与 WebView 下线
+
+截图：`docs/assets/p3d-remove-tauri.png`（同一台机器、同一个库，删掉 `src/` 与 `src-tauri/` 之后运行）。
+
+| 项 | 变化 |
+| --- | --- |
+| 前端 | `src/`、`package.json`、`vite/vitest/tsconfig/eslint`、`pnpm-lock.yaml`、`index.html` 全部删除 |
+| Tauri 壳 | `src-tauri/` 删除（应用壳、`tauri.conf.json`、`capabilities`、原生图标、`build.rs`） |
+| 业务 crate | 从 `src-tauri/crates/*` 移到 `crates/*`，workspace 只剩 `crates/*` |
+| 依赖 | 工作区不再有 `tauri` / `tauri-build` / `wry`；`Cargo.lock` 无相关条目 |
+| 工具 | 前端基准、bundle 预算、未使用 IPC 检查、图标生成脚本随前端删除；`tools/shot.ps1` 保留 |
+| CI | 重写为 `rust`（Ubuntu：fmt/clippy/测试，排除桌面壳）、`desktop`（Windows：GPUI 壳 lint/测试）、`licenses` |
+| 文档 | `AGENTS.md`、`README.md`、`CONTRIBUTING.md`、`NOTICE.md`、`.gitignore` 按纯 GPUI 仓库重写 |
+
 ## 已知不可完全对齐项
 
 - `backdrop-filter`（毛玻璃）：GPUI 没有等价效果，用带 alpha 的底色近似，差异记入对应屏。
