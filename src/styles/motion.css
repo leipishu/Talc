@@ -243,34 +243,6 @@
   animation: m-drop var(--t-mid) var(--ease-out);
 }
 
-/* ── 启动页：文案先到，卡片依次跟上 ─────────────────────── */
-
-.launcher__hero {
-  animation: m-rise var(--t-slow) var(--ease-out);
-}
-/* backwards：延时期间先藏住，结束后把 transform 还给 :hover */
-.resume {
-  animation: m-rise var(--t-slow) var(--ease-out) 40ms backwards;
-}
-.mode-card {
-  animation: m-rise var(--t-slow) var(--ease-out) backwards;
-}
-.mode-card:nth-child(1) {
-  animation-delay: 70ms;
-}
-.mode-card:nth-child(2) {
-  animation-delay: 110ms;
-}
-.mode-card:nth-child(3) {
-  animation-delay: 150ms;
-}
-.mode-card:nth-child(4) {
-  animation-delay: 190ms;
-}
-.mode-card:nth-child(5) {
-  animation-delay: 230ms;
-}
-
 /* 紧凑密度只收控件与笔记行高；正文排版交给字号/栏宽设置 */
 :root[data-density="compact"] {
   --h-ctl: 26px;
