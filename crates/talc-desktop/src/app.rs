@@ -7,9 +7,9 @@
 use gpui_kit::{AnyElement, Context, Entity, Render, Subscription, Window, div, prelude::*, px};
 
 use crate::blog::BlogWorkspace;
-use crate::mode_shell::ModeShell;
+use crate::simple::SimpleWorkspace;
 use crate::workspace::Workspace;
-use talc_app::mode_session::{ModeId, ViewMode};
+use talc_app::mode_session::ViewMode;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -23,7 +23,7 @@ pub struct App {
     pub route: Route,
     pub notes: Entity<Workspace>,
     pub blog: Entity<BlogWorkspace>,
-    pub simple: Entity<ModeShell>,
+    pub simple: Entity<SimpleWorkspace>,
     pub menu_open: bool,
     _home: Subscription,
 }
@@ -33,13 +33,16 @@ impl App {
         let notes = cx.new(|_| Workspace::new());
         let theme = notes.read(cx).theme;
         let blog = cx.new(move |_| BlogWorkspace::new(theme));
-        let simple = cx.new(|_| ModeShell::new(ModeId::Simple));
+        let simple_theme = theme;
+        let simple = cx.new(move |_| SimpleWorkspace::new(simple_theme));
 
         let home_notes = notes.clone();
         let blog_theme = blog.clone();
+        let simple_theme_sync = simple.clone();
         let _home = cx.observe(&notes, move |this, _, cx| {
             let theme = home_notes.read(cx).theme;
             blog_theme.update(cx, |blog, _| blog.theme = theme);
+            simple_theme_sync.update(cx, |simple, _| simple.theme = theme);
             if home_notes.read(cx).home_requested {
                 home_notes.update(cx, |workspace, cx| {
                     workspace.home_requested = false;
@@ -120,55 +123,9 @@ impl App {
         match self.route {
             Route::Home => self.launcher_page(cx),
             Route::Blog => self.blog.clone().into_any_element(),
-            Route::Simple => {
-                let mode = self.simple.read(cx).mode;
-                self.shell_body(mode, cx)
-            }
+            Route::Simple => self.simple.clone().into_any_element(),
             Route::Notes => self.notes.clone().into_any_element(),
         }
-    }
-
-    fn shell_body(&self, mode: ModeId, cx: &mut Context<Self>) -> AnyElement {
-        let colors = self.notes.read(cx).theme.colors;
-        let metrics = self.notes.read(cx).theme.metrics;
-        let (title, hint) = crate::mode_shell::body_hint(mode);
-        let vault = std::env::var("TALC_VAULT").ok();
-
-        div()
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(colors.bg_canvas)
-            .child(
-                div()
-                    .w(px(560.0))
-                    .flex()
-                    .flex_col()
-                    .gap(px(metrics.sp_3))
-                    .child(
-                        div()
-                            .text_size(px(metrics.fs_ui_lg))
-                            .text_color(colors.text_1)
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(metrics.fs_meta))
-                            .text_color(colors.text_3)
-                            .child(hint),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(metrics.fs_meta))
-                            .text_color(colors.text_3)
-                            .child(match vault {
-                                Some(path) => format!("当前库：{path}"),
-                                None => "还没有打开库（设置 TALC_VAULT 后启动）".to_string(),
-                            }),
-                    ),
-            )
-            .into_any_element()
     }
 }
 
@@ -182,6 +139,7 @@ impl Render for App {
         }
 
         let colors = self.notes.read(cx).theme.colors;
+        let immersive = self.route == Route::Simple && self.simple.read(cx).is_immersive();
 
         div()
             .size_full()
@@ -191,7 +149,7 @@ impl Render for App {
             .text_color(colors.text_1)
             .text_size(px(13.0))
             .font_family(crate::theme::FONT_UI)
-            .child(self.titlebar(cx))
+            .when(!immersive, |el| el.child(self.titlebar(cx)))
             .child(self.current_body(cx))
             .when(self.menu_open, |el| el.child(self.mode_menu_overlay(cx)))
             .into_any_element()
