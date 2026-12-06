@@ -20,6 +20,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_SEARCH").is_ok() && !self.search_open {
+            self.open_search(window, cx);
+        }
         if std::env::var("TALC_SNAPSHOTS").is_ok() && !self.snapshots_open {
             self.open_snapshots(cx);
         }
@@ -56,6 +59,7 @@ impl Render for Workspace {
             )
             .child(self.status_bar())
             .children(self.settings_overlay(cx))
+            .children(self.search_overlay(cx))
             .children(self.snapshots_overlay(cx))
             .children(self.quick_open_overlay(cx))
     }
@@ -156,6 +160,17 @@ impl Workspace {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, cx| this.toggle_git(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconSearch", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
                             ),
                     )
                     .child(

@@ -142,6 +142,13 @@ pub struct Workspace {
     pub snapshot_preview: Option<String>,
     pub snapshot_error: Option<String>,
     pub snapshot_selected: Option<u64>,
+    pub search_open: bool,
+    pub search_input: Option<Entity<InputState>>,
+    search_sub: Option<gpui_kit::Subscription>,
+    pub search_results: Vec<(String, usize, String)>,
+    pub search_total: usize,
+    pub search_error: Option<String>,
+    index: Option<talc_index::Index>,
     last_saved: Instant,
 }
 
@@ -232,6 +239,13 @@ impl Workspace {
             snapshot_preview: None,
             snapshot_error: None,
             snapshot_selected: None,
+            search_open: false,
+            search_input: None,
+            search_sub: None,
+            search_results: Vec::new(),
+            search_total: 0,
+            search_error: None,
+            index: None,
             last_saved: Instant::now(),
         };
 
@@ -581,7 +595,84 @@ impl Workspace {
         cx.notify();
     }
 
-    /// 打开当前笔记的历史版本：`notes_save` 在覆盖前留下的快照。
+    /// 打开全文搜索：首次打开时建索引（`talc-index`）与输入框。
+    pub fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search_open = true;
+        if self.index.is_none()
+            && let Some(root) = &self.vault
+        {
+            match talc_index::Index::open(root) {
+                Ok(index) => {
+                    self.index = Some(index);
+                    self.search_error = None;
+                }
+                Err(error) => self.search_error = Some(format!("{error:?}")),
+            }
+        }
+        if self.search_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索全文…"));
+            self.search_sub = Some(cx.observe(&input, |this, _, cx| this.run_search(cx)));
+            self.search_input = Some(input);
+        }
+        // 截图与手动验收用：TALC_SEARCH_QUERY 预填关键词。
+        if let Ok(query) = std::env::var("TALC_SEARCH_QUERY")
+            && let Some(input) = self.search_input.clone()
+        {
+            input.update(cx, |state, cx| state.set_value(query, window, cx));
+        }
+        self.run_search(cx);
+    }
+
+    pub fn close_search(&mut self, cx: &mut Context<Self>) {
+        self.search_open = false;
+        cx.notify();
+    }
+
+    fn run_search(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .search_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+
+        self.search_results.clear();
+        self.search_total = 0;
+
+        if query.trim().is_empty() {
+            cx.notify();
+            return;
+        }
+
+        match &self.index {
+            Some(index) => {
+                let result = index.search(&query, 200);
+                self.search_total = result.total;
+                self.search_results = result
+                    .hits
+                    .into_iter()
+                    .map(|hit| (hit.path, hit.line, hit.text))
+                    .collect();
+                self.search_error = None;
+            }
+            None => {
+                if self.search_error.is_none() {
+                    self.search_error = Some("索引不可用".into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// 点搜索结果：拼回绝对路径并打开（行定位留到后续）。
+    pub fn open_search_hit(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            return;
+        };
+        let target = root.join(path);
+        self.open_path(&target, cx);
+        self.close_search(cx);
+    }
+
     pub fn open_snapshots(&mut self, cx: &mut Context<Self>) {
         let (Some(root), Some(tab)) = (
             self.vault.clone(),

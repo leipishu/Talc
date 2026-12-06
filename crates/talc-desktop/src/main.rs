@@ -4,6 +4,7 @@ mod assets;
 mod git_panel;
 mod icons;
 mod markdown;
+mod search_panel;
 mod settings_panel;
 mod shell;
 mod snapshots_panel;

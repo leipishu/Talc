@@ -12,6 +12,7 @@ workspace = true
 talc-app = { path = "../talc-app" }
 talc-vault = { path = "../../src-tauri/crates/talc-vault" }
 talc-git = { path = "../../src-tauri/crates/talc-git" }
+talc-index = { path = "../../src-tauri/crates/talc-index" }
 serde_json.workspace = true
 anyhow = "1"
 
