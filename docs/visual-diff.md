@@ -204,6 +204,18 @@ Tauri 窗口装饰 + `ui/shell/TitleBar.tsx`。因此这一轮记录的是「基
 | CI | 重写为 `rust`（Ubuntu：fmt/clippy/测试，排除桌面壳）、`desktop`（Windows：GPUI 壳 lint/测试）、`licenses` |
 | 文档 | `AGENTS.md`、`README.md`、`CONTRIBUTING.md`、`NOTICE.md`、`.gitignore` 按纯 GPUI 仓库重写 |
 
+## P3d-8：图谱（第一版）
+
+截图：`docs/assets/p3d-graph.png`（3 个节点，示例库没有链接）。
+
+| 项 | 原 WebView 版本 | GPUI 现状 | 状态 |
+| --- | --- | --- | --- |
+| 数据 | `notes_graph`（`talc-index::Index::graph`） | 同一入口，过滤/未解析节点由 Rust 侧算好 | 已对齐 |
+| 布局 | Worker 力导向（Barnes–Hut），可拖拽/缩放 | 环形布局，度数决定点大小 | 近似（无拖拽/缩放） |
+| 边 | 画线 + 箭头 | 只统计条数，未绘制 | 待做 |
+| 交互 | 点击打开、拖拽、悬停高亮 | 点击打开笔记 | 近似 |
+| 未解析节点 | 虚线样式 | 灰底灰边、不可点击 | 近似 |
+
 ## 已知不可完全对齐项
 
 - `backdrop-filter`（毛玻璃）：GPUI 没有等价效果，用带 alpha 的底色近似，差异记入对应屏。

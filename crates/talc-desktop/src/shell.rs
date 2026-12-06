@@ -29,6 +29,9 @@ impl Render for Workspace {
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
         }
+        if std::env::var("TALC_GRAPH").is_ok() && !self.graph_open {
+            self.open_graph(cx);
+        }
         if std::env::var("TALC_HELP").is_ok() && !self.help_open {
             self.open_help(cx);
         }
@@ -73,13 +76,14 @@ impl Render for Workspace {
                     .flex_row()
                     .flex_1()
                     .overflow_hidden()
-                    .child(self.ribbon())
+                    .child(self.ribbon(cx))
                     .child(self.sidebar(cx))
                     .child(self.main_area(cx, &editor))
                     .children(self.git_panel(cx)),
             )
             .child(self.status_bar())
             .children(self.settings_overlay(cx))
+            .children(self.graph_overlay(cx))
             .children(self.help_overlay(cx))
             .children(self.new_note_overlay(cx))
             .children(self.search_overlay(cx))
@@ -298,7 +302,7 @@ impl Workspace {
             )
     }
 
-    fn ribbon(&self) -> impl IntoElement {
+    fn ribbon(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
 
@@ -342,7 +346,10 @@ impl Workspace {
             .child(entry("IconSearch", "搜索", false))
             .child(entry("IconTag", "标签", false))
             .child(entry("IconBookmark", "书签", false))
-            .child(entry("IconGraph", "图谱", false))
+            .child(entry("IconGraph", "图谱", false).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.open_graph(cx)),
+            ))
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {

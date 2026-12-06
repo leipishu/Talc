@@ -92,6 +92,18 @@ pub struct GitSnapshot {
     pub commits: Vec<(String, String, String)>,
 }
 
+/// 图谱里的一个节点（已算好环形布局坐标）。
+#[derive(Debug, Clone)]
+pub struct GraphNodeView {
+    pub id: String,
+    pub label: String,
+    pub degree: usize,
+    pub resolved: bool,
+    /// 0..1 的相对坐标
+    pub x: f32,
+    pub y: f32,
+}
+
 pub struct OpenTab {
     pub path: PathBuf,
     pub title: String,
@@ -150,6 +162,10 @@ pub struct Workspace {
     pub search_error: Option<String>,
     pub replace_input: Option<Entity<InputState>>,
     pub replace_message: Option<String>,
+    pub graph_open: bool,
+    pub graph_nodes: Vec<GraphNodeView>,
+    pub graph_error: Option<String>,
+    pub graph_edges: usize,
     index: Option<talc_index::Index>,
     pub focus: Option<gpui_kit::FocusHandle>,
     pub new_note_open: bool,
@@ -259,6 +275,10 @@ impl Workspace {
             search_error: None,
             replace_input: None,
             replace_message: None,
+            graph_open: false,
+            graph_nodes: Vec::new(),
+            graph_error: None,
+            graph_edges: 0,
             index: None,
             focus: None,
             new_note_open: false,
@@ -933,6 +953,62 @@ impl Workspace {
             Err(error) => self.replace_message = Some(format!("{error:?}")),
         }
         cx.notify();
+    }
+
+    /// 图谱：环形布局，度数决定点的大小；边数只统计展示（绘制留后续）。
+    pub fn open_graph(&mut self, cx: &mut Context<Self>) {
+        self.graph_open = true;
+        let Some(root) = self.vault.clone() else {
+            self.graph_error = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+        if self.index.is_none() {
+            match talc_index::Index::open(&root) {
+                Ok(index) => self.index = Some(index),
+                Err(error) => {
+                    self.graph_error = Some(format!("{error:?}"));
+                    cx.notify();
+                    return;
+                }
+            }
+        }
+        let Some(index) = &self.index else {
+            return;
+        };
+
+        let data = index.graph(&talc_index::GraphQuery::default());
+        self.graph_edges = data.edges.len();
+        let limit = data.nodes.len().clamp(1, 160);
+        let mut nodes = Vec::with_capacity(limit);
+        for (position, node) in data.nodes.iter().take(limit).enumerate() {
+            let angle = position as f32 / limit as f32 * std::f32::consts::TAU
+                - std::f32::consts::FRAC_PI_2;
+            nodes.push(GraphNodeView {
+                id: node.id.clone(),
+                label: node.label.clone(),
+                degree: node.degree,
+                resolved: node.resolved,
+                x: 0.5 + angle.cos() * 0.38,
+                y: 0.5 + angle.sin() * 0.38,
+            });
+        }
+        self.graph_nodes = nodes;
+        self.graph_error = None;
+        cx.notify();
+    }
+
+    pub fn close_graph(&mut self, cx: &mut Context<Self>) {
+        self.graph_open = false;
+        cx.notify();
+    }
+
+    pub fn open_graph_node(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            return;
+        };
+        self.open_path(&root.join(id), cx);
+        self.close_graph(cx);
     }
 
     /// 全局快捷键：Ctrl+P 快速切换、Ctrl+, 设置、Ctrl+Shift+F 搜索、Ctrl+W 关标签。
