@@ -65,11 +65,19 @@ export const WIDGETS: WidgetDef[] = [
     ],
   },
   {
-    id: "heatmap",
-    title: () => t("launcher.heatmap"),
+    id: "writing",
+    title: () => t("launcher.writing"),
     sizes: [
-      [4, 2],
       [2, 2],
+      [4, 2],
+    ],
+  },
+  {
+    id: "commits",
+    title: () => t("launcher.commits"),
+    sizes: [
+      [2, 2],
+      [4, 2],
     ],
   },
 ];
@@ -108,7 +116,8 @@ export function defaultLayout(entries: WorkspaceEntry[]): CardLayout[] {
     { id: "open", w: 1, h: 2 },
     { id: "favorites", w: 1, h: 2 },
     { id: "calendar", w: 2, h: 2 },
-    { id: "heatmap", w: 4, h: 2 },
+    { id: "writing", w: 2, h: 2 },
+    { id: "commits", w: 2, h: 2 },
     { id: "clock", w: 1, h: 1 },
     { id: "shortcuts", w: 1, h: 2 },
   ];
@@ -128,10 +137,19 @@ export function reconcile(layout: CardLayout[], entries: WorkspaceEntry[]): Card
   return [...kept.slice(0, at), ...added, ...kept.slice(at)];
 }
 
-export function cycleSize(id: string, w: number, h: number): [number, number] {
-  const sizes = sizesFor(id);
-  const index = sizes.findIndex(([sizeW, sizeH]) => sizeW === w && sizeH === h);
-  return sizes[(index + 1) % sizes.length] ?? sizes[0];
+export function withSize(items: CardLayout[], id: string, w: number, h: number): CardLayout[] {
+  return items.map((item) => (item.id === id ? { ...item, w, h } : item));
+}
+
+/** 拖动排序：把 from 插到 to 前面。 */
+export function moveCard(items: CardLayout[], from: string, to: string): CardLayout[] {
+  if (from === to) return items;
+  const source = items.find((item) => item.id === from);
+  if (!source) return items;
+  const rest = items.filter((item) => item.id !== from);
+  const at = rest.findIndex((item) => item.id === to);
+  if (at < 0) return items;
+  return [...rest.slice(0, at), source, ...rest.slice(at)];
 }
 
 export function readLayout(): CardLayout[] | null {

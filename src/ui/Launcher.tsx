@@ -1,5 +1,4 @@
 import { Show } from "solid-js";
-import { t } from "../i18n";
 import { createLauncherActions } from "./launcher/actions";
 import { Board, useBoardLayout } from "./launcher/board";
 import { Header } from "./launcher/header";
@@ -9,7 +8,7 @@ import { MinimalPanel } from "./launcher/minimal";
 import { createLauncherState } from "./launcher/state";
 
 /** 启动台：卡片仪表盘是默认视图，极简视图只留继续写与新建。
- *  右下角浮岛始终在：切视图、加组件、改尺寸、移除、恢复默认都在这里。 */
+ *  右下角浮岛始终在：切视图、进编辑模式、加组件、恢复默认都在这里。 */
 export function Launcher() {
   const state = createLauncherState();
   const actions = createLauncherActions(state);
@@ -19,7 +18,10 @@ export function Launcher() {
 
   return (
     <div class="launcher">
-      <div class="launcher__stage">
+      <div
+        class="launcher__stage"
+        classList={{ "launcher__stage--minimal": state.view() === "minimal" }}
+      >
         <Header
           state={state}
           minimal={state.view() === "minimal"}
@@ -31,21 +33,22 @@ export function Launcher() {
           when={state.view() === "cards"}
           fallback={<MinimalPanel state={state} actions={actions} />}
         >
-          <Board state={state} actions={actions} board={board} />
-        </Show>
-        <Show when={state.view() === "cards"}>
-          <p class="launcher__nav">{t("launcher.nav")}</p>
+          <Board state={state} actions={actions} board={board} editing={state.editing()} />
         </Show>
       </div>
 
       <Island
         view={state.view()}
-        onView={state.setView}
+        onView={(view) => {
+          state.setEditing(false);
+          state.setView(view);
+        }}
+        editing={state.editing()}
+        onEdit={state.setEditing}
+        state={state}
+        actions={actions}
         available={board.available()}
-        managed={board.managed()}
         onAdd={board.add}
-        onResize={board.resizeById}
-        onRemove={board.remove}
         onReset={board.reset}
       />
     </div>

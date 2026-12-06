@@ -29,6 +29,7 @@ export function createLauncherState() {
   const [filter, setFilter] = createSignal<Filter>("all");
   const [selected, setSelected] = createSignal<string | null>(null);
   const [view, setViewSignal] = createSignal<LauncherView>(readView());
+  const [editing, setEditing] = createSignal(false);
 
   const setView = (next: LauncherView) => {
     setViewSignal(next);
@@ -65,6 +66,8 @@ export function createLauncherState() {
   return {
     view,
     setView,
+    editing,
+    setEditing,
     clearFilters,
     query,
     setQuery,

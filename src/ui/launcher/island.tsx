@@ -1,7 +1,10 @@
-import { For, Show, createSignal } from "solid-js";
+import { Show, createSignal } from "solid-js";
 import { t } from "../../i18n";
-import { IconPlus, IconX } from "../icons";
-import { widgetDef, type CardLayout, type WidgetDef } from "./layout";
+import { IconCheck, IconPen, IconPlus } from "../icons";
+import type { LauncherActions } from "./actions";
+import { AddWidgets } from "./add-dialog";
+import type { WidgetDef } from "./layout";
+import type { LauncherState } from "./state";
 
 function ViewSwitch(props: {
   view: "cards" | "minimal";
@@ -22,85 +25,116 @@ function ViewSwitch(props: {
   );
 }
 
-function ManagedList(props: {
-  items: CardLayout[];
-  onResize: (id: string) => void;
-  onRemove: (id: string) => void;
-}) {
+function EditRows(props: { onAdd: () => void; onReset: () => void; onDone: () => void }) {
   return (
-    <For each={props.items}>
-      {(item) => (
-        <div class="island__item">
-          <button class="island__row" onClick={() => props.onResize(item.id)}>
-            {widgetDef(item.id)?.title() ?? item.id}
-            <span class="island__size">
-              {item.w}×{item.h}
-            </span>
-          </button>
-          <button
-            class="island__x"
-            title={t("launcher.removeCard")}
-            onClick={() => props.onRemove(item.id)}
-          >
-            <IconX size={12} />
-          </button>
-        </div>
-      )}
-    </For>
+    <>
+      <button class="island__row" onClick={props.onAdd}>
+        {t("launcher.addWidget")}
+        <IconPlus size={12} />
+      </button>
+      <p class="island__hint">{t("launcher.editHint")}</p>
+      <button class="island__reset" onClick={props.onReset}>
+        {t("launcher.resetLayout")}
+      </button>
+      <button class="island__row" onClick={props.onDone}>
+        {t("launcher.done")}
+        <IconCheck size={13} />
+      </button>
+    </>
   );
 }
 
-/** 右下角浮岛：只放「添加」与「恢复默认」，不抢卡片的注意力。 */
+function Panel(props: {
+  view: "cards" | "minimal";
+  onView: (view: "cards" | "minimal") => void;
+  editing: boolean;
+  onEdit: (editing: boolean) => void;
+  onAdd: () => void;
+  onReset: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div class="island__panel">
+      <ViewSwitch view={props.view} onView={props.onView} />
+      <Show
+        when={props.editing}
+        fallback={
+          <button
+            class="island__row"
+            onClick={() => {
+              props.onEdit(true);
+              props.onClose();
+            }}
+          >
+            {t("launcher.edit")}
+            <IconPen size={13} />
+          </button>
+        }
+      >
+        <EditRows
+          onAdd={props.onAdd}
+          onReset={props.onReset}
+          onDone={() => {
+            props.onEdit(false);
+            props.onClose();
+          }}
+        />
+      </Show>
+    </div>
+  );
+}
+
+/** 右下角浮岛：切视图、进编辑模式、添加组件、恢复布局。 */
 export function Island(props: {
   view: "cards" | "minimal";
   onView: (view: "cards" | "minimal") => void;
+  editing: boolean;
+  onEdit: (editing: boolean) => void;
+  state: LauncherState;
+  actions: LauncherActions;
   available: WidgetDef[];
-  managed: CardLayout[];
   onAdd: (id: string) => void;
-  onResize: (id: string) => void;
-  onRemove: (id: string) => void;
   onReset: () => void;
 }) {
   const [open, setOpen] = createSignal(false);
+  const [adding, setAdding] = createSignal(false);
+
   return (
-    <div class="island">
-      <Show when={open()}>
-        <div class="island__scrim" onClick={() => setOpen(!open())} />
-        <div class="island__panel">
-          <ViewSwitch view={props.view} onView={props.onView} />
-          <Show when={props.view === "cards" && props.available.length > 0}>
-            <For each={props.available}>
-              {(widget) => (
-                <button
-                  class="island__row"
-                  onClick={() => {
-                    props.onAdd(widget.id);
-                    setOpen(false);
-                  }}
-                >
-                  {widget.title()}
-                  <IconPlus size={12} />
-                </button>
-              )}
-            </For>
-          </Show>
-          <Show when={props.available.length > 0 && props.managed.length > 0}>
-            <div class="island__rule" />
-          </Show>
-          <ManagedList items={props.managed} onResize={props.onResize} onRemove={props.onRemove} />
-          <button class="island__reset" onClick={props.onReset}>
-            {t("launcher.resetLayout")}
-          </button>
-        </div>
-      </Show>
-      <button
-        class="island__btn"
-        title={t("launcher.addCard")}
-        aria-expanded={open()}
-        onClick={() => setOpen(!open())}
-      >
-        <IconPlus size={16} />
-      </button>
-    </div>
+    <>
+      <div class="island">
+        <Show when={open()}>
+          <div class="island__scrim" onClick={() => setOpen(false)} />
+          <Panel
+            view={props.view}
+            onView={props.onView}
+            editing={props.editing}
+            onEdit={props.onEdit}
+            onAdd={() => setAdding(true)}
+            onReset={props.onReset}
+            onClose={() => setOpen(false)}
+          />
+        </Show>
+        <button
+          class="island__btn"
+          title={t("launcher.edit")}
+          aria-expanded={open()}
+          onClick={() => setOpen(!open())}
+        >
+          <IconPlus size={16} />
+        </button>
+      </div>
+
+      <AddWidgets
+        open={adding()}
+        state={props.state}
+        actions={props.actions}
+        available={props.available}
+        onAdd={(id) => {
+          props.onAdd(id);
+          setAdding(false);
+        }}
+        onClose={() => setAdding(false)}
+      />
+    </>
   );
 }

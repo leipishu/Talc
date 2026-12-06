@@ -1,15 +1,16 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { workspaces } from "../../app/workspaces";
+import { forgetWorkspace, workspaces } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import { Card } from "./card";
 import { EmptyBody } from "./cards";
 import {
   WIDGETS,
-  cycleSize,
   defaultLayout,
+  moveCard,
   readLayout,
   reconcile,
   widgetDef,
+  withSize,
   wsCardId,
   writeLayout,
   type CardLayout,
@@ -30,37 +31,31 @@ export function useBoardLayout() {
     save([...items(), { id, w: def.sizes[0][0], h: def.sizes[0][1] }]);
   };
   const remove = (id: string) => save(items().filter((item) => item.id !== id));
-  const resize = (item: CardLayout) => {
-    const [w, h] = cycleSize(item.id, item.w, item.h);
-    save(items().map((row) => (row.id === item.id ? { ...row, w, h } : row)));
-  };
-  const resizeById = (id: string) => {
-    const item = items().find((row) => row.id === id);
-    if (item) resize(item);
-  };
+  const setSize = (id: string, w: number, h: number) => save(withSize(items(), id, w, h));
+  const move = (from: string, to: string) => save(moveCard(items(), from, to));
   const available = createMemo(() =>
     WIDGETS.filter((widget) => !items().some((item) => item.id === widget.id)),
   );
-  const managed = createMemo(() => items().filter((item) => Boolean(widgetDef(item.id))));
   return {
     items,
     add,
     remove,
-    resize,
-    resizeById,
+    setSize,
+    move,
     available,
-    managed,
     reset: () => save(defaultLayout(workspaces())),
   };
 }
 
-/** 卡片仪表盘：4 列网格，组件从右下角浮岛添加。 */
+/** 卡片仪表盘：4 列网格，编辑模式下可拖动排序。 */
 export function Board(props: {
   state: LauncherState;
   actions: LauncherActions;
   board: ReturnType<typeof useBoardLayout>;
+  editing: boolean;
 }) {
   const board = props.board;
+  const [dragging, setDragging] = createSignal<string | null>(null);
 
   const visible = createMemo(() => new Set(props.state.visible().map(wsCardId)));
   const cards = createMemo(() =>
@@ -73,28 +68,46 @@ export function Board(props: {
   const filtered = () => Boolean(props.state.query()) || props.state.filter() !== "all";
   const showEmpty = () => filtered() && props.state.order().length === 0;
 
+  const remove = (item: CardLayout) => {
+    if (board.items().length <= 1) return;
+    if (item.id.startsWith("ws:")) {
+      const entry = workspaces().find((row) => wsCardId(row) === item.id);
+      if (entry) forgetWorkspace(entry.mode, entry.root);
+    }
+    board.remove(item.id);
+  };
+
+  const drop = (target: string) => {
+    const from = dragging();
+    if (from && from !== target) board.move(from, target);
+    setDragging(null);
+  };
+
   return (
-    <>
-      <div class="launcher__grid">
-        <Show when={showEmpty()}>
-          <div class="wcard wcard--empty" data-size="2x1" style="--w:2;--h:1">
-            <div class="wcard__body">
-              <EmptyBody state={props.state} />
-            </div>
+    <div class="launcher__grid">
+      <Show when={showEmpty()}>
+        <div class="wcard wcard--empty" data-size="2x1" style="--w:2;--h:1">
+          <div class="wcard__body">
+            <EmptyBody state={props.state} />
           </div>
-        </Show>
-        <For each={cards()}>
-          {(item) => (
-            <Card
-              item={item}
-              state={props.state}
-              actions={props.actions}
-              onResize={() => board.resize(item)}
-              onRemove={() => board.remove(item.id)}
-            />
-          )}
-        </For>
-      </div>
-    </>
+        </div>
+      </Show>
+      <For each={cards()}>
+        {(item) => (
+          <Card
+            item={item}
+            state={props.state}
+            actions={props.actions}
+            editing={props.editing}
+            dragging={dragging() === item.id}
+            onSize={(w, h) => board.setSize(item.id, w, h)}
+            onRemove={() => remove(item)}
+            onDragStart={() => setDragging(item.id)}
+            onDrop={() => drop(item.id)}
+            onDragEnd={() => setDragging(null)}
+          />
+        )}
+      </For>
+    </div>
   );
 }

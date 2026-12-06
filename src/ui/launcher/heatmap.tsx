@@ -1,12 +1,9 @@
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
-import type { Accessor } from "solid-js";
 import { activityDays, dayKey } from "../../app/activity";
 import { isDesktop } from "../../ipc";
 import { gitLog } from "../../ipc/git";
 import { t } from "../../i18n";
 import type { LauncherActions } from "./actions";
-
-type Source = "writing" | "commits";
 
 const WEEKS = 15;
 
@@ -29,31 +26,14 @@ function levelOf(count: number, commits: boolean): number {
   return count >= 1000 ? 4 : count >= 500 ? 3 : count >= 200 ? 2 : 1;
 }
 
-/** 提交数据只在切到「提交」时拉一次；失败就当空，不影响写作热力图。 */
-function useCommitCounts(
-  source: Accessor<Source>,
-  root: Accessor<string | null>,
-): Accessor<Record<string, number>> {
-  const [counts, setCounts] = createSignal<Record<string, number>>({});
-  createEffect(() => {
-    if (source() !== "commits") return;
-    const path = root();
-    if (!path || !isDesktop) {
-      setCounts({});
-      return;
-    }
-    void gitLog(path, 200)
-      .then((list) => {
-        const out: Record<string, number> = {};
-        for (const item of list) {
-          const key = dayKey(item.time * 1000);
-          out[key] = (out[key] ?? 0) + 1;
-        }
-        setCounts(out);
-      })
-      .catch(() => setCounts({}));
-  });
-  return counts;
+function statsOf(map: Record<string, number>, days: Date[]) {
+  const total = Object.values(map).reduce((sum, n) => sum + n, 0);
+  const from = dayKey(Date.now() - 6 * 86_400_000);
+  const week = Object.entries(map)
+    .filter(([day]) => day >= from)
+    .reduce((sum, [, n]) => sum + n, 0);
+  const active = days.filter((date) => (map[dayKey(date.getTime())] ?? 0) > 0).length;
+  return { total, week, active };
 }
 
 function HeatBody(props: {
@@ -112,60 +92,70 @@ function HeatLegend() {
   );
 }
 
-/** 贡献：本地写作字数，或最近一个博客仓库的 Git 提交（没有 GitHub 授权时的诚实版本）。 */
-export function HeatmapBody(props: { actions: LauncherActions; w: number }) {
-  const [source, setSource] = createSignal<Source>("writing");
-  const commits = useCommitCounts(source, () => props.actions.latestOfMode("blog")?.root ?? null);
-  const counts = () => (source() === "writing" ? activityDays() : commits());
+/** 写作贡献：本地保存时累计的字数。 */
+export function WritingHeatmap(props: { w: number }) {
   const days = createMemo(buildDays);
   const today = dayKey(Date.now());
-  const stats = createMemo(() => {
-    const map = counts();
-    const total = Object.values(map).reduce((sum, n) => sum + n, 0);
-    const from = dayKey(Date.now() - 6 * 86_400_000);
-    const week = Object.entries(map)
-      .filter(([day]) => day >= from)
-      .reduce((sum, [, n]) => sum + n, 0);
-    const active = days().filter((date) => (map[dayKey(date.getTime())] ?? 0) > 0).length;
-    return { total, week, active };
+  const counts = () => activityDays();
+  const stats = createMemo(() => statsOf(counts(), days()));
+  return (
+    <>
+      <div class="wcard__top">
+        <span class="wcard__title">{t("launcher.writing")}</span>
+        <span class="heat__total">{t("launcher.wordsTotal", { count: stats().total })}</span>
+      </div>
+      <HeatBody
+        days={days()}
+        counts={counts()}
+        commits={false}
+        today={today}
+        stats={stats()}
+        wide={props.w >= 2}
+      />
+      <HeatLegend />
+    </>
+  );
+}
+
+/** GitHub 贡献：没有授权，取最近一个博客仓库的本地提交作为替代。 */
+export function CommitsHeatmap(props: { actions: LauncherActions; w: number }) {
+  const [counts, setCounts] = createSignal<Record<string, number>>({});
+  const days = createMemo(buildDays);
+  const today = dayKey(Date.now());
+  const stats = createMemo(() => statsOf(counts(), days()));
+
+  createEffect(() => {
+    const root = props.actions.latestOfMode("blog")?.root ?? null;
+    if (!root || !isDesktop) {
+      setCounts({});
+      return;
+    }
+    void gitLog(root, 200)
+      .then((list) => {
+        const out: Record<string, number> = {};
+        for (const item of list) {
+          const key = dayKey(item.time * 1000);
+          out[key] = (out[key] ?? 0) + 1;
+        }
+        setCounts(out);
+      })
+      .catch(() => setCounts({}));
   });
-  const summary = () =>
-    source() === "writing"
-      ? t("launcher.wordsTotal", { count: stats().total })
-      : t("launcher.commitsTotal", { count: stats().total });
 
   return (
     <>
       <div class="wcard__top">
-        <span class="wcard__title">{t("launcher.heatmap")}</span>
-        <span class="heat__total">{summary()}</span>
-        <div class="heat__source">
-          <button
-            classList={{ "is-on": source() === "writing" }}
-            onClick={() => setSource("writing")}
-          >
-            {t("launcher.sourceWriting")}
-          </button>
-          <button
-            classList={{ "is-on": source() === "commits" }}
-            onClick={() => setSource("commits")}
-          >
-            {t("launcher.sourceCommits")}
-          </button>
-        </div>
+        <span class="wcard__title">{t("launcher.commits")}</span>
+        <span class="heat__total">{t("launcher.commitsTotal", { count: stats().total })}</span>
       </div>
-
-      <Show
-        when={source() !== "commits" || isDesktop}
-        fallback={<p class="heat__empty">{t("launcher.heatmapDesktop")}</p>}
-      >
+      <Show when={isDesktop} fallback={<p class="heat__empty">{t("launcher.heatmapDesktop")}</p>}>
         <HeatBody
           days={days()}
           counts={counts()}
-          commits={source() === "commits"}
+          commits
           today={today}
           stats={stats()}
-          wide={props.w >= 3}
+          wide={props.w >= 2}
         />
         <HeatLegend />
       </Show>

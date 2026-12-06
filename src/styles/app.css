@@ -1202,9 +1202,7 @@ body.is-resizing-row {
   background: var(--bg-canvas);
 }
 .launcher__stage {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 48px 32px 96px;
+  padding: 40px 40px 96px;
 }
 
 .launcher__hero {
@@ -1305,23 +1303,6 @@ body.is-resizing-row {
   gap: 5px;
   min-width: 0;
   min-height: 0;
-}
-.wcard__edit {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  z-index: 2;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: color-mix(in srgb, var(--bg-bar) 85%, transparent);
-  border-radius: var(--r-sm);
-  opacity: 0;
-  transition: opacity var(--t-fast) var(--ease);
-}
-.wcard:hover .wcard__edit,
-.wcard:focus-within .wcard__edit {
-  opacity: 1;
 }
 .wcard__top {
   display: flex;
@@ -1623,26 +1604,6 @@ body.is-resizing-row {
   font-size: 10.5px;
   color: var(--text-meta);
 }
-.heat__source {
-  margin-left: auto;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--bg-canvas);
-  border: 1px solid var(--stroke);
-  border-radius: 6px;
-}
-.heat__source button {
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 4px;
-  font-size: 10.5px;
-  color: var(--text-3);
-}
-.heat__source button.is-on {
-  color: var(--text-1);
-  background: var(--bg-active);
-}
 .heat__body {
   display: flex;
   align-items: center;
@@ -1655,19 +1616,11 @@ body.is-resizing-row {
   grid-auto-columns: 16px;
   gap: 3px;
 }
-.wcard[data-size="2x2"] .heat__grid {
-  grid-template-rows: repeat(7, 12px);
-  grid-auto-columns: 12px;
-}
 .heat__cell {
   width: 16px;
   height: 16px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--text-3) 16%, transparent);
-}
-.wcard[data-size="2x2"] .heat__cell {
-  width: 12px;
-  height: 12px;
 }
 .heat__cell[data-level="1"] {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
@@ -1779,35 +1732,6 @@ body.is-resizing-row {
   font-size: var(--fs-meta);
   color: var(--text-meta);
 }
-.island__rule {
-  height: 1px;
-  margin: 4px 2px;
-  background: var(--stroke);
-}
-.island__item {
-  display: flex;
-  align-items: center;
-}
-.island__item .island__row {
-  flex: 1;
-}
-.island__size {
-  font-size: 10px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-.island__x {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-sm);
-  color: var(--text-3);
-}
-.island__x:hover {
-  color: var(--danger);
-  background: var(--bg-active);
-}
 .island__reset {
   width: 100%;
   margin-top: 4px;
@@ -1864,6 +1788,124 @@ body.is-resizing-row {
 .ws-cta:hover {
   background: var(--accent-hover);
 }
+.wcard.is-editing {
+  border-style: dashed;
+  border-color: var(--stroke-strong);
+  cursor: grab;
+}
+.wcard.is-editing:hover {
+  background: var(--bg-bar);
+}
+.wcard.is-editing .wcard__body {
+  pointer-events: none;
+}
+.wcard.is-dragging {
+  opacity: 0.4;
+}
+.addw {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+}
+.addw__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+}
+.addw__box {
+  position: relative;
+  width: min(780px, calc(100vw - 64px));
+  max-height: 82vh;
+  overflow: auto;
+  padding: 18px;
+  background: var(--bg-bar);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-2);
+}
+.addw__head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.addw__head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.addw__close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border-radius: 6px;
+  color: var(--text-3);
+}
+.addw__close:hover {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+.addw__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 240px);
+  gap: 12px;
+}
+.addw__item {
+  overflow: hidden;
+  background: var(--bg-canvas);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+}
+.addw__preview {
+  display: flex;
+  height: 150px;
+  padding: 12px 14px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.addw__preview .wcard__body {
+  flex: 1;
+  min-height: 0;
+}
+.addw__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--stroke);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.addw__add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 9px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.addw__add:hover {
+  background: var(--accent-hover);
+}
+.addw__empty {
+  margin: 24px 0;
+  font-size: var(--fs-meta);
+  color: var(--text-meta);
+  text-align: center;
+}
+.island__hint {
+  margin: 2px 8px 6px;
+  font-size: 10px;
+  color: var(--text-3);
+}
 .launcher__key {
   display: flex;
   align-items: center;
@@ -1888,28 +1930,34 @@ body.is-resizing-row {
   border: 1px solid var(--stroke);
   border-radius: 3px;
 }
-.launcher__nav {
-  margin: 16px 0 0;
-  font-size: 10.5px;
-  color: var(--text-meta);
-}
-.launcher__nav kbd {
-  margin: 0 1px;
-}
-
 /* 极简模式：只有继续写与新建 */
-.minimal {
+.launcher__stage--minimal {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 560px;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - var(--h-bar));
+}
+.launcher__stage--minimal .launcher__hero {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 0;
+  text-align: center;
+}
+.minimal {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
   margin-top: 28px;
 }
 .minimal__card {
   position: relative;
   display: flex;
+  flex: 0 1 300px;
   flex-direction: column;
   gap: 5px;
+  min-height: 150px;
   padding: 22px 24px;
   text-align: left;
   background: var(--bg-bar);
@@ -2009,6 +2057,14 @@ body.is-resizing-row {
   }
   .launcher__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .minimal {
+    flex-direction: column;
+    align-items: center;
+  }
+  .minimal__card {
+    width: min(360px, 100%);
+    flex: 0 0 auto;
   }
   .wcard {
     grid-column: span min(var(--w, 1), 2);
