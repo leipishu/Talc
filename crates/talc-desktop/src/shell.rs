@@ -150,6 +150,27 @@ impl Workspace {
                             .h(px(metrics.h_ctl - 6.0))
                             .flex()
                             .items_center()
+                            .gap(px(4.0))
+                            .rounded(px(metrics.r_sm))
+                            .text_size(px(metrics.fs_meta))
+                            .text_color(colors.text_2)
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconHome", 12.0, colors.text_3))
+                            .child("主页")
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.request_home(cx);
+                                }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .px(px(metrics.sp_2))
+                            .h(px(metrics.h_ctl - 6.0))
+                            .flex()
+                            .items_center()
                             .rounded(px(metrics.r_sm))
                             .text_size(px(metrics.fs_meta))
                             .text_color(colors.text_2)

@@ -194,38 +194,53 @@ Tauri 窗口装饰 + `ui/shell/TitleBar.tsx`。因此这一轮记录的是「基
 
 截图：`docs/assets/p3d-remove-tauri.png`（同一台机器、同一个库，删掉 `src/` 与 `src-tauri/` 之后运行）。
 
-| 项 | 变化 |
-| --- | --- |
-| 前端 | `src/`、`package.json`、`vite/vitest/tsconfig/eslint`、`pnpm-lock.yaml`、`index.html` 全部删除 |
-| Tauri 壳 | `src-tauri/` 删除（应用壳、`tauri.conf.json`、`capabilities`、原生图标、`build.rs`） |
-| 业务 crate | 从 `src-tauri/crates/*` 移到 `crates/*`，workspace 只剩 `crates/*` |
-| 依赖 | 工作区不再有 `tauri` / `tauri-build` / `wry`；`Cargo.lock` 无相关条目 |
-| 工具 | 前端基准、bundle 预算、未使用 IPC 检查、图标生成脚本随前端删除；`tools/shot.ps1` 保留 |
-| CI | 重写为 `rust`（Ubuntu：fmt/clippy/测试，排除桌面壳）、`desktop`（Windows：GPUI 壳 lint/测试）、`licenses` |
-| 文档 | `AGENTS.md`、`README.md`、`CONTRIBUTING.md`、`NOTICE.md`、`.gitignore` 按纯 GPUI 仓库重写 |
+| 项         | 变化                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| 前端       | `src/`、`package.json`、`vite/vitest/tsconfig/eslint`、`pnpm-lock.yaml`、`index.html` 全部删除            |
+| Tauri 壳   | `src-tauri/` 删除（应用壳、`tauri.conf.json`、`capabilities`、原生图标、`build.rs`）                      |
+| 业务 crate | 从 `src-tauri/crates/*` 移到 `crates/*`，workspace 只剩 `crates/*`                                        |
+| 依赖       | 工作区不再有 `tauri` / `tauri-build` / `wry`；`Cargo.lock` 无相关条目                                     |
+| 工具       | 前端基准、bundle 预算、未使用 IPC 检查、图标生成脚本随前端删除；`tools/shot.ps1` 保留                     |
+| CI         | 重写为 `rust`（Ubuntu：fmt/clippy/测试，排除桌面壳）、`desktop`（Windows：GPUI 壳 lint/测试）、`licenses` |
+| 文档       | `AGENTS.md`、`README.md`、`CONTRIBUTING.md`、`NOTICE.md`、`.gitignore` 按纯 GPUI 仓库重写                 |
 
 ## P3d-8：图谱（第一版）
 
 截图：`docs/assets/p3d-graph.png`（3 个节点，示例库没有链接）。
 
-| 项 | 原 WebView 版本 | GPUI 现状 | 状态 |
-| --- | --- | --- | --- |
-| 数据 | `notes_graph`（`talc-index::Index::graph`） | 同一入口；每次打开重新建索引，避免读到旧缓存 | 已对齐 |
-| 布局 | Worker 力导向（Barnes–Hut），可拖拽/缩放 | 环形布局，度数决定点大小 | 近似（无拖拽/缩放） |
-| 边 | 画线 + 箭头 | 画线（1px `stroke-strong`，无箭头） | 近似 |
-| 交互 | 点击打开、拖拽、悬停高亮 | 点击打开笔记 | 近似 |
-| 未解析节点 | 虚线样式 | 灰底灰边、不可点击 | 近似 |
+| 项         | 原 WebView 版本                             | GPUI 现状                                    | 状态                |
+| ---------- | ------------------------------------------- | -------------------------------------------- | ------------------- |
+| 数据       | `notes_graph`（`talc-index::Index::graph`） | 同一入口；每次打开重新建索引，避免读到旧缓存 | 已对齐              |
+| 布局       | Worker 力导向（Barnes–Hut），可拖拽/缩放    | 环形布局，度数决定点大小                     | 近似（无拖拽/缩放） |
+| 边         | 画线 + 箭头                                 | 画线（1px `stroke-strong`，无箭头）          | 近似                |
+| 交互       | 点击打开、拖拽、悬停高亮                    | 点击打开笔记                                 | 近似                |
+| 未解析节点 | 虚线样式                                    | 灰底灰边、不可点击                           | 近似                |
 
 ## P3d-9：附件插入
 
 截图：`docs/assets/p3d-attachments.png`。
 
-| 项 | 原 WebView 版本 | GPUI 现状 | 状态 |
-| --- | --- | --- | --- |
-| 上传新附件 | `save_attachment`：复制文件进 `attachments/`（重名加序号） | 未接（需要文件选择/拖放） | 待做 |
-| 从已有附件插入 | 附件列表，点选插入 Markdown 链接 | 标题栏 `IconLinks` 打开面板，列出 `attachments/`，点击把链接追加到当前笔记并立即保存 | 已对齐 |
-| 链接形式 | 图片 `![]()`、其他 `[]()` | 一致（按扩展名判断） | 已对齐 |
-| 插入位置 | 光标处 | 笔记末尾（编辑器光标位置待接） | 近似 |
+| 项             | 原 WebView 版本                                            | GPUI 现状                                                                            | 状态   |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------ |
+| 上传新附件     | `save_attachment`：复制文件进 `attachments/`（重名加序号） | 未接（需要文件选择/拖放）                                                            | 待做   |
+| 从已有附件插入 | 附件列表，点选插入 Markdown 链接                           | 标题栏 `IconLinks` 打开面板，列出 `attachments/`，点击把链接追加到当前笔记并立即保存 | 已对齐 |
+| 链接形式       | 图片 `![]()`、其他 `[]()`                                  | 一致（按扩展名判断）                                                                 | 已对齐 |
+| 插入位置       | 光标处                                                     | 笔记末尾（编辑器光标位置待接）                                                       | 近似   |
+
+## P4-1：四路由与启动台
+
+截图：`docs/assets/p4-1-home.png`、`p4-1-blog.png`、`p4-1-simple.png`、`p4-1-notes.png`。
+
+| 项                    | 原 WebView 版本                                           | GPUI 现状                                                            | 状态   |
+| --------------------- | --------------------------------------------------------- | -------------------------------------------------------------------- | ------ |
+| 路由                  | `home / blog / notes / simple`                            | `Route` 四值，`TALC_ROUTE` 可指定启动路由                            | 已对齐 |
+| 启动台                | 居中 880px、hero、继续上次、三张模式卡、快捷键脚注        | 同结构；最近文件来自 `talc-app::prefs::RecentFiles`                  | 已对齐 |
+| 共享标题栏            | 40px：品牌 + 模式面包屑 + 视图分段 + 主题 + 设置 + 窗口键 | 同结构；整条可拖动，按钮阻止冒泡                                     | 已对齐 |
+| 模式菜单              | 面包屑弹出：主页 / 博客 / 笔记 / 简单                     | 已实现（弹出层 + 点击外部关闭）                                      | 已对齐 |
+| 视图分段              | blog/simple 各自的 直观/混合/源码                         | 保存在 `ModeShell::view`，分段切换生效                               | 已对齐 |
+| 博客 / 简单的页面主体 | 侧栏 + 双栏 / 单栏编辑区                                  | 目前是占位说明（P4-2 / P4-3 接入）                                   | 待做   |
+| 设置入口              | 全局可用                                                  | 共享标题栏的齿轮会切到笔记并打开设置（设置中心目前挂在笔记工作区上） | 近似   |
+| 笔记模式              | 自带顶栏、活动条、侧栏、状态栏                            | 沿用 P3 的笔记外壳，顶栏新增「主页」返回入口                         | 近似   |
 
 ## 已知不可完全对齐项
 

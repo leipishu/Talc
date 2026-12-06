@@ -2,7 +2,8 @@ param(
     [string]$Theme = 'dark',
     [string]$Out = 'docs/assets/p3a-foundation.png',
     [string]$Vault = '',
-    [string]$Open = ''
+    [string]$Open = '',
+    [string]$Route = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,12 +19,14 @@ public class TalcWin32 {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out TalcRect rect);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out TalcRect rect, int size);
 }
 "@
 
 $env:TALC_THEME = $Theme
 if ($Vault) { $env:TALC_VAULT = $Vault }
 if ($Open) { $env:TALC_OPEN = $Open }
+if ($Route) { $env:TALC_ROUTE = $Route }
 $process = Start-Process -FilePath $exe -PassThru
 try {
     Start-Sleep -Seconds 4
@@ -38,7 +41,9 @@ try {
     Start-Sleep -Milliseconds 1200
 
     $rect = New-Object TalcRect
-    if (-not [TalcWin32]::GetWindowRect($handle, [ref]$rect)) { throw 'GetWindowRect failed' }
+    if ([TalcWin32]::DwmGetWindowAttribute($handle, 9, [ref]$rect, 16) -ne 0) {
+        if (-not [TalcWin32]::GetWindowRect($handle, [ref]$rect)) { throw 'GetWindowRect failed' }
+    }
 
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
@@ -57,4 +62,5 @@ finally {
     Remove-Item Env:\TALC_THEME -ErrorAction SilentlyContinue
     Remove-Item Env:\TALC_VAULT -ErrorAction SilentlyContinue
     Remove-Item Env:\TALC_OPEN -ErrorAction SilentlyContinue
+    Remove-Item Env:\TALC_ROUTE -ErrorAction SilentlyContinue
 }

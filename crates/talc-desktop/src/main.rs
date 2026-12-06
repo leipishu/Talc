@@ -1,12 +1,15 @@
-//! Talc 的 GPUI 桌面壳。P3b：笔记主界面接真实库。
+//! Talc 的 GPUI 桌面壳。P4-1：四路由（启动台 / 博客 / 笔记 / 简单）。
 
+mod app;
 mod assets;
 mod attachments_panel;
 mod git_panel;
 mod graph_panel;
 mod help_panel;
 mod icons;
+mod launcher;
 mod markdown;
+mod mode_shell;
 mod new_note_panel;
 mod search_panel;
 mod settings_panel;
@@ -14,12 +17,11 @@ mod shell;
 mod snapshots_panel;
 mod storage;
 mod theme;
+mod titlebar;
 mod workspace;
 
 use gpui_kit::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 use std::path::Path;
-
-use workspace::Workspace;
 
 fn main() {
     gpui_kit::application()
@@ -27,10 +29,11 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
 
-            let workspace = cx.new(|_cx| Workspace::new());
+            let app = cx.new(app::App::new);
+            let notes = app.read(cx).notes.clone();
             // 视觉对比用：TALC_OPEN=path 启动即打开一篇，方便截图固定画面。
             if let Ok(path) = std::env::var("TALC_OPEN") {
-                workspace.update(cx, |workspace, cx| {
+                notes.update(cx, |workspace, cx| {
                     workspace.open_path(Path::new(&path), cx);
                 });
             }
@@ -41,13 +44,12 @@ fn main() {
                     size(px(1180.0), px(760.0)),
                     cx,
                 ))),
-                // 自绘标题栏：与 WebView 版本的 40px 顶栏对齐，系统标题栏不再叠一层。
+                // 自绘标题栏：与应用 40px 顶栏对齐，系统标题栏不再叠一层。
                 titlebar: None,
                 ..Default::default()
             };
 
-            if let Err(error) = gpui_kit::open_window(options, cx, |_window, _cx| workspace.clone())
-            {
+            if let Err(error) = gpui_kit::open_window(options, cx, |_window, _cx| app.clone()) {
                 eprintln!("无法创建主窗口：{error}");
                 return;
             }
