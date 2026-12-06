@@ -1,6 +1,8 @@
 param(
     [string]$Theme = 'dark',
-    [string]$Out = 'docs/assets/p3a-foundation.png'
+    [string]$Out = 'docs/assets/p3a-foundation.png',
+    [string]$Vault = '',
+    [string]$Open = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,6 +20,8 @@ public class TalcWin32 {
 "@
 
 $env:TALC_THEME = $Theme
+if ($Vault) { $env:TALC_VAULT = $Vault }
+if ($Open) { $env:TALC_OPEN = $Open }
 $process = Start-Process -FilePath $exe -PassThru
 try {
     Start-Sleep -Seconds 4
@@ -45,4 +49,6 @@ try {
 finally {
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
     Remove-Item Env:\TALC_THEME -ErrorAction SilentlyContinue
+    Remove-Item Env:\TALC_VAULT -ErrorAction SilentlyContinue
+    Remove-Item Env:\TALC_OPEN -ErrorAction SilentlyContinue
 }

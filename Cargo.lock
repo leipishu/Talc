@@ -8178,7 +8178,9 @@ name = "talc-desktop"
 version = "0.0.0"
 dependencies = [
  "gpui-kit",
+ "serde_json",
  "talc-app",
+ "talc-vault",
 ]
 
 [[package]]
