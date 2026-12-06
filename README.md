@@ -57,7 +57,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\shot.ps1 -Theme 
 
 ## 还在补的部分
 
-- 图谱视图与附件插入尚未在 GPUI 侧复刻（`talc-index` / `talc-vault` 已有数据能力）。
+- 图谱是节点视图（环形布局、点击打开）；力导向布局、边绘制与拖拽缩放待补。
+- 附件可以从已入 `attachments/` 的文件里插入链接；粘贴/拖入文件的上传流程待接。
 - 替换栏目前只有「全部替换」；Markdown 语法高亮、更多快捷键键位仍在补齐。
 - 外部修改检测在切换标签时触发，还不是文件监听。
 
