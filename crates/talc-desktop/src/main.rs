@@ -1,9 +1,15 @@
 //! Talc 的 GPUI 桌面壳。P3b：笔记主界面接真实库。
 
 mod assets;
+mod git_panel;
+mod help_panel;
 mod icons;
 mod markdown;
+mod new_note_panel;
+mod search_panel;
+mod settings_panel;
 mod shell;
+mod snapshots_panel;
 mod storage;
 mod theme;
 mod workspace;

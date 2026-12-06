@@ -3,15 +3,19 @@
 //! 规则尽量复用 P2 的 `talc-app`（布局树、最近列表、排名），这里只做装配与 I/O：
 //! 文件树与正文读盘走 `talc-vault`，状态持久化走 [`JsonStore`]。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gpui_kit::component::input::{EditorState, InputState};
 use gpui_kit::{AppContext, Context, Entity, Window};
 use talc_app::palette::{NoteBrief, initial_notes, rank_notes};
-use talc_app::prefs::RecentFiles;
-use talc_app::settings;
+use talc_app::prefs::{
+    BLOG_CONFIG_KEY, BlogConfig, BlogConfigPatch, BlogConfigs, CAPABILITIES_KEY, Capabilities,
+    Capability, RecentFiles,
+};
+use talc_app::settings::ThemeMode;
+use talc_app::settings::{self, AppSettings, SettingsPatch};
 use talc_vault::NodeKind;
 
 use crate::storage::{JsonStore, RECENT_KEY, SETTINGS_KEY};
@@ -21,6 +25,71 @@ pub enum ReadMode {
     Read,
     Hybrid,
     Source,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsTab {
+    Appearance,
+    Editor,
+    Notes,
+    Blog,
+    Capabilities,
+    Advanced,
+    About,
+}
+
+impl SettingsTab {
+    pub const ALL: [SettingsTab; 7] = [
+        SettingsTab::Appearance,
+        SettingsTab::Editor,
+        SettingsTab::Notes,
+        SettingsTab::Blog,
+        SettingsTab::Capabilities,
+        SettingsTab::Advanced,
+        SettingsTab::About,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SettingsTab::Appearance => "外观",
+            SettingsTab::Editor => "编辑器",
+            SettingsTab::Notes => "笔记",
+            SettingsTab::Blog => "博客",
+            SettingsTab::Capabilities => "能力",
+            SettingsTab::Advanced => "高级",
+            SettingsTab::About => "关于",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            SettingsTab::Appearance => "IconPen",
+            SettingsTab::Editor => "IconCode",
+            SettingsTab::Notes => "IconNote",
+            SettingsTab::Blog => "IconGlobe",
+            SettingsTab::Capabilities => "IconTask",
+            SettingsTab::Advanced => "IconGear",
+            SettingsTab::About => "IconHome",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GitTab {
+    Changes,
+    History,
+}
+
+/// 一次 Git 状态快照：分支、领先落后、变更、最近提交。
+#[derive(Debug, Clone, Default)]
+pub struct GitSnapshot {
+    pub branch: String,
+    pub ahead: u32,
+    pub behind: u32,
+    /// (porcelain code, path)
+    pub changes: Vec<(String, String)>,
+    /// (short hash, date, subject)
+    pub commits: Vec<(String, String, String)>,
 }
 
 pub struct OpenTab {
@@ -57,6 +126,41 @@ pub struct Workspace {
     editor_sub: Option<gpui_kit::Subscription>,
     pub palette_input: Option<Entity<InputState>>,
     palette_sub: Option<gpui_kit::Subscription>,
+    pub settings: AppSettings,
+    pub capabilities: Capabilities,
+    pub blog: BlogConfig,
+    blog_configs: BlogConfigs,
+    pub settings_open: bool,
+    pub settings_tab: SettingsTab,
+    system_dark: bool,
+    pub git_panel_open: bool,
+    pub git_tab: GitTab,
+    pub git: Option<GitSnapshot>,
+    pub git_error: Option<String>,
+    pub snapshots_open: bool,
+    pub snapshots: Vec<talc_vault::Snapshot>,
+    pub snapshot_preview: Option<String>,
+    pub snapshot_error: Option<String>,
+    pub snapshot_selected: Option<u64>,
+    pub search_open: bool,
+    pub search_input: Option<Entity<InputState>>,
+    search_sub: Option<gpui_kit::Subscription>,
+    pub search_results: Vec<(String, usize, String)>,
+    pub search_total: usize,
+    pub search_error: Option<String>,
+    pub replace_input: Option<Entity<InputState>>,
+    pub replace_message: Option<String>,
+    index: Option<talc_index::Index>,
+    pub focus: Option<gpui_kit::FocusHandle>,
+    pub new_note_open: bool,
+    pub new_note_input: Option<Entity<InputState>>,
+    pub new_templates: Vec<(String, String)>,
+    pub new_template_selected: Option<usize>,
+    pub new_note_error: Option<String>,
+    pub help_open: bool,
+    pub external_notice: Option<String>,
+    pub external_path: Option<PathBuf>,
+    stamps: BTreeMap<PathBuf, (u64, u64)>,
     last_saved: Instant,
 }
 
@@ -87,6 +191,8 @@ impl Workspace {
         }
 
         let recent = RecentFiles::parse(store.get(RECENT_KEY));
+        let capabilities = Capabilities::parse(store.get(CAPABILITIES_KEY));
+        let blog_configs = BlogConfigs::parse(store.get(BLOG_CONFIG_KEY));
 
         // 笔记工作区：复用 P2 的恢复规则，从里面取上次的库根。
         let mut counter = 0u64;
@@ -129,6 +235,41 @@ impl Workspace {
             editor_sub: None,
             palette_input: None,
             palette_sub: None,
+            settings: preferences.clone(),
+            capabilities,
+            blog: BlogConfig::default(),
+            blog_configs,
+            settings_open: false,
+            settings_tab: SettingsTab::Appearance,
+            system_dark: true,
+            git_panel_open: false,
+            git_tab: GitTab::Changes,
+            git: None,
+            git_error: None,
+            snapshots_open: false,
+            snapshots: Vec::new(),
+            snapshot_preview: None,
+            snapshot_error: None,
+            snapshot_selected: None,
+            search_open: false,
+            search_input: None,
+            search_sub: None,
+            search_results: Vec::new(),
+            search_total: 0,
+            search_error: None,
+            replace_input: None,
+            replace_message: None,
+            index: None,
+            focus: None,
+            new_note_open: false,
+            new_note_input: None,
+            new_templates: Vec::new(),
+            new_template_selected: None,
+            new_note_error: None,
+            help_open: false,
+            external_notice: None,
+            external_path: None,
+            stamps: BTreeMap::new(),
             last_saved: Instant::now(),
         };
 
@@ -223,6 +364,11 @@ impl Workspace {
             .map(|name| name.to_string_lossy().to_string())
             .unwrap_or_else(|| path.to_string_lossy().to_string());
 
+        if let Ok(stamp) = talc_vault::stamp(path) {
+            self.stamps
+                .insert(path.to_path_buf(), (stamp.mtime, stamp.size));
+        }
+
         self.tabs.push(OpenTab {
             path: path.to_path_buf(),
             title,
@@ -262,8 +408,82 @@ impl Workspace {
         self.save_editor(cx);
         if index < self.tabs.len() {
             self.active = index;
+            self.check_external(cx);
             cx.notify();
         }
+    }
+
+    pub fn open_help(&mut self, cx: &mut Context<Self>) {
+        self.help_open = true;
+        cx.notify();
+    }
+
+    pub fn close_help(&mut self, cx: &mut Context<Self>) {
+        self.help_open = false;
+        cx.notify();
+    }
+
+    /// 检查当前标签有没有被外部改动：干净标签直接重载，脏标签给提示。
+    pub fn check_external(&mut self, cx: &mut Context<Self>) {
+        let active = self.active;
+        let Some(tab) = self.tabs.get(active) else {
+            return;
+        };
+        let path = tab.path.clone();
+        let Some(&(mtime, size)) = self.stamps.get(&path) else {
+            return;
+        };
+
+        let Ok(stamp) = talc_vault::stamp(&path) else {
+            return;
+        };
+        if stamp.mtime == mtime && stamp.size == size {
+            self.external_notice = None;
+            self.external_path = None;
+            return;
+        }
+
+        if tab.dirty {
+            self.external_notice = Some(format!("{} 已被外部修改，保存会覆盖磁盘版本", tab.title));
+            self.external_path = Some(path);
+        } else if let Ok(text) = talc_vault::read_text(&path) {
+            if let Some(tab) = self.tabs.get_mut(active) {
+                tab.text = text.clone();
+            }
+            self.stamps.insert(path.clone(), (stamp.mtime, stamp.size));
+            self.external_notice = Some("已重新加载外部修改".into());
+            self.external_path = None;
+            self.editor = None;
+            self.editor_tab = None;
+            self.editor_sub = None;
+        }
+        cx.notify();
+    }
+
+    pub fn reload_external(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.external_path.clone() else {
+            return;
+        };
+        if let Ok(text) = talc_vault::read_text(&path) {
+            if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.path == path) {
+                tab.text = text.clone();
+                tab.dirty = false;
+            }
+            if let Ok(stamp) = talc_vault::stamp(&path) {
+                self.stamps.insert(path, (stamp.mtime, stamp.size));
+            }
+            self.editor = None;
+            self.editor_tab = None;
+            self.editor_sub = None;
+        }
+        self.external_notice = None;
+        self.external_path = None;
+        cx.notify();
+    }
+
+    pub fn dismiss_notice(&mut self, cx: &mut Context<Self>) {
+        self.external_notice = None;
+        cx.notify();
     }
 
     /// 当前标签的编辑器实体：切标签时按需重建，保留各自的光标与撤销栈入口。
@@ -438,6 +658,483 @@ impl Workspace {
             self.theme.size,
             self.theme.width,
         );
+        self.settings.appearance.theme = match mode {
+            talc_app::settings::ResolvedTheme::Dark => ThemeMode::Dark,
+            talc_app::settings::ResolvedTheme::Light => ThemeMode::Light,
+            talc_app::settings::ResolvedTheme::Sepia => ThemeMode::Sepia,
+        };
+        if let Ok(text) = serde_json::to_string(&self.settings) {
+            self.store.put(SETTINGS_KEY, text);
+            self.store.save();
+        }
+    }
+
+    pub fn open_settings(&mut self, cx: &mut Context<Self>) {
+        self.settings_open = true;
+        cx.notify();
+    }
+
+    pub fn close_settings(&mut self, cx: &mut Context<Self>) {
+        self.settings_open = false;
+        cx.notify();
+    }
+
+    pub fn toggle_git(&mut self, cx: &mut Context<Self>) {
+        if self.git_panel_open {
+            self.close_git(cx);
+        } else {
+            self.git_panel_open = true;
+            self.refresh_git(cx);
+        }
+    }
+
+    pub fn close_git(&mut self, cx: &mut Context<Self>) {
+        self.git_panel_open = false;
+        cx.notify();
+    }
+
+    pub fn set_git_tab(&mut self, tab: GitTab, cx: &mut Context<Self>) {
+        self.git_tab = tab;
+        cx.notify();
+    }
+
+    /// 打开全文搜索：首次打开时建索引（`talc-index`）与输入框。
+    pub fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search_open = true;
+        if self.index.is_none()
+            && let Some(root) = &self.vault
+        {
+            match talc_index::Index::open(root) {
+                Ok(index) => {
+                    self.index = Some(index);
+                    self.search_error = None;
+                }
+                Err(error) => self.search_error = Some(format!("{error:?}")),
+            }
+        }
+        if self.search_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索全文…"));
+            self.search_sub = Some(cx.observe(&input, |this, _, cx| this.run_search(cx)));
+            self.search_input = Some(input);
+        }
+        if self.replace_input.is_none() {
+            self.replace_input =
+                Some(cx.new(|cx| InputState::new(window, cx).placeholder("替换为…")));
+        }
+        // 截图与手动验收用：TALC_SEARCH_QUERY 预填关键词。
+        if let Ok(query) = std::env::var("TALC_SEARCH_QUERY")
+            && let Some(input) = self.search_input.clone()
+        {
+            input.update(cx, |state, cx| state.set_value(query, window, cx));
+        }
+        self.run_search(cx);
+    }
+
+    pub fn close_search(&mut self, cx: &mut Context<Self>) {
+        self.search_open = false;
+        cx.notify();
+    }
+
+    fn run_search(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .search_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+
+        self.search_results.clear();
+        self.search_total = 0;
+
+        if query.trim().is_empty() {
+            cx.notify();
+            return;
+        }
+
+        match &self.index {
+            Some(index) => {
+                let result = index.search(&query, 200);
+                self.search_total = result.total;
+                self.search_results = result
+                    .hits
+                    .into_iter()
+                    .map(|hit| (hit.path, hit.line, hit.text))
+                    .collect();
+                self.search_error = None;
+            }
+            None => {
+                if self.search_error.is_none() {
+                    self.search_error = Some("索引不可用".into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// 点搜索结果：拼回绝对路径并打开（行定位留到后续）。
+    pub fn open_search_hit(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            return;
+        };
+        let target = root.join(path);
+        self.open_path(&target, cx);
+        self.close_search(cx);
+    }
+
+    /// 新建笔记：列出库内 `templates/` 下的模板，选一个套用。
+    pub fn open_new_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_note_open = true;
+        self.new_note_error = None;
+        self.new_templates.clear();
+
+        if let Some(root) = self.vault.clone()
+            && let Ok(nodes) = talc_vault::list_tree(&root, 3)
+        {
+            for node in nodes {
+                if matches!(node.kind, talc_vault::NodeKind::Dir) {
+                    continue;
+                }
+                if !node.path.contains("templates") || !node.path.ends_with(".md") {
+                    continue;
+                }
+                if let Ok(text) = talc_vault::read_text(std::path::Path::new(&node.path)) {
+                    self.new_templates.push((node.name, text));
+                }
+            }
+        }
+        self.new_template_selected = if self.new_templates.is_empty() {
+            None
+        } else {
+            Some(0)
+        };
+
+        if self.new_note_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("文件名（不含 .md）"));
+            self.new_note_input = Some(input);
+        }
+        cx.notify();
+    }
+
+    pub fn close_new_note(&mut self, cx: &mut Context<Self>) {
+        self.new_note_open = false;
+        cx.notify();
+    }
+
+    pub fn select_template(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.new_template_selected = Some(index);
+        cx.notify();
+    }
+
+    /// 按输入的名字建文件：套模板内容，建好直接打开。
+    pub fn create_note(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            self.new_note_error = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+        let name = self
+            .new_note_input
+            .as_ref()
+            .map(|input| input.read(cx).value().trim().to_string())
+            .unwrap_or_default();
+
+        if name.is_empty() {
+            self.new_note_error = Some("文件名不能为空".into());
+            cx.notify();
+            return;
+        }
+        if name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
+            self.new_note_error = Some("文件名包含非法字符".into());
+            cx.notify();
+            return;
+        }
+
+        let path = root.join(format!("{name}.md"));
+        let content = self
+            .new_template_selected
+            .and_then(|index| self.new_templates.get(index))
+            .map(|(_, text)| text.clone())
+            .unwrap_or_else(|| format!("# {name}\n\n"));
+
+        match talc_vault::create_note(&path, &content) {
+            Ok(()) => {
+                self.reload_tree();
+                self.open_path(&path, cx);
+                self.new_note_open = false;
+                self.new_note_error = None;
+            }
+            Err(error) => self.new_note_error = Some(format!("{error:?}")),
+        }
+        cx.notify();
+    }
+
+    /// 全部替换：跳过有未保存改动的标签，替换后刷新索引与已打开的干净标签。
+    pub fn replace_all(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .search_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+        let replacement = self
+            .replace_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+
+        if query.trim().is_empty() {
+            self.replace_message = Some("先输入搜索词".into());
+            cx.notify();
+            return;
+        }
+
+        let Some(root) = self.vault.clone() else {
+            self.replace_message = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+
+        let skip: Vec<String> = self
+            .tabs
+            .iter()
+            .filter(|tab| tab.dirty)
+            .filter_map(|tab| {
+                tab.path
+                    .strip_prefix(&root)
+                    .ok()
+                    .map(|path| path.to_string_lossy().replace('\\', "/"))
+            })
+            .collect();
+
+        let Some(index) = &self.index else {
+            self.replace_message = Some("索引不可用".into());
+            cx.notify();
+            return;
+        };
+
+        match index.replace(&query, &replacement, &skip) {
+            Ok(report) => {
+                self.index = talc_index::Index::open(&root).ok();
+                for tab in self.tabs.iter_mut().filter(|tab| !tab.dirty) {
+                    if let Ok(text) = talc_vault::read_text(&tab.path) {
+                        tab.text = text;
+                    }
+                }
+                self.replace_message = Some(format!(
+                    "替换 {} 处 · {} 个文件{}",
+                    report.count,
+                    report.files.len(),
+                    if report.skipped.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" · 跳过 {}", report.skipped.len())
+                    }
+                ));
+                self.run_search(cx);
+            }
+            Err(error) => self.replace_message = Some(format!("{error:?}")),
+        }
+        cx.notify();
+    }
+
+    /// 全局快捷键：Ctrl+P 快速切换、Ctrl+, 设置、Ctrl+Shift+F 搜索、Ctrl+W 关标签。
+    pub fn handle_shortcut(
+        &mut self,
+        event: &gpui_kit::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let keystroke = &event.keystroke;
+        if !keystroke.modifiers.control {
+            return;
+        }
+
+        match keystroke.key.as_str() {
+            "p" => self.quick_open(window, cx),
+            "," => self.open_settings(cx),
+            "w" => {
+                if !self.tabs.is_empty() {
+                    self.close_tab(self.active, cx);
+                }
+            }
+            "f" if keystroke.modifiers.shift => self.open_search(window, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    pub fn open_snapshots(&mut self, cx: &mut Context<Self>) {
+        let (Some(root), Some(tab)) = (
+            self.vault.clone(),
+            self.active_tab().map(|t| t.path.clone()),
+        ) else {
+            self.snapshot_error = Some("先打开一篇笔记".into());
+            self.snapshots_open = true;
+            cx.notify();
+            return;
+        };
+        match talc_vault::list_snapshots(&root, &tab) {
+            Ok(mut snapshots) => {
+                snapshots.sort_by_key(|snapshot| std::cmp::Reverse(snapshot.at));
+                self.snapshots = snapshots;
+                self.snapshot_error = None;
+                self.snapshot_preview = None;
+                self.snapshot_selected = None;
+            }
+            Err(error) => {
+                self.snapshots.clear();
+                self.snapshot_error = Some(format!("{error:?}"));
+            }
+        }
+        self.snapshots_open = true;
+        cx.notify();
+    }
+
+    pub fn close_snapshots(&mut self, cx: &mut Context<Self>) {
+        self.snapshots_open = false;
+        cx.notify();
+    }
+
+    /// 选中一条快照：读出来放在右侧预览里，不写盘。
+    pub fn select_snapshot(&mut self, id: u64, cx: &mut Context<Self>) {
+        let (Some(root), Some(tab)) = (
+            self.vault.clone(),
+            self.active_tab().map(|t| t.path.clone()),
+        ) else {
+            return;
+        };
+        match talc_vault::read_snapshot(&root, &tab, id) {
+            Ok(text) => {
+                self.snapshot_selected = Some(id);
+                self.snapshot_preview = Some(text);
+                self.snapshot_error = None;
+            }
+            Err(error) => self.snapshot_error = Some(format!("{error:?}")),
+        }
+        cx.notify();
+    }
+
+    /// 把预览里的版本写回磁盘与当前标签。
+    pub fn restore_snapshot(&mut self, cx: &mut Context<Self>) {
+        let (Some(text), Some(tab)) = (
+            self.snapshot_preview.clone(),
+            self.active_tab().map(|t| t.path.clone()),
+        ) else {
+            return;
+        };
+        if let Err(error) = talc_vault::write_text(&tab, &text) {
+            self.snapshot_error = Some(format!("{error:?}"));
+            cx.notify();
+            return;
+        }
+        if let Some(open) = self.tabs.get_mut(self.active) {
+            open.text = text.clone();
+            open.dirty = false;
+        }
+        // 编辑器缓存里的旧正文已经过期：丢掉实体，下次渲染按新正文重建。
+        self.editor = None;
+        self.editor_tab = None;
+        self.editor_sub = None;
+        self.close_snapshots(cx);
+        cx.notify();
+    }
+
+    /// 刷新 Git 面板：状态走 `talc_git::status`，提交走 `log_cached`（40 条）。
+    pub fn refresh_git(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.vault.clone() else {
+            self.git = None;
+            self.git_error = Some("先打开一个库".into());
+            cx.notify();
+            return;
+        };
+
+        match talc_git::status(&root) {
+            Ok(status) => {
+                let commits = talc_git::log_cached(&root, 40, 0)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|commit| (commit.short, commit.date, commit.subject))
+                    .collect();
+                self.git = Some(GitSnapshot {
+                    branch: status.branch,
+                    ahead: status.ahead,
+                    behind: status.behind,
+                    changes: status
+                        .changes
+                        .into_iter()
+                        .map(|change| (change.code, change.path))
+                        .collect(),
+                    commits,
+                });
+                self.git_error = None;
+            }
+            Err(error) => {
+                self.git = None;
+                self.git_error = Some(format!("{error:?}"));
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn set_settings_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
+        self.settings_tab = tab;
+        cx.notify();
+    }
+
+    /// 改设置：合并 patch、重建主题、落盘。
+    pub fn update_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>) {
+        self.settings = self.settings.apply(&patch);
+        self.rebuild_theme();
+        if let Ok(text) = serde_json::to_string(&self.settings) {
+            self.store.put(SETTINGS_KEY, text);
+            self.store.save();
+        }
+        cx.notify();
+    }
+
+    pub fn rebuild_theme(&mut self) {
+        self.theme = Theme::new(
+            settings::resolve_theme(self.settings.appearance.theme, self.system_dark),
+            self.settings.appearance.accent,
+            self.settings.appearance.size,
+            self.settings.appearance.width,
+        );
+    }
+
+    pub fn toggle_capability(
+        &mut self,
+        capability: Capability,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.capabilities.set(capability, enabled);
+        if let Ok(text) = serde_json::to_string(&self.capabilities) {
+            self.store.put(CAPABILITIES_KEY, text);
+            self.store.save();
+        }
+        cx.notify();
+    }
+
+    pub fn set_blog_draft(&mut self, draft: bool, cx: &mut Context<Self>) {
+        let Some(root) = self
+            .vault
+            .as_ref()
+            .map(|root| root.to_string_lossy().to_string())
+        else {
+            return;
+        };
+        self.blog_configs.update(
+            &root,
+            &BlogConfigPatch {
+                article_dir: None,
+                draft: Some(draft),
+            },
+        );
+        self.blog = self.blog_configs.get(&root);
+        if let Ok(text) = serde_json::to_string(&self.blog_configs) {
+            self.store.put(BLOG_CONFIG_KEY, text);
+            self.store.save();
+        }
+        cx.notify();
     }
 
     pub fn font(&self) -> &'static str {

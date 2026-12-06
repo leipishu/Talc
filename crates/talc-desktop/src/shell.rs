@@ -15,10 +15,37 @@ use crate::workspace::{FileNode, ReadMode, Workspace};
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.focus.is_none() {
+            let handle = cx.focus_handle();
+            window.focus(&handle, cx);
+            self.focus = Some(handle);
+        }
+        let focus = match self.focus.clone() {
+            Some(handle) => handle,
+            None => cx.focus_handle(),
+        };
         self.sync_component_theme(cx);
         // 截图用：TALC_PALETTE=1 启动即打开快速切换。
         if std::env::var("TALC_PALETTE").is_ok() && !self.quick_open {
             self.quick_open(window, cx);
+        }
+        if std::env::var("TALC_HELP").is_ok() && !self.help_open {
+            self.open_help(cx);
+        }
+        if std::env::var("TALC_NEW").is_ok() && !self.new_note_open {
+            self.open_new_note(window, cx);
+        }
+        if std::env::var("TALC_SEARCH").is_ok() && !self.search_open {
+            self.open_search(window, cx);
+        }
+        if std::env::var("TALC_SNAPSHOTS").is_ok() && !self.snapshots_open {
+            self.open_snapshots(cx);
+        }
+        if std::env::var("TALC_GIT").is_ok() && !self.git_panel_open {
+            self.toggle_git(cx);
+        }
+        if std::env::var("TALC_SETTINGS").is_ok() && !self.settings_open {
+            self.open_settings(cx);
         }
         let editor = self.editor_for(window, cx);
         let colors = self.theme.colors;
@@ -33,6 +60,12 @@ impl Render for Workspace {
             .text_color(colors.text_1)
             .text_size(px(metrics.fs_ui))
             .font_family(font)
+            .track_focus(&focus)
+            .on_key_down(
+                cx.listener(|this, event: &gpui_kit::KeyDownEvent, window, cx| {
+                    this.handle_shortcut(event, window, cx)
+                }),
+            )
             .child(self.title_bar(cx))
             .child(
                 div()
@@ -42,9 +75,15 @@ impl Render for Workspace {
                     .overflow_hidden()
                     .child(self.ribbon())
                     .child(self.sidebar(cx))
-                    .child(self.main_area(cx, &editor)),
+                    .child(self.main_area(cx, &editor))
+                    .children(self.git_panel(cx)),
             )
             .child(self.status_bar())
+            .children(self.settings_overlay(cx))
+            .children(self.help_overlay(cx))
+            .children(self.new_note_overlay(cx))
+            .children(self.search_overlay(cx))
+            .children(self.snapshots_overlay(cx))
             .children(self.quick_open_overlay(cx))
     }
 }
@@ -122,6 +161,61 @@ impl Workspace {
                                     this.quick_open(window, cx);
                                     cx.notify();
                                 }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconGear", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_settings(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconHome", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_help(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconGit", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.toggle_git(cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconSearch", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(metrics.sp_1))
+                            .rounded(px(metrics.r_sm))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(icon("IconCalendar", 14.0, colors.text_2))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_snapshots(cx)),
                             ),
                     )
                     .child(self.theme_chip(cx)),
@@ -285,7 +379,27 @@ impl Workspace {
                     .text_size(px(metrics.fs_meta))
                     .text_color(colors.text_3)
                     .child("文件")
-                    .child(if has_vault { "F5 刷新" } else { "" }),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(metrics.sp_2))
+                            .child(
+                                div()
+                                    .p(px(2.0))
+                                    .rounded(px(metrics.r_sm))
+                                    .hover(|style| style.bg(colors.bg_hover))
+                                    .child(icon("IconFolderPlus", 13.0, colors.text_2))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, window, cx| {
+                                            this.open_new_note(window, cx)
+                                        }),
+                                    ),
+                            )
+                            .child(if has_vault { "F5 刷新" } else { "" }),
+                    ),
             )
             .child(list)
     }
@@ -369,6 +483,7 @@ impl Workspace {
             .bg(colors.bg_canvas)
             .overflow_hidden()
             .child(self.tab_strip(cx))
+            .children(self.external_banner(cx))
             .child(self.content(editor))
     }
 
@@ -464,6 +579,66 @@ impl Workspace {
                         }),
                     ),
             )
+    }
+
+    fn external_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let notice = self.external_notice.clone()?;
+        let colors = self.theme.colors;
+        let metrics = self.theme.metrics;
+        let has_path = self.external_path.is_some();
+
+        Some(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .h(px(28.0))
+                .px(px(metrics.sp_3))
+                .bg(colors.bg_inset)
+                .border_b(px(1.0))
+                .border_color(colors.stroke)
+                .text_size(px(metrics.fs_meta))
+                .text_color(colors.text_body)
+                .child(div().overflow_hidden().child(notice))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(metrics.sp_2))
+                        .child(if has_path {
+                            div()
+                                .px(px(metrics.sp_2))
+                                .h(px(20.0))
+                                .flex()
+                                .items_center()
+                                .rounded(px(metrics.r_sm))
+                                .bg(colors.accent_soft)
+                                .text_color(colors.text_1)
+                                .child("重新加载")
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| this.reload_external(cx)),
+                                )
+                                .into_any_element()
+                        } else {
+                            div().into_any_element()
+                        })
+                        .child(
+                            div()
+                                .p(px(2.0))
+                                .rounded(px(metrics.r_sm))
+                                .hover(|style| style.bg(colors.bg_hover))
+                                .child(icon("IconX", 12.0, colors.text_3))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| this.dismiss_notice(cx)),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
 
     fn content(&self, editor: &Entity<EditorState>) -> impl IntoElement {
@@ -791,7 +966,7 @@ impl Workspace {
     }
 }
 
-fn icon(name: &'static str, size: f32, color: gpui_kit::Rgba) -> AnyElement {
+pub(crate) fn icon(name: &'static str, size: f32, color: gpui_kit::Rgba) -> AnyElement {
     gpui_kit::svg()
         .path(gpui_kit::SharedString::from(format!("icons/{name}.svg")))
         .size(px(size))

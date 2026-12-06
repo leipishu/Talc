@@ -8181,6 +8181,8 @@ dependencies = [
  "gpui-kit",
  "serde_json",
  "talc-app",
+ "talc-git",
+ "talc-index",
  "talc-vault",
 ]
 
