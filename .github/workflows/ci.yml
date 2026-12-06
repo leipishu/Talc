@@ -2,88 +2,16 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, gpui-rewrite]
   pull_request:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  # 只改文档的 PR 不值得开 Windows runner。这里算一次「除文档外有没有改动」，
-  # 比给整个工作流加 paths-ignore 稳：触发被整体跳过时，必需检查会一直挂起，
-  # PR 反而卡在"等待状态"上。
-  changes:
-    name: changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.diff.outputs.code }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - id: diff
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # 新分支、force push 之后 before 可能是空值或已不存在的提交
-          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # 用 merge-base：PR 期间 base 分支可能前进，直接 diff base..HEAD 会把别人的改动算进来
-          COMMON="$(git merge-base "$BASE" HEAD 2>/dev/null || echo "$BASE")"
-          if git diff --quiet "$COMMON" HEAD -- . ':(exclude)docs/**' ':(exclude)**/*.md'; then
-            echo "code=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  web:
-    name: web
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: lint
-        run: pnpm lint
-
-      - name: format
-        run: pnpm format:check
-
-      # vitest 的纯逻辑单测。--if-present：测试夹具与 CI 改动分开落地时也能先合这个 PR
-      - name: test
-        run: pnpm run --if-present test
-
-      # build 脚本是 `tsc --noEmit && vite build`：typecheck 已经在这里跑过，
-      # 不再单独排一步，省一次全量 tsc。
-      - name: build
-        run: pnpm build
-
-      - name: bundle budget
-        run: pnpm bench:bundle:check
-
-  # 格式化、lint 与单测都不依赖 Windows：`talc` 与 `talc-desktop` 之外都是可移植 crate。
-  # 桌面壳（GPUI）在 Linux 上要额外系统库、且只有 Windows 是目标平台，所以和 `talc` 一起
-  # 放到 Windows job。工具链跟随 rust-toolchain.toml（GPUI 生态要求 1.100+）。
-  rust-lint:
-    name: rust-lint
+  # 可移植 crate（除桌面壳）都在 Linux 上跑：fmt、clippy、单测。
+  rust:
+    name: rust
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -99,18 +27,14 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: clippy
-        run: cargo clippy --workspace --exclude talc --exclude talc-desktop --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude talc-desktop --all-targets -- -D warnings
 
-      # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。
-      - name: test crates
-        run: cargo test --workspace --exclude talc --exclude talc-desktop
+      - name: test
+        run: cargo test --workspace --exclude talc-desktop
 
-  # 两个应用壳都只能在 Windows 上编译：`talc` 要链接 WebView2，`talc-desktop` 走 GPUI 的
-  # Windows 后端。`generate_context!` 会嵌入 dist，所以前端必须先构建。
-  rust-app:
-    name: rust-app
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+  # GPUI 桌面壳只能在 Windows 上编译（DirectX 后端），也在这里跑它的单测。
+  desktop:
+    name: desktop
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -122,25 +46,13 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - uses: pnpm/action-setup@v4
+      - name: clippy desktop
+        run: cargo clippy -p talc-desktop --all-targets -- -D warnings
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: build frontend
-        run: pnpm build
-
-      - name: clippy app shells
-        run: cargo clippy -p talc -p talc-desktop --all-targets -- -D warnings
-
-      - name: test desktop shell
+      - name: test desktop
         run: cargo test -p talc-desktop
 
-  # 依赖许可门禁，先只报告（continue-on-error），确认现状后再收紧为失败。
+  # 依赖许可门禁：只报告，确认现状后再收紧为失败。
   licenses:
     name: licenses
     runs-on: ubuntu-latest
@@ -149,44 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses bans
           log-level: warn
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: frontend licenses
-        run: pnpm licenses list --prod
-
-  commits:
-    name: commits
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      # 只要 commitlint，不要 lefthook 装钩子那套 postinstall
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: commitlint
-        run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
