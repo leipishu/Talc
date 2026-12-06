@@ -3,11 +3,14 @@
 //! P3b 的范围：把笔记模式的主界面用 GPUI 画出来并接通真实文件。
 //! 分屏、命令面板搜索框、右键菜单与拖拽属于 P3c/P4（见 `docs/ui-component-map.md`）。
 
-use gpui_kit::{Context, IntoElement, MouseButton, Render, Window, div, prelude::*, px};
+use gpui_kit::{
+    AnyElement, Context, IntoElement, MouseButton, Render, Window, div, prelude::*, px,
+};
 use talc_app::settings::ResolvedTheme;
 
-use crate::theme::{FONT_MONO, FONT_SOURCE};
-use crate::workspace::{FileNode, Workspace};
+use crate::markdown::{Block, InlineStyle, inline_spans, parse_blocks};
+use crate::theme::{FONT_MONO, FONT_SOURCE, FONT_UI};
+use crate::workspace::{FileNode, ReadMode, Workspace};
 
 impl Render for Workspace {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -392,20 +395,39 @@ impl Workspace {
             );
         }
 
-        strip.child(div().flex_1()).child(
-            div()
-                .px(px(metrics.sp_2))
-                .text_size(px(metrics.fs_meta))
-                .text_color(colors.text_3)
-                .child("+")
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| {
-                        this.quick_open();
-                        cx.notify();
-                    }),
-                ),
-        )
+        let mode_label = match self.active_tab().map(|tab| &tab.mode) {
+            Some(ReadMode::Read) => "源码",
+            Some(ReadMode::Source) => "阅读",
+            None => "",
+        };
+
+        strip
+            .child(div().flex_1())
+            .child(
+                div()
+                    .px(px(metrics.sp_2))
+                    .text_size(px(metrics.fs_meta))
+                    .text_color(colors.text_2)
+                    .child(mode_label)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| this.toggle_mode(cx)),
+                    ),
+            )
+            .child(
+                div()
+                    .px(px(metrics.sp_2))
+                    .text_size(px(metrics.fs_meta))
+                    .text_color(colors.text_3)
+                    .child("+")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            this.quick_open();
+                            cx.notify();
+                        }),
+                    ),
+            )
     }
 
     fn content(&self) -> impl IntoElement {
@@ -435,7 +457,11 @@ impl Workspace {
                 )
                 .into_any_element(),
             Some(tab) => {
-                let text = tab.text.clone();
+                let reading = matches!(tab.mode, ReadMode::Read);
+                let body = match tab.mode {
+                    ReadMode::Read => self.render_blocks(&tab.text),
+                    ReadMode::Source => self.render_source(&tab.text),
+                };
                 div()
                     .id("doc-scroll")
                     .flex_1()
@@ -447,15 +473,141 @@ impl Workspace {
                             .mx_auto()
                             .px(px(metrics.sp_6))
                             .py(px(metrics.sp_8))
-                            .font_family(FONT_SOURCE)
+                            .font_family(if reading { FONT_UI } else { FONT_SOURCE })
                             .text_size(px(metrics.fs_body))
                             .line_height(px(metrics.fs_body * metrics.lh_source))
                             .text_color(colors.text_body)
-                            .child(text),
+                            .child(body),
                     )
                     .into_any_element()
             }
         }
+    }
+
+    fn render_source(&self, text: &str) -> AnyElement {
+        div().child(text.to_string()).into_any_element()
+    }
+
+    fn render_blocks(&self, text: &str) -> AnyElement {
+        let mut column = div().flex().flex_col().gap(px(self.theme.metrics.sp_4));
+        for block in parse_blocks(text) {
+            column = column.child(self.render_block(block));
+        }
+        column.into_any_element()
+    }
+
+    fn render_block(&self, block: Block) -> AnyElement {
+        let colors = self.theme.colors;
+        let metrics = self.theme.metrics;
+
+        match block {
+            Block::Heading { level, text } => {
+                let size = match level {
+                    1 => metrics.fs_title,
+                    2 => 22.0,
+                    3 => 18.0,
+                    _ => metrics.fs_ui_lg,
+                };
+                div()
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_size(px(size))
+                    .line_height(px(size * 1.35))
+                    .text_color(colors.text_1)
+                    .child(text)
+                    .into_any_element()
+            }
+            Block::Paragraph { text } => self.render_inline(&text),
+            Block::ListItem {
+                ordered,
+                depth,
+                text,
+            } => {
+                let marker = if ordered { "1." } else { "•" };
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .gap(px(metrics.sp_2))
+                    .pl(px(depth as f32 * metrics.sp_4))
+                    .child(div().w(px(14.0)).text_color(colors.text_3).child(marker))
+                    .child(self.render_inline(&text))
+                    .into_any_element()
+            }
+            Block::Quote { text } => div()
+                .flex()
+                .flex_row()
+                .gap(px(metrics.sp_3))
+                .px(px(metrics.sp_3))
+                .py(px(metrics.sp_2))
+                .rounded(px(metrics.r_sm))
+                .bg(colors.quote_wash)
+                .child(div().w(px(3.0)).bg(colors.quote_rule))
+                .child(
+                    div()
+                        .text_color(colors.quote_ink)
+                        .child(self.render_inline(&text)),
+                )
+                .into_any_element(),
+            Block::Code { lang, body } => {
+                let mut block = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(metrics.sp_1))
+                    .p(px(metrics.sp_3))
+                    .rounded(px(metrics.r_md))
+                    .bg(colors.bg_inset)
+                    .font_family(FONT_MONO)
+                    .text_size(px(metrics.fs_code))
+                    .line_height(px(metrics.fs_code * 1.6))
+                    .text_color(colors.text_body);
+                if !lang.is_empty() {
+                    block = block.child(
+                        div()
+                            .text_size(px(metrics.fs_meta))
+                            .text_color(colors.text_3)
+                            .child(lang),
+                    );
+                }
+                block.child(body).into_any_element()
+            }
+            Block::Rule => div()
+                .h(px(1.0))
+                .bg(colors.stroke)
+                .my(px(metrics.sp_2))
+                .into_any_element(),
+        }
+    }
+
+    fn render_inline(&self, text: &str) -> AnyElement {
+        let colors = self.theme.colors;
+        let metrics = self.theme.metrics;
+        let mut row = div().flex().flex_row().flex_wrap().items_baseline();
+
+        for span in inline_spans(text) {
+            let element = match span.style {
+                InlineStyle::Plain => div().child(span.text),
+                InlineStyle::Bold => div()
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(colors.text_1)
+                    .child(span.text),
+                InlineStyle::Italic => div().italic().child(span.text),
+                InlineStyle::Code => div()
+                    .px(px(4.0))
+                    .rounded(px(3.0))
+                    .bg(colors.bg_inset)
+                    .font_family(FONT_MONO)
+                    .text_size(px(metrics.fs_code))
+                    .text_color(self.theme.markdown.code)
+                    .child(span.text),
+                InlineStyle::Link => div()
+                    .text_color(self.theme.markdown.link)
+                    .underline()
+                    .child(span.text),
+            };
+            row = row.child(element);
+        }
+
+        row.into_any_element()
     }
 
     fn status_bar(&self) -> impl IntoElement {
