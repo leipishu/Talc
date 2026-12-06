@@ -2,6 +2,7 @@ import { For, Show, createSignal } from "solid-js";
 import { openFolder, readInto } from "../../app/document";
 import { renaming, setRenaming } from "../../app/fileOps";
 import { useMode } from "../../app/modes/context";
+import { focusPane, paneTab, sessions } from "../../app/modes/store";
 import { t } from "../../i18n";
 import type { ModeContextValue } from "../../app/modes/context";
 import { showToast } from "../../app/store";
@@ -204,6 +205,13 @@ export function ArticleLibrary() {
   const ctx = useMode();
   const lib = useLibrary(() => ctx.session.root);
   const { open, create } = makeActions(ctx, lib);
+  // 打开态跟着焦点栏：分屏时在哪一栏写作，列表里就强调哪一篇
+  const current = () => {
+    const tab = sessions[ctx.id].tabs.find(
+      (item) => item.id === paneTab(ctx.id, focusPane(ctx.id)),
+    );
+    return tab?.path ?? ctx.session.docPath;
+  };
 
   return (
     <Show
@@ -218,7 +226,7 @@ export function ArticleLibrary() {
       }
     >
       <NewArticleRow onCreate={(title) => void create(title)} />
-      <LibraryList lib={lib} current={ctx.session.docPath} onOpen={open} />
+      <LibraryList lib={lib} current={current()} onOpen={open} />
     </Show>
   );
 }

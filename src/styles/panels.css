@@ -1110,6 +1110,14 @@
 .art-item:hover {
   background: var(--bg-hover);
 }
+/* 当前打开的那一篇：与笔记文件树的 .nrow.is-active 同一套强调色。
+   以前只有 is-on 这个类名，没有任何样式，看起来和未打开的一样。 */
+.art-item.is-on {
+  background: var(--accent-soft);
+}
+.art-item.is-on:hover {
+  background: color-mix(in srgb, var(--accent-soft) 80%, var(--bg-hover));
+}
 .art-title {
   flex: 1;
   overflow: hidden;
