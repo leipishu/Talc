@@ -1,4 +1,5 @@
 import { createMemo, createSignal } from "solid-js";
+import { resetExtensions } from "./extensions";
 
 export type AccentName = "talc" | "blue" | "amber" | "green" | "violet" | "rose";
 export type SizeName = "s" | "m" | "l";
@@ -247,12 +248,13 @@ export function updateSettings(patch: SettingsPatch): void {
   applySettings(merged);
 }
 
-/** 恢复本机设置，不影响各库/各仓库自己的配置。 */
+/** 恢复本机设置，不影响各库/各仓库自己的配置。扩展开关是同一台机器上的偏好，一并恢复。 */
 export function resetSettings(): void {
   const next = cloneDefaults();
   setSettingsSignal(next);
   persist(next);
   applySettings(next);
+  resetExtensions();
 }
 
 /** 系统主题解析：settings 里的 system 只是输入，落到 DOM 的必须是三档之一。 */

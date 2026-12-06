@@ -2,6 +2,7 @@ import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { extensions } from "../app/extensions";
 import { saveFile } from "../app/document";
 import { hydrateRest, whenLoaded } from "../app/hydrate";
 import type { ModeContextValue } from "../app/modes/context";
@@ -107,6 +108,7 @@ export function blogBuild(
   return (doc: string): EditorState =>
     createEditorState(doc, {
       mode: paneView(ctx.id, pane()),
+      modeId: ctx.id,
       editable: paneTab(ctx.id, pane()) !== "",
       comps: COMPS,
       extra: [
@@ -171,6 +173,18 @@ function useLineNumbers(
 /** 挂载 + 四条响应式接线：切标签、切模式、行号、外部重载。
  *  生命周期全在 `EditorSession` 里，切标签与切模式的接线在 `kit/tabSync`，
  *  与笔记模式共用同一份。 */
+/** 挂载 + 把光标放回上次的位置；焦点栏才更新状态栏的行列号。 */
+function resume(session: EditorSession, ctx: ModeContextValue, pane: () => Pane): void {
+  session.mount();
+  restoreCursor(ctx, paneTab(ctx.id, pane()), session);
+  if (focusPane(ctx.id) === pane() && session.current) reportCursor(session.current.state);
+}
+
+/** 扩展开关一变，已打开的块立刻跟着开关走（关掉就退回源码块）。 */
+function useExtRefresh(session: () => EditorSession | undefined): void {
+  createEffect(on(extensions, () => session()?.refresh(), { defer: true }));
+}
+
 export function useBlogSession(args: {
   host: () => HTMLElement | undefined;
   ctx: ModeContextValue;
@@ -185,6 +199,7 @@ export function useBlogSession(args: {
     if (!host) return;
     session = new EditorSession({
       host,
+      modeId: ctx.id,
       comps: COMPS,
       store: useBlogStore(ctx, pane),
       source: {
@@ -194,9 +209,7 @@ export function useBlogSession(args: {
       },
       build,
     });
-    session.mount();
-    restoreCursor(ctx, paneTab(ctx.id, pane()), session);
-    if (focusPane(ctx.id) === pane() && session.current) reportCursor(session.current.state);
+    resume(session, ctx, pane);
 
     // 恢复出来的标签只有路径：正文补读回来之后原地换掉空文档
     whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));
@@ -204,6 +217,8 @@ export function useBlogSession(args: {
 
     onCleanup(() => session?.destroy());
   });
+
+  useExtRefresh(() => session);
 
   useEditorSync({
     session: () => session,

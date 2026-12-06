@@ -4,6 +4,7 @@ import { CommandPalette } from "../ui/CommandPalette";
 import { Launcher } from "../ui/Launcher";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TitleBar } from "../ui/shell/TitleBar";
+import { extEdit } from "../ui/ext/store";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
 import { Async } from "./async";
 import { chunk } from "./chunks";
@@ -28,6 +29,9 @@ const NotesApp = Async("chunk:notes-app", chunk.notesApp, () => (
 
 /** 设置中心目录大，整块按需加载：没打开过设置的会话不会下载它。 */
 const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);
+
+/** 公式 / 图表 / 白板的可视化编辑器：点开某一块时才加载。 */
+const ExtEditorHost = Async("chunk:ext-editor", chunk.extEditor);
 
 /** 博客 / 简单 / 启动台共用的外壳。笔记模式不走这里。 */
 function SharedShell() {
@@ -91,6 +95,9 @@ export function App() {
         </button>
       </Show>
 
+      <Show when={extEdit()}>
+        <ExtEditorHost />
+      </Show>
       <Show when={settingsOpen()}>
         <SettingsDialog />
       </Show>

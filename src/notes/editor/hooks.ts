@@ -1,7 +1,8 @@
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
-import { onCleanup, onMount } from "solid-js";
+import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { extensions } from "../../app/extensions";
 import { countWords } from "../../app/text";
 import { createEditorState } from "../../editor/kit/base";
 import { attachments } from "../../editor/kit/modules/attachments";
@@ -67,6 +68,7 @@ export function notesBuild(
   return (doc) =>
     createEditorState(doc, {
       mode: workspace.tabs[tabId()]?.mode ?? "wysiwyg",
+      modeId: "notes",
       editable: true,
       comps: COMPS,
       extra: [
@@ -151,6 +153,7 @@ export function useNotesSession(args: {
     if (!host) return;
     session = new EditorSession({
       host,
+      modeId: "notes",
       comps: COMPS,
       store: useNotesStore(leafId, tabId),
       source: {
@@ -165,6 +168,9 @@ export function useNotesSession(args: {
     hydrateRest(); // 其余标签在空闲时补完，切过去就是现成的
     onCleanup(() => session?.destroy());
   });
+
+  // 扩展开关一变，已打开的块立刻跟着开关走
+  createEffect(on(extensions, () => session?.refresh(), { defer: true }));
 
   useEditorSync({
     session: () => session,

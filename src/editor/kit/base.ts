@@ -8,6 +8,7 @@ import { closeBrackets } from "@codemirror/autocomplete";
 import { settings } from "../../app/settings";
 import type { Extension } from "@codemirror/state";
 import type { ViewUpdate } from "@codemirror/view";
+import type { FeatureMode } from "../../app/features";
 import type { ViewMode } from "../../app/modes/types";
 import { decorationsFor, guttersFor, themeFor } from "./modes";
 import type { Comps } from "./modes";
@@ -19,6 +20,8 @@ import { markdownHighlight } from "../cmTheme";
  *  `extra` 是模式自带的扩展（博客是双链补全，笔记是斜杠菜单等）。 */
 export interface EditorStateOptions {
   mode: ViewMode;
+  /** 哪个模式：公式 / 图表 / 白板的开关按模式取 */
+  modeId: FeatureMode;
   editable: boolean;
   comps: Comps;
   onChange: (update: ViewUpdate) => void;
@@ -31,7 +34,7 @@ export interface EditorStateOptions {
  *  博客与笔记各自建状态时，只要有一处扩展顺序不同，撤销栈与装饰就会表现不一致。
  *  差异只允许通过 `extra` 注入，不允许复制整段 extensions。 */
 export function createEditorState(doc: string, options: EditorStateOptions): EditorState {
-  const { mode, editable, comps, onChange, extra } = options;
+  const { mode, modeId, editable, comps, onChange, extra } = options;
 
   return EditorState.create({
     doc,
@@ -54,7 +57,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       EditorView.lineWrapping,
       EditorView.editable.of(editable),
       comps.font.of(themeFor(mode)),
-      comps.deco.of(decorationsFor(mode)),
+      comps.deco.of(decorationsFor(mode, modeId)),
       comps.gutter.of(guttersFor(mode)),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onChange(update);

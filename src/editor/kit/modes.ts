@@ -1,6 +1,7 @@
 import { Compartment } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { EditorView, lineNumbers } from "@codemirror/view";
+import type { FeatureMode } from "../../app/features";
 import type { ViewMode } from "../../app/modes/types";
 import { settings } from "../../app/settings";
 import { liveTheme, sourceTheme } from "../cmTheme";
@@ -24,8 +25,8 @@ export const COMPS: Comps = {
 };
 
 /** 源码模式：按节点分色的语法着色 + 行号；另外两种只差"标记是否隐藏"。 */
-export function decorationsFor(mode: ViewMode): Extension {
-  return mode === "source" ? sourceTokens : livePreview(mode);
+export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
+  return mode === "source" ? sourceTokens : livePreview(mode, modeId);
 }
 
 export function themeFor(mode: ViewMode): Extension {
@@ -38,11 +39,16 @@ export function guttersFor(mode: ViewMode): Extension {
 }
 
 /** 切视图模式只重配插槽，不重建文档，撤销栈不受影响。 */
-export function applyMode(view: EditorView, mode: ViewMode, comps: Comps): void {
+export function applyMode(
+  view: EditorView,
+  mode: ViewMode,
+  comps: Comps,
+  modeId: FeatureMode,
+): void {
   view.dispatch({
     effects: [
       comps.font.reconfigure(themeFor(mode)),
-      comps.deco.reconfigure(decorationsFor(mode)),
+      comps.deco.reconfigure(decorationsFor(mode, modeId)),
       comps.gutter.reconfigure(guttersFor(mode)),
     ],
   });
