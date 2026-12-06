@@ -104,6 +104,23 @@ pub struct GraphNodeView {
     pub y: f32,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SideView {
+    Files,
+    Search,
+    Tags,
+    Bookmarks,
+    Trash,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AsideTab {
+    Backlinks,
+    Outgoing,
+    Outline,
+    Props,
+}
+
 pub struct OpenTab {
     pub path: PathBuf,
     pub title: String,
@@ -130,7 +147,17 @@ pub struct Workspace {
     pub active: usize,
     pub sidebar_width: f32,
     pub side_open: bool,
+    pub side_view: SideView,
+    pub aside_open: bool,
+    pub aside_tab: AsideTab,
+    pub tags: Vec<(String, usize)>,
+    pub trash: Vec<talc_vault::TrashEntry>,
+    pub backlinks: Vec<(String, String, usize)>,
+    pub outgoing: Vec<(String, bool, usize)>,
+    pub outline: Vec<(u8, String)>,
+
     pub home_requested: bool,
+    pub menu_request: bool,
     pub recent: RecentFiles,
     pub notice: Option<String>,
     pub quick_open: bool,
@@ -249,7 +276,17 @@ impl Workspace {
             active: 0,
             sidebar_width: 268.0,
             side_open: true,
+            side_view: SideView::Files,
+            aside_open: false,
+            aside_tab: AsideTab::Backlinks,
+            tags: Vec::new(),
+            trash: Vec::new(),
+            backlinks: Vec::new(),
+            outgoing: Vec::new(),
+            outline: Vec::new(),
+
             home_requested: false,
+            menu_request: false,
             recent,
             notice: None,
             quick_open: false,
@@ -441,17 +478,19 @@ impl Workspace {
         if index < self.tabs.len() {
             self.active = index;
             self.check_external(cx);
+            self.refresh_links();
+            self.refresh_outline();
             cx.notify();
         }
     }
 
-    pub fn request_home(&mut self, cx: &mut Context<Self>) {
-        self.home_requested = true;
+    pub fn request_menu(&mut self, cx: &mut Context<Self>) {
+        self.menu_request = true;
         cx.notify();
     }
 
-    pub fn toggle_side(&mut self, cx: &mut Context<Self>) {
-        self.side_open = !self.side_open;
+    pub fn request_home(&mut self, cx: &mut Context<Self>) {
+        self.home_requested = true;
         cx.notify();
     }
 
@@ -1093,6 +1132,129 @@ impl Workspace {
         cx.notify();
     }
 
+    pub fn ensure_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.search_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索全文…"));
+            self.search_sub = Some(cx.observe(&input, |this, _, cx| this.run_search(cx)));
+            self.search_input = Some(input);
+        }
+        if self.replace_input.is_none() {
+            self.replace_input =
+                Some(cx.new(|cx| InputState::new(window, cx).placeholder("替换为…")));
+        }
+        self.run_search(cx);
+    }
+
+    pub fn set_side_view(&mut self, view: SideView, window: &mut Window, cx: &mut Context<Self>) {
+        let same = self.side_view == view && self.side_open;
+        self.side_view = view;
+        self.side_open = !same;
+        match view {
+            SideView::Search => self.ensure_search(window, cx),
+            SideView::Tags => self.refresh_tags(),
+            SideView::Trash => self.refresh_trash(),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    pub fn refresh_tags(&mut self) {
+        let Some(root) = self.vault.clone() else {
+            return;
+        };
+        if self.index.is_none() {
+            self.index = talc_index::Index::build(&root).ok();
+        }
+        let Some(index) = &self.index else {
+            return;
+        };
+        fn walk(nodes: &[talc_index::TagNode], out: &mut Vec<(String, usize)>) {
+            for node in nodes {
+                out.push((node.name.clone(), node.count));
+                walk(&node.children, out);
+            }
+        }
+        let mut out = Vec::new();
+        walk(&index.tags(), &mut out);
+        self.tags = out;
+    }
+
+    pub fn refresh_trash(&mut self) {
+        let Some(root) = self.vault.clone() else {
+            return;
+        };
+        self.trash = talc_vault::list_trash(&root).unwrap_or_default();
+    }
+
+    pub fn refresh_links(&mut self) {
+        self.backlinks.clear();
+        self.outgoing.clear();
+        let Some(root) = self.vault.clone() else {
+            return;
+        };
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let Ok(relative) = tab.path.strip_prefix(&root) else {
+            return;
+        };
+        let relative = relative.to_string_lossy().replace('\\', "/");
+        if self.index.is_none() {
+            self.index = talc_index::Index::build(&root).ok();
+        }
+        let Some(index) = &self.index else {
+            return;
+        };
+        let links = index.links_of(&relative);
+        self.backlinks = links
+            .backlinks
+            .iter()
+            .map(|link| (link.path.clone(), link.text.clone(), link.line))
+            .collect();
+        self.outgoing = links
+            .outgoing
+            .iter()
+            .map(|link| (link.target.clone(), link.resolved.is_some(), link.line))
+            .collect();
+    }
+
+    fn refresh_outline(&mut self) {
+        self.outline.clear();
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        for line in tab.text.lines() {
+            let trimmed = line.trim_start();
+            let level = trimmed.chars().take_while(|c| *c == '#').count();
+            if level == 0 || level > 6 {
+                continue;
+            }
+            let text = trimmed[level..].trim();
+            if !text.is_empty() {
+                self.outline.push((level as u8, text.to_string()));
+            }
+        }
+    }
+
+    pub fn toggle_aside(&mut self, cx: &mut Context<Self>) {
+        self.aside_open = !self.aside_open;
+        if self.aside_open {
+            self.refresh_links();
+            self.refresh_outline();
+        }
+        cx.notify();
+    }
+
+    pub fn set_aside_tab(&mut self, tab: AsideTab, cx: &mut Context<Self>) {
+        self.aside_tab = tab;
+        self.aside_open = true;
+        match tab {
+            AsideTab::Backlinks | AsideTab::Outgoing => self.refresh_links(),
+            AsideTab::Outline => self.refresh_outline(),
+            AsideTab::Props => {}
+        }
+        cx.notify();
+    }
     /// 全局快捷键：Ctrl+P 快速切换、Ctrl+, 设置、Ctrl+Shift+F 搜索、Ctrl+W 关标签。
     pub fn handle_shortcut(
         &mut self,

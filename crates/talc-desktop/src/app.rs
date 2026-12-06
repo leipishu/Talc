@@ -43,6 +43,14 @@ impl App {
             let theme = home_notes.read(cx).theme;
             blog_theme.update(cx, |blog, _| blog.theme = theme);
             simple_theme_sync.update(cx, |simple, _| simple.theme = theme);
+            if home_notes.read(cx).menu_request {
+                home_notes.update(cx, |workspace, cx| {
+                    workspace.menu_request = false;
+                    cx.notify();
+                });
+                this.menu_open = true;
+                cx.notify();
+            }
             if home_notes.read(cx).home_requested {
                 home_notes.update(cx, |workspace, cx| {
                     workspace.home_requested = false;
@@ -135,7 +143,11 @@ impl Render for App {
         crate::theme::sync_component_theme(&theme, cx);
 
         if self.route == Route::Notes {
-            return self.notes.clone().into_any_element();
+            return div()
+                .size_full()
+                .child(self.notes.clone())
+                .when(self.menu_open, |el| el.child(self.mode_menu_overlay(cx)))
+                .into_any_element();
         }
 
         let colors = self.notes.read(cx).theme.colors;

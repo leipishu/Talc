@@ -11,7 +11,7 @@ use talc_app::settings::ResolvedTheme;
 
 use crate::markdown::{Block, InlineStyle, inline_spans, parse_blocks};
 use crate::theme::{FONT_MONO, FONT_SOURCE, FONT_UI};
-use crate::workspace::{FileNode, ReadMode, Workspace};
+use crate::workspace::{FileNode, ReadMode, SideView, Workspace};
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -82,15 +82,14 @@ impl Render for Workspace {
                     .child(self.ribbon(cx))
                     .when(self.side_open, |el| el.child(self.sidebar(cx)))
                     .child(self.main_area(cx, &editor))
+                    .when(self.aside_open, |el| el.child(self.aside(cx)))
                     .children(self.git_panel(cx)),
             )
-            .child(self.status_bar())
+            .child(self.status_bar_view())
             .children(self.settings_overlay(cx))
             .children(self.attachments_overlay(cx))
-            .children(self.graph_overlay(cx))
             .children(self.help_overlay(cx))
             .children(self.new_note_overlay(cx))
-            .children(self.search_overlay(cx))
             .children(self.snapshots_overlay(cx))
             .children(self.quick_open_overlay(cx))
     }
@@ -132,12 +131,45 @@ impl Workspace {
                     ),
             )
             .child(
-                div().flex_1().flex().items_center().justify_center().child(
-                    div()
-                        .text_size(px(metrics.fs_meta))
-                        .text_color(colors.text_3)
-                        .child(vault_name),
-                ),
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(6.0))
+                            .h(px(metrics.h_ctl))
+                            .px(px(8.0))
+                            .rounded(px(metrics.r_md))
+                            .hover(|style| style.bg(colors.bg_hover))
+                            .child(
+                                div()
+                                    .text_size(px(12.5))
+                                    .text_color(colors.text_1)
+                                    .child("笔记"),
+                            )
+                            .when(!vault_name.is_empty(), |el| {
+                                el.child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(colors.text_3)
+                                        .child(vault_name.clone()),
+                                )
+                            })
+                            .child(icon("IconChevronDown", 10.0, colors.text_3))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.request_menu(cx);
+                                }),
+                            ),
+                    ),
             )
             .child(
                 div()
@@ -351,8 +383,10 @@ impl Workspace {
     fn ribbon(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
+        let side_view = self.side_view;
         let side_open = self.side_open;
         let graph_open = self.graph_open;
+        let aside_open = self.aside_open;
 
         let entry = move |name: &'static str, label: &'static str, active: bool| {
             div()
@@ -396,6 +430,7 @@ impl Workspace {
                 .child(icon(name, 16.0, colors.stroke_strong))
                 .child(label)
         };
+        let _ = disabled;
 
         div()
             .w(px(56.0))
@@ -408,16 +443,70 @@ impl Workspace {
             .bg(colors.bg_sidebar)
             .border_r(px(1.0))
             .border_color(colors.stroke)
-            .child(entry("IconFolder", "文件", side_open).on_mouse_down(
+            .child(
+                entry(
+                    "IconFolder",
+                    "文件",
+                    side_open && side_view == SideView::Files,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.set_side_view(SideView::Files, window, cx)
+                    }),
+                ),
+            )
+            .child(
+                entry(
+                    "IconSearch",
+                    "搜索",
+                    side_open && side_view == SideView::Search,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.set_side_view(SideView::Search, window, cx)
+                    }),
+                ),
+            )
+            .child(
+                entry("IconTag", "标签", side_open && side_view == SideView::Tags).on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.set_side_view(SideView::Tags, window, cx)
+                    }),
+                ),
+            )
+            .child(
+                entry(
+                    "IconBookmark",
+                    "书签",
+                    side_open && side_view == SideView::Bookmarks,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.set_side_view(SideView::Bookmarks, window, cx)
+                    }),
+                ),
+            )
+            .child(entry("IconLinks", "反链", aside_open).on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.toggle_side(cx)),
+                cx.listener(|this, _, _, cx| this.toggle_aside(cx)),
             ))
-            .child(entry("IconSearch", "搜索", false).on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
-            ))
-            .child(disabled("IconTag", "标签"))
-            .child(disabled("IconBookmark", "书签"))
+            .child(
+                entry(
+                    "IconTrash",
+                    "回收站",
+                    side_open && side_view == SideView::Trash,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.set_side_view(SideView::Trash, window, cx)
+                    }),
+                ),
+            )
             .child(entry("IconGraph", "图谱", graph_open).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.open_graph(cx)),
@@ -434,16 +523,6 @@ impl Workspace {
         let metrics = self.theme.metrics;
         let width = self.sidebar_width;
         let has_vault = self.vault.is_some();
-
-        let mut list = div()
-            .id("tree-scroll")
-            .flex()
-            .flex_col()
-            .overflow_y_scroll();
-
-        for node in self.visible_nodes() {
-            list = list.child(self.tree_row(node, cx));
-        }
 
         div()
             .w(px(width))
@@ -462,7 +541,7 @@ impl Workspace {
                     .px(px(metrics.sp_3))
                     .text_size(px(metrics.fs_meta))
                     .text_color(colors.text_3)
-                    .child("文件")
+                    .child(self.side_title())
                     .child(
                         div()
                             .flex()
@@ -503,10 +582,10 @@ impl Workspace {
                             ),
                     ),
             )
-            .child(list)
+            .child(div().flex_1().min_h(px(0.0)).child(self.side_body(cx)))
     }
 
-    fn tree_row(&self, node: FileNode, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn tree_row(&self, node: FileNode, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
         let indent = 8.0 + (node.depth as f32) * 12.0;
@@ -582,11 +661,13 @@ impl Workspace {
             .h_full()
             .flex()
             .flex_col()
+            .relative()
             .bg(colors.bg_canvas)
             .overflow_hidden()
             .child(self.tab_strip(cx))
             .children(self.external_banner(cx))
             .child(self.content(editor))
+            .children(self.graph_overlay(cx))
     }
 
     fn tab_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -956,34 +1037,6 @@ impl Workspace {
         }
 
         row.into_any_element()
-    }
-
-    fn status_bar(&self) -> impl IntoElement {
-        let colors = self.theme.colors;
-        let metrics = self.theme.metrics;
-        let (path, words) = match self.active_tab() {
-            Some(tab) => (
-                tab.path.to_string_lossy().to_string(),
-                Workspace::word_count(&tab.text),
-            ),
-            None => ("—".to_string(), 0),
-        };
-        let notice = self.notice.clone().unwrap_or(path);
-
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .h(px(26.0))
-            .px(px(metrics.sp_3))
-            .bg(colors.bg_bar)
-            .border_t(px(1.0))
-            .border_color(colors.stroke)
-            .text_size(px(metrics.fs_meta))
-            .text_color(colors.text_3)
-            .child(div().overflow_hidden().font_family(FONT_MONO).child(notice))
-            .child(div().child(format!("{words} 字")))
     }
 
     fn quick_open_overlay(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
