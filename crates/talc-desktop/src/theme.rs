@@ -10,9 +10,7 @@
 //! `color-mix`、`backdrop-filter` 这类 GPUI 无法等价表达的效果，差异记在 `docs/visual-diff.md`。
 
 use gpui_kit::{Rgba, rgb, rgba};
-use talc_app::settings::{
-    AccentName, ResolvedTheme, SizeName, ThemeMode, WidthName, resolve_theme,
-};
+use talc_app::settings::{AccentName, ResolvedTheme, SizeName, WidthName};
 
 /// UI 字体栈：与 `--font-ui` 一致（Windows 上会落到 Segoe UI Variable / 雅黑）。
 pub const FONT_UI: &str =
@@ -630,17 +628,6 @@ impl Theme {
             motion: MOTION,
         }
     }
-
-    /// 从设置里的主题偏好（可能带 `system`）解析出实际主题。
-    pub fn from_settings(
-        preference: ThemeMode,
-        system_dark: bool,
-        accent: AccentName,
-        size: SizeName,
-        width: WidthName,
-    ) -> Theme {
-        Theme::new(resolve_theme(preference, system_dark), accent, size, width)
-    }
 }
 
 #[cfg(test)]
@@ -697,27 +684,6 @@ mod tests {
             theme(ResolvedTheme::Dark).colors.accent,
             "green 与默认灰绿是同一个色值"
         );
-    }
-
-    #[test]
-    fn system_preference_resolves_through_talc_app() {
-        let dark = Theme::from_settings(
-            ThemeMode::System,
-            true,
-            AccentName::Talc,
-            SizeName::M,
-            WidthName::Normal,
-        );
-        assert_eq!(dark.mode, ResolvedTheme::Dark);
-
-        let light = Theme::from_settings(
-            ThemeMode::System,
-            false,
-            AccentName::Talc,
-            SizeName::M,
-            WidthName::Normal,
-        );
-        assert_eq!(light.mode, ResolvedTheme::Light);
     }
 
     #[test]

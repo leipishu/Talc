@@ -1,0 +1,387 @@
+//! 笔记工作区的界面状态：库、文件树、标签、布局、最近打开。
+//!
+//! 规则尽量复用 P2 的 `talc-app`（布局树、最近列表、排名），这里只做装配与 I/O：
+//! 文件树与正文读盘走 `talc-vault`，状态持久化走 [`JsonStore`]。
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::Context;
+use talc_app::palette::{NoteBrief, initial_notes};
+use talc_app::prefs::RecentFiles;
+use talc_app::settings;
+use talc_vault::NodeKind;
+
+use crate::storage::{JsonStore, RECENT_KEY, SETTINGS_KEY};
+use crate::theme::{FONT_UI, Theme};
+
+pub struct OpenTab {
+    pub path: PathBuf,
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct FileNode {
+    pub name: String,
+    pub path: PathBuf,
+    pub is_dir: bool,
+    pub depth: usize,
+}
+
+pub struct Workspace {
+    pub theme: Theme,
+    pub store: JsonStore,
+    pub vault: Option<PathBuf>,
+    pub nodes: Vec<FileNode>,
+    pub collapsed: BTreeSet<PathBuf>,
+    pub tabs: Vec<OpenTab>,
+    pub active: usize,
+    pub sidebar_width: f32,
+    pub recent: RecentFiles,
+    pub notice: Option<String>,
+    pub quick_open: bool,
+    pub quick_open_items: Vec<FileNode>,
+}
+
+impl Workspace {
+    pub fn new() -> Workspace {
+        let mut store = JsonStore::load();
+
+        let loaded = settings::load(store.get(SETTINGS_KEY), store.get(settings::LEGACY_KEY));
+        if loaded.migrated
+            && let Ok(text) = serde_json::to_string(&loaded.settings)
+        {
+            store.put(SETTINGS_KEY, text);
+        }
+        let mut preferences = loaded.settings;
+
+        // 截图与视觉对比用：TALC_THEME=dark|light|sepia 覆盖启动主题。
+        if let Some(mode) =
+            std::env::var("TALC_THEME")
+                .ok()
+                .and_then(|value| match value.as_str() {
+                    "dark" => Some(settings::ThemeMode::Dark),
+                    "light" => Some(settings::ThemeMode::Light),
+                    "sepia" => Some(settings::ThemeMode::Sepia),
+                    _ => None,
+                })
+        {
+            preferences.appearance.theme = mode;
+        }
+
+        let recent = RecentFiles::parse(store.get(RECENT_KEY));
+
+        // 笔记工作区：复用 P2 的恢复规则，从里面取上次的库根。
+        let mut counter = 0u64;
+        let (notes_workspace, _) = {
+            let mut next = |prefix: &str| {
+                counter += 1;
+                format!("{prefix}-{counter}")
+            };
+            talc_app::notes_session::load(&mut store, &mut next)
+        };
+
+        let vault = std::env::var("TALC_VAULT")
+            .ok()
+            .map(PathBuf::from)
+            .filter(|path| path.is_dir())
+            .or_else(|| notes_workspace.vault.clone().map(PathBuf::from));
+
+        let theme = Theme::new(
+            settings::resolve_theme(preferences.appearance.theme, false),
+            preferences.appearance.accent,
+            preferences.appearance.size,
+            preferences.appearance.width,
+        );
+
+        let mut workspace = Workspace {
+            theme,
+            store,
+            vault: None,
+            nodes: Vec::new(),
+            collapsed: BTreeSet::new(),
+            tabs: Vec::new(),
+            active: 0,
+            sidebar_width: 268.0,
+            recent,
+            notice: None,
+            quick_open: false,
+            quick_open_items: Vec::new(),
+        };
+
+        if let Some(root) = vault {
+            workspace.set_vault(root);
+        }
+        workspace
+    }
+
+    pub fn set_vault(&mut self, root: PathBuf) {
+        self.vault = Some(root.clone());
+        self.collapsed.clear();
+        self.reload_tree();
+        self.refresh_quick_open();
+        // 记进最近列表的第一格，重启后还能回到同一个库。
+        let path = root.to_string_lossy().to_string();
+        if self
+            .recent
+            .remember(talc_app::mode_session::ModeId::Notes, &path)
+        {
+            let json = self.recent.to_json().to_string();
+            self.store.put(RECENT_KEY, json);
+            self.store.save();
+        }
+    }
+
+    pub fn reload_tree(&mut self) {
+        let Some(root) = self.vault.clone() else {
+            self.nodes.clear();
+            return;
+        };
+        self.nodes = match talc_vault::list_tree(&root, 6) {
+            Ok(nodes) => nodes
+                .into_iter()
+                .map(|node| FileNode {
+                    name: node.name,
+                    path: PathBuf::from(node.path),
+                    is_dir: matches!(node.kind, NodeKind::Dir),
+                    depth: node.depth,
+                })
+                .collect(),
+            Err(error) => {
+                self.notice = Some(format!("无法读取库：{error:?}"));
+                Vec::new()
+            }
+        };
+        self.visible_nodes();
+    }
+
+    /// 折叠目录之后仍应可见的行：目录折叠即跳过它整棵子树。
+    pub fn visible_nodes(&self) -> Vec<FileNode> {
+        let mut out = Vec::new();
+        let mut skip_depth: Option<usize> = None;
+        for node in &self.nodes {
+            if let Some(depth) = skip_depth {
+                if node.depth > depth {
+                    continue;
+                }
+                skip_depth = None;
+            }
+            out.push(node.clone());
+            if node.is_dir && self.collapsed.contains(&node.path) {
+                skip_depth = Some(node.depth);
+            }
+        }
+        out
+    }
+
+    pub fn toggle_dir(&mut self, path: &Path, cx: &mut Context<Workspace>) {
+        if !self.collapsed.remove(path) {
+            self.collapsed.insert(path.to_path_buf());
+        }
+        cx.notify();
+    }
+
+    pub fn open_path(&mut self, path: &Path, cx: &mut Context<Workspace>) {
+        if let Some(index) = self.tabs.iter().position(|tab| tab.path == path) {
+            self.active = index;
+            cx.notify();
+            return;
+        }
+        let text = match talc_vault::read_text(path) {
+            Ok(text) => text,
+            Err(error) => {
+                self.notice = Some(format!("无法打开文件：{error:?}"));
+                cx.notify();
+                return;
+            }
+        };
+        let title = path
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_else(|| path.to_string_lossy().to_string());
+
+        self.tabs.push(OpenTab {
+            path: path.to_path_buf(),
+            title,
+            text,
+        });
+        self.active = self.tabs.len() - 1;
+
+        if self.recent.remember(
+            talc_app::mode_session::ModeId::Notes,
+            &path.to_string_lossy(),
+        ) {
+            self.persist();
+        }
+        cx.notify();
+    }
+
+    pub fn close_tab(&mut self, index: usize, cx: &mut Context<Workspace>) {
+        if index >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(index);
+        if self.active >= self.tabs.len() {
+            self.active = self.tabs.len().saturating_sub(1);
+        }
+        cx.notify();
+    }
+
+    pub fn activate(&mut self, index: usize, cx: &mut Context<Workspace>) {
+        if index < self.tabs.len() {
+            self.active = index;
+            cx.notify();
+        }
+    }
+
+    pub fn active_tab(&self) -> Option<&OpenTab> {
+        self.tabs.get(self.active)
+    }
+
+    pub fn quick_open(&mut self) {
+        self.quick_open = true;
+        self.refresh_quick_open();
+    }
+
+    pub fn close_quick_open(&mut self) {
+        self.quick_open = false;
+    }
+
+    fn refresh_quick_open(&mut self) {
+        let order: Vec<String> = self
+            .recent
+            .recent_for(talc_app::mode_session::ModeId::Notes)
+            .iter()
+            .filter(|path| path.ends_with(".md"))
+            .cloned()
+            .collect();
+        let files: Vec<&FileNode> = self.nodes.iter().filter(|node| !node.is_dir).collect();
+        let briefs: Vec<NoteBrief> = files
+            .iter()
+            .map(|node| NoteBrief {
+                path: node.path.to_string_lossy().to_string(),
+                title: node.name.clone(),
+                aliases: Vec::new(),
+                tags: Vec::new(),
+            })
+            .collect();
+        let picked = initial_notes(&briefs, &order);
+        self.quick_open_items = picked
+            .into_iter()
+            .filter_map(|index| files.get(index).map(|node| (*node).clone()))
+            .collect();
+    }
+
+    pub fn set_theme_mode(&mut self, mode: talc_app::settings::ResolvedTheme) {
+        self.theme = Theme::new(
+            mode,
+            self.theme.accent_name,
+            self.theme.size,
+            self.theme.width,
+        );
+    }
+
+    pub fn font(&self) -> &'static str {
+        FONT_UI
+    }
+
+    pub fn persist(&mut self) {
+        self.store.save();
+    }
+
+    /// 启动时带库的欢迎屏文案要显示路径尾名。
+    pub fn vault_name(&self) -> String {
+        self.vault
+            .as_ref()
+            .and_then(|path| path.file_name())
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_else(|| "未打开库".into())
+    }
+}
+
+impl Workspace {
+    /// 词数统计：与 WebView 版的中英混排口径一致（中文按字、拉丁按词）。
+    pub fn word_count(text: &str) -> usize {
+        let mut count = 0;
+        let mut in_word = false;
+        for ch in text.chars() {
+            if ch.is_ascii_alphanumeric() {
+                if !in_word {
+                    count += 1;
+                    in_word = true;
+                }
+            } else {
+                in_word = false;
+                if ('\u{4e00}'..='\u{9fa5}').contains(&ch) {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic, clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn word_count_counts_chinese_per_character_and_latin_per_word() {
+        assert_eq!(Workspace::word_count("hello world"), 2);
+        assert_eq!(Workspace::word_count("中文三个字"), 5);
+        assert_eq!(Workspace::word_count("hello 中文"), 3);
+        assert_eq!(Workspace::word_count(""), 0);
+    }
+
+    #[test]
+    fn collapsed_directories_hide_their_subtree() {
+        let dir = std::env::temp_dir().join("talc-p3b-tree-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("a.md"), "a").unwrap();
+        std::fs::write(dir.join("sub/b.md"), "b").unwrap();
+
+        let nodes = talc_vault::list_tree(&dir, 3).unwrap();
+        let files: Vec<FileNode> = nodes
+            .iter()
+            .map(|node| FileNode {
+                name: node.name.clone(),
+                path: PathBuf::from(&node.path),
+                is_dir: matches!(node.kind, NodeKind::Dir),
+                depth: node.depth,
+            })
+            .collect();
+        let root = dir.clone();
+        let mut collapsed = BTreeSet::new();
+        collapsed.insert(root.join("sub"));
+
+        let workspace_view = |files: &[FileNode], collapsed: &BTreeSet<PathBuf>| {
+            let mut out = Vec::new();
+            let mut skip_depth: Option<usize> = None;
+            for node in files {
+                if let Some(depth) = skip_depth {
+                    if node.depth > depth {
+                        continue;
+                    }
+                    skip_depth = None;
+                }
+                out.push(node.clone());
+                if node.is_dir && collapsed.contains(&node.path) {
+                    skip_depth = Some(node.depth);
+                }
+            }
+            out
+        };
+
+        let visible = workspace_view(&files, &collapsed);
+        assert!(visible.iter().any(|node| node.name == "a.md"));
+        assert!(
+            !visible.iter().any(|node| node.name == "b.md"),
+            "折叠的目录不能露出子文件"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

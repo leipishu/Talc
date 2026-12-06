@@ -1,48 +1,26 @@
-//! 主窗口：P3a 的基座壳。
-//!
-//! 这一版只做三件事：开一个原生窗口、用 `Theme` 画出外壳骨架、证明主题令牌可切换。
-//! 标题栏、侧栏、标签条等真实界面在 P3b 迁移；这里刻意不引入 WebView，也不启动前端构建产物。
+//! Talc 的 GPUI 桌面壳。P3b：笔记主界面接真实库。
 
 mod shell;
+mod storage;
 mod theme;
+mod workspace;
 
-use gpui_kit::{AppContext, Bounds, WindowAppearance, WindowBounds, WindowOptions, px, size};
-use talc_app::settings;
-use talc_app::settings::ThemeMode;
+use gpui_kit::{AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+use std::path::Path;
 
-use shell::Shell;
-use theme::Theme;
-
-/// 截图与视觉对比用：`TALC_THEME=light|sepia|dark` 覆盖主题；交互式切换仍在标题栏。
-fn theme_override() -> Option<ThemeMode> {
-    match std::env::var("TALC_THEME").ok()?.as_str() {
-        "dark" => Some(ThemeMode::Dark),
-        "light" => Some(ThemeMode::Light),
-        "sepia" => Some(ThemeMode::Sepia),
-        _ => None,
-    }
-}
+use workspace::Workspace;
 
 fn main() {
     gpui_kit::application().run(|cx| {
         gpui_kit::init(cx);
 
-        // 设置还没接本机存储：P3a 先走默认值，P3b 换成真实读写。
-        let mut appearance = settings::load(None, None).settings.appearance;
-        if let Some(mode) = theme_override() {
-            appearance.theme = mode;
+        let workspace = cx.new(|_cx| Workspace::new());
+        // 视觉对比用：TALC_OPEN=path 启动即打开一篇，方便截图固定画面。
+        if let Ok(path) = std::env::var("TALC_OPEN") {
+            workspace.update(cx, |workspace, cx| {
+                workspace.open_path(Path::new(&path), cx);
+            });
         }
-        let system_dark = matches!(
-            cx.window_appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        );
-        let theme = Theme::from_settings(
-            appearance.theme,
-            system_dark,
-            appearance.accent,
-            appearance.size,
-            appearance.width,
-        );
 
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
@@ -55,9 +33,7 @@ fn main() {
             ..Default::default()
         };
 
-        if let Err(error) =
-            gpui_kit::open_window(options, cx, |_window, cx| cx.new(|_cx| Shell::new(theme)))
-        {
+        if let Err(error) = gpui_kit::open_window(options, cx, |_window, _cx| workspace.clone()) {
             eprintln!("无法创建主窗口：{error}");
             return;
         }
