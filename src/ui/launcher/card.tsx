@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import { workspaces } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { openCustomMenu } from "../shell/menu";
+import { openCustomMenu, type MenuItem } from "../shell/menu";
 import type { LauncherActions } from "./actions";
 import { CalendarBody } from "./calendar";
 import {
@@ -13,6 +13,7 @@ import {
   WorkspaceBody,
 } from "./cards";
 import { sizesFor, widgetDef, wsCardId, type CardLayout } from "./layout";
+import { SingleBody } from "./single-card";
 import type { LauncherState } from "./state";
 import { ClockBody } from "./widgets";
 
@@ -27,6 +28,8 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
     const entry = workspaces().find((row) => wsCardId(row) === id);
     return entry ? <WorkspaceBody entry={entry} h={item.h} /> : null;
   }
+  if (id === "single-note") return <SingleBody kind="note" actions={actions} />;
+  if (id === "single-blog") return <SingleBody kind="blog" actions={actions} />;
   if (id === "quick") return <QuickBody actions={actions} h={item.h} />;
   if (id === "open") return <OpenBody actions={actions} />;
   if (id === "favorites") return <FavoritesBody actions={actions} />;
@@ -88,6 +91,26 @@ function CardFrame(props: {
   );
 }
 
+function menuItems(
+  item: CardLayout,
+  actions: LauncherActions,
+  onSize: (w: number, h: number) => void,
+  onRemove: () => void,
+): MenuItem[] {
+  const items: MenuItem[] = sizesFor(item.id).map(([w, h]) => ({
+    label: `${w} × ${h}`,
+    run: () => onSize(w, h),
+  }));
+  if (item.id === "single-note") {
+    items.push({ label: t("launcher.changeFolder"), run: () => void actions.pickSingle("note") });
+  }
+  if (item.id === "single-blog") {
+    items.push({ label: t("launcher.changeFolder"), run: () => void actions.pickSingle("blog") });
+  }
+  items.push({ label: t("launcher.deleteCard"), danger: true, run: onRemove });
+  return items;
+}
+
 export function Card(props: {
   item: CardLayout;
   state: LauncherState;
@@ -114,13 +137,7 @@ export function Card(props: {
       x: event.clientX,
       y: event.clientY,
       title: titleOf(props.item),
-      items: [
-        ...sizesFor(props.item.id).map(([w, h]) => ({
-          label: `${w} × ${h}`,
-          run: () => props.onSize(w, h),
-        })),
-        { label: t("launcher.deleteCard"), danger: true, run: props.onRemove },
-      ],
+      items: menuItems(props.item, props.actions, props.onSize, props.onRemove),
     });
   };
 

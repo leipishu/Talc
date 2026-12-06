@@ -1479,6 +1479,42 @@ body.is-dragging * {
 }
 
 /* 快速开始 */
+.single__hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-meta);
+}
+.single__actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+.single__btn {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.single__btn:hover {
+  background: var(--accent-hover);
+}
+.single__btn--ghost {
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--stroke);
+}
+.single__btn--ghost:hover {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
 .quick__body {
   margin: 2px 0 0;
   font-size: 11.5px;

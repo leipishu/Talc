@@ -29,6 +29,22 @@ export const WIDGETS: WidgetDef[] = [
     ],
   },
   {
+    id: "single-note",
+    title: () => t("launcher.singleNote"),
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
+    id: "single-blog",
+    title: () => t("launcher.singleBlog"),
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
     id: "quick",
     title: () => t("launcher.quick"),
     sizes: [

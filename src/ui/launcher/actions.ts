@@ -7,6 +7,7 @@ import { forgetWorkspace, togglePin, workspaceKey, workspaces } from "../../app/
 import type { WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
 import { latestOf } from "./data";
+import { createSingle, openSingle, pickSingle } from "./single-actions";
 import type { LauncherState } from "./state";
 
 /** 启动台上的动作。打开失败只影响这一次，不把异常抛给渲染层。 */
@@ -55,7 +56,18 @@ export function createLauncherActions(state: LauncherState) {
 
   const latestOfMode = (mode: ModeId) => latestOf(workspaces(), mode);
 
-  return { open, pick, pin, remove, newBlank, move, latestOfMode };
+  return {
+    open,
+    pick,
+    pin,
+    remove,
+    newBlank,
+    move,
+    latestOfMode,
+    pickSingle,
+    createSingle,
+    openSingle,
+  };
 }
 
 export type LauncherActions = ReturnType<typeof createLauncherActions>;
