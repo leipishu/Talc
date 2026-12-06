@@ -63,10 +63,10 @@ export function ExtEditor(props: { edit: ExtEdit }) {
 
         <div class="ext-dialog__body">
           <Show when={props.edit.kind === "math"}>
-            <MathPane value={draft()} onInput={setDraft} />
+            <MathPane value={draft()} onInput={setDraft} initial={props.edit.initialMode} />
           </Show>
           <Show when={props.edit.kind === "mermaid"}>
-            <MermaidPane value={draft()} onInput={setDraft} />
+            <MermaidPane value={draft()} onInput={setDraft} initial={props.edit.initialMode} />
           </Show>
           <Show when={props.edit.kind === "canvas"}>
             <CanvasPane value={draft()} onInput={setDraft} />

@@ -34,10 +34,12 @@ export const extBlockClick = EditorView.domEventHandlers({
     if (!block) return false;
 
     event.preventDefault();
+    const action = target.closest<HTMLElement>("[data-ext-open]")?.dataset.extOpen;
     const { kind, from, to } = block;
     openExtEditor({
       kind,
       source: view.state.sliceDoc(from, to),
+      initialMode: action === "source" ? "source" : "visual",
       apply: (next) => {
         view.dispatch({
           changes: { from, to, insert: next },

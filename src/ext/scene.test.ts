@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyScene, parseScene, sceneSvg, sceneToJson } from "./scene";
+import { emptyScene, parseScene, sceneToJson } from "./scene";
+import { sceneSvg } from "./sceneSvg";
 
 describe("parseScene", () => {
   it("空串是一张空画布", () => {
@@ -59,6 +60,6 @@ describe("sceneSvg", () => {
       h: 540,
       elements: [{ t: "ellipse" as const, x: 0, y: 0, w: 80, h: 40 }],
     };
-    expect(sceneSvg(scene, { interactive: true, selected: 0 })).toContain('class="is-on"');
+    expect(sceneSvg(scene, { interactive: true, selected: [0] })).toContain('class="is-on"');
   });
 });

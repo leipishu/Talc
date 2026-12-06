@@ -2,9 +2,10 @@ import { For, Show, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { MathField } from "./MathField";
 import type { MathFieldElementRef } from "./mathLive";
-import { loadMathMode, saveMathMode, type MathMode } from "./mathMode";
+import { loadPaneMode, savePaneMode, type PaneMode } from "./paneMode";
 import { useMathPreview } from "./mathPreview";
-import { MATH_SYMBOLS, MATH_TEMPLATES } from "./mathTools";
+import { MATH_TEMPLATES } from "./mathTools";
+import { SymbolPalette } from "./SymbolPalette";
 
 /** 插到光标处；没有光标（还没聚焦过）就追加到末尾。 */
 function insertSnippet(
@@ -27,7 +28,7 @@ function insertSnippet(
   });
 }
 
-function MathTools(props: { mode: MathMode; onInsert: (snippet: string) => void }) {
+function MathTools(props: { mode: PaneMode; onInsert: (snippet: string) => void }) {
   return (
     <>
       <div class="ext-chips">
@@ -43,15 +44,7 @@ function MathTools(props: { mode: MathMode; onInsert: (snippet: string) => void 
         </For>
       </div>
       <label class="ext-label">{t("ext.math.symbols")}</label>
-      <div class="ext-symbols">
-        <For each={MATH_SYMBOLS}>
-          {(symbol) => (
-            <button class="ext-symbol" title={symbol} onClick={() => props.onInsert(`${symbol} `)}>
-              {symbol.replace("\\", "")}
-            </button>
-          )}
-        </For>
-      </div>
+      <SymbolPalette onInsert={props.onInsert} />
     </>
   );
 }
@@ -106,14 +99,18 @@ function MathSource(props: {
 
 /** 公式编辑器：所见即所得（像计算器一样敲）与 LaTeX 源码双模式。
  *  两种模式共用同一份 LaTeX，切换不丢内容；模板与符号按当前模式插入。 */
-export function MathPane(props: { value: string; onInput: (next: string) => void }) {
-  const [mode, setMode] = createSignal<MathMode>(loadMathMode());
+export function MathPane(props: {
+  value: string;
+  onInput: (next: string) => void;
+  initial?: PaneMode;
+}) {
+  const [mode, setMode] = createSignal<PaneMode>(props.initial ?? loadPaneMode("math"));
   let area: HTMLTextAreaElement | undefined;
   let field: MathFieldElementRef | null = null;
 
-  const pick = (next: MathMode): void => {
+  const pick = (next: PaneMode): void => {
     setMode(next);
-    saveMathMode(next);
+    savePaneMode("math", next);
   };
 
   const insert = (snippet: string): void => {

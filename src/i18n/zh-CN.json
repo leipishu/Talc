@@ -762,5 +762,22 @@
   "ext.math.visual": "所见即所得",
   "ext.math.visualHint": "像计算器一样直接敲：/ 变分式，^ 与 _ 变上下标，字母自动斜体",
   "ext.math.loadFailed": "公式编辑器加载失败，请改用 LaTeX 源码",
-  "ext.math.placeholder": "在此输入公式，例如 a/b 会变成分式"
+  "ext.math.placeholder": "在此输入公式，例如 a/b 会变成分式",
+  "ext.canvas.undo": "撤销",
+  "ext.canvas.redo": "重做",
+  "ext.canvas.duplicate": "复制",
+  "ext.canvas.front": "置顶",
+  "ext.canvas.back": "置底",
+  "ext.canvas.snap": "网格吸附",
+  "ext.canvas.selected": "已选 {n} 个",
+  "ext.symbols.greek": "希腊字母",
+  "ext.symbols.operators": "运算符",
+  "ext.symbols.relations": "关系",
+  "ext.symbols.arrows": "箭头",
+  "ext.symbols.misc": "括号与杂项",
+  "ext.mermaid.visual": "可视化",
+  "ext.mermaid.sourceMode": "源码",
+  "ext.block.visual": "可视化",
+  "ext.block.source": "源码",
+  "ext.mermaid.hint": "流程图可以用表单改节点与连线；其它类型直接改源码"
 }

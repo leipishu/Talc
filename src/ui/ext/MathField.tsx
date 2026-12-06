@@ -2,6 +2,29 @@ import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../../i18n";
 import { loadMathLive, stripPlaceholders, type MathFieldElementRef } from "./mathLive";
 
+/** 建字段并把输入、焦点接出来。程序化赋值不会触发 input，
+ *  所以这里不需要"正在写入"的开关。 */
+function buildField(
+  value: string,
+  label: string,
+  emit: (next: string) => void,
+  setEmpty: (value: boolean) => void,
+): MathFieldElementRef {
+  const element = document.createElement("math-field") as MathFieldElementRef;
+  element.setAttribute("aria-label", label);
+  // 桌面端不弹虚拟键盘；声音与字体都走本地，不访问网络
+  element.mathVirtualKeyboardPolicy = "manual";
+  element.smartFence = true;
+  element.smartSuperscript = true;
+  element.value = value;
+  element.addEventListener("input", () => {
+    const next = stripPlaceholders(element.value);
+    setEmpty(next.trim() === "");
+    emit(next);
+  });
+  return element;
+}
+
 /** 所见即所得公式输入。敲 `/` 自动变分式、`^` `_` 变上下标、字母按数学变量排成斜体，
  *  这些行为 MathLive 自带，这里只负责挂载、同步值与失败兜底。
  *
@@ -15,26 +38,15 @@ export function MathField(props: {
   label: string;
 }) {
   const [failed, setFailed] = createSignal(false);
+  const [empty, setEmpty] = createSignal(props.value.trim() === "");
   let host: HTMLDivElement | undefined;
   let field: MathFieldElementRef | null = null;
-  let applying = false;
 
   onMount(() => {
     void loadMathLive()
       .then(() => {
         if (!host) return;
-        const element = document.createElement("math-field") as MathFieldElementRef;
-        element.setAttribute("aria-label", props.label);
-        // 桌面端不弹虚拟键盘；声音与字体都走本地，不访问网络
-        element.mathVirtualKeyboardPolicy = "manual";
-        element.smartFence = true;
-        element.smartSuperscript = true;
-        element.placeholder = `\\text{${t("ext.math.placeholder")}}`;
-        element.value = props.value;
-        element.addEventListener("input", () => {
-          if (!field || applying) return;
-          props.onInput(stripPlaceholders(field.value));
-        });
+        const element = buildField(props.value, props.label, props.onInput, setEmpty);
         host.appendChild(element);
         field = element;
         props.onField?.(element);
@@ -45,10 +57,8 @@ export function MathField(props: {
 
   createEffect(() => {
     const next = props.value;
-    if (!field || stripPlaceholders(field.value) === next) return;
-    applying = true;
-    field.value = next;
-    applying = false;
+    setEmpty(next.trim() === "");
+    if (field && stripPlaceholders(field.value) !== next) field.value = next;
   });
 
   onCleanup(() => {
@@ -59,6 +69,10 @@ export function MathField(props: {
 
   return (
     <div class="ext-mathfield">
+      {/* 自己的占位：MathLive 的 placeholder 会整段选中，进弹窗就是一片蓝 */}
+      <Show when={empty()}>
+        <span class="ext-mathfield__ph">{t("ext.math.placeholder")}</span>
+      </Show>
       <div
         class="ext-mathfield__host"
         ref={(el) => {

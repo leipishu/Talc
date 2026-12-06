@@ -762,5 +762,22 @@
   "ext.math.visual": "WYSIWYG",
   "ext.math.visualHint": "Type like a calculator: / makes a fraction, ^ and _ make scripts, letters turn italic",
   "ext.math.loadFailed": "Could not load the visual editor — use LaTeX source instead",
-  "ext.math.placeholder": "Type a formula — a/b becomes a fraction"
+  "ext.math.placeholder": "Type a formula — a/b becomes a fraction",
+  "ext.canvas.undo": "Undo",
+  "ext.canvas.redo": "Redo",
+  "ext.canvas.duplicate": "Duplicate",
+  "ext.canvas.front": "Bring to front",
+  "ext.canvas.back": "Send to back",
+  "ext.canvas.snap": "Snap to grid",
+  "ext.canvas.selected": "{n} selected",
+  "ext.symbols.greek": "Greek",
+  "ext.symbols.operators": "Operators",
+  "ext.symbols.relations": "Relations",
+  "ext.symbols.arrows": "Arrows",
+  "ext.symbols.misc": "Brackets & misc",
+  "ext.mermaid.visual": "Visual",
+  "ext.mermaid.sourceMode": "Source",
+  "ext.block.visual": "Visual",
+  "ext.block.source": "Source",
+  "ext.mermaid.hint": "Flowcharts get a node/edge form; other types edit the source directly"
 }

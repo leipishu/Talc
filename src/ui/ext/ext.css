@@ -4,9 +4,42 @@
 /* ── 渲染结果 ─────────────────────────────────────────────── */
 
 .ext-block {
+  position: relative;
   margin: 16px 0;
   border-radius: var(--r-lg);
   overflow: hidden;
+}
+
+/* 块上的常驻入口：可视化 / 源码。只在编辑器里的块出现，预览不显示 */
+.ext-block__tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.ext-block--editor:hover .ext-block__tools,
+.ext-block--editor:focus-within .ext-block__tools {
+  opacity: 1;
+}
+
+.ext-block__tool {
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.ext-block__tool:hover {
+  border-color: var(--stroke-strong);
+  color: var(--text-1);
 }
 
 .ext-block--editor {
@@ -32,9 +65,10 @@
 
 .ext-block--mermaid svg {
   display: block;
+  width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 460px;
-  height: auto;
   margin: 0 auto;
 }
 
@@ -253,9 +287,10 @@
 }
 
 .ext-preview svg {
+  width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 520px;
-  height: auto;
 }
 
 .ext-empty {
@@ -271,7 +306,8 @@
 
 /* ── 公式 / 图表布局 ──────────────────────────────────────── */
 
-.ext-math {
+.ext-math,
+.ext-mermaid {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -279,11 +315,18 @@
   min-height: 0;
 }
 
-.ext-mermaid {
+.ext-mermaid__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ext-mermaid__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 18px;
-  height: 100%;
+  flex: 1;
   min-height: 0;
 }
 
@@ -362,6 +405,7 @@
 
 /* MathLive 的画布：边框放在外层，字段本身透明，深色主题直接继承文字色 */
 .ext-mathfield {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -379,6 +423,16 @@
 
 .ext-mathfield__host {
   width: 100%;
+}
+
+.ext-mathfield__ph {
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  color: var(--text-3);
+  font-size: var(--fs-ui);
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .ext-mathfield math-field {
@@ -408,21 +462,53 @@
 }
 
 .ext-mermaid__code {
-  height: 132px;
-  flex: none;
+  flex: 1;
+  min-height: 200px;
 }
 
 .ext-symbols {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
   overflow: auto;
 }
 
+.ext-symbols__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ext-symbols__tabs button {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+.ext-symbols__tabs button:hover {
+  color: var(--text-1);
+}
+
+.ext-symbols__tabs button.is-on {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.ext-symbols__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
+}
+
 .ext-symbol {
+  display: grid;
+  place-items: center;
   min-width: 28px;
-  height: 26px;
-  padding: 0 6px;
+  height: 30px;
+  padding: 0 4px;
   border: 1px solid var(--stroke);
   border-radius: var(--r-sm);
   color: var(--text-2);
@@ -433,6 +519,10 @@
 .ext-symbol:hover {
   background: var(--bg-hover);
   color: var(--text-1);
+}
+
+.ext-symbol .katex {
+  font-size: 15px;
 }
 
 /* ── 流程图结构表 ─────────────────────────────────────────── */
@@ -527,6 +617,13 @@
   gap: 6px;
 }
 
+.ext-tool--icon {
+  min-width: 30px;
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1;
+}
+
 .ext-tool {
   height: 26px;
   padding: 0 10px;
@@ -592,21 +689,95 @@
 }
 
 .ext-canvas__stage {
-  position: relative;
+  display: flex;
   flex: 1;
+  align-items: center;
+  justify-content: center;
   min-height: 0;
   overflow: auto;
 }
 
-.ext-canvas__board {
+.ext-canvas__frame {
+  position: relative;
   width: 100%;
+  max-width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: var(--r-md);
+}
+
+.ext-canvas__board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   background-color: var(--bg-inset);
   background-image: radial-gradient(var(--stroke-strong) 1px, transparent 1px);
   background-size: 18px 18px;
+  border-radius: var(--r-md);
   touch-action: none;
+}
+
+.ext-canvas__board:focus {
+  outline: none;
+}
+
+.ext-canvas__board[data-tool="select"] {
+  cursor: default;
+}
+
+.ext-canvas__board[data-tool="rect"],
+.ext-canvas__board[data-tool="ellipse"],
+.ext-canvas__board[data-tool="arrow"] {
   cursor: crosshair;
+}
+
+.ext-canvas__board[data-tool="text"] {
+  cursor: text;
+}
+
+.ext-canvas__handle {
+  fill: var(--bg-elevated);
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+.ext-canvas__handle[data-handle="nw"],
+.ext-canvas__handle[data-handle="se"] {
+  cursor: nwse-resize;
+}
+
+.ext-canvas__handle[data-handle="ne"],
+.ext-canvas__handle[data-handle="sw"] {
+  cursor: nesw-resize;
+}
+
+.ext-canvas__handle[data-handle="n"],
+.ext-canvas__handle[data-handle="s"] {
+  cursor: ns-resize;
+}
+
+.ext-canvas__handle[data-handle="e"],
+.ext-canvas__handle[data-handle="w"] {
+  cursor: ew-resize;
+}
+
+.ext-canvas__handle[data-handle="p1"],
+.ext-canvas__handle[data-handle="p2"] {
+  cursor: move;
+}
+
+.ext-canvas__selectbox {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 6 4;
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
+.ext-canvas__marquee {
+  position: absolute;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
 }
 
 .ext-canvas__empty {
@@ -634,7 +805,7 @@
 
 @media (max-width: 860px) {
   .ext-math__source,
-  .ext-mermaid {
+  .ext-mermaid__body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }

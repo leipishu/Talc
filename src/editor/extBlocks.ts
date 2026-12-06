@@ -27,9 +27,27 @@ class ExtBlockWidget extends WidgetType {
     const el = document.createElement("div");
     el.className = `ext-block ext-block--${this.kind} ext-block--editor`;
     el.dataset.extBlock = this.kind;
-    el.title = t("ext.block.edit");
-    fillExtElement(el, this.kind, this.code);
+
+    // 常驻入口：点正文进可视化，点「源码」直接落到源码模式
+    const tools = document.createElement("div");
+    tools.className = "ext-block__tools";
+    tools.append(this.tool("visual", t("ext.block.visual")));
+    if (this.kind !== "canvas") tools.append(this.tool("source", t("ext.block.source")));
+    const body = document.createElement("div");
+    body.className = "ext-block__body";
+    fillExtElement(body, this.kind, this.code);
+
+    el.append(tools, body);
     return el;
+  }
+
+  private tool(action: string, label: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ext-block__tool";
+    button.dataset.extOpen = action;
+    button.textContent = label;
+    return button;
   }
 
   /** 让点击落到 widget 上，由 `extClick` 统一处理。 */

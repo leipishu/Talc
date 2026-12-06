@@ -1,7 +1,8 @@
-import { For, Show, createEffect, createMemo, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { emitFlowchart, parseFlowchart, type Flowchart } from "../../ext/flowchart";
 import { t, type MessageKey } from "../../i18n";
 import { FlowBuilder } from "./FlowBuilder";
+import { loadPaneMode, savePaneMode, type PaneMode } from "./paneMode";
 
 const TEMPLATES: { label: MessageKey; code: string }[] = [
   {
@@ -43,9 +44,13 @@ function useMermaidPreview(value: () => string): (el: HTMLDivElement) => void {
     }
     const timer = window.setTimeout(() => {
       void import("../../ext/mermaid")
-        .then(({ renderMermaid }) => renderMermaid(code))
-        .then((svg) => {
-          if (current === token && target) target.innerHTML = svg;
+        .then(({ fitMermaid, renderMermaid }) =>
+          renderMermaid(code).then((svg) => ({ svg, fitMermaid })),
+        )
+        .then(({ svg, fitMermaid }) => {
+          if (current !== token || !target) return;
+          target.innerHTML = svg;
+          fitMermaid(target);
         })
         .catch(() => {
           if (current !== token || !target) return;
@@ -60,42 +65,82 @@ function useMermaidPreview(value: () => string): (el: HTMLDivElement) => void {
   };
 }
 
-/** Mermaid 编辑器：能结构化编辑的流程图给表单，其余类型给模板 + 源码。
- *  两边共用同一份源码，右边实时预览。 */
-export function MermaidPane(props: { value: string; onInput: (next: string) => void }) {
+/** Mermaid 编辑器：可视化（流程图结构化表单）与源码双模式，预览始终在右侧。
+ *  源码入口是常驻的——不用先"进到某个模式"才能改源码。 */
+function ModeBar(props: { mode: PaneMode; onPick: (mode: PaneMode) => void }) {
+  return (
+    <div class="ext-math__modes">
+      <button
+        classList={{ "is-on": props.mode === "visual" }}
+        onClick={() => props.onPick("visual")}
+      >
+        {t("ext.mermaid.visual")}
+      </button>
+      <button
+        classList={{ "is-on": props.mode === "source" }}
+        onClick={() => props.onPick("source")}
+      >
+        {t("ext.mermaid.sourceMode")}
+      </button>
+    </div>
+  );
+}
+
+export function MermaidPane(props: {
+  value: string;
+  onInput: (next: string) => void;
+  initial?: PaneMode;
+}) {
   const attach = useMermaidPreview(() => props.value);
+  const [mode, setMode] = createSignal<PaneMode>(props.initial ?? loadPaneMode("mermaid"));
   const chart = createMemo(() => parseFlowchart(props.value));
   const change = (next: Flowchart): void => props.onInput(emitFlowchart(next));
 
+  const pick = (next: PaneMode): void => {
+    setMode(next);
+    savePaneMode("mermaid", next);
+  };
+
   return (
     <div class="ext-mermaid">
-      <div class="ext-mermaid__left">
-        <div class="ext-chips">
-          <For each={TEMPLATES}>
-            {(item) => (
-              <button class="ext-chip" onClick={() => props.onInput(item.code)}>
-                {t(item.label)}
-              </button>
-            )}
-          </For>
-        </div>
-
-        <Show when={chart()} fallback={<p class="ext-note">{t("ext.mermaid.visualHint")}</p>}>
-          {(flow) => <FlowBuilder chart={flow()} onChange={change} />}
-        </Show>
-
-        <label class="ext-label">{t("ext.mermaid.source")}</label>
-        <textarea
-          class="ext-code ext-mermaid__code"
-          spellcheck={false}
-          value={props.value}
-          onInput={(event) => props.onInput(event.currentTarget.value)}
-        />
+      <div class="ext-mermaid__bar">
+        <ModeBar mode={mode()} onPick={pick} />
+        <span class="ext-math__hint">{t("ext.mermaid.hint")}</span>
       </div>
 
-      <div class="ext-mermaid__right">
-        <label class="ext-label">{t("ext.mermaid.preview")}</label>
-        <div class="ext-preview" ref={attach} />
+      <div class="ext-mermaid__body">
+        <div class="ext-mermaid__left">
+          <div class="ext-chips">
+            <For each={TEMPLATES}>
+              {(item) => (
+                <button class="ext-chip" onClick={() => props.onInput(item.code)}>
+                  {t(item.label)}
+                </button>
+              )}
+            </For>
+          </div>
+
+          <Show
+            when={mode() === "visual"}
+            fallback={
+              <textarea
+                class="ext-code ext-mermaid__code"
+                spellcheck={false}
+                value={props.value}
+                onInput={(event) => props.onInput(event.currentTarget.value)}
+              />
+            }
+          >
+            <Show when={chart()} fallback={<p class="ext-note">{t("ext.mermaid.visualHint")}</p>}>
+              {(flow) => <FlowBuilder chart={flow()} onChange={change} />}
+            </Show>
+          </Show>
+        </div>
+
+        <div class="ext-mermaid__right">
+          <label class="ext-label">{t("ext.mermaid.preview")}</label>
+          <div class="ext-preview" ref={attach} />
+        </div>
       </div>
     </div>
   );

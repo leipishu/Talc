@@ -1,5 +1,3 @@
-import { escapeHtml } from "./html";
-
 /** 白板场景：一块画布 + 一组图元，整体存成 JSON 放在 ```canvas 围栏里。
  *  只支持够用的四类图元（矩形、椭圆、箭头、文字）——白板是用来把想法摆出来
  *  的，不是矢量绘图软件；图元越少，Markdown 里的场景越容易读、越容易手改。 */
@@ -93,78 +91,29 @@ export function sceneToJson(scene: Scene): string {
   return JSON.stringify(scene, null, 2);
 }
 
-function label(value: string | undefined): string {
-  if (!value) return "";
-  const one = value.replace(/\s+/g, " ").trim();
-  return escapeHtml(one.length > 28 ? `${one.slice(0, 27)}…` : one);
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
-function color(el: SceneElement): string {
-  return el.color && el.color !== "" ? el.color : "accent";
-}
-
-function rect(el: SceneElement, index: number, interactive: boolean): string {
-  const w = el.w ?? 160;
-  const h = el.h ?? 90;
-  const attrs = interactive ? ` data-el="${index}"` : "";
-  const body = label(el.text);
-  const caption = body
-    ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}" class="ext-canvas__label">${body}</text>`
-    : "";
-  return `<g${attrs} data-color="${color(el)}"><rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="10" class="ext-canvas__shape"/>${caption}</g>`;
-}
-
-function ellipse(el: SceneElement, index: number, interactive: boolean): string {
-  const w = el.w ?? 160;
-  const h = el.h ?? 90;
-  const attrs = interactive ? ` data-el="${index}"` : "";
-  const body = label(el.text);
-  const caption = body
-    ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}" class="ext-canvas__label">${body}</text>`
-    : "";
-  return `<g${attrs} data-color="${color(el)}"><ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${w / 2}" ry="${h / 2}" class="ext-canvas__shape"/>${caption}</g>`;
-}
-
-function arrowHead(x1: number, y1: number, x2: number, y2: number): string {
-  const angle = Math.atan2(y2 - y1, x2 - x1);
-  const size = 10;
-  const left = `${x2 - size * Math.cos(angle - 0.45)},${y2 - size * Math.sin(angle - 0.45)}`;
-  const right = `${x2 - size * Math.cos(angle + 0.45)},${y2 - size * Math.sin(angle + 0.45)}`;
-  return `<polygon points="${x2},${y2} ${left} ${right}" class="ext-canvas__head"/>`;
-}
-
-function arrow(el: SceneElement, index: number, interactive: boolean): string {
-  const x2 = el.x2 ?? el.x + 120;
-  const y2 = el.y2 ?? el.y;
-  const attrs = interactive ? ` data-el="${index}"` : "";
-  const body = label(el.text);
-  const caption = body
-    ? `<text x="${(el.x + x2) / 2}" y="${(el.y + y2) / 2 - 8}" class="ext-canvas__label">${body}</text>`
-    : "";
-  return `<g${attrs} data-color="${color(el)}"><line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}" class="ext-canvas__line"/>${arrowHead(el.x, el.y, x2, y2)}${caption}</g>`;
-}
-
-function textNode(el: SceneElement, index: number, interactive: boolean): string {
-  const attrs = interactive ? ` data-el="${index}"` : "";
-  return `<g${attrs} data-color="${color(el)}"><text x="${el.x}" y="${el.y}" class="ext-canvas__text">${label(el.text) || "文本"}</text></g>`;
-}
-
-function elementSvg(el: SceneElement, index: number, interactive: boolean): string {
-  if (el.t === "rect") return rect(el, index, interactive);
-  if (el.t === "ellipse") return ellipse(el, index, interactive);
-  if (el.t === "arrow") return arrow(el, index, interactive);
-  return textNode(el, index, interactive);
-}
-
-/** 预览、编辑器里的块、白板弹窗共用这一份渲染：同一份 JSON 在哪都长一样。 */
-export function sceneSvg(
-  scene: Scene,
-  options: { interactive?: boolean; selected?: number } = {},
-): string {
-  const interactive = options.interactive === true;
-  const parts = scene.elements.map((el, index) => {
-    const svg = elementSvg(el, index, interactive);
-    return options.selected === index ? svg.replace("<g", '<g class="is-on"') : svg;
-  });
-  return `<svg class="ext-canvas__svg" viewBox="0 0 ${scene.w} ${scene.h}" preserveAspectRatio="xMidYMid meet" role="img">${parts.join("")}</svg>`;
+/** 图元的外接矩形。文字没有真实排版信息，按字数估一个够用的宽度，
+ *  用于框选与多选包围盒——差几个像素不影响选择。 */
+export function boundsOf(el: SceneElement): Rect {
+  if (el.t === "arrow") {
+    const x2 = el.x2 ?? el.x + 120;
+    const y2 = el.y2 ?? el.y;
+    return {
+      x: Math.min(el.x, x2),
+      y: Math.min(el.y, y2),
+      w: Math.abs(x2 - el.x),
+      h: Math.abs(y2 - el.y),
+    };
+  }
+  if (el.t === "text") {
+    const chars = el.text?.length ?? 2;
+    return { x: el.x, y: el.y - 18, w: Math.max(40, chars * 13), h: 26 };
+  }
+  return { x: el.x, y: el.y, w: el.w ?? 160, h: el.h ?? 90 };
 }
