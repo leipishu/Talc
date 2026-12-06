@@ -4,11 +4,13 @@ import {
   clampRatio,
   collectLeaves,
   createLeaf,
+  moveTabInTree,
   neighborOf,
   normalize,
   removeLeaf,
   setRatio,
   splitLeaf,
+  splitTabInTree,
 } from "./layoutTree";
 import type { LayoutNode, SplitNode } from "./layoutTree";
 
@@ -149,5 +151,76 @@ describe("不变量 5：neighborOf 取几何最近的那个方向", () => {
 
   it("不认识这个 id 时返回 null", () => {
     expect(neighborOf(grid(), "ghost", "right")).toBeNull();
+  });
+});
+
+/** 带标签的叶子：搬运测试都从这一种起步。 */
+function tabs(id: string, ids: string[], active = ids[0] ?? null): LayoutNode {
+  return createLeaf(id, ids, active);
+}
+
+describe("标签搬运：组内换位 / 跨栏搬运 / 搬空收栏", () => {
+  it("同一栏内换位，下标按去掉自己之后算", () => {
+    const root = tabs("a", ["t1", "t2", "t3"]);
+    const moved = moveTabInTree(root, "t1", "a", 2);
+    expect(moved?.layout).toEqual(createLeaf("a", ["t2", "t3", "t1"], "t1"));
+  });
+
+  it("搬到另一栏的指定位置，来源仍有多篇时保留并选中邻居", () => {
+    const root = split(tabs("a", ["t1", "t2"]), tabs("b", ["t3"]));
+    const moved = moveTabInTree(root, "t1", "b", 1);
+    const leaves = collectLeaves(moved?.layout as LayoutNode);
+    expect(leaves.map((item) => item.tabs)).toEqual([["t2"], ["t3", "t1"]]);
+    expect(leaves[0].active).toBe("t2");
+    expect(leaves[1].active).toBe("t1");
+  });
+
+  it("搬空的那一栏被收掉，树回到只剩一栏", () => {
+    const root = split(tabs("a", ["t1"]), tabs("b", ["t2"]));
+    const moved = moveTabInTree(root, "t1", "b", 0);
+    expect(moved?.leafId).toBe("b");
+    expect(moved?.layout).toEqual(createLeaf("b", ["t1", "t2"], "t1"));
+  });
+
+  it("下标越界时夹到末尾，不会把标签丢掉", () => {
+    const root = split(tabs("a", ["t1"]), tabs("b", ["t2"]));
+    const moved = moveTabInTree(root, "t1", "b", 99);
+    expect(collectLeaves(moved?.layout as LayoutNode)[0].tabs).toEqual(["t2", "t1"]);
+  });
+
+  it("目标叶子不存在时返回 null", () => {
+    expect(moveTabInTree(tabs("a", ["t1"]), "t1", "ghost", 0)).toBeNull();
+  });
+});
+
+describe("拖拽分屏：在目标叶子一侧开出新栏", () => {
+  it("把标签搬进新栏，原来的栏留下其余标签", () => {
+    const root = tabs("a", ["t1", "t2"]);
+    const moved = splitTabInTree(root, "t1", "a", "right", "fresh");
+    const leaves = collectLeaves(moved?.layout as LayoutNode);
+    expect(leaves.map((item) => item.id)).toEqual(["a", "fresh"]);
+    expect(leaves[0].tabs).toEqual(["t2"]);
+    expect(leaves[1].tabs).toEqual(["t1"]);
+  });
+
+  it("同一栏只有这一篇时拒绝：搬过去主栏就空了", () => {
+    expect(splitTabInTree(tabs("a", ["t1"]), "t1", "a", "right", "fresh")).toBeNull();
+  });
+
+  it("从别的栏搬过来时，来源搬空就收掉，叶子总数不变", () => {
+    const root = split(tabs("a", ["t1"]), tabs("b", ["t2", "t3"]));
+    const moved = splitTabInTree(root, "t1", "b", "bottom", "fresh");
+    const leaves = collectLeaves(moved?.layout as LayoutNode);
+    expect(leaves).toHaveLength(2);
+    expect(leaves.map((item) => item.id).sort()).toEqual(["b", "fresh"]);
+  });
+
+  it("叶子数到上限时拒绝，交给调用方退回普通搬运", () => {
+    let root: LayoutNode = tabs("a", ["t1", "t2"]);
+    for (let index = 0; index < MAX_LEAVES - 1; index += 1) {
+      root = splitLeaf(root, "a", "right", `x${index}`);
+    }
+    expect(collectLeaves(root)).toHaveLength(MAX_LEAVES);
+    expect(splitTabInTree(root, "t1", "a", "left", "overflow")).toBeNull();
   });
 });

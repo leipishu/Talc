@@ -1,7 +1,8 @@
 import { Show, createEffect } from "solid-js";
+import { reportFocused } from "../../app/cursor";
 import { useMode } from "../../app/modes/context";
 import { useWidth } from "./useWidth";
-import { paneTab, paneText, setFocusPane, splitOpen } from "../../app/modes/store";
+import { paneTab, paneText, paneView, setFocusPane, splitOpen } from "../../app/modes/store";
 import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
@@ -119,7 +120,11 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
       classList={{ "pane-split": split(), "is-drop-target": dropPane() === props.pane }}
       style={style()}
       data-pane={props.pane}
-      onPointerDown={() => setFocusPane(ctx.id, props.pane)}
+      onPointerDown={() => {
+        setFocusPane(ctx.id, props.pane);
+        // 状态栏的行列号跟着焦点走：换栏之后立刻读一次那一栏的光标
+        reportFocused();
+      }}
     >
       <TabStrip pane={props.pane} />
 
@@ -131,7 +136,7 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
           <PaperEmpty pane={props.pane} />
         </div>
 
-        <Show when={props.preview && hasDoc() && ctx.session.view === "source"}>
+        <Show when={props.preview && hasDoc() && paneView(ctx.id, props.pane) === "source"}>
           <PanePreview
             text={() => paneText(ctx.id, props.pane)}
             open={view.open}

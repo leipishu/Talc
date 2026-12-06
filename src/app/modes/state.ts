@@ -10,6 +10,7 @@ import {
   type Pane,
   type Route,
   type TabState,
+  type ViewMode,
 } from "./types";
 
 const KEY = "talc.sessions.v3";
@@ -51,7 +52,12 @@ export function blank(): ModeSession {
   };
 }
 
-export function tabOf(path: string | null, text: string, group: Pane = "main"): TabState {
+export function tabOf(
+  path: string | null,
+  text: string,
+  group: Pane = "main",
+  view?: ViewMode,
+): TabState {
   return {
     id: newTabId(),
     path,
@@ -61,6 +67,7 @@ export function tabOf(path: string | null, text: string, group: Pane = "main"): 
     external: false,
     scroll: 0,
     group,
+    view,
   };
 }
 
@@ -88,6 +95,11 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
     external: false,
     scroll: raw.scroll ?? 0,
     group: raw.group === "split" ? "split" : "main",
+    view:
+      raw.view === "source" || raw.view === "hybrid" || raw.view === "wysiwyg"
+        ? raw.view
+        : undefined,
+    cursor: raw.cursor ?? null,
     // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
     stale: raw.stale ?? (path !== null && text === ""),
   };
@@ -204,6 +216,13 @@ export function tabScroll(id: ModeId, tabId: string): number {
 
 export function paneTab(id: ModeId, pane: Pane): string {
   return pane === "split" ? sessions[id].splitTab : sessions[id].activeTab;
+}
+
+/** 某一栏当前该用哪种视图：以标签自己的为准，老会话没有就退回会话默认。
+ *  与笔记的"每个标签各带一档"对齐——同一屏的两篇互不影响。 */
+export function paneView(id: ModeId, pane: Pane): ViewMode {
+  const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, pane));
+  return tab?.view ?? sessions[id].view;
 }
 
 /** 某一栏那一组标签，顺序即标签条顺序。 */
@@ -328,4 +347,11 @@ export function enterRoute(next: Route): void {
   if (route() === next) return;
   persist();
   setRoute(next);
+}
+
+/** 标签条上的文件名：只看路径最后一段，没有路径就当未命名。 */
+export function tabName(tab: TabState): string {
+  if (!tab.path) return "未命名.md";
+  const parts = tab.path.split(/[\\/]/);
+  return parts[parts.length - 1] || tab.path;
 }

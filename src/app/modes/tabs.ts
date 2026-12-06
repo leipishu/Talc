@@ -12,7 +12,14 @@ import {
   states,
   tabOf,
 } from "./state";
-import { MODE_IDS, type ModeId, type Pane, type SplitSide, type TabState } from "./types";
+import {
+  MODE_IDS,
+  type ModeId,
+  type Pane,
+  type SplitSide,
+  type TabState,
+  type ViewMode,
+} from "./types";
 
 /** 标签不是越多越好：持久化进 localStorage，留太多会把配额吃穿。 */
 const MAX_TABS = 12;
@@ -122,7 +129,8 @@ export function openDoc(path: string | null, content: string, group?: Pane): voi
   }
 
   const target = group ?? focusPane(id);
-  const tab = tabOf(path, content, target);
+  // 新标签继承会话上最近一次选的视图：换视图是"这一篇的偏好"，也是下一篇的起点
+  const tab = tabOf(path, content, target, sessions[id].view);
   setSessions(id, "tabs", trim(id, [...sessions[id].tabs, tab]));
   if (target === "split") setSessions(id, "splitTab", tab.id);
   else {
@@ -313,6 +321,23 @@ export function cycleTab(step: 1 | -1): void {
   if (next) activateTab(id, next.id);
 }
 
+/** 视图模式是标签级状态：与笔记一致，切视图只影响当前这一篇。
+ *  会话上的那一份留着当"下一篇的默认值"，新标签因此继承最近一次选择。 */
+export function setTabView(id: ModeId, tabId: string, view: ViewMode): void {
+  const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
+  if (index >= 0) setSessions(id, "tabs", index, "view", view);
+  setSessions(id, "view", view);
+  persist();
+}
+
+/** 光标按标签记：切回来落在原处，应用重启后也能恢复。 */
+export function setTabCursor(id: ModeId, tabId: string, anchor: number, head: number): void {
+  const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
+  if (index < 0) return;
+  setSessions(id, "tabs", index, "cursor", { anchor, head });
+  schedulePersist();
+}
+
 /** 副栏的滚动位置存在自己的标签记录里，切回来才回到原处。 */
 export function setTabScroll(id: ModeId, tabId: string, scroll: number): void {
   const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
@@ -340,10 +365,4 @@ export function setTabSaved(id: ModeId, tabId: string, next: { path: string; tex
     });
   }
   persist();
-}
-
-export function tabName(tab: TabState): string {
-  if (!tab.path) return "未命名.md";
-  const parts = tab.path.split(/[\\/]/);
-  return parts[parts.length - 1] || tab.path;
 }

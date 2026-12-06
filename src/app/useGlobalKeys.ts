@@ -7,6 +7,8 @@ import {
   currentMode,
   cycleTab,
   enterRoute,
+  focusPane,
+  paneView,
   patch,
   route,
   sessions,
@@ -96,7 +98,7 @@ function handleInline(event: KeyboardEvent, key: string, shift: boolean): boolea
   const target = event.target as HTMLElement | null;
   if (shift || typeof target?.closest !== "function" || !target.closest(".cm-editor")) return false;
   const id = currentMode();
-  if (!id || sessions[id].view !== "wysiwyg") return false;
+  if (!id || paneView(id, focusPane(id)) !== "wysiwyg") return false;
   if (key !== "b" && key !== "i") return false;
   runFormat(activeView(), key === "b" ? "bold" : "italic");
   return true;

@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { useMode } from "../../app/modes/context";
+import { paneView } from "../../app/modes/store";
 import { reloadFromDisk } from "../../app/document";
 import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
@@ -30,7 +31,7 @@ export function EditorSurface(props: { pane?: Pane }) {
   return (
     <>
       <PropsBar pane={pane()} />
-      <Show when={ctx.session.view === "wysiwyg"}>
+      <Show when={paneView(ctx.id, pane()) === "wysiwyg"}>
         <Toolbar pane={pane()} />
       </Show>
       <Show when={pane() === "main" && ctx.session.external}>

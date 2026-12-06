@@ -1,5 +1,5 @@
 import type { EditorState } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { saveFile } from "../app/document";
@@ -10,10 +10,14 @@ import {
   cachedView,
   docKey,
   dropState,
+  focusPane,
   forgetView,
   paneTab,
   paneText,
+  paneView,
   saveState,
+  sessions,
+  setTabCursor,
   setTabScroll,
   setTabText,
   stateFor,
@@ -21,6 +25,7 @@ import {
 } from "../app/modes/store";
 import type { Pane } from "../app/modes/types";
 import { settings } from "../app/settings";
+import { reportCursor } from "../app/cursor";
 import { countWords } from "../app/text";
 import { refreshVault, vault } from "../app/vault";
 import { saveAttachment } from "../ipc";
@@ -101,12 +106,18 @@ export function blogBuild(
 ) {
   return (doc: string): EditorState =>
     createEditorState(doc, {
-      mode: ctx.session.view,
+      mode: paneView(ctx.id, pane()),
       editable: paneTab(ctx.id, pane()) !== "",
       comps: COMPS,
       extra: [
         completions({ names: noteNames }),
         selectionBar,
+        // 状态栏的行列号跟着焦点栏走；另一栏的编辑不该改它
+        EditorView.updateListener.of((update) => {
+          if (!update.selectionSet && !update.docChanged) return;
+          if (focusPane(ctx.id) !== pane()) return;
+          reportCursor(update.state);
+        }),
         attachments({
           root: () => ctx.session.root,
           save: async (name, data) => {
@@ -120,11 +131,36 @@ export function blogBuild(
     });
 }
 
+/** 这一篇上次的光标位置。会话里没有就返回 null（老会话、新标签）。 */
+function savedCursor(ctx: ModeContextValue, tabId: string) {
+  return sessions[ctx.id].tabs.find((tab) => tab.id === tabId)?.cursor ?? null;
+}
+
+/** 把光标放回上次的位置。偏移要夹到当前正文长度以内：
+ *  文件在别处被改短过之后，旧偏移会让 CodeMirror 直接抛越界。 */
+function restoreCursor(
+  ctx: ModeContextValue,
+  tabId: string,
+  session: EditorSession | undefined,
+): void {
+  const saved = savedCursor(ctx, tabId);
+  const view = session?.current;
+  if (!saved || !view) return;
+  const max = view.state.doc.length;
+  const anchor = Math.min(Math.max(saved.anchor, 0), max);
+  const head = Math.min(Math.max(saved.head, 0), max);
+  view.dispatch({ selection: { anchor, head } });
+}
+
 /** 行号是独立开关，和视图模式分开重配。 */
-function useLineNumbers(ctx: ModeContextValue, view: () => EditorView | null): void {
+function useLineNumbers(
+  ctx: ModeContextValue,
+  pane: () => Pane,
+  view: () => EditorView | null,
+): void {
   createEffect(() => {
     const numbered = settings().editor.lineNumbers;
-    const mode = ctx.session.view;
+    const mode = paneView(ctx.id, pane());
     const target = view();
     if (!target) return;
     void numbered;
@@ -154,11 +190,13 @@ export function useBlogSession(args: {
       source: {
         key: () => docKey(ctx.id, paneTab(ctx.id, pane())),
         text: () => paneText(ctx.id, pane()),
-        mode: () => ctx.session.view,
+        mode: () => paneView(ctx.id, pane()),
       },
       build,
     });
     session.mount();
+    restoreCursor(ctx, paneTab(ctx.id, pane()), session);
+    if (focusPane(ctx.id) === pane() && session.current) reportCursor(session.current.state);
 
     // 恢复出来的标签只有路径：正文补读回来之后原地换掉空文档
     whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));
@@ -170,13 +208,24 @@ export function useBlogSession(args: {
   useEditorSync({
     session: () => session,
     key: () => docKey(ctx.id, paneTab(ctx.id, pane())),
-    mode: () => ctx.session.view,
-    afterOpen: () => {
+    mode: () => paneView(ctx.id, pane()),
+    // 切走之前记下光标：切回来要落在原处
+    beforeLeave: (prev) => {
+      const view = session?.current;
+      if (!view) return;
+      const main = view.state.selection.main;
+      setTabCursor(ctx.id, prev, main.anchor, main.head);
+    },
+    afterOpen: (next) => {
       whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));
+      restoreCursor(ctx, next, session);
+      if (focusPane(ctx.id) === pane() && session?.current) {
+        reportCursor(session.current.state);
+      }
     },
   });
 
-  useLineNumbers(ctx, () => session?.current ?? null);
+  useLineNumbers(ctx, pane, () => session?.current ?? null);
 
   createEffect(
     on(

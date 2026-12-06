@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { For, Show } from "solid-js";
-import { currentMode, patch, sessions } from "../../app/modes";
+import { currentMode, focusPane, paneTab, paneView, patch, setTabView } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import type { ModeId } from "../../app/modes/types";
 import { setSettingsOpen } from "../../app/settings";
@@ -10,19 +10,30 @@ import { isDesktop } from "../../ipc";
 import { TalcMark, TalcWordmark } from "../brand";
 import { IconGear, IconMoon, IconSun } from "../icons";
 import { ModeMenu } from "./ModeMenu";
+import { RootSwitch } from "./RootSwitch";
 import { WindowControls } from "./WindowControls";
 
+/** 视图切换跟着焦点栏走：切的是"这一栏正在看的这一篇"，与笔记的顶栏一致。
+ *  两栏各带一档，改一边不会把另一边也改掉。 */
 function ViewSwitch(props: { id: ModeId }) {
+  const pane = () => focusPane(props.id);
+  const current = () => paneView(props.id, pane());
+
   return (
     <div class="seg" role="tablist" aria-label={t("view.label")}>
       <For each={MODES[props.id].views}>
         {(view) => (
           <button
             class="seg__item"
-            classList={{ "is-on": sessions[props.id].view === view }}
+            classList={{ "is-on": current() === view }}
             role="tab"
-            aria-selected={sessions[props.id].view === view}
-            onClick={() => patch(props.id, { view })}
+            aria-selected={current() === view}
+            onClick={() => {
+              const tabId = paneTab(props.id, pane());
+              // 还没开文件时只改会话默认值：下一篇打开就是这一档
+              if (tabId) setTabView(props.id, tabId, view);
+              else patch(props.id, { view });
+            }}
           >
             {t(`mode.${view}`)}
           </button>
@@ -42,7 +53,7 @@ function startDrag(event: PointerEvent): void {
   void getCurrentWindow().startDragging();
 }
 
-/** 顶栏只放全局的东西：品牌、模式、视图切换、主题与设置。
+/** 顶栏只放全局的东西：品牌、模式、文件夹、视图切换、主题与设置。
  *  文件名与多开标签交给下面的标签条，不再挤这一行。 */
 export function TitleBar() {
   const id = () => currentMode();
@@ -59,6 +70,7 @@ export function TitleBar() {
       </span>
 
       <ModeMenu />
+      <RootSwitch />
 
       <div class="tb-right">
         <Show when={id()}>{(mode) => <ViewSwitch id={mode()} />}</Show>

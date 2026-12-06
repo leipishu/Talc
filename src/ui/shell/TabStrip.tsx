@@ -1,8 +1,10 @@
-import { For, Show, createEffect, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { openFile } from "../../app/document";
 import {
   activateTab,
   closeGroup,
+  closeOthers,
+  closeRight,
   closeTab,
   currentMode,
   groupTabs,
@@ -15,6 +17,9 @@ import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
 import { attachStrip } from "./stripScroll";
+import { TabMenu } from "./TabMenu";
+import type { TabMenuItem } from "./TabMenu";
+import { useFlip, useReveal } from "./stripMotion";
 import {
   clickSuppressed,
   dragLabel,
@@ -40,7 +45,12 @@ function close(mode: ModeId, tabId: string): void {
 }
 
 /** 一个标签。index 是"去掉被拖那一篇之后"的组内序号，拖放计算直接用它。 */
-function Tab(props: { mode: ModeId; tab: TabState; index: number }) {
+function Tab(props: {
+  mode: ModeId;
+  tab: TabState;
+  index: number;
+  onMenu: (event: MouseEvent) => void;
+}) {
   const active = () => {
     const now = sessions[props.mode];
     return props.tab.group === "split"
@@ -66,6 +76,11 @@ function Tab(props: { mode: ModeId; tab: TabState; index: number }) {
         if (event.button !== 1) return;
         event.preventDefault();
         close(props.mode, props.tab.id);
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        props.onMenu(event);
       }}
     >
       <span class="tab__name">{tabName(props.tab)}</span>
@@ -114,87 +129,97 @@ function GroupActions(props: { pane: Pane }) {
   );
 }
 
-/** FLIP：状态一变，先按旧位置算位移，再用 WAAPI 滑到新位置。
- *  这样"替身插进来"时，其它标签是真的挪过去，而不是瞬移。 */
-function useFlip(strip: () => HTMLElement | undefined, track: () => unknown): void {
-  const last = new Map<string, DOMRect>();
-
-  const snapshot = () => {
-    last.clear();
-    const el = strip();
-    if (!el) return;
-    for (const node of el.querySelectorAll<HTMLElement>("[data-tab-id]")) {
-      const id = node.dataset.tabId;
-      if (id) last.set(id, node.getBoundingClientRect());
-    }
-  };
-
-  /** 横向滚动会把整条标签一起推走，那不是"换位"，不该做位移动画：
-   *  滚动时掐掉在跑的动画，再把基准重新量一遍。
-   *  （打开文章时标签条会自动滚到新标签，不重新量的话下一次变化
-   *  会把滚动距离当成位移，整条标签滑出去几百像素。） */
-  const resync = () => {
-    const el = strip();
-    if (el) {
-      for (const node of el.querySelectorAll<HTMLElement>("[data-tab-id]")) {
-        for (const anim of node.getAnimations()) anim.cancel();
-      }
-    }
-    snapshot();
-  };
-
-  onMount(() => {
-    snapshot();
-    const el = strip();
-    el?.addEventListener("scroll", resync, { passive: true });
-    onCleanup(() => el?.removeEventListener("scroll", resync));
-  });
-
-  createEffect(
-    on(
-      track,
-      () => {
-        const el = strip();
-        if (el) {
-          for (const node of el.querySelectorAll<HTMLElement>("[data-tab-id]")) {
-            const before = last.get(node.dataset.tabId ?? "");
-            if (!before) continue;
-            const dx = before.left - node.getBoundingClientRect().left;
-            // 超过一个标签宽的位移只可能是滚动或换栏，不做横向滑行
-            if (Math.abs(dx) < 1 || Math.abs(dx) > node.offsetWidth + 32) continue;
-            node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0)" }], {
-              duration: 150,
-              easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-            });
-          }
-        }
-        snapshot();
-      },
-      { defer: true },
-    ),
-  );
-}
-
 /** 这一栏当前选中的标签 id（跟随响应式）。 */
 function activeId(mode: ModeId | null, pane: Pane): string {
   if (!mode) return "";
   return pane === "split" ? sessions[mode].splitTab : sessions[mode].activeTab;
 }
 
-/** 切标签后把当前标签滚进可视区，标签一多也不会"选中了却看不见"。 */
-function useReveal(strip: () => HTMLElement | undefined, track: () => unknown): void {
-  createEffect(() => {
-    void track();
-    requestAnimationFrame(() => {
-      strip()?.querySelector<HTMLElement>(".tab.is-on")?.scrollIntoView({ block: "nearest" });
-    });
-  });
+/** 标签条的列表部分：拖动时被拖的那一篇从条上摘下，落点位置放一个同形的替身。 */
+function TabList(props: {
+  tabs: TabState[];
+  insert: number | null;
+  onMenu: (event: MouseEvent, tab: TabState) => void;
+}) {
+  return (
+    <Show when={currentMode()} keyed>
+      {(mode) => (
+        <>
+          <For each={props.tabs}>
+            {(tab, index) => (
+              <>
+                <Show when={props.insert === index()}>
+                  <TabGhost />
+                </Show>
+                <Tab
+                  mode={mode}
+                  tab={tab}
+                  index={index()}
+                  onMenu={(event) => props.onMenu(event, tab)}
+                />
+              </>
+            )}
+          </For>
+          <Show when={props.insert === props.tabs.length}>
+            <TabGhost />
+          </Show>
+        </>
+      )}
+    </Show>
+  );
+}
+
+interface StripMenuState {
+  x: number;
+  y: number;
+  tab: TabState;
+}
+
+/** 标签右键菜单：关闭拦脏标签，批量关闭里有一篇脏就整批拒绝。 */
+function StripMenu(props: { menu: StripMenuState | null; onDone: () => void }) {
+  const items = (tab: TabState): TabMenuItem[] => {
+    const mode = currentMode();
+    if (!mode) return [];
+    const list = groupTabs(mode, tab.group);
+    const at = list.findIndex((item) => item.id === tab.id);
+    const warn = (result: ReturnType<typeof closeTab>) => {
+      if (result === "dirty") showToast(t("tab.closeDirty"));
+    };
+    return [
+      { label: t("ctx.closeTab"), run: () => warn(closeTab(mode, tab.id)) },
+      {
+        label: t("ctx.closeOthers"),
+        disabled: list.length <= 1,
+        run: () => warn(closeOthers(mode, tab.id)),
+      },
+      {
+        label: t("ctx.closeRight"),
+        disabled: at < 0 || at === list.length - 1,
+        run: () => warn(closeRight(mode, tab.id)),
+      },
+    ];
+  };
+
+  return (
+    <Show when={props.menu}>
+      {(state) => (
+        <TabMenu
+          x={state().x}
+          y={state().y}
+          title={tabName(state().tab)}
+          items={items(state().tab)}
+          onDone={props.onDone}
+        />
+      )}
+    </Show>
+  );
 }
 
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
  *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。 */
 export function TabStrip(props: { pane: Pane }) {
   const id = () => currentMode();
+  const [menu, setMenu] = createSignal<StripMenuState | null>(null);
 
   // 去掉被拖那一篇之后的列表：元素还是同一批 store 对象，For 不会重建 DOM
   const list = () => {
@@ -215,10 +240,10 @@ export function TabStrip(props: { pane: Pane }) {
     () => strip,
     () => [list().length, insert()],
   );
-
   useReveal(
     () => strip,
     () => [list().length, activeId(id(), props.pane)],
+    "tab is-on",
   );
 
   return (
@@ -232,27 +257,13 @@ export function TabStrip(props: { pane: Pane }) {
       aria-label={t("tab.list")}
       data-tab-group={props.pane}
     >
-      <Show when={id()} keyed>
-        {(mode) => (
-          <>
-            <For each={list()}>
-              {(tab, index) => (
-                <>
-                  <Show when={insert() === index()}>
-                    <TabGhost />
-                  </Show>
-                  <Tab mode={mode} tab={tab} index={index()} />
-                </>
-              )}
-            </For>
-            <Show when={insert() === list().length}>
-              <TabGhost />
-            </Show>
-          </>
-        )}
-      </Show>
-
+      <TabList
+        tabs={list()}
+        insert={insert()}
+        onMenu={(event, tab) => setMenu({ x: event.clientX, y: event.clientY, tab })}
+      />
       <GroupActions pane={props.pane} />
+      <StripMenu menu={menu()} onDone={() => setMenu(null)} />
     </div>
   );
 }
