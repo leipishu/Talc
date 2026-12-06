@@ -69,6 +69,7 @@
   --text-body: #e7e7ec;
   --text-2: #a1a1a6;
   --text-3: #6e6e73;
+  --text-meta: #8c8c91;
 
   --stroke: rgba(255, 255, 255, 0.085);
   --stroke-strong: rgba(255, 255, 255, 0.14);
@@ -151,6 +152,7 @@
   --text-body: #2b2b2e;
   --text-2: #6e6e73;
   --text-3: #9a9aa0;
+  --text-meta: #74747a;
 
   --stroke: rgba(0, 0, 0, 0.085);
   --stroke-strong: rgba(0, 0, 0, 0.16);
@@ -230,6 +232,7 @@
   --text-body: #453c2b;
   --text-2: #6b5f4a;
   --text-3: #9a8c72;
+  --text-meta: #857659;
 
   --stroke: rgba(90, 70, 40, 0.12);
   --stroke-strong: rgba(90, 70, 40, 0.2);

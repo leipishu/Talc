@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { settings } from "../settings";
 import { createStore } from "solid-js/store";
+import { recordWorkspace } from "../workspaces";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import {
@@ -357,7 +358,22 @@ export function persist(): void {
 export function enterRoute(next: Route): void {
   if (route() === next) return;
   persist();
+  // 切走与切进各记一次：离开时把标签数与停在哪一篇带走，切进时刷新使用时间
+  const from = currentMode();
+  if (from) rememberRoot(from);
+  if (next !== "home") rememberRoot(next);
   setRoute(next);
+}
+
+/** 把某个模式当前的根写进启动台的历史。没有根就不记，避免写入空条目。 */
+function rememberRoot(id: ModeId): void {
+  const session = sessions[id];
+  if (!session.root) return;
+  const active = session.tabs.find((tab) => tab.id === session.activeTab);
+  recordWorkspace(id, session.root, {
+    lastDoc: active?.path ?? session.docPath ?? "",
+    tabs: session.tabs.length,
+  });
 }
 
 /** 标签条上的文件名：只看路径最后一段，没有路径就当未命名。 */

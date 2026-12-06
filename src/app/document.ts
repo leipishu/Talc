@@ -25,7 +25,8 @@ import {
   setTabSaved,
 } from "./modes/store";
 import { absoluteOf } from "./paths";
-import { remember } from "./recent";
+import { recordWriting } from "./activity";
+import { recordWorkspace } from "./workspaces";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
 import { markSaved, noteStamp } from "./watch";
@@ -62,7 +63,10 @@ export async function openFile(): Promise<void> {
     const contents = await Promise.all(paths.map((path) => loadDocument(path)));
     paths.forEach((path, index) => {
       openDoc(path, contents[index]);
-      remember(id, path);
+    });
+    recordWorkspace(id, sessions[id].root, {
+      lastDoc: sessions[id].docPath ?? paths[paths.length - 1],
+      tabs: sessions[id].tabs.length,
     });
     showToast(t("toast.opened"));
   } catch (error) {
@@ -108,9 +112,15 @@ export async function saveFile(): Promise<void> {
     if (next !== current) replaceDocIn(pane, next);
     setTabSaved(id, tabId, { path: target, text: next });
     markSaved(target);
+    // 另存为会换路径：历史里「上次停在哪一篇」跟着更新
+    recordWorkspace(id, sessions[id].root, {
+      lastDoc: target,
+      tabs: sessions[id].tabs.length,
+    });
     void fileStamp(target)
       .then((stamp) => noteStamp(target, stamp))
       .catch(() => undefined);
+    recordWriting(previous, next);
     // 存盘会改 git 变更列表，也会让「未保存」标记消失
     refreshGit();
     bumpFs();
@@ -129,8 +139,8 @@ export async function openFolder(): Promise<void> {
   }
   const picked = await open({ directory: true, multiple: false });
   if (typeof picked !== "string") return;
-  remember(id, picked);
   patch(id, { root: picked });
+  recordWorkspace(id, picked, { tabs: sessions[id].tabs.length });
 }
 
 /** 面板给过来的路径可能是仓库相对路径（文章库就是），落到文件系统前先补成绝对路径。 */
