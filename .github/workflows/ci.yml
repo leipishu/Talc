@@ -79,8 +79,9 @@ jobs:
       - name: bundle budget
         run: pnpm bench:bundle:check
 
-  # 格式化、lint 与单测都不依赖 Windows：`talc` 之外的 crate 只用到 serde / git2 /
-  # notify 这些可移植依赖。放到 Ubuntu 上跑，Windows runner 只留给真正需要 WebView2 的应用壳。
+  # 格式化、lint 与单测都不依赖 Windows：`talc` 与 `talc-desktop` 之外都是可移植 crate。
+  # 桌面壳（GPUI）在 Linux 上要额外系统库、且只有 Windows 是目标平台，所以和 `talc` 一起
+  # 放到 Windows job。工具链跟随 rust-toolchain.toml（GPUI 生态要求 1.100+）。
   rust-lint:
     name: rust-lint
     runs-on: ubuntu-latest
@@ -88,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.0
         with:
           components: rustfmt, clippy
 
@@ -98,14 +99,14 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: clippy
-        run: cargo clippy --workspace --exclude talc --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude talc --exclude talc-desktop --all-targets -- -D warnings
 
       # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。
       - name: test crates
-        run: cargo test --workspace --exclude talc
+        run: cargo test --workspace --exclude talc --exclude talc-desktop
 
-  # 应用壳要链接 WebView2，只能在 Windows 上编译。`generate_context!` 会嵌入 dist，
-  # 所以前端必须先构建。这里用 clippy 覆盖 `cargo check`，顺带把应用壳的 lint 也做了。
+  # 两个应用壳都只能在 Windows 上编译：`talc` 要链接 WebView2，`talc-desktop` 走 GPUI 的
+  # Windows 后端。`generate_context!` 会嵌入 dist，所以前端必须先构建。
   rust-app:
     name: rust-app
     needs: changes
@@ -115,7 +116,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.0
         with:
           components: clippy
 
@@ -133,8 +134,11 @@ jobs:
       - name: build frontend
         run: pnpm build
 
-      - name: clippy app shell
-        run: cargo clippy -p talc --all-targets -- -D warnings
+      - name: clippy app shells
+        run: cargo clippy -p talc -p talc-desktop --all-targets -- -D warnings
+
+      - name: test desktop shell
+        run: cargo test -p talc-desktop
 
   # 依赖许可门禁，先只报告（continue-on-error），确认现状后再收紧为失败。
   licenses:
