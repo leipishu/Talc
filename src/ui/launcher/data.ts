@@ -7,18 +7,17 @@ export type Filter = "all" | ModeId;
 
 export const FILTERS: Filter[] = ["all", ...MODE_IDS];
 
-/** 相对时间：只做到「周」，再久就给日期，避免「37 天前」这种没人算得清的字。 */
+/** 相对时间交给 Intl：中文「昨天」、英文「yesterday」都由平台给，不用维护一份词表。 */
 export function ago(ts: number): string {
-  const minutes = Math.round((Date.now() - ts) / 60_000);
-  if (minutes < 1) return t("time.now");
-  if (minutes < 60) return t("time.minutes", { count: minutes });
+  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
+  const minutes = Math.round((ts - Date.now()) / 60_000);
+  if (minutes > -1) return rtf.format(0, "second");
+  if (minutes > -60) return rtf.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return t("time.hours", { count: hours });
+  if (hours > -24) return rtf.format(hours, "hour");
   const days = Math.round(hours / 24);
-  if (days === 1) return t("time.yesterday");
-  if (days < 7) return t("time.days", { count: days });
-  const weeks = Math.round(days / 7);
-  if (weeks < 5) return t("time.weeks", { count: weeks });
+  if (days > -7) return rtf.format(days, "day");
+  if (days > -35) return rtf.format(Math.round(days / 7), "week");
   return new Date(ts).toLocaleDateString(locale(), { month: "numeric", day: "numeric" });
 }
 
@@ -51,7 +50,7 @@ export function metaOf(entry: WorkspaceEntry): string {
 export function openLabel(mode: ModeId): string {
   if (mode === "blog") return t("launcher.openRepo");
   if (mode === "notes") return t("launcher.openVault");
-  return t("launcher.openFolder");
+  return t("cmd.openFolder");
 }
 
 export function compareEntries(a: WorkspaceEntry, b: WorkspaceEntry): number {

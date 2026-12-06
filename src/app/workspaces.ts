@@ -1,5 +1,6 @@
 import { createStore } from "solid-js/store";
 import type { ModeId } from "./modes/types";
+import { baseName } from "./paths";
 
 /** 启动台上的一个工作区：博客仓库、笔记库，或简单模式的普通文件夹。
  *
@@ -22,16 +23,6 @@ export interface WorkspaceEntry {
 const KEY = "talc.workspaces.v1";
 /** 与页脚提示保持一致：置顶的不参与淘汰。 */
 const MAX = 12;
-
-/** 迁移种子要读的两个键。这里只读字符串、不 import 对应模块：
- *  笔记整块是按需加载的，不能因为启动台把笔记拖进首屏。 */
-const SESSIONS_KEY = "talc.sessions.v3";
-const NOTES_KEY = "talc.notes.workspace.v1";
-
-function baseName(path: string): string {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] ?? path;
-}
 
 export function workspaceKey(entry: WorkspaceEntry): string {
   return `${entry.mode}|${entry.root}`;
@@ -61,62 +52,6 @@ function parse(raw: unknown): WorkspaceEntry[] {
   return out;
 }
 
-/** 第一次升级到带历史的版本：把当前两个模式的根与笔记库接过来。
- *  只在没有历史记录时执行，所以用户删掉的条目不会在下次启动时复活。 */
-function seed(): WorkspaceEntry[] {
-  const out: WorkspaceEntry[] = [];
-  const now = Date.now();
-  seedSessions(out, now);
-  seedNotes(out, now);
-  return out;
-}
-
-function seedSessions(out: WorkspaceEntry[], now: number): void {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(SESSIONS_KEY) ?? "{}") as Record<
-      string,
-      unknown
-    >;
-    for (const mode of ["blog", "simple"] as const) {
-      const session = raw[mode] as
-        { root?: unknown; tabs?: unknown; docPath?: unknown } | undefined;
-      if (!session || typeof session.root !== "string" || !session.root) continue;
-      out.push({
-        mode,
-        root: session.root,
-        name: baseName(session.root),
-        lastUsed: now - out.length * 60_000,
-        pinned: false,
-        lastDoc: typeof session.docPath === "string" ? session.docPath : "",
-        tabs: Array.isArray(session.tabs) ? session.tabs.length : 0,
-      });
-    }
-  } catch {
-    // 坏数据就当没有：启动台可以空着，重建成本只是重新打开一次
-  }
-}
-
-function seedNotes(out: WorkspaceEntry[], now: number): void {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(NOTES_KEY) ?? "null") as {
-      vault?: unknown;
-      tabs?: unknown;
-    } | null;
-    if (!raw || typeof raw.vault !== "string" || !raw.vault) return;
-    out.push({
-      mode: "notes",
-      root: raw.vault,
-      name: baseName(raw.vault),
-      lastUsed: now - out.length * 60_000,
-      pinned: false,
-      lastDoc: "",
-      tabs: raw.tabs && typeof raw.tabs === "object" ? Object.keys(raw.tabs).length : 0,
-    });
-  } catch {
-    // 同上
-  }
-}
-
 function write(items: WorkspaceEntry[]): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items));
@@ -125,16 +60,14 @@ function write(items: WorkspaceEntry[]): void {
   }
 }
 
-function load(): WorkspaceEntry[] {
+function readStored(): WorkspaceEntry[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw !== null) return parse(JSON.parse(raw));
   } catch {
-    return [];
+    // 坏数据从空列表起步，不阻塞启动
   }
-  const seeded = seed();
-  write(seeded);
-  return seeded;
+  return [];
 }
 
 /** 超出上限时淘汰最久未用且未置顶的条目。 */
@@ -147,7 +80,7 @@ function trim(items: WorkspaceEntry[]): WorkspaceEntry[] {
   return items.filter((entry) => !drop.has(workspaceKey(entry)));
 }
 
-const [state, setState] = createStore<{ items: WorkspaceEntry[] }>({ items: load() });
+const [state, setState] = createStore<{ items: WorkspaceEntry[] }>({ items: readStored() });
 
 /** 只读列表：启动台、设置页都从这里取，排序交给调用方。 */
 export function workspaces(): WorkspaceEntry[] {
@@ -197,3 +130,22 @@ export function togglePin(mode: ModeId, root: string): boolean {
 export function forgetWorkspace(mode: ModeId, root: string): void {
   commit(state.items.filter((entry) => entry.mode !== mode || entry.root !== root));
 }
+
+/** 第一次升级：种子块按需下载，只跑一次；用户删掉的条目不会在下次启动时复活。 */
+function seedIfMissing(): void {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(KEY);
+  } catch {
+    return;
+  }
+  if (raw !== null) return;
+  void import("./workspaceSeed").then(({ seedWorkspaces }) => {
+    const existing = new Set(state.items.map(workspaceKey));
+    const add = seedWorkspaces().filter((entry) => !existing.has(workspaceKey(entry)));
+    if (add.length > 0) commit([...state.items, ...add]);
+    else if (state.items.length === 0) write([]);
+  });
+}
+
+seedIfMissing();
