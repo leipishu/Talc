@@ -49,15 +49,6 @@ export function notePath(root: string, path: string): string {
   return joinPath(root, path.replace(/[\\/]+/g, separator));
 }
 
-const MARKDOWN = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
-
-/** 选一篇库外的笔记打开。与博客的"打开文件"同一条对话框，只是笔记里按篇处理。 */
-export async function chooseNote(): Promise<string | null> {
-  if (!isDesktop) return null;
-  const picked = await open({ multiple: false, directory: false, filters: [MARKDOWN] });
-  return typeof picked === "string" ? picked : null;
-}
-
 export async function chooseVault(): Promise<string | null> {
   if (!isDesktop) return DEMO_ROOT;
   const picked = await open({ directory: true, multiple: false });

@@ -9,7 +9,6 @@ import {
   splitWith,
 } from "../../app/modes/store";
 import type { ModeId, Pane, SplitSide } from "../../app/modes/types";
-import { dissolveTab, liftTab, moveLifted, settleTab } from "./tabLift";
 
 /** 标签拖拽走指针事件，不用 HTML5 drag-and-drop：
  *  Windows 上 Tauri 的窗口把拖放交给系统处理，页面内的 dragstart/drop 会被判成
@@ -25,6 +24,8 @@ export const [dropIndex, setDropIndex] = createSignal<{ group: Pane; index: numb
 export const [dragWidth, setDragWidth] = createSignal(0);
 export const [dragLabel, setDragLabel] = createSignal("");
 
+/** 抬起时的放大倍数：跟手的那个就是真标签的克隆，只是"离了条"。 */
+const LIFT = 1.04;
 /** 指针移动超过这个距离才算拖拽，避免点标签变成拖标签。 */
 const THRESHOLD = 4;
 
@@ -33,6 +34,106 @@ let suppressUntil = 0;
 
 export function clickSuppressed(): boolean {
   return Date.now() < suppressUntil;
+}
+
+/** 跟着光标的那块。它是真标签的 DOM 克隆，所以文字、关闭按钮、宽度、
+ *  当前选中态都和条上一模一样——"拿在手上"的必须是这个实体本身。 */
+let held: HTMLElement | null = null;
+let heldW = 0;
+let heldH = 0;
+
+function place(x: number, y: number): void {
+  if (!held) return;
+  // 注意合成顺序：独立的 scale 属性是乘在 transform 外面的，
+  // 平移量会被缩放一起放大，所以要把目标位置先除掉 scale 再补回中心偏移。
+  const tx = (x - (heldW * (1 - LIFT)) / 2) / LIFT;
+  const ty = (y - (heldH * (1 - LIFT)) / 2) / LIFT;
+  held.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+}
+
+function lift(source: HTMLElement, rect: DOMRect): void {
+  const node = source.cloneNode(true) as HTMLElement;
+  node.classList.add("tab-drag-ghost");
+  node.removeAttribute("data-tab-index");
+  node.removeAttribute("data-tab-id");
+  node.removeAttribute("role");
+  node.setAttribute("aria-hidden", "true");
+  for (const tip of node.querySelectorAll("[data-tip]")) tip.removeAttribute("data-tip");
+  node.removeAttribute("data-tip");
+  node.style.width = `${rect.width}px`;
+  node.style.height = `${rect.height}px`;
+  document.body.append(node);
+
+  held = node;
+  heldW = rect.width;
+  heldH = rect.height;
+  place(rect.left, rect.top);
+  // 下一帧再加抬起态，scale / 阴影才有过渡
+  requestAnimationFrame(() => node.classList.add("is-lifted"));
+}
+
+/** 元素"真正落脚"的位置：标签条上的 FLIP 位移还在跑时，
+ *  getBoundingClientRect 给的是动画中的位置，得把位移减掉才是终点。 */
+function restingBox(el: HTMLElement): DOMRect {
+  const box = el.getBoundingClientRect();
+  const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+  return new DOMRect(box.left - matrix.e, box.top - matrix.f, box.width, box.height);
+}
+
+/** 松手后让这块飞到标签的新位置，落地即消失，看起来是"放回去了"。
+ *  飞行途中先把真标签藏起来，否则会有两块同时出现在条上。 */
+function settle(tabId: string): void {
+  const node = held;
+  held = null;
+  if (!node) return;
+
+  requestAnimationFrame(() => {
+    const target = document.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(tabId)}"]`);
+    const rect = target ? restingBox(target) : null;
+    const land = () => {
+      target?.classList.remove("is-settling");
+      node.remove();
+    };
+    if (!rect || rect.width < 1) {
+      node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: "forwards" }).onfinish =
+        land;
+      return;
+    }
+    target?.classList.add("is-settling");
+    // 动画被打断时也得把真标签放回来
+    window.setTimeout(() => target?.classList.remove("is-settling"), 400);
+    const scale = rect.width / heldW;
+    const tx = (rect.left - (heldW * (1 - scale)) / 2) / scale;
+    const ty = (rect.top - (heldH * (1 - scale)) / 2) / scale;
+    node
+      .animate(
+        [
+          { transform: node.style.transform, scale: String(LIFT) },
+          { transform: `translate3d(${tx}px, ${ty}px, 0)`, scale: String(scale) },
+        ],
+        { duration: 180, easing: "cubic-bezier(0.2, 0.85, 0.25, 1)", fill: "forwards" },
+      )
+      .addEventListener("finish", land);
+  });
+}
+
+/** 取消（Esc / 拖到无效区域后放弃）：淡出即可，不必再飞回去。 */
+function dissolve(): void {
+  const node = held;
+  held = null;
+  if (!node) return;
+  node
+    .animate(
+      [
+        { opacity: 1, scale: String(LIFT) },
+        { opacity: 0, scale: String(LIFT) },
+      ],
+      {
+        duration: 120,
+        fill: "forwards",
+      },
+    )
+    .addEventListener("finish", () => node.remove());
 }
 
 /** 编辑区四条边上的投放带：靠边就是"往这一侧开分屏"。
@@ -231,7 +332,7 @@ function followPointer(ctx: {
 
   const begin = () => {
     active = true;
-    liftTab(source, rect);
+    lift(source, rect);
     setDragWidth(rect.width);
     setDragLabel(label);
     setDraggingTab(tabId);
@@ -246,7 +347,7 @@ function followPointer(ctx: {
       if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < THRESHOLD) return;
       begin();
     }
-    moveLifted(e.clientX - grabX, e.clientY - grabY);
+    place(e.clientX - grabX, e.clientY - grabY);
     updateDrop(mode, tabId, e.clientX, e.clientY);
   };
 
@@ -258,9 +359,9 @@ function followPointer(ctx: {
     const at = dropIndex();
     const hit = commit && e ? targetUnder(e.clientX, e.clientY) : null;
     clearState();
-    if (!hit) return dissolveTab();
+    if (!hit) return dissolve();
     applyDrop(mode, tabId, hit, side, at?.index ?? null);
-    settleTab(tabId);
+    settle(tabId);
   };
 
   const onKey = (e: KeyboardEvent) => {

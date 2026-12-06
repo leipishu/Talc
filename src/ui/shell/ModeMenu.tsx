@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { currentMode, enterRoute, MODE_IDS } from "../../app/modes";
+import { currentMode, enterRoute, MODE_IDS, rootName } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import { t } from "../../i18n";
 import { IconChevronDown, IconHome } from "../icons";
@@ -12,6 +12,10 @@ export function ModeMenu() {
     const id = currentMode();
     return id ? MODES[id] : null;
   });
+  const repo = () => {
+    const id = currentMode();
+    return id ? rootName(id) : null;
+  };
   const close = () => setOpen(false);
 
   return (
@@ -24,6 +28,7 @@ export function ModeMenu() {
         onClick={() => setOpen(!open())}
       >
         <b>{current()?.label ?? t("mode.home")}</b>
+        <Show when={repo()}>{(name) => <span>{name()}</span>}</Show>
         <IconChevronDown size={10} />
       </button>
 

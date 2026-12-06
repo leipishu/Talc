@@ -1,28 +1,15 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
-import { IconNote, IconPlus, IconX } from "../../ui/icons";
+import { IconPlus, IconX } from "../../ui/icons";
 import { Async } from "../../app/async";
 import { chunk } from "../../app/chunks";
-import { attachStrip } from "../../ui/shell/stripScroll";
-import { TabMenu } from "../../ui/shell/TabMenu";
-import type { TabMenuItem } from "../../ui/shell/TabMenu";
-import { useFlip, useReveal } from "../../ui/shell/stripMotion";
 import { ConflictBar } from "./ConflictBar";
-import { pickNote } from "../io";
 import { openNewNote } from "../templates/store";
-import { collectLeaves, findLeaf } from "../layout/layoutTree";
-import { closeLeaf, focusLeaf } from "../store/pane";
-import { activateTab, closeOthers, closeRight, closeTab } from "../store/tabs";
+import { findLeaf } from "../layout/layoutTree";
+import { focusLeaf } from "../store/pane";
+import { activateTab, closeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
-import {
-  clickSuppressed,
-  dragLabel,
-  dragWidth,
-  draggingTab,
-  dropAt,
-  startTabDrag,
-} from "../tabs/drag";
 
 function Empty() {
   return (
@@ -36,52 +23,21 @@ function Empty() {
   );
 }
 
-/** 落点轮廓：和被拖的标签同宽，只画一个虚线框。
- *  实体在光标上（那是真标签的克隆），条上留的是"它会插在这里"的位置。 */
-function TabGhost() {
-  return (
-    <div class="ntab ntab--ghost" style={{ width: `${dragWidth()}px` }} aria-hidden="true">
-      <span class="ntab__name">{dragLabel()}</span>
-    </div>
-  );
-}
-
-/** 一个标签。index 是"去掉被拖那一篇之后"的组内序号，拖放计算直接用它。 */
-function Tab(props: {
-  id: string;
-  active: boolean;
-  index: number;
-  onMenu: (event: MouseEvent, name: string) => void;
-}) {
+function Tab(props: { id: string; active: boolean }) {
   const tab = () => workspace.tabs[props.id];
-  const name = () => tabName(tab()?.path ?? null) || t("notes.tab.untitled");
-
   return (
     <div
       class="ntab"
       classList={{ "is-on": props.active }}
-      role="tab"
-      aria-selected={props.active}
       title={tab()?.path ?? t("notes.tab.untitled")}
-      data-tab-id={props.id}
-      data-ntab-index={props.index}
-      onPointerDown={(event) => startTabDrag(event, props.id, name())}
-      onClick={() => {
-        if (clickSuppressed()) return;
-        activateTab(props.id);
-      }}
+      onClick={() => activateTab(props.id)}
       onAuxClick={(event) => {
         if (event.button !== 1) return;
         event.preventDefault();
         closeTab(props.id);
       }}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        props.onMenu(event, name());
-      }}
     >
-      <span class="ntab__name">{name()}</span>
+      <span class="ntab__name">{tabName(tab()?.path ?? null) || t("notes.tab.untitled")}</span>
       <Show when={tab()?.dirty}>
         <span class="ntab__dot" aria-label={t("notes.status.unsaved")} />
       </Show>
@@ -100,176 +56,37 @@ function Tab(props: {
   );
 }
 
-interface NoteStripMenuState {
-  x: number;
-  y: number;
-  tabId: string;
-  title: string;
-}
-
-/** 标签右键菜单：笔记自动保存，"关闭"就是直接关，不需要博客那种脏标签拦截。 */
-function StripMenu(props: { menu: NoteStripMenuState | null; ids: string[]; onDone: () => void }) {
-  const items = (tabId: string): TabMenuItem[] => {
-    const at = props.ids.indexOf(tabId);
-    return [
-      { label: t("ctx.closeTab"), run: () => closeTab(tabId) },
-      {
-        label: t("ctx.closeOthers"),
-        disabled: props.ids.length <= 1,
-        run: () => closeOthers(tabId),
-      },
-      {
-        label: t("ctx.closeRight"),
-        disabled: at < 0 || at === props.ids.length - 1,
-        run: () => closeRight(tabId),
-      },
-    ];
-  };
-
-  return (
-    <Show when={props.menu}>
-      {(state) => (
-        <TabMenu
-          x={state().x}
-          y={state().y}
-          title={state().title}
-          items={items(state().tabId)}
-          onDone={props.onDone}
-        />
-      )}
-    </Show>
-  );
-}
-
-/** 一条标签条：拖动时被拖的那一篇从条上摘下，落点位置放一个同形的替身，
- *  其它标签滑过去。滚轮横向浏览与博客同一条实现（`stripScroll`）。 */
-function Strip(props: {
-  leafId: string;
-  ids: string[];
-  active: string | null;
-  insert: number | null;
-}) {
-  const [menu, setMenu] = createSignal<NoteStripMenuState | null>(null);
-
-  let list: HTMLDivElement | undefined;
-  useFlip(
-    () => list,
-    () => [props.ids.length, props.insert],
-  );
-  useReveal(
-    () => list,
-    () => [props.ids.length, props.active],
-    "ntab is-on",
-  );
-
-  return (
-    <div
-      class="ntabs__list"
-      role="tablist"
-      aria-label={t("tab.list")}
-      data-leaf={props.leafId}
-      ref={(el) => {
-        list = el;
-        attachStrip(el);
-      }}
-    >
-      <For each={props.ids}>
-        {(id, index) => (
-          <>
-            <Show when={props.insert === index()}>
-              <TabGhost />
-            </Show>
-            <Tab
-              id={id}
-              index={index()}
-              active={id === props.active}
-              onMenu={(event, name) =>
-                setMenu({ x: event.clientX, y: event.clientY, tabId: id, title: name })
-              }
-            />
-          </>
-        )}
-      </For>
-      <Show when={props.insert === props.ids.length}>
-        <TabGhost />
-      </Show>
-
-      <StripMenu menu={menu()} ids={props.ids} onDone={() => setMenu(null)} />
-    </div>
-  );
-}
-
-/** 标签条右端：在这一栏新建笔记，或整栏关掉（只剩一栏时不显示）。 */
-function Actions(props: { leafId: string; single: boolean }) {
-  return (
-    <div class="ntabs__actions">
-      <button
-        class="icon-btn"
-        title={t("notes.tab.open")}
-        aria-label={t("notes.tab.open")}
-        onClick={() => {
-          focusLeaf(props.leafId);
-          void pickNote();
-        }}
-      >
-        <IconNote size={14} />
-      </button>
-      <button
-        class="icon-btn"
-        title={t("notes.tree.newNote")}
-        aria-label={t("notes.tree.newNote")}
-        onClick={() => {
-          focusLeaf(props.leafId);
-          openNewNote();
-        }}
-      >
-        <IconPlus size={14} />
-      </button>
-      <Show when={!props.single}>
-        <button
-          class="icon-btn"
-          title={t("notes.cmd.closePane")}
-          aria-label={t("notes.cmd.closePane")}
-          onClick={() => closeLeaf(props.leafId)}
-        >
-          <IconX size={13} />
-        </button>
-      </Show>
-    </div>
-  );
-}
-
 /** 正文块按需加载：它把编辑器与 markdown 渲染一起拖进来，
  *  入口不该为它等一次下载。fallback 保持同样的布局，避免高度跳一下。 */
 const LeafBody = Async("chunk:notes-leaf", chunk.notesLeaf, () => <div class="nleaf__body" />);
 
-/** 一个叶子：标签条 + 编辑区（或空态）。
- *
- *  标签条上的拖拽与博客同一套手感（抬起、跟手、落位），落点则按布局树算：
- *  条上换位、跨叶子搬运、拖到叶子边缘开分屏。 */
+/** 一个叶子：标签条 + 编辑区（或空态）。 */
 export function Leaf(props: { leafId: string }) {
   const leaf = createMemo(() => findLeaf(workspace.layout, props.leafId));
-  // 被拖的那一篇从条上摘下来：其它标签因此真的让开，而不是等松手才重排
-  const ids = createMemo(() => (leaf()?.tabs ?? []).filter((id) => id !== draggingTab()));
+  const ids = createMemo(() => leaf()?.tabs ?? []);
   const active = createMemo(() => leaf()?.active ?? null);
-  const insert = () => {
-    const at = dropAt();
-    return at && at.leafId === props.leafId && draggingTab() ? at.index : null;
-  };
 
   return (
     <section
       class="nleaf"
-      data-leaf={props.leafId}
-      classList={{
-        "is-active": workspace.activeLeaf === props.leafId,
-        "is-drop": dropAt()?.leafId === props.leafId,
-      }}
+      classList={{ "is-active": workspace.activeLeaf === props.leafId }}
       onPointerDown={() => focusLeaf(props.leafId)}
     >
       <div class="ntabs">
-        <Strip leafId={props.leafId} ids={ids()} active={active()} insert={insert()} />
-        <Actions leafId={props.leafId} single={collectLeaves(workspace.layout).length <= 1} />
+        <div class="ntabs__list">
+          <For each={ids()}>{(id) => <Tab id={id} active={id === active()} />}</For>
+        </div>
+
+        <div class="ntabs__actions">
+          <button
+            class="icon-btn"
+            title={t("notes.tree.newNote")}
+            aria-label={t("notes.tree.newNote")}
+            onClick={() => openNewNote()}
+          >
+            <IconPlus size={14} />
+          </button>
+        </div>
       </div>
 
       {/* 不用函数子节点：Show 卸载后那个访问器再被读到会抛 "stale value"，

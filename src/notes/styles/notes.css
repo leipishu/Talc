@@ -387,68 +387,6 @@
   border-left: 1px solid var(--n-border);
 }
 
-/* ── 标签拖拽 ───────────────────────────────────────────── */
-
-/* 落点轮廓：标签会插在这里，所以只画框，不画实体——实体还在光标上 */
-.ntab--ghost {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  border-style: dashed;
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  pointer-events: none;
-  animation: m-fade var(--t-fast) var(--ease-out);
-}
-
-.ntab--ghost .ntab__name {
-  color: var(--accent);
-  opacity: 0.55;
-}
-
-/* 松手后的落位：真标签先让位，等跟手的那块飞回来再显形 */
-.ntab.is-settling {
-  opacity: 0;
-}
-
-/* 跟手的克隆：app.css 里的 .tab-drag-ghost 是给博客的 .tab 写的，
-   而 .ntab 晚加载会把 position 抢回 relative——这里按两个类名钉住。 */
-.ntab.tab-drag-ghost {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 999;
-  margin: 0;
-  padding: 0 5px 0 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--stroke));
-  border-radius: var(--r-md);
-  background: var(--bg-elevated);
-  color: var(--text-1);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
-  pointer-events: none;
-  transition:
-    scale 150ms var(--ease),
-    box-shadow 150ms var(--ease);
-}
-
-/* 按住标签条空白处横向拖动 */
-.ntabs__list.is-panning {
-  cursor: grabbing;
-}
-
-/* 指针落在这一栏的正文上：整栏接收，标签插到条尾 */
-.nleaf.is-drop {
-  background: color-mix(in srgb, var(--accent) 4%, var(--n-canvas));
-}
-
-/* 拖到叶子边缘：新窗格就长在这一块 */
-.ngrid__drop {
-  position: absolute;
-  z-index: 3;
-  pointer-events: none;
-  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  animation: m-fade var(--t-fast) var(--ease-out);
-}
-
 /* ── 编辑器 ─────────────────────────────────────────────── */
 
 .notes-editor {

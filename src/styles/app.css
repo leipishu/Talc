@@ -99,41 +99,6 @@
   color: var(--text-3);
 }
 
-/* 顶栏的"换文件夹"：与笔记顶栏的 .ntop__vault 同一套几何与层级。
-   模式在前（重），根目录在后（轻），点它换的是这个模式的根。 */
-.tb-folder {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--h-ctl);
-  max-width: 260px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 11.5px;
-  cursor: default;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.tb-folder:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-.tb-folder__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tb-folder svg {
-  flex: none;
-  color: var(--text-3);
-}
-
 /* 模式下拉 */
 .mode-menu {
   position: relative;
@@ -454,41 +419,6 @@ body.is-tab-dragging .tip {
   display: flex;
   overflow: hidden;
   background: var(--bg-canvas);
-}
-
-/* 侧栏右边是"编辑区 + 底栏"：底栏只铺在纸下面，不跨到侧栏里 */
-.ws__main {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-/* 底栏：与笔记状态栏同一组信息（字数 / 字符 / 行列 / 存盘），高度压到一行 */
-.bstatus {
-  flex: none;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 10px;
-  border-top: 1px solid var(--stroke);
-  background: var(--bg-bar);
-  font-size: 11px;
-  color: var(--text-3);
-  user-select: none;
-  font-variant-numeric: tabular-nums;
-}
-.bstatus__gap {
-  flex: 1;
-}
-.bstatus__item {
-  white-space: nowrap;
-}
-.bstatus__item.is-dirty {
-  color: var(--modified);
 }
 
 /* 侧栏收起后的复位把手：贴在纸的左边缘中间，侧栏滑出去也不会带走它 */
@@ -1084,7 +1014,6 @@ body.is-resizing-row {
 .app.is-immersive .aside,
 .app.is-immersive .pane--preview,
 .app.is-immersive .toolbar,
-.app.is-immersive .bstatus,
 .app.is-immersive .simple-foot {
   display: none;
 }
@@ -1693,11 +1622,6 @@ body.is-resizing-row {
 .ctx__item:hover {
   background: var(--bg-hover);
   color: var(--text-1);
-}
-.ctx__item:disabled {
-  color: var(--text-3);
-  opacity: 0.5;
-  pointer-events: none;
 }
 
 /* ── 下拉框 ───────────────────────────────────────────────

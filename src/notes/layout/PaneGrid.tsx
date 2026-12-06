@@ -1,10 +1,9 @@
-import { For, Show, createMemo } from "solid-js";
+import { For, createMemo } from "solid-js";
 import { boundsOf, collectLeaves, splitLines } from "./layoutTree";
 import type { Rect } from "./layoutTree";
 import { Leaf } from "./Leaf";
 import { PaneSplitter } from "./PaneSplitter";
 import { workspace } from "../store/workspace";
-import { dropSplit } from "../tabs/drag";
 
 /** 窗格容器：叶子平铺 + 分隔条浮在接缝上。
  *
@@ -24,28 +23,10 @@ function boxOf(rect: Rect | undefined): Record<string, string> {
   };
 }
 
-/** 拖标签时盖在目标叶子半边上的落点示意：松手之后新窗格就长在这一块。 */
-function useDropBox(): () => Record<string, string> | null {
-  return createMemo(() => {
-    const at = dropSplit();
-    if (!at) return null;
-    const rect = boundsOf(workspace.layout).get(at.leafId);
-    if (!rect) return null;
-
-    const horizontal = at.side === "left" || at.side === "right";
-    const w = horizontal ? rect.w / 2 : rect.w;
-    const h = horizontal ? rect.h : rect.h / 2;
-    const x = at.side === "right" ? rect.x + rect.w / 2 : rect.x;
-    const y = at.side === "bottom" ? rect.y + rect.h / 2 : rect.y;
-    return boxOf({ x, y, w, h });
-  });
-}
-
 export function PaneGrid() {
   const ids = createMemo(() => collectLeaves(workspace.layout).map((leaf) => leaf.id));
   const rects = createMemo(() => boundsOf(workspace.layout));
   const lines = createMemo(() => splitLines(workspace.layout));
-  const drop = useDropBox();
 
   return (
     <div class="ngrid">
@@ -62,8 +43,6 @@ export function PaneGrid() {
           <PaneSplitter splitId={line.id} dir={line.dir} rect={line.rect} ratio={line.ratio} />
         )}
       </For>
-
-      <Show when={drop()}>{(style) => <div class="ngrid__drop" style={style()} />}</Show>
     </div>
   );
 }
