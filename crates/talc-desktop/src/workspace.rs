@@ -5,9 +5,11 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
-use gpui_kit::Context;
-use talc_app::palette::{NoteBrief, initial_notes};
+use gpui_kit::component::input::{EditorState, InputState};
+use gpui_kit::{AppContext, Context, Entity, Window};
+use talc_app::palette::{NoteBrief, initial_notes, rank_notes};
 use talc_app::prefs::RecentFiles;
 use talc_app::settings;
 use talc_vault::NodeKind;
@@ -17,6 +19,7 @@ use crate::theme::{FONT_UI, Theme};
 
 pub enum ReadMode {
     Read,
+    Hybrid,
     Source,
 }
 
@@ -25,6 +28,7 @@ pub struct OpenTab {
     pub title: String,
     pub text: String,
     pub mode: ReadMode,
+    pub dirty: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -48,6 +52,12 @@ pub struct Workspace {
     pub notice: Option<String>,
     pub quick_open: bool,
     pub quick_open_items: Vec<FileNode>,
+    editor: Option<Entity<EditorState>>,
+    editor_tab: Option<usize>,
+    editor_sub: Option<gpui_kit::Subscription>,
+    pub palette_input: Option<Entity<InputState>>,
+    palette_sub: Option<gpui_kit::Subscription>,
+    last_saved: Instant,
 }
 
 impl Workspace {
@@ -114,6 +124,12 @@ impl Workspace {
             notice: None,
             quick_open: false,
             quick_open_items: Vec::new(),
+            editor: None,
+            editor_tab: None,
+            editor_sub: None,
+            palette_input: None,
+            palette_sub: None,
+            last_saved: Instant::now(),
         };
 
         if let Some(root) = vault {
@@ -126,7 +142,7 @@ impl Workspace {
         self.vault = Some(root.clone());
         self.collapsed.clear();
         self.reload_tree();
-        self.refresh_quick_open();
+        self.recompute_palette("");
         // 记进最近列表的第一格，重启后还能回到同一个库。
         let path = root.to_string_lossy().to_string();
         if self
@@ -211,7 +227,13 @@ impl Workspace {
             path: path.to_path_buf(),
             title,
             text,
-            mode: ReadMode::Read,
+            dirty: false,
+            mode: match std::env::var("TALC_MODE").ok().as_deref() {
+                Some("source") => ReadMode::Source,
+                Some("hybrid") => ReadMode::Hybrid,
+                _ if std::env::var("TALC_SOURCE").is_ok() => ReadMode::Source,
+                _ => ReadMode::Read,
+            },
         });
         self.active = self.tabs.len() - 1;
 
@@ -225,6 +247,7 @@ impl Workspace {
     }
 
     pub fn close_tab(&mut self, index: usize, cx: &mut Context<Workspace>) {
+        self.save_editor(cx);
         if index >= self.tabs.len() {
             return;
         }
@@ -236,16 +259,114 @@ impl Workspace {
     }
 
     pub fn activate(&mut self, index: usize, cx: &mut Context<Workspace>) {
+        self.save_editor(cx);
         if index < self.tabs.len() {
             self.active = index;
             cx.notify();
         }
     }
 
+    /// 当前标签的编辑器实体：切标签时按需重建，保留各自的光标与撤销栈入口。
+    pub fn editor_for(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<EditorState> {
+        let active = self.active;
+        if self.editor_tab == Some(active)
+            && let Some(editor) = &self.editor
+        {
+            return editor.clone();
+        }
+        let text = self
+            .active_tab()
+            .map(|tab| tab.text.clone())
+            .unwrap_or_default();
+        let editor = cx.new(|cx| EditorState::new(window, cx).default_value(text));
+        self.editor_sub = Some(cx.observe(&editor, |this, _, cx| this.on_editor_change(cx)));
+        self.editor = Some(editor.clone());
+        self.editor_tab = Some(active);
+        editor
+    }
+
+    /// 组件库有自己的一套主题全局变量：把 `theme.rs` 的令牌同步过去，
+    /// 否则 Input / Editor / 菜单等控件会用组件库默认的浅色主题。
+    pub fn sync_component_theme(&self, cx: &mut Context<Self>) {
+        use gpui_kit::component::Theme;
+        use gpui_kit::px;
+
+        let colors = self.theme.colors;
+        let metrics = self.theme.metrics;
+        let theme = Theme::global_mut(cx);
+
+        theme.font_family = crate::theme::FONT_UI.into();
+        theme.mono_font_family = crate::theme::FONT_MONO.into();
+        theme.font_size = px(metrics.fs_body);
+        theme.mono_font_size = px(metrics.fs_code);
+        theme.radius = px(metrics.r_sm);
+        theme.radius_lg = px(metrics.r_lg);
+
+        theme.colors.background = colors.bg_canvas.into();
+        theme.colors.foreground = colors.text_body.into();
+        theme.colors.border = colors.stroke.into();
+        theme.colors.accent = colors.accent.into();
+        theme.colors.accent_foreground = colors.accent_ink.into();
+        theme.colors.muted = colors.bg_inset.into();
+        theme.colors.muted_foreground = colors.text_3.into();
+        theme.colors.primary = colors.accent.into();
+        theme.colors.primary_foreground = colors.accent_ink.into();
+        theme.colors.selection = colors.selection.into();
+        theme.colors.caret = colors.accent.into();
+        theme.colors.danger = colors.danger.into();
+        theme.colors.secondary = colors.bg_elevated.into();
+        theme.colors.secondary_foreground = colors.text_1.into();
+        theme.colors.button = colors.bg_elevated.into();
+        theme.colors.button_hover = colors.bg_hover.into();
+        theme.colors.button_active = colors.bg_active.into();
+        theme.colors.button_foreground = colors.text_1.into();
+    }
+
+    /// 编辑器内容变化：打脏标记，并按 800ms 的节奏落盘（与设置的自动保存同一档）。
+    fn on_editor_change(&mut self, cx: &mut Context<Self>) {
+        let (Some(editor), Some(index)) = (self.editor.clone(), self.editor_tab) else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        let Some(tab) = self.tabs.get_mut(index) else {
+            return;
+        };
+        if tab.text == text {
+            return;
+        }
+        tab.text = text;
+        tab.dirty = true;
+        if self.last_saved.elapsed().as_millis() >= 800 {
+            self.save_editor(cx);
+        }
+        cx.notify();
+    }
+
+    /// 把编辑器正文写回标签并落盘。切标签、关标签、切模式之前调用。
+    pub fn save_editor(&mut self, cx: &mut Context<Self>) {
+        let (Some(editor), Some(index)) = (self.editor.clone(), self.editor_tab) else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        if let Some(tab) = self.tabs.get_mut(index)
+            && tab.text != text
+        {
+            tab.text = text.clone();
+            tab.dirty = false;
+            let _ = talc_vault::write_text(&tab.path, &text);
+            self.last_saved = Instant::now();
+        }
+    }
+
     pub fn toggle_mode(&mut self, cx: &mut Context<Workspace>) {
         if let Some(tab) = self.tabs.get_mut(self.active) {
             tab.mode = match tab.mode {
-                ReadMode::Read => ReadMode::Source,
+                ReadMode::Read => ReadMode::Hybrid,
+                ReadMode::Hybrid => ReadMode::Source,
                 ReadMode::Source => ReadMode::Read,
             };
         }
@@ -256,16 +377,32 @@ impl Workspace {
         self.tabs.get(self.active)
     }
 
-    pub fn quick_open(&mut self) {
+    /// 打开快速切换：首次打开时建一个搜索输入框，之后复用。
+    pub fn quick_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quick_open = true;
-        self.refresh_quick_open();
+        if self.palette_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索文件…"));
+            self.palette_sub = Some(cx.observe(&input, |this, _, cx| this.refresh_palette(cx)));
+            self.palette_input = Some(input);
+        }
+        self.refresh_palette(cx);
     }
 
     pub fn close_quick_open(&mut self) {
         self.quick_open = false;
     }
 
-    fn refresh_quick_open(&mut self) {
+    fn refresh_palette(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .palette_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default();
+        self.recompute_palette(&query);
+        cx.notify();
+    }
+
+    fn recompute_palette(&mut self, query: &str) {
         let order: Vec<String> = self
             .recent
             .recent_for(talc_app::mode_session::ModeId::Notes)
@@ -283,7 +420,11 @@ impl Workspace {
                 tags: Vec::new(),
             })
             .collect();
-        let picked = initial_notes(&briefs, &order);
+        let picked = if query.trim().is_empty() {
+            initial_notes(&briefs, &order)
+        } else {
+            rank_notes(&briefs, query)
+        };
         self.quick_open_items = picked
             .into_iter()
             .filter_map(|index| files.get(index).map(|node| (*node).clone()))
