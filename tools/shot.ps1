@@ -16,6 +16,8 @@ using System.Runtime.InteropServices;
 public struct TalcRect { public int Left; public int Top; public int Right; public int Bottom; }
 public class TalcWin32 {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out TalcRect rect);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 }
 "@
 
@@ -30,6 +32,10 @@ try {
 
     $handle = $process.MainWindowHandle
     if ($handle -eq [IntPtr]::Zero) { throw 'no main window handle' }
+
+    [TalcWin32]::ShowWindow($handle, 9) | Out-Null
+    [TalcWin32]::SetForegroundWindow($handle) | Out-Null
+    Start-Sleep -Milliseconds 1200
 
     $rect = New-Object TalcRect
     if (-not [TalcWin32]::GetWindowRect($handle, [ref]$rect)) { throw 'GetWindowRect failed' }

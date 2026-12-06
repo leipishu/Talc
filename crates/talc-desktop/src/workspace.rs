@@ -129,6 +129,7 @@ pub struct Workspace {
     pub tabs: Vec<OpenTab>,
     pub active: usize,
     pub sidebar_width: f32,
+    pub side_open: bool,
     pub recent: RecentFiles,
     pub notice: Option<String>,
     pub quick_open: bool,
@@ -246,6 +247,7 @@ impl Workspace {
             tabs: Vec::new(),
             active: 0,
             sidebar_width: 268.0,
+            side_open: true,
             recent,
             notice: None,
             quick_open: false,
@@ -439,6 +441,11 @@ impl Workspace {
             self.check_external(cx);
             cx.notify();
         }
+    }
+
+    pub fn toggle_side(&mut self, cx: &mut Context<Self>) {
+        self.side_open = !self.side_open;
+        cx.notify();
     }
 
     pub fn open_help(&mut self, cx: &mut Context<Self>) {

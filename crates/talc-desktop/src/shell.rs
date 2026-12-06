@@ -80,7 +80,7 @@ impl Render for Workspace {
                     .flex_1()
                     .overflow_hidden()
                     .child(self.ribbon(cx))
-                    .child(self.sidebar(cx))
+                    .when(self.side_open, |el| el.child(self.sidebar(cx)))
                     .child(self.main_area(cx, &editor))
                     .children(self.git_panel(cx)),
             )
@@ -132,20 +132,12 @@ impl Workspace {
                     ),
             )
             .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .text_size(px(metrics.fs_meta))
-                            .text_color(colors.text_3)
-                            .child(vault_name),
-                    )
-                    .on_mouse_down(MouseButton::Left, |_, window, _| {
-                        window.start_window_move();
-                    }),
+                div().flex_1().flex().items_center().justify_center().child(
+                    div()
+                        .text_size(px(metrics.fs_meta))
+                        .text_color(colors.text_3)
+                        .child(vault_name),
+                ),
             )
             .child(
                 div()
@@ -166,6 +158,7 @@ impl Workspace {
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, window, cx| {
+                                    cx.stop_propagation();
                                     this.quick_open(window, cx);
                                     cx.notify();
                                 }),
@@ -190,7 +183,10 @@ impl Workspace {
                             .child(icon("IconHome", 14.0, colors.text_2))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.open_help(cx)),
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_help(cx)
+                                }),
                             ),
                     )
                     .child(
@@ -201,7 +197,10 @@ impl Workspace {
                             .child(icon("IconGit", 14.0, colors.text_2))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.toggle_git(cx)),
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.toggle_git(cx)
+                                }),
                             ),
                     )
                     .child(
@@ -212,7 +211,10 @@ impl Workspace {
                             .child(icon("IconSearch", 14.0, colors.text_2))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
+                                cx.listener(|this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.open_search(window, cx)
+                                }),
                             ),
                     )
                     .child(
@@ -223,7 +225,10 @@ impl Workspace {
                             .child(icon("IconCalendar", 14.0, colors.text_2))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.open_snapshots(cx)),
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_snapshots(cx)
+                                }),
                             ),
                     )
                     .child(
@@ -234,12 +239,16 @@ impl Workspace {
                             .child(icon("IconLinks", 14.0, colors.text_2))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, _, cx| this.open_attachments(cx)),
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_attachments(cx)
+                                }),
                             ),
                     )
                     .child(self.theme_chip(cx)),
             )
             .child(self.window_controls())
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
     }
 
     fn theme_chip(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -270,6 +279,7 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
                     this.set_theme_mode(next);
                     cx.notify();
                 }),
@@ -320,6 +330,8 @@ impl Workspace {
     fn ribbon(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = self.theme.colors;
         let metrics = self.theme.metrics;
+        let side_open = self.side_open;
+        let graph_open = self.graph_open;
 
         let entry = move |name: &'static str, label: &'static str, active: bool| {
             div()
@@ -346,6 +358,24 @@ impl Workspace {
                 .child(label)
         };
 
+        // 还没移植的入口不假装能点：灰掉，不加 hover，也不挂点击。
+        let disabled = move |name: &'static str, label: &'static str| {
+            div()
+                .w(px(44.0))
+                .h(px(46.0))
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(2.0))
+                .rounded(px(metrics.r_md))
+                .bg(colors.bg_sidebar)
+                .text_size(px(metrics.fs_meta))
+                .text_color(colors.stroke_strong)
+                .child(icon(name, 16.0, colors.stroke_strong))
+                .child(label)
+        };
+
         div()
             .w(px(56.0))
             .h_full()
@@ -357,13 +387,24 @@ impl Workspace {
             .bg(colors.bg_sidebar)
             .border_r(px(1.0))
             .border_color(colors.stroke)
-            .child(entry("IconFolder", "文件", true))
-            .child(entry("IconSearch", "搜索", false))
-            .child(entry("IconTag", "标签", false))
-            .child(entry("IconBookmark", "书签", false))
-            .child(entry("IconGraph", "图谱", false).on_mouse_down(
+            .child(entry("IconFolder", "文件", side_open).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.toggle_side(cx)),
+            ))
+            .child(entry("IconSearch", "搜索", false).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
+            ))
+            .child(disabled("IconTag", "标签"))
+            .child(disabled("IconBookmark", "书签"))
+            .child(entry("IconGraph", "图谱", graph_open).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.open_graph(cx)),
+            ))
+            .child(div().flex_1())
+            .child(entry("IconGear", "设置", false).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.open_settings(cx)),
             ))
     }
 
@@ -420,7 +461,25 @@ impl Workspace {
                                         }),
                                     ),
                             )
-                            .child(if has_vault { "F5 刷新" } else { "" }),
+                            .child(
+                                div()
+                                    .px(px(4.0))
+                                    .h(px(18.0))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(px(metrics.r_sm))
+                                    .text_color(colors.text_3)
+                                    .when(has_vault, |el| {
+                                        el.hover(|style| style.bg(colors.bg_hover)).on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(|this, _, _, cx| {
+                                                this.reload_tree();
+                                                cx.notify();
+                                            }),
+                                        )
+                                    })
+                                    .child(if has_vault { "F5 刷新" } else { "" }),
+                            ),
                     ),
             )
             .child(list)
@@ -596,6 +655,7 @@ impl Workspace {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
+                            cx.stop_propagation();
                             this.quick_open(window, cx);
                             cx.notify();
                         }),
