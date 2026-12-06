@@ -36,7 +36,11 @@ export function AddWidgets(props: {
                   <div class="addw__item">
                     <div class="addw__preview">
                       <div class="wcard__body">
-                        {contentFor({ id: widget.id, w: 2, h: 1 }, props.state, props.actions)}
+                        {contentFor(
+                          { id: widget.id, w: 2, h: 1, x: 0, y: 0 },
+                          props.state,
+                          props.actions,
+                        )}
                       </div>
                     </div>
                     <div class="addw__foot">

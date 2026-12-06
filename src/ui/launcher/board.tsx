@@ -2,15 +2,16 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { forgetWorkspace, workspaces } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import { Card } from "./card";
-import { createCardDrag } from "./drag";
 import { EmptyBody } from "./cards";
+import { createCardDrag } from "./drag";
+import { animateLayout } from "./flip";
 import {
   WIDGETS,
+  addWidget,
   defaultLayout,
-  moveCard,
+  placeAt,
   readLayout,
   reconcile,
-  widgetDef,
   withSize,
   wsCardId,
   writeLayout,
@@ -26,14 +27,10 @@ export function useBoardLayout() {
     setLayout(next);
     writeLayout(next);
   };
-  const add = (id: string) => {
-    const def = widgetDef(id);
-    if (!def) return;
-    save([...items(), { id, w: def.sizes[0][0], h: def.sizes[0][1] }]);
-  };
+  const add = (id: string) => save(addWidget(items(), id));
   const remove = (id: string) => save(items().filter((item) => item.id !== id));
   const setSize = (id: string, w: number, h: number) => save(withSize(items(), id, w, h));
-  const move = (from: string, to: string) => save(moveCard(items(), from, to));
+  const place = (id: string, x: number, y: number) => save(placeAt(items(), id, x, y));
   const available = createMemo(() =>
     WIDGETS.filter((widget) => !items().some((item) => item.id === widget.id)),
   );
@@ -42,10 +39,19 @@ export function useBoardLayout() {
     add,
     remove,
     setSize,
-    move,
+    place,
     available,
     reset: () => save(defaultLayout(workspaces())),
   };
+}
+
+function removeCard(board: ReturnType<typeof useBoardLayout>, item: CardLayout): void {
+  if (board.items().length <= 1) return;
+  if (item.id.startsWith("ws:")) {
+    const entry = workspaces().find((row) => wsCardId(row) === item.id);
+    if (entry) forgetWorkspace(entry.mode, entry.root);
+  }
+  animateLayout(() => board.remove(item.id));
 }
 
 function Ghost(props: {
@@ -65,7 +71,7 @@ function Ghost(props: {
   );
 }
 
-/** 卡片仪表盘：4 列网格，编辑模式下可拖动排序。 */
+/** 卡片仪表盘：显式坐标的 4 列网格，拖动可落进任意空格。 */
 export function Board(props: {
   state: LauncherState;
   actions: LauncherActions;
@@ -73,8 +79,7 @@ export function Board(props: {
   editing: boolean;
 }) {
   const board = props.board;
-  const drag = createCardDrag(board);
-
+  const drag = createCardDrag((id, x, y) => animateLayout(() => board.place(id, x, y)));
   const visible = createMemo(() => new Set(props.state.visible().map(wsCardId)));
   const cards = createMemo(() =>
     board.items().filter((item) => {
@@ -86,20 +91,19 @@ export function Board(props: {
   const filtered = () => Boolean(props.state.query()) || props.state.filter() !== "all";
   const showEmpty = () => filtered() && props.state.order().length === 0;
 
-  const remove = (item: CardLayout) => {
-    if (board.items().length <= 1) return;
-    if (item.id.startsWith("ws:")) {
-      const entry = workspaces().find((row) => wsCardId(row) === item.id);
-      if (entry) forgetWorkspace(entry.mode, entry.root);
-    }
-    board.remove(item.id);
-  };
-
   return (
     <div class="launcher__grid">
+      <Show when={drag.slot()}>
+        {(s) => (
+          <div
+            class="wcard wcard--slot"
+            style={`grid-column:${s().x + 1} / span ${s().w};grid-row:${s().y + 1} / span ${s().h}`}
+          />
+        )}
+      </Show>
       <Ghost ghost={drag.ghost()} />
       <Show when={showEmpty()}>
-        <div class="wcard wcard--empty" data-size="2x1" style="--w:2;--h:1">
+        <div class="wcard wcard--empty" style="grid-column:1 / span 2;grid-row:1 / span 1">
           <div class="wcard__body">
             <EmptyBody state={props.state} />
           </div>
@@ -113,8 +117,8 @@ export function Board(props: {
             actions={props.actions}
             editing={props.editing}
             dragging={drag.ghost()?.id === item.id}
-            onSize={(w, h) => board.setSize(item.id, w, h)}
-            onRemove={() => remove(item)}
+            onSize={(w, h) => animateLayout(() => board.setSize(item.id, w, h))}
+            onRemove={() => removeCard(board, item)}
             onDragStart={(event, title) => drag.begin(event, item, title)}
           />
         )}

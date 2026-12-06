@@ -1272,8 +1272,6 @@ body.is-resizing-row {
 .wcard {
   position: relative;
   display: flex;
-  grid-column: span var(--w, 1);
-  grid-row: span var(--h, 1);
   min-width: 0;
   min-height: 0;
   padding: 12px 14px;
@@ -1309,6 +1307,17 @@ body.is-resizing-row {
 }
 .wcard.is-dragging {
   opacity: 0.35;
+}
+.wcard--slot {
+  border: 1px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-radius: var(--r-lg);
+  pointer-events: none;
+}
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
 }
 .wcard__body {
   display: flex;
@@ -1832,6 +1841,7 @@ body.is-resizing-row {
 
 .dragghost {
   position: fixed;
+  transform: scale(1.02);
   z-index: 80;
   display: flex;
   align-items: center;
@@ -1846,6 +1856,17 @@ body.is-resizing-row {
   box-shadow: var(--shadow-2);
   opacity: 0.92;
   pointer-events: none;
+  animation: ghost-in 120ms var(--ease-out);
+}
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0.92;
+    transform: scale(1.02);
+  }
 }
 
 /* 极简模式：只有继续写与新建 */

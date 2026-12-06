@@ -65,7 +65,7 @@ function CardFrame(props: {
       data-kind={props.item.id}
       data-card-id={props.item.id}
       data-size={`${props.item.w}x${props.item.h}`}
-      style={`--w:${props.item.w};--h:${props.item.h}`}
+      style={`grid-column:${props.item.x + 1} / span ${props.item.w};grid-row:${props.item.y + 1} / span ${props.item.h}`}
       onContextMenu={props.onMenu}
       onPointerDown={(event) => {
         if (props.editing) props.onDragStart(event);
