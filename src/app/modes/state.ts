@@ -105,9 +105,14 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
   };
 }
 
-/** 迁移：单文档会话没有 tabs，按当前文档造一个。 */
+/** 迁移：单文档会话没有 tabs，按当前文档造一个。
+ *  数组里混进 null / 字符串时先剔掉：一条坏记录不该让整个模式的标签消失。 */
 function tabsFrom(item: Partial<ModeSession>): TabState[] {
-  if (Array.isArray(item.tabs) && item.tabs.length > 0) return item.tabs.map(sanitizeTab);
+  const raw: unknown[] = Array.isArray(item.tabs) ? item.tabs : [];
+  const tabs = raw
+    .filter((tab): tab is Partial<TabState> => Boolean(tab) && typeof tab === "object")
+    .map(sanitizeTab);
+  if (tabs.length > 0) return tabs;
   if (item.docPath || item.text) return [tabOf(item.docPath ?? null, item.text ?? "")];
   return [];
 }
@@ -151,7 +156,13 @@ function restore(): Record<ModeId, ModeSession> {
     const saved = JSON.parse(raw) as Partial<Record<ModeId, Partial<ModeSession>>>;
     for (const id of MODE_IDS) {
       const item = saved[id];
-      if (item) out[id] = restoreMode(item);
+      if (!item) continue;
+      // 一段载荷坏了只丢这个模式：不能让一个模式的脏数据把另外两个也清空
+      try {
+        out[id] = restoreMode(item);
+      } catch {
+        out[id] = blank();
+      }
     }
   } catch {
     // 载荷损坏时从干净状态起步，不阻塞启动
