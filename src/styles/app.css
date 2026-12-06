@@ -1558,6 +1558,14 @@ body.is-dragging * {
 }
 
 /* 日历 */
+.cal__writing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--text-meta);
+}
 .cal__month {
   font-size: 10.5px;
   color: var(--text-meta);
@@ -1603,7 +1611,7 @@ body.is-dragging * {
   position: relative;
   display: grid;
   place-items: center;
-  height: 21px;
+  height: 18px;
   border-radius: 5px;
   font-size: 10.5px;
   color: var(--text-2);
@@ -1612,97 +1620,48 @@ body.is-dragging * {
 .cal__cell--blank {
   visibility: hidden;
 }
-.cal__cell.has-words {
+.cal__cell[data-level="1"],
+.cal__scale i[data-level="1"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.cal__cell[data-level="2"],
+.cal__scale i[data-level="2"] {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.cal__cell[data-level="3"],
+.cal__scale i[data-level="3"] {
+  background: color-mix(in srgb, var(--accent) 52%, transparent);
+}
+.cal__cell[data-level="4"],
+.cal__scale i[data-level="4"] {
+  background: color-mix(in srgb, var(--accent) 78%, transparent);
+}
+.cal__cell[data-level="3"] {
   color: var(--text-1);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.cal__cell[data-level="4"] {
+  color: var(--accent-ink);
 }
 .cal__cell.is-today {
   color: var(--text-1);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.cal__dot {
-  position: absolute;
-  bottom: 2px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-/* 贡献热力图 */
-.heat__total {
-  font-size: 10.5px;
-  color: var(--text-meta);
-}
-.heat__body {
+/* 日历里的写作量图例 */
+.cal__scale {
   display: flex;
   align-items: center;
-  gap: 24px;
-}
-.heat__grid {
-  display: grid;
-  grid-template-rows: repeat(7, 16px);
-  grid-auto-flow: column;
-  grid-auto-columns: 16px;
-  gap: 3px;
-}
-.heat__cell {
-  width: 16px;
-  height: 16px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--text-3) 16%, transparent);
-}
-.heat__cell[data-level="1"] {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
-}
-.heat__cell[data-level="2"] {
-  background: color-mix(in srgb, var(--accent) 48%, transparent);
-}
-.heat__cell[data-level="3"] {
-  background: color-mix(in srgb, var(--accent) 72%, transparent);
-}
-.heat__cell[data-level="4"] {
-  background: var(--accent);
-}
-.heat__cell.is-future {
-  opacity: 0;
-}
-.heat__stats {
-  margin-left: auto;
-  display: flex;
-  gap: 26px;
-}
-.heat__stats div {
-  display: flex;
-  flex-direction: column;
   gap: 2px;
 }
-.heat__stats b {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-1);
-  font-variant-numeric: tabular-nums;
-}
-.heat__stats span {
-  font-size: 10px;
+.cal__scale em {
+  font-style: normal;
+  font-size: 9px;
   color: var(--text-3);
 }
-.heat__legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  font-size: 9.5px;
-  color: var(--text-3);
-}
-.heat__legend .heat__cell {
-  width: 10px;
-  height: 10px;
-}
-.heat__empty {
-  margin: 10px 0;
-  font-size: var(--fs-meta);
-  color: var(--text-meta);
+.cal__scale i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-3) 16%, transparent);
 }
 
 /* 浮岛：添加组件、恢复布局 */

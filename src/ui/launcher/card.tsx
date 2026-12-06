@@ -12,7 +12,6 @@ import {
   QuickBody,
   WorkspaceBody,
 } from "./cards";
-import { CommitsHeatmap, WritingHeatmap } from "./heatmap";
 import { sizesFor, widgetDef, wsCardId, type CardLayout } from "./layout";
 import type { LauncherState } from "./state";
 import { ClockBody } from "./widgets";
@@ -33,8 +32,6 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
   if (id === "favorites") return <FavoritesBody actions={actions} />;
   if (id === "calendar") return <CalendarBody />;
   if (id === "clock") return <ClockBody />;
-  if (id === "writing") return <WritingHeatmap w={item.w} />;
-  if (id === "commits") return <CommitsHeatmap actions={actions} w={item.w} />;
   return null;
 }
 

@@ -1,7 +1,12 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
-import { dayKey, wordsOn } from "../../app/activity";
+import { For, createMemo, createSignal } from "solid-js";
+import { activityDays, dayKey, wordsOn } from "../../app/activity";
 import { locale, t } from "../../i18n";
 import { IconChevron } from "../icons";
+
+function levelOf(words: number): number {
+  if (words <= 0) return 0;
+  return words >= 1000 ? 4 : words >= 500 ? 3 : words >= 200 ? 2 : 1;
+}
 
 function monthStart(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -36,15 +41,14 @@ function MonthGrid(props: { cursor: Date }) {
             date ? (
               <span
                 class="cal__cell"
-                classList={{
-                  "is-today": dayKey(date.getTime()) === today,
-                  "has-words": wordsOn(dayKey(date.getTime())) > 0,
-                }}
+                classList={{ "is-today": dayKey(date.getTime()) === today }}
+                data-level={levelOf(wordsOn(dayKey(date.getTime())))}
+                title={`${date.toLocaleDateString(locale(), {
+                  month: "long",
+                  day: "numeric",
+                })} · ${t("launcher.wordsTotal", { count: wordsOn(dayKey(date.getTime())) })}`}
               >
                 <span class="cal__num">{date.getDate()}</span>
-                <Show when={wordsOn(dayKey(date.getTime())) > 0}>
-                  <span class="cal__dot" />
-                </Show>
               </span>
             ) : (
               <span class="cal__cell cal__cell--blank" />
@@ -59,6 +63,9 @@ function MonthGrid(props: { cursor: Date }) {
 /** 日历：当前月网格，今天描边，写过字的日子点一个点。 */
 export function CalendarBody() {
   const [cursor, setCursor] = createSignal(monthStart(new Date()));
+  const words = createMemo(() =>
+    Object.values(activityDays()).reduce((sum, count) => sum + count, 0),
+  );
   const title = () => cursor().toLocaleDateString(locale(), { year: "numeric", month: "long" });
   const shift = (months: number) =>
     setCursor(new Date(cursor().getFullYear(), cursor().getMonth() + months, 1));
@@ -78,6 +85,16 @@ export function CalendarBody() {
         </span>
       </div>
       <MonthGrid cursor={cursor()} />
+      <div class="cal__writing">
+        <span>
+          {t("launcher.writing")} · {t("launcher.wordsTotal", { count: words() })}
+        </span>
+        <span class="cal__scale">
+          <em>{t("launcher.legendLess")}</em>
+          <For each={[0, 1, 2, 3, 4]}>{(level) => <i data-level={level} />}</For>
+          <em>{t("launcher.legendMore")}</em>
+        </span>
+      </div>
     </>
   );
 }

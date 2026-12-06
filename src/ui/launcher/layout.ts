@@ -68,22 +68,6 @@ export const WIDGETS: WidgetDef[] = [
       [2, 1],
     ],
   },
-  {
-    id: "writing",
-    title: () => t("launcher.writing"),
-    sizes: [
-      [2, 2],
-      [4, 2],
-    ],
-  },
-  {
-    id: "commits",
-    title: () => t("launcher.commits"),
-    sizes: [
-      [2, 2],
-      [4, 2],
-    ],
-  },
 ];
 
 const CONTINUE_SIZES: Array<[number, number]> = [
@@ -154,8 +138,6 @@ export function defaultLayout(entries: WorkspaceEntry[]): CardLayout[] {
     { id: "open", w: 1, h: 2 },
     { id: "favorites", w: 1, h: 2 },
     { id: "calendar", w: 2, h: 2 },
-    { id: "writing", w: 2, h: 2 },
-    { id: "commits", w: 2, h: 2 },
     { id: "clock", w: 1, h: 1 },
   ]);
 }
