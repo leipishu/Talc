@@ -115,6 +115,14 @@
 - **右键菜单、下拉框、分屏**：P4 的两个 Issue（#52 点击外部关闭、#55 分屏拖拽）会整体替换，
   现在不做半成品。
 
+## 图标
+
+原 WebView 版的图标在 `src/ui/icons.tsx`（41 个 16×16 描边图标）。`tools/icons-to-svg.mjs` 把它们转成
+`crates/talc-desktop/assets/icons/*.svg`，`src/icons.rs` 用 `include_bytes!` 编进二进制，`assets.rs` 实现
+`AssetSource`；渲染用 `svg().path("icons/IconX.svg")`，颜色由 `currentColor` 继承主题令牌。
+
+新增图标：在 `icons.tsx` 里改，然后重新跑 `node tools/icons-to-svg.mjs`，不要手写 SVG。
+
 ## 分层与生命周期
 
 - 弹层、菜单、对话框都要挂在 `gpui-kit::open_window` 建出的 `Root` 下；`Root` 负责模态层与焦点。

@@ -15,10 +15,16 @@ use talc_vault::NodeKind;
 use crate::storage::{JsonStore, RECENT_KEY, SETTINGS_KEY};
 use crate::theme::{FONT_UI, Theme};
 
+pub enum ReadMode {
+    Read,
+    Source,
+}
+
 pub struct OpenTab {
     pub path: PathBuf,
     pub title: String,
     pub text: String,
+    pub mode: ReadMode,
 }
 
 #[derive(Debug, Clone)]
@@ -205,6 +211,7 @@ impl Workspace {
             path: path.to_path_buf(),
             title,
             text,
+            mode: ReadMode::Read,
         });
         self.active = self.tabs.len() - 1;
 
@@ -233,6 +240,16 @@ impl Workspace {
             self.active = index;
             cx.notify();
         }
+    }
+
+    pub fn toggle_mode(&mut self, cx: &mut Context<Workspace>) {
+        if let Some(tab) = self.tabs.get_mut(self.active) {
+            tab.mode = match tab.mode {
+                ReadMode::Read => ReadMode::Source,
+                ReadMode::Source => ReadMode::Read,
+            };
+        }
+        cx.notify();
     }
 
     pub fn active_tab(&self) -> Option<&OpenTab> {
