@@ -5,6 +5,7 @@
 //   node tools/boot-bench.mjs --url http://localhost:5183/
 //   pnpm build && npx vite preview --port 5184  # 生产基线
 //   node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
+//   node tools/boot-bench.mjs --url http://localhost:5184/ --enforce --enforce-timing
 //
 // 量的是「从页面导航开始到窗口该露面的时刻」：
 //   reveal  —— `app:revealed` 埋点，首屏块到货且画进 DOM 之后
@@ -12,6 +13,9 @@
 //   resources/transfer —— 首屏之前的请求数与字节数
 //
 // 只依赖本机 Chrome 与 Node 22 的 WebSocket，不装浏览器。
+//
+// `--enforce` 只卡请求数与字节数（确定性）；`--enforce-timing` 才连耗时一起卡——
+// 共享 runner 与冷字体缓存会让耗时抖 2 倍，把时间写进门禁只会得到随机红灯。
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -26,6 +30,10 @@ const args = process.argv.slice(2);
 const urlFlag = args.indexOf("--url");
 const URL_ARG = urlFlag >= 0 ? args[urlFlag + 1] : "http://localhost:5183/";
 const enforce = args.includes("--enforce");
+const timing = args.includes("--enforce-timing");
+
+/** 确定的指标：只受构建产物影响，CI 上可以硬判。 */
+const HARD_METRICS = ["resources", "transferKb"];
 const PAGE = `${URL_ARG}${URL_ARG.includes("?") ? "&" : "?"}profile=1`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -198,8 +206,23 @@ if (baseline) {
   for (const [key, limit] of Object.entries(limits)) {
     console.log(`  ${key} 预算 ${limit}（上限 ${round(limit * 1.1)}）：${round(metrics[key])}`);
   }
-  if (failed.length > 0 && enforce) {
-    console.error("启动超出预算 10%");
-    process.exit(1);
+  if (failed.length > 0) {
+    // 请求数与字节数是确定的，CI 上可以硬判；耗时受共享 runner 与字体缓存影响，
+    // 默认只警告，要卡时间得显式加 --enforce-timing。
+    const hard = failed.filter(([key]) => HARD_METRICS.includes(key));
+    const soft = failed.filter(([key]) => !HARD_METRICS.includes(key));
+    if (soft.length > 0) {
+      console.warn(
+        `  耗时超出预算：${soft.map(([key]) => key).join("、")}（本地用 --enforce-timing 卡）`,
+      );
+    }
+    if (enforce && hard.length > 0) {
+      console.error(`体积超出预算：${hard.map(([key]) => key).join("、")}`);
+      process.exit(1);
+    }
+    if (timing && soft.length > 0) {
+      console.error("启动耗时超出预算 10%");
+      process.exit(1);
+    }
   }
 }

@@ -158,6 +158,9 @@ node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
 ```
 
 基线在 `tools/boot-baseline.json`，超过 10% 视为回归（第一轮当热身，不计入中位数）。
+CI 的 `web` job 会跑一遍并**硬判请求数与字节数**——这两个只受构建产物影响；
+耗时在共享 runner 上会抖 2 倍，本地想看时间门禁加 `--enforce-timing`。
+
 三条结构性约束：
 
 - **露面要等首屏块。** 启动台、笔记外壳、工作区都是按需块，`firstScreen()` 等到货
