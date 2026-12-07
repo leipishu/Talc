@@ -6,7 +6,7 @@ import type { ModeId } from "../../app/modes/types";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
 import { t } from "../../i18n";
-import { isDesktop } from "../../ipc";
+import { isDesktop } from "../../ipc/desktop";
 import { TalcMark, TalcWordmark } from "../brand";
 import { IconGear, IconMoon, IconSun } from "../icons";
 import { ModeMenu } from "./ModeMenu";

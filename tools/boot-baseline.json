@@ -1,0 +1,15 @@
+{
+  "note": "冷启动基线：无头 Chrome、禁用缓存、3 次中位数。超过 10% 视为回归。",
+  "prod": {
+    "reveal": 140,
+    "boot": 45,
+    "resources": 45,
+    "transferKb": 420
+  },
+  "dev": {
+    "reveal": 220,
+    "boot": 125,
+    "resources": 270,
+    "transferKb": 3300
+  }
+}

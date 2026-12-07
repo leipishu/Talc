@@ -32,7 +32,8 @@
     "gen:codes": "node tools/error-codes.mjs",
     "check:codes": "node tools/error-codes.mjs --check",
     "gen:bindings": "cargo test -p talc-index export_bindings --quiet",
-    "check:bindings": "pnpm gen:bindings && git diff --exit-code -- src/ipc/bindings"
+    "check:bindings": "pnpm gen:bindings && git diff --exit-code -- src/ipc/bindings",
+    "bench:boot": "node tools/boot-bench.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

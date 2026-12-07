@@ -2,7 +2,6 @@
  *  `Async` 与预取共用同一个键，才能保证"预取过的不会再下载一次"。 */
 
 export const chunk = {
-  launcher: () => import("../ui/Launcher").then((module) => module.Launcher),
   notesApp: () => import("../notes/NotesApp").then((module) => module.NotesApp),
   notesLeaf: () => import("../notes/layout/LeafBody").then((module) => module.LeafBody),
   blogWorkspace: () => import("../ui/blog/BlogWorkspace").then((module) => module.BlogWorkspace),
@@ -17,4 +16,5 @@ export const chunk = {
   checkPanel: () => import("../ui/CheckPanel").then((module) => module.CheckPanel),
   settings: () => import("../ui/settings/SettingsDialog").then((module) => module.SettingsDialog),
   extEditor: () => import("../ui/ext/ExtEditorHost").then((module) => module.ExtEditorHost),
+  shellRuntime: () => import("./shellRuntime").then((module) => module.ShellRuntime),
 };
