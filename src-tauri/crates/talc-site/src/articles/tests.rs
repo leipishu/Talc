@@ -55,8 +55,7 @@ fn separates_repo_docs_and_pages_from_posts() {
     .unwrap();
 
     let list = list_articles(&dir);
-    let kinds: Vec<(&str, ArticleKind)> =
-        list.iter().map(|a| (a.title.as_str(), a.kind)).collect();
+    let kinds: Vec<(&str, ArticleKind)> = list.iter().map(|a| (a.title.as_str(), a.kind)).collect();
     assert!(kinds
         .iter()
         .any(|(t, k)| *t == "你好" && *k == ArticleKind::Post));
