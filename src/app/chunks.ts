@@ -10,6 +10,7 @@ export const chunk = {
     import("../ui/simple/SimpleWorkspace").then((module) => module.SimpleWorkspace),
   editor: () => import("../editor/Editor").then((module) => module.Editor),
   articleLibrary: () => import("../ui/blog/ArticleLibrary").then((module) => module.ArticleLibrary),
+  articleSearch: () => import("../ui/blog/ArticleSearch").then((module) => module.ArticleSearch),
   outline: () => import("../ui/Outline").then((module) => module.Outline),
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
   sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),

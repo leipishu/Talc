@@ -169,6 +169,41 @@ export async function listArticles(path: string): Promise<Article[]> {
   return invoke<Article[]>("list_articles", { path });
 }
 
+/** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */
+export interface ArticleHit {
+  path: string;
+  title: string;
+  date: string;
+  tags: string[];
+  draft: boolean;
+  kind: ArticleKind;
+  /** 命中行（从 1 起）；命中标题、标签或 front-matter 时为 0 */
+  line: number;
+  snippet: string;
+  /** 命中的 front-matter 键；正文与标题命中为 null */
+  field: string | null;
+}
+
+export interface ArticleSearch {
+  hits: ArticleHit[];
+  /** 匹配篇数，可能大于 hits.length（被 limit 截断时） */
+  total: number;
+  /** 这次查询扫过多少篇 */
+  scanned: number;
+  truncated: boolean;
+}
+
+/** 查询语法：裸词搜标题 / 正文 / 标签 / 路径，`key:value` 过滤 front-matter，
+ *  `-` 取反。解析在 `talc-site::search_articles`，前端不再复制一份。 */
+export async function searchArticles(
+  root: string,
+  query: string,
+  limit = 200,
+): Promise<ArticleSearch> {
+  requireDesktop();
+  return invoke<ArticleSearch>("search_articles", { path: root, query, limit });
+}
+
 export async function newArticle(
   path: string,
   title: string,

@@ -88,6 +88,7 @@ pub fn run() {
             commands::git_commit,
             commands::git_push,
             commands::list_articles,
+            commands::search_articles,
             commands::new_article,
             commands::check_document,
             commands::notes_index_open,

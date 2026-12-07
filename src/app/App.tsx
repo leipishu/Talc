@@ -1,6 +1,5 @@
 import { Show, createEffect, on } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { CommandPalette } from "../ui/CommandPalette";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { extEdit } from "../ui/ext/store";
@@ -107,7 +106,6 @@ export function App() {
       </Show>
       <TooltipLayer />
       <ContextMenu />
-      <CommandPalette />
       <div class="toast" classList={{ "is-on": toastText() !== "" }}>
         {toastText()}
       </div>

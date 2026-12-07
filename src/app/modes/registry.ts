@@ -1,7 +1,15 @@
 import { createComponent } from "solid-js";
 import { t } from "../../i18n";
 import type { ModeDef, ModeId } from "./types";
-import { IconChecklist, IconGit, IconGlobe, IconList, IconNote, IconPen } from "../../ui/icons";
+import {
+  IconChecklist,
+  IconGit,
+  IconGlobe,
+  IconList,
+  IconNote,
+  IconPen,
+  IconSearch,
+} from "../../ui/icons";
 import { BlogFooter } from "../../ui/blog/BlogFooter";
 import { WorkspaceFallback } from "../../ui/shell/WorkspaceFallback";
 import { Async, loadOnce } from "../async";
@@ -25,6 +33,7 @@ const BlogWorkspace = Async("chunk:blog", chunk.blogWorkspace, workspaceFallback
 const SimpleWorkspace = Async("chunk:simple", chunk.simpleWorkspace, workspaceFallback);
 
 const ArticleLibrary = Async("chunk:articles", chunk.articleLibrary);
+const ArticleSearch = Async("chunk:search", chunk.articleSearch);
 const Outline = Async("chunk:outline", chunk.outline);
 const GitPanel = Async("chunk:git", chunk.gitPanel);
 const SitePanel = Async("chunk:site", chunk.sitePanel);
@@ -56,6 +65,14 @@ export const MODES: Record<ModeId, ModeDef> = {
         },
         icon: IconNote,
         Panel: ArticleLibrary,
+      },
+      {
+        id: "search",
+        get label() {
+          return t("tool.search");
+        },
+        icon: IconSearch,
+        Panel: ArticleSearch,
       },
       {
         id: "outline",
@@ -136,6 +153,7 @@ export const PRELOAD: (() => Promise<unknown>)[] = [
   () => loadOnce("chunk:editor", chunk.editor),
   () => loadOnce("chunk:notes-leaf", chunk.notesLeaf),
   () => loadOnce("chunk:articles", chunk.articleLibrary),
+  () => loadOnce("chunk:search", chunk.articleSearch),
   () => loadOnce("chunk:outline", chunk.outline),
   () => loadOnce("chunk:git", chunk.gitPanel),
 ];

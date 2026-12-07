@@ -8,10 +8,12 @@
 mod articles;
 mod check;
 mod new_article;
+mod search;
 
 pub use articles::{list_articles, Article};
 pub use check::{check, Issue};
 pub use new_article::create_article;
+pub use search::{search_articles, ArticleHit, ArticleSearch};
 
 use std::path::Path;
 

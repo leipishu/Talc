@@ -5,9 +5,8 @@ import type { ThemeName } from "./settings";
 export { cycleTheme, setTheme, theme };
 export type { ThemeName };
 
-export const [paletteOpen, setPaletteOpen] = createSignal(false);
 export const [toastText, setToastText] = createSignal("");
-/** 正文顶部属性条的展开态：标题栏的文件名按钮、命令面板、Esc 都操作它。 */
+/** 正文顶部属性条的展开态：标题栏的文件名按钮、快捷键、Esc 都操作它。 */
 export const [propsOpen, setPropsOpen] = createSignal(false);
 /** 副栏的属性条单独开合：两栏是两套编辑器，展开状态不该互相牵连 */
 export const [splitPropsOpen, setSplitPropsOpen] = createSignal(false);

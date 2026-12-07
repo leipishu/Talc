@@ -3,12 +3,9 @@ import { Dynamic } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
 import { pickTool } from "../../app/modes/tool";
 import type { ToolDef } from "../../app/modes/types";
-import { setPaletteOpen } from "../../app/store";
 import { t } from "../../i18n";
-import { IconSearch, IconSidebarToggle } from "../icons";
+import { IconSidebarToggle } from "../icons";
 import { Rail, RailButton, RailGap } from "./Rail";
-
-const mod = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘" : "Ctrl";
 
 /** 当前工具的面板。每个面板各自一个 chunk：换工具时先把侧栏留住，
  *  面板就位再填进来，不必为一次切换把整条侧栏重建一遍。 */
@@ -16,7 +13,7 @@ function PanelSlot(props: { tool: () => ToolDef | undefined }) {
   return <Show when={props.tool()}>{(item) => <Dynamic component={item().Panel} />}</Show>;
 }
 
-/** 侧栏：图标条（搜索 / 工具 / 收起）→ 当前工具的面板 → 模式自带的脚注。
+/** 侧栏：图标条（工具 / 收起）→ 当前工具的面板 → 模式自带的脚注。
  *
  *  骨架与笔记模式完全一致：左边一条 44px 的图标条，右边才是面板。工具由
  *  注册表生成，没注册的面板不可能出现在这里。收起之后图标条仍然留着——
@@ -36,12 +33,6 @@ export function Sidebar() {
   return (
     <>
       <Rail label={ctx.def.label}>
-        <RailButton
-          label={`${t("side.searchHint")} ${mod} K`}
-          icon={<IconSearch size={18} />}
-          onClick={() => setPaletteOpen(true)}
-        />
-
         <For each={ctx.def.tools}>
           {(item) => (
             <RailButton

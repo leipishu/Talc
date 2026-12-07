@@ -397,6 +397,22 @@ pub fn list_articles(path: String) -> Result<Vec<Article>> {
     Ok(talc_site::list_articles(&target))
 }
 
+/// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，
+/// 缺省取 200——侧栏一次画不出更多，翻页不如收窄查询。
+#[tauri::command]
+pub fn search_articles(
+    path: String,
+    query: String,
+    limit: Option<usize>,
+) -> Result<talc_site::ArticleSearch> {
+    let target = normalize(&path)?;
+    Ok(talc_site::search_articles(
+        &target,
+        &query,
+        limit.unwrap_or(200),
+    ))
+}
+
 #[tauri::command]
 pub fn new_article(
     path: String,

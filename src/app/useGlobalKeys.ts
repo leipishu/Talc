@@ -14,10 +14,10 @@ import {
   sessions,
 } from "./modes";
 import { MODES } from "./modes/registry";
+import { focusSearchPanel } from "./searchFocus";
 import { immersive, setSettingsOpen, settingsOpen, toggleImmersive } from "./settings";
 import {
   propsOpen,
-  setPaletteOpen,
   setPropsOpen,
   setSplitPropsOpen,
   setTheme,
@@ -49,11 +49,18 @@ function handleFile(key: string, shift: boolean): boolean {
   return false;
 }
 
+/** Ctrl+K / Ctrl+Shift+P：把焦点送到侧栏的搜索面板。
+ *  没有搜索工具的模式（简单模式）不处理——按键落空，好过弹一个空框。 */
+function openSearch(): boolean {
+  const id = currentMode();
+  if (!id || !MODES[id].tools.some((tool) => tool.id === "search")) return false;
+  patch(id, { tool: "search", panelOpen: true });
+  focusSearchPanel();
+  return true;
+}
+
 function handleChrome(key: string, shift: boolean): boolean {
-  if ((key === "k" && !shift) || (key === "p" && shift)) {
-    setPaletteOpen(true);
-    return true;
-  }
+  if ((key === "k" && !shift) || (key === "p" && shift)) return openSearch();
   if (key === "h" && shift) {
     enterRoute("home");
     return true;

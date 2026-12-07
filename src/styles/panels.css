@@ -706,83 +706,6 @@
   color: var(--text-2);
 }
 
-/* ── Command palette ────────────────────────────────────── */
-
-.palette {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  justify-content: center;
-  padding-top: 11vh;
-  background: rgba(0, 0, 0, 0.22);
-}
-.palette__box {
-  width: 600px;
-  max-width: calc(100vw - 48px);
-  max-height: 420px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke-strong);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
-  overflow: hidden;
-}
-.palette__input {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  height: 46px;
-  padding: 0 var(--sp-4);
-  border-bottom: 1px solid var(--stroke);
-  color: var(--text-3);
-}
-.palette__input input {
-  flex: 1;
-  height: 100%;
-  border: 0;
-  background: none;
-  outline: none;
-  font-size: var(--fs-ui-lg);
-  color: var(--text-1);
-}
-.palette__list {
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  overflow: auto;
-}
-.palette__list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  color: var(--text-2);
-  font-size: var(--fs-ui);
-}
-.palette__list li.is-on {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.palette__list li.is-on kbd {
-  color: rgba(255, 255, 255, 0.72);
-}
-.palette__list kbd {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-3);
-}
-.palette__empty {
-  padding: 18px;
-  text-align: center;
-  color: var(--text-3);
-  font-size: var(--fs-ui);
-}
-
 /* ── Toast ──────────────────────────────────────────────── */
 
 .toast {
@@ -1042,6 +965,149 @@
   margin: 16px 10px;
   font-size: var(--fs-ui);
   color: var(--text-3);
+}
+
+/* ── 博客搜索 ───────────────────────────────────────────── */
+
+/* 骨架与笔记的全局搜索一致：输入 → 统计 → 结果列表。
+   面板只有 268px，所以一条命中压成两行：标题带日期，下面一行片段。 */
+.bsearch {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bsearch__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 8px 0;
+  padding: 0 8px;
+  height: 26px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  color: var(--text-3);
+}
+.bsearch__head:focus-within {
+  border-color: var(--accent);
+  background: var(--bg-canvas);
+}
+.bsearch__head svg {
+  flex: none;
+}
+.bsearch__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--text-1);
+}
+.bsearch__meta {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 6px 10px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+.bsearch__hint {
+  line-height: 1.5;
+}
+.bsearch__more {
+  color: var(--modified);
+}
+.bsearch__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+.bsearch__hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(100% - 12px);
+  margin: 0 6px 2px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+}
+.bsearch__hit:hover {
+  background: var(--bg-hover);
+}
+.bsearch__hit.is-on {
+  background: var(--accent-soft);
+}
+.bsearch__row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.bsearch__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-weight: 560;
+}
+.bsearch__tag {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg-active);
+  color: var(--text-2);
+  font-size: 10px;
+}
+.bsearch__date {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* 片段用普通行内流：命中词是 <mark>，一旦排成 flex，整段就不会换行了。
+   两行封顶，多出来的省略——侧栏里一行片段够定位，全文在编辑器里。 */
+.bsearch__snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* 整行命中是一个 <button>，而按钮默认 nowrap（见 tokens.css）；
+     片段要换行，必须在这里显式放开。 */
+  white-space: normal;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+/* 行号用等宽窄列：命中同一篇的几处能对齐 */
+.bsearch__line {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 6px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.bsearch__mark {
+  border-radius: 2px;
+  background: var(--selection);
+  color: var(--text-1);
+}
+.bsearch__empty {
+  margin: 16px 10px;
+  color: var(--text-3);
+  font-size: var(--fs-ui);
 }
 
 /* ── Outline ────────────────────────────────────────────── */
