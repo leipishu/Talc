@@ -3,26 +3,12 @@ import { Dynamic } from "solid-js/web";
 import { useMode } from "../../app/modes/context";
 import { pickTool } from "../../app/modes/tool";
 import type { ToolDef } from "../../app/modes/types";
-import { setPaletteOpen, showToast } from "../../app/store";
+import { setPaletteOpen } from "../../app/store";
 import { t } from "../../i18n";
 import { IconSearch, IconSidebarToggle } from "../icons";
+import { Rail, RailButton, RailGap } from "./Rail";
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘" : "Ctrl";
-
-/** 收起后侧栏整块滑出可视区，复位把手必须留在外面，
- *  否则用户只能靠 Ctrl+B 或命令面板把侧栏找回来。 */
-function RestoreHandle(props: { onOpen: () => void }) {
-  return (
-    <button
-      class="side-restore"
-      title={t("panel.expand")}
-      aria-label={t("panel.expand")}
-      onClick={props.onOpen}
-    >
-      <IconSidebarToggle size={14} />
-    </button>
-  );
-}
 
 /** 当前工具的面板。每个面板各自一个 chunk：换工具时先把侧栏留住，
  *  面板就位再填进来，不必为一次切换把整条侧栏重建一遍。 */
@@ -30,67 +16,62 @@ function PanelSlot(props: { tool: () => ToolDef | undefined }) {
   return <Show when={props.tool()}>{(item) => <Dynamic component={item().Panel} />}</Show>;
 }
 
-/** 侧栏：搜索入口 → 文字标签 → 当前工具的面板 → 模式自带的脚注。
- *  工具完全由注册表生成，没注册的面板不可能出现在这里。 */
+/** 侧栏：图标条（搜索 / 工具 / 收起）→ 当前工具的面板 → 模式自带的脚注。
+ *
+ *  骨架与笔记模式完全一致：左边一条 44px 的图标条，右边才是面板。工具由
+ *  注册表生成，没注册的面板不可能出现在这里。收起之后图标条仍然留着——
+ *  它本身就是"把侧栏找回来"的入口，不再需要浮在正文边上的复位把手。 */
 export function Sidebar() {
   const ctx = useMode();
   const tool = () => pickTool(ctx.def, ctx.session.tool);
   const active = () => tool()?.id ?? "";
+  const open = () => ctx.session.panelOpen;
+
+  /** 点同一个：收起 / 展开；点另一个：换工具并展开。与笔记活动条同一套手势。 */
+  const show = (id: string) => {
+    const same = active() === id;
+    ctx.patch({ tool: id, panelOpen: same ? !open() : true });
+  };
 
   return (
     <>
-      <Show when={!ctx.session.panelOpen}>
-        <RestoreHandle onOpen={() => ctx.patch({ panelOpen: true })} />
-      </Show>
+      <Rail label={ctx.def.label}>
+        <RailButton
+          label={`${t("side.searchHint")} ${mod} K`}
+          icon={<IconSearch size={18} />}
+          onClick={() => setPaletteOpen(true)}
+        />
+
+        <For each={ctx.def.tools}>
+          {(item) => (
+            <RailButton
+              label={item.label}
+              icon={<Dynamic component={item.icon} size={18} />}
+              on={() => open() && active() === item.id}
+              onClick={() => show(item.id)}
+            />
+          )}
+        </For>
+
+        <RailGap />
+
+        <RailButton
+          label={open() ? t("panel.collapse") : t("panel.expand")}
+          icon={<IconSidebarToggle size={16} />}
+          onClick={() => ctx.patch({ panelOpen: !open() })}
+        />
+      </Rail>
 
       <aside class="side" aria-label={ctx.def.label}>
-        <button
-          class="side__search"
-          title={t("side.searchHint")}
-          onClick={() => setPaletteOpen(true)}
-        >
-          <IconSearch size={12} />
-          <span>{t("side.search")}</span>
-          <kbd>{mod} K</kbd>
-        </button>
-
-        <Show when={ctx.def.tools.length > 1}>
-          <div class="side__tabs" role="tablist">
-            <For each={ctx.def.tools}>
-              {(item) => (
-                <button
-                  role="tab"
-                  aria-selected={active() === item.id}
-                  classList={{ "is-on": active() === item.id }}
-                  onClick={() => ctx.patch({ tool: item.id, panelOpen: true })}
-                >
-                  {item.label}
-                </button>
-              )}
-            </For>
-          </div>
-        </Show>
-
         <div class="side__body">
           <PanelSlot tool={tool} />
         </div>
 
-        {/* 模式自己的脚注 + 收起按钮：开关就长在侧栏上，不再占标题栏的位置 */}
+        {/* 模式自己的脚注：分支 / 变更 / 字数 */}
         <div class="side__foot">
           <div class="sb-main">
             <Dynamic component={ctx.def.Footer} />
           </div>
-          <button
-            class="sb-collapse"
-            title={t("panel.collapse")}
-            aria-label={t("panel.collapse")}
-            onClick={() => {
-              ctx.patch({ panelOpen: false });
-              showToast(t("panel.collapsed"));
-            }}
-          >
-            <IconSidebarToggle size={14} />
-          </button>
         </div>
       </aside>
     </>

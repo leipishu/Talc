@@ -215,6 +215,16 @@ export const IconCommand = (p: Props) => svg(p, <path d="M3 6h10M3 10h6" />);
 
 export const IconCheck = (p: Props) => svg(p, <path d="M3 8.4l3.2 3.2L13 5.2" />);
 
+/** 检查清单：两行"勾 + 条目"。比单个对勾更像"逐条过一遍"。 */
+export const IconChecklist = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M2.4 4.9l1.5 1.5 2.6-2.8M9.2 4.8h4.4" />
+      <path d="M2.4 11.2l1.5 1.5 2.6-2.8M9.2 11.1h4.4" />
+    </>,
+  );
+
 export const IconSidebar = (p: Props) =>
   svg(
     p,

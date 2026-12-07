@@ -15,53 +15,12 @@ import {
   IconTag,
   IconTrash,
 } from "../../ui/icons";
+import { Rail, RailButton, RailGap } from "../../ui/shell/Rail";
 import { showAside } from "../aside/Aside";
 import { openDaily } from "../daily/daily";
 import { closeGraph, graphOpen, openGraph } from "../graph/store";
 import { setWorkspace, workspace } from "../store/workspace";
 import type { SideView } from "../store/types";
-
-/** 活动条上的一个按钮。`on` 用访问器：`classList` 才会跟着状态变。
- *  `tour` 是功能导览的锚点，值与 `onboarding/tourSteps.ts` 里的 `target` 对应。 */
-function RibbonButton(props: {
-  label: string;
-  icon: JSX.Element;
-  onClick: () => void;
-  on?: () => boolean;
-  tour?: string;
-}) {
-  return (
-    <button
-      class="nribbon__btn"
-      classList={{ "is-on": props.on?.() ?? false }}
-      title={props.label}
-      aria-label={props.label}
-      aria-pressed={props.on?.() ?? false}
-      data-tour={props.tour}
-      onClick={props.onClick}
-    >
-      {props.icon}
-    </button>
-  );
-}
-
-/** 侧栏入口：点同一个再点一次收起，点另一个则换视图并展开。 */
-function SideButton(props: {
-  view: SideView;
-  label: string;
-  icon: JSX.Element;
-  onShow: (view: SideView) => void;
-}) {
-  const on = (): boolean => workspace.left.open && workspace.left.view === props.view;
-  return (
-    <RibbonButton
-      label={props.label}
-      icon={props.icon}
-      on={on}
-      onClick={() => props.onShow(props.view)}
-    />
-  );
-}
 
 /** 左侧那组侧栏入口。顺序就是用户扫视的顺序：找文件 → 找内容 → 找分类 → 找收藏。 */
 const SIDES: { view: SideView; label: MessageKey; icon: JSX.Element }[] = [
@@ -71,7 +30,8 @@ const SIDES: { view: SideView; label: MessageKey; icon: JSX.Element }[] = [
   { view: "bookmarks", label: "notes.side.bookmarks", icon: <IconBookmark size={18} /> },
 ];
 
-/** 活动条：只放已经可用的入口。 */
+/** 活动条：只放已经可用的入口。条本身与博客共用（见 ui/shell/Rail），
+ *  这里只决定放哪些图标。 */
 export function Ribbon() {
   const show = (view: SideView): void => {
     const same = workspace.left.view === view;
@@ -79,32 +39,40 @@ export function Ribbon() {
     setWorkspace("left", "open", same ? !workspace.left.open : true);
   };
 
+  // 点同一个再点一次收起，点另一个则换视图并展开
+  const on = (view: SideView) => () => workspace.left.open && workspace.left.view === view;
+
   return (
-    <nav class="nribbon" aria-label={t("notes.side.files")}>
+    <Rail label={t("notes.side.files")}>
       <For each={SIDES.filter((entry) => entry.view !== "bookmarks" || capabilities().bookmarks)}>
         {(entry) => (
-          <SideButton view={entry.view} label={t(entry.label)} icon={entry.icon} onShow={show} />
+          <RailButton
+            label={t(entry.label)}
+            icon={entry.icon}
+            on={on(entry.view)}
+            onClick={() => show(entry.view)}
+          />
         )}
       </For>
 
-      <RibbonButton
+      <RailButton
         label={t("notes.side.links")}
         icon={<IconLinks size={18} />}
         on={() => workspace.right.open && workspace.right.view === "backlinks"}
         onClick={() => showAside("backlinks")}
       />
 
-      <SideButton
-        view="trash"
+      <RailButton
         label={t("notes.trash.title")}
         icon={<IconTrash size={18} />}
-        onShow={show}
+        on={on("trash")}
+        onClick={() => show("trash")}
       />
 
       {/* 日记是个动作而不是面板：点一下跳到今天那一篇，不存在就建。
           命令面板里也有，但藏在那里等于没有入口。 */}
       <Show when={capabilities().daily}>
-        <RibbonButton
+        <RailButton
           label={t("notes.daily.today")}
           icon={<IconCalendar size={18} />}
           tour="ribbon-daily"
@@ -114,7 +82,7 @@ export function Ribbon() {
 
       {/* 图谱铺在主区域上，不是侧栏视图：它要占满宽度才看得清结构 */}
       <Show when={capabilities().graph}>
-        <RibbonButton
+        <RailButton
           label={t("notes.graph.title")}
           icon={<IconGraph size={18} />}
           tour="ribbon-graph"
@@ -123,13 +91,13 @@ export function Ribbon() {
         />
       </Show>
 
-      <div class="nribbon__gap" />
+      <RailGap />
 
-      <RibbonButton
+      <RailButton
         label={t("notes.side.settings")}
         icon={<IconGear size={18} />}
         onClick={() => setSettingsOpen(true)}
       />
-    </nav>
+    </Rail>
   );
 }

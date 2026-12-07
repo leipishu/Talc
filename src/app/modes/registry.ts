@@ -1,7 +1,7 @@
 import { createComponent } from "solid-js";
 import { t } from "../../i18n";
 import type { ModeDef, ModeId } from "./types";
-import { IconGlobe, IconNote, IconPen } from "../../ui/icons";
+import { IconChecklist, IconGit, IconGlobe, IconList, IconNote, IconPen } from "../../ui/icons";
 import { BlogFooter } from "../../ui/blog/BlogFooter";
 import { WorkspaceFallback } from "../../ui/shell/WorkspaceFallback";
 import { Async, loadOnce } from "../async";
@@ -54,6 +54,7 @@ export const MODES: Record<ModeId, ModeDef> = {
         get label() {
           return t("tool.articles");
         },
+        icon: IconNote,
         Panel: ArticleLibrary,
       },
       {
@@ -61,6 +62,7 @@ export const MODES: Record<ModeId, ModeDef> = {
         get label() {
           return t("tool.outline");
         },
+        icon: IconList,
         Panel: Outline,
       },
       {
@@ -68,6 +70,7 @@ export const MODES: Record<ModeId, ModeDef> = {
         get label() {
           return t("tool.changes");
         },
+        icon: IconGit,
         Panel: GitPanel,
       },
       {
@@ -75,6 +78,7 @@ export const MODES: Record<ModeId, ModeDef> = {
         get label() {
           return t("tool.site");
         },
+        icon: IconGlobe,
         Panel: SitePanel,
       },
       {
@@ -82,6 +86,7 @@ export const MODES: Record<ModeId, ModeDef> = {
         get label() {
           return t("tool.preflight");
         },
+        icon: IconChecklist,
         Panel: CheckPanel,
       },
     ],

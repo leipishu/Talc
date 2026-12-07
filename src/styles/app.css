@@ -491,33 +491,8 @@ body.is-tab-dragging .tip {
   color: var(--modified);
 }
 
-/* 侧栏收起后的复位把手：贴在纸的左边缘中间，侧栏滑出去也不会带走它 */
-.side-restore {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 6;
-  width: 20px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--stroke);
-  border-left: 0;
-  border-radius: 0 var(--r-md) var(--r-md) 0;
-  background: var(--bg-elevated);
-  color: var(--text-2);
-  opacity: 0.62;
-  transition:
-    opacity var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease);
-}
-.side-restore:hover {
-  opacity: 1;
-  color: var(--text-1);
-  background: var(--bg-raise);
-}
+/* 侧栏收起后不再需要复位把手：图标条本身一直留在原地，
+   点任意一个图标就能把面板叫回来（见 Sidebar.tsx）。 */
 .ws--simple {
   position: relative;
   background: var(--bg-canvas);
@@ -550,6 +525,54 @@ body.is-tab-dragging .tip {
   opacity: 0.6;
 }
 
+/* ── 活动条（图标条）────────────────────────────────────── */
+
+/* 笔记与博客共用的一条 44px 图标条：只放图标，名字走 tooltip。
+   侧栏从此是同一个骨架——图标条在左，面板在右；换的只是面板内容。 */
+.rail {
+  position: relative;
+  /* 面板收起时从图标条底下滑出去，不能让面板盖住入口 */
+  z-index: 1;
+  flex: none;
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--stroke);
+  user-select: none;
+}
+.rail__btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  color: var(--text-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.rail__btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+/* 选中：整块浅色水洗 + 强调色图标。
+   以前画的是一条贴在按钮左外侧的 2px 竖线，和圆角对不上，看着像错位。 */
+.rail__btn.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.rail__btn.is-on:hover {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.rail__gap {
+  flex: 1;
+}
+
 /* 侧栏 */
 .side {
   flex: none;
@@ -559,67 +582,6 @@ body.is-tab-dragging .tip {
   flex-direction: column;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--stroke);
-}
-/* 侧栏搜索入口 */
-.side__search {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  margin: 10px 10px 4px;
-  padding: 0 8px;
-  border-radius: var(--r-md);
-  background: var(--bg-inset);
-  color: var(--text-3);
-  font-size: 12.5px;
-  transition: color var(--t-fast) var(--ease);
-}
-.side__search:hover {
-  color: var(--text-2);
-}
-.side__search svg {
-  flex: none;
-}
-.side__search kbd {
-  margin-left: auto;
-  font: inherit;
-  font-size: 10.5px;
-  color: var(--text-3);
-  opacity: 0.75;
-}
-
-/* 工具 = 文字标签。工具多、侧栏窄时横向滚动，而不是把后面的标签裁掉 */
-.side__tabs {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  padding: 4px 10px 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-.side__tabs::-webkit-scrollbar {
-  display: none;
-}
-.side__tabs button {
-  flex: none;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--r-sm);
-  font-size: 12.5px;
-  color: var(--text-2);
-  white-space: nowrap;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.side__tabs button:hover {
-  color: var(--text-1);
-}
-.side__tabs button.is-on {
-  background: var(--bg-active);
-  color: var(--text-1);
 }
 
 .side__body {
@@ -649,22 +611,6 @@ body.is-tab-dragging .tip {
   gap: 7px;
   flex: 1;
   min-width: 0;
-}
-.sb-collapse {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-sm);
-  color: var(--text-3);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.sb-collapse:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
 }
 .side__foot .sb-item {
   display: inline-flex;

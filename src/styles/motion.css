@@ -195,7 +195,7 @@
 
 .icon-btn,
 .toolbar__btn,
-.side__tabs button,
+.rail__btn,
 .side-row,
 .node,
 .crumb,
@@ -212,7 +212,7 @@
 
 .icon-btn:active,
 .toolbar__btn:active,
-.side__tabs button:active,
+.rail__btn:active,
 .crumb:active,
 .sb-act:active,
 .mode-menu__item:active,

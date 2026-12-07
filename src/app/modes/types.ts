@@ -91,8 +91,9 @@ export interface ModeSession {
 
 export interface ToolDef {
   id: string;
-  /** 侧栏里的文字标签，不画图标 */
+  /** 侧栏图标条上的按钮名：只出现在 tooltip 与无障碍标签里 */
   label: string;
+  icon: Component<{ size?: number }>;
   Panel: Component;
 }
 

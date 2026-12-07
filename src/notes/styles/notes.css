@@ -92,58 +92,8 @@
 
 /* ── 活动条 ─────────────────────────────────────────────── */
 
-.nribbon {
-  flex: none;
-  width: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 0;
-  background: var(--n-panel);
-  border-right: 1px solid var(--n-border);
-}
-
-.nribbon__btn {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--text-3);
-  cursor: default;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.nribbon__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-
-.nribbon__btn.is-on {
-  background: var(--bg-active);
-  color: var(--text-1);
-}
-
-.nribbon__btn.is-on::before {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 7px;
-  bottom: 7px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-
-.nribbon__gap {
-  flex: 1;
-}
+/* 图标条与博客共用同一份实现与样式（ui/shell/Rail.tsx + styles/app.css 的 .rail）。
+   这里不再留一套 .nribbon：同一件事写两遍样式，选中态迟早会走样。 */
 
 /* ── 左栏 ───────────────────────────────────────────────── */
 
