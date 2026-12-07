@@ -265,6 +265,14 @@ pub fn open_external(url: String) -> Result<()> {
     Ok(())
 }
 
+/// 打开工作区时顺手把 `<根>/.talc/` 补进所在仓库的 `.gitignore`。
+/// 返回是否真的写了；不在仓库里或已经被忽略都是 `false`。
+#[tauri::command]
+pub fn git_ignore_talc(root: String) -> Result<bool> {
+    let target = normalize(&root)?;
+    talc_git::ensure_talc_ignored(&target)
+}
+
 #[tauri::command]
 pub fn git_status(path: String) -> Result<RepoStatus> {
     let target = normalize(&path)?;

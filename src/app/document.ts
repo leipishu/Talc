@@ -27,6 +27,7 @@ import {
 import { absoluteOf } from "./paths";
 import { recordWriting } from "./activity";
 import { recordWorkspace } from "./workspaces";
+import { ignoreTalcDir } from "./vaultIgnore";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
 import { markSaved, noteStamp } from "./watch";
@@ -141,6 +142,7 @@ export async function openFolder(): Promise<void> {
   if (typeof picked !== "string") return;
   patch(id, { root: picked });
   recordWorkspace(id, picked, { tabs: sessions[id].tabs.length });
+  ignoreTalcDir(picked);
 }
 
 /** 面板给过来的路径可能是仓库相对路径（文章库就是），落到文件系统前先补成绝对路径。 */

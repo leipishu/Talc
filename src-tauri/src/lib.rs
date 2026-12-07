@@ -69,6 +69,7 @@ pub fn run() {
             commands::notes_snapshots,
             commands::notes_snapshot_read,
             commands::detect_site,
+            commands::git_ignore_talc,
             commands::git_status,
             commands::git_snapshot,
             commands::git_log,

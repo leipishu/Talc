@@ -1,6 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { enterRoute, patch } from "./modes";
 import type { ModeId } from "./modes/types";
+import { ignoreTalcDir } from "./vaultIgnore";
 import { recordWorkspace } from "./workspaces";
 
 /** 从启动台打开一个工作区：选目录 → 写进该模式的根 → 进入该模式。
@@ -25,6 +26,9 @@ export async function openWorkspaceAt(mode: ModeId, root: string): Promise<void>
     markOnboardingDone();
   } else {
     patch(mode, { root });
+    // 笔记库的忽略规则由打开索引时在 Rust 侧补，这里管博客 / 简单模式的根：
+    // 删除文件同样会把回收站写进 `<根>/.talc/`
+    ignoreTalcDir(root);
   }
   recordWorkspace(mode, root);
   enterRoute(mode);

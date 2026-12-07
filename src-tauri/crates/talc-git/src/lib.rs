@@ -12,6 +12,7 @@
 
 pub mod diff;
 mod fast;
+mod ignore;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,7 @@ use serde::Serialize;
 use talc_core::{AppError, Result};
 
 pub use diff::Diff;
+pub use ignore::ensure_talc_ignored;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Change {
