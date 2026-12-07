@@ -123,7 +123,7 @@ jobs:
       # 否则说明有人改了字段却没提交 `src/ipc/bindings`。
       - name: ipc bindings
         run: |
-          cargo test -p talc-index export_bindings
+          cargo test --workspace --exclude talc export_bindings
           git diff --exit-code -- src/ipc/bindings
 
       # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。

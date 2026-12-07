@@ -42,7 +42,11 @@ export function useImportFlow(options: {
     const profile = item.profile;
     const patch: Partial<NotesConfig> = {};
     if (profile.attachmentDir) patch.attachmentDir = profile.attachmentDir;
-    if (profile.newNoteLocation) patch.newNoteLocation = profile.newNoteLocation;
+    // Rust 侧是自由字符串（Obsidian 的取值空间比我们的大），只认认识的三个
+    const location = profile.newNoteLocation;
+    if (location === "root" || location === "current" || location === "folder") {
+      patch.newNoteLocation = location;
+    }
     if (profile.newNoteDir) patch.newNoteDir = profile.newNoteDir;
     if (profile.dailyDir) patch.dailyDir = profile.dailyDir;
     if (profile.dailyFormat) patch.dailyFormat = profile.dailyFormat;

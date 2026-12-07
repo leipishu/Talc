@@ -31,7 +31,7 @@
     "check:lines": "node tools/line-budget.mjs",
     "gen:codes": "node tools/error-codes.mjs",
     "check:codes": "node tools/error-codes.mjs --check",
-    "gen:bindings": "cargo test -p talc-index export_bindings --quiet",
+    "gen:bindings": "cargo test --workspace --exclude talc export_bindings --quiet",
     "check:bindings": "pnpm gen:bindings && git diff --exit-code -- src/ipc/bindings",
     "bench:boot": "node tools/boot-bench.mjs"
   },

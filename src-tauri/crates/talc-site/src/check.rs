@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use talc_md::split;
+use ts_rs::TS;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Issue {
     /// `error`, `warn` or `note`.
     pub level: &'static str,

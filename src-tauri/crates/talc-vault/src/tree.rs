@@ -5,19 +5,22 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
+use ts_rs::TS;
 
 const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "dist", "target", ".next", ".cache"];
 const SKIP_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 const MAX_ENTRIES: usize = 5_000;
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub enum NodeKind {
     Dir,
     File,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Node {
     pub name: String,
     pub path: String,

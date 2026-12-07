@@ -13,6 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
+use ts_rs::TS;
 
 const SNAPSHOT_DIR: &str = ".talc/snapshots";
 const KEEP_PER_FILE: usize = 20;
@@ -21,13 +22,17 @@ const KEEP_DAYS: u64 = 7;
 /// 20 份配额会在半分钟内被同一个文件的连续改动吃光，历史反而没得选。
 const MIN_INTERVAL_MS: u64 = 15_000;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Snapshot {
     /// 文件名里的毫秒时间戳，读取与回滚时原样传回
+    #[ts(type = "number")]
     pub id: u64,
     /// unix 秒，面板显示用
+    #[ts(type = "number")]
     pub at: u64,
+    #[ts(type = "number")]
     pub size: u64,
 }
 

@@ -18,8 +18,10 @@ pub use search::{search_articles, ArticleHit, ArticleSearch};
 use std::path::Path;
 
 use serde::Serialize;
+use ts_rs::TS;
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct SiteProfile {
     pub id: &'static str,
     pub name: &'static str,
