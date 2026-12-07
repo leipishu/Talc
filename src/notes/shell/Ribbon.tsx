@@ -1,17 +1,16 @@
 import { For, Show } from "solid-js";
 import { capabilities } from "../../app/capabilities";
 import type { JSX } from "solid-js";
-import { setSettingsOpen } from "../../app/settings";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import {
   IconBookmark,
   IconCalendar,
   IconFolder,
-  IconGear,
   IconGraph,
   IconLinks,
   IconSearch,
+  IconSidebarToggle,
   IconTag,
   IconTrash,
 } from "../../ui/icons";
@@ -29,6 +28,19 @@ const SIDES: { view: SideView; label: MessageKey; icon: JSX.Element }[] = [
   { view: "tags", label: "notes.side.tags", icon: <IconTag size={18} /> },
   { view: "bookmarks", label: "notes.side.bookmarks", icon: <IconBookmark size={18} /> },
 ];
+
+/** 条底那一个：收起 / 展开左栏。和博客侧栏同一个手势、同一个图标。
+ *  设置不在这里——顶栏齿轮与命令面板都能到，条底留给"把侧栏让开"
+ *  （Ctrl+Shift+B 同效）。 */
+function CollapseButton() {
+  return (
+    <RailButton
+      label={workspace.left.open ? t("notes.side.collapse") : t("notes.side.expand")}
+      icon={<IconSidebarToggle size={16} />}
+      onClick={() => setWorkspace("left", "open", !workspace.left.open)}
+    />
+  );
+}
 
 /** 活动条：只放已经可用的入口。条本身与博客共用（见 ui/shell/Rail），
  *  这里只决定放哪些图标。 */
@@ -92,12 +104,7 @@ export function Ribbon() {
       </Show>
 
       <RailGap />
-
-      <RailButton
-        label={t("notes.side.settings")}
-        icon={<IconGear size={18} />}
-        onClick={() => setSettingsOpen(true)}
-      />
+      <CollapseButton />
     </Rail>
   );
 }

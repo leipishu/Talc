@@ -109,6 +109,32 @@
   overflow: hidden;
 }
 
+/* 左栏开合：滑 margin，不改宽度——与博客侧栏完全同一套做法（styles/motion.css）。
+   栏一直挂着，收起只是被推出可视区，所以开合是连贯的；宽度始终是 --n-side-w，
+   栏内排版不会跟着重排。右栏（.nside--right）不参与，它走挂载 / 卸载。 */
+.nside--left {
+  transition:
+    margin-left var(--t-slide) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    visibility 0s,
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+
+.napp__body.side-off .nside--left {
+  margin-left: calc(-1 * var(--n-side-w, 268px));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  /* 滑完再隐藏，收起的动画才看得见 */
+  transition:
+    margin-left var(--t-slide) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    visibility 0s var(--t-slide),
+    background-color var(--t-mid) var(--ease),
+    border-color var(--t-mid) var(--ease);
+}
+
 .nmain {
   position: relative;
   flex: 1;

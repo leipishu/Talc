@@ -101,12 +101,16 @@ function currentStep(): TourStep | undefined {
   return at === null ? undefined : stepAt(at);
 }
 
+/** 侧栏滑动时长（`--t-slide` 280ms）之上留一点余量：导览要等它停稳再量。 */
+const SLIDE_SETTLE_MS = 320;
+
 /** 高亮与卡片定位。进入一步时量一次，窗口变化时再量。 */
 function useTourLayout() {
   const [spot, setSpot] = createSignal<DOMRect | null>(null);
   const [place, setPlace] = createSignal<Placement | null>(null);
   let card: HTMLDivElement | undefined;
   let shown: { at: number; step: TourStep } | null = null;
+  let settle: number | undefined;
 
   const measure = (): void => {
     const target = currentStep();
@@ -144,6 +148,12 @@ function useTourLayout() {
         if (tourStep() !== null) measure();
       }),
     );
+    // 侧栏开合是 280ms 的滑动（styles/motion.css）：两帧之后它还在路上，
+    // 那一刻量到的是半路的位置。等它滑完再补量一次，高亮才落在栏真正的边上。
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      if (tourStep() !== null) measure();
+    }, SLIDE_SETTLE_MS);
   });
 
   onMount(() => {
@@ -151,7 +161,10 @@ function useTourLayout() {
       if (tourStep() !== null) measure();
     };
     window.addEventListener("resize", onResize);
-    onCleanup(() => window.removeEventListener("resize", onResize));
+    onCleanup(() => {
+      window.removeEventListener("resize", onResize);
+      window.clearTimeout(settle);
+    });
   });
 
   return { spot, place, setCard: (element: HTMLDivElement) => (card = element) };

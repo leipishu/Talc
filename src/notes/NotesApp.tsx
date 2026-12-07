@@ -34,8 +34,14 @@ import "./styles/notes.css";
 function SidePanel() {
   const view = () => workspace.left.view;
 
+  // 宽度写成自定义属性：收起时用负 margin 把它推出可视区，负值与真实宽度
+  // 必须同源，否则会剩一条缝（与博客侧栏同一套做法，见 styles/motion.css）。
   return (
-    <aside class="nside" data-tour="side" style={{ width: `${workspace.left.width}px` }}>
+    <aside
+      class="nside nside--left"
+      data-tour="side"
+      style={{ width: `${workspace.left.width}px`, "--n-side-w": `${workspace.left.width}px` }}
+    >
       <Switch fallback={<FileExplorer />}>
         <Match when={view() === "trash"}>
           <TrashPanel />
@@ -99,11 +105,9 @@ export function NotesApp() {
       <TopBar />
 
       <Show when={workspace.vault} fallback={<Welcome />}>
-        <div class="napp__body">
+        <div class="napp__body" classList={{ "side-off": !workspace.left.open }}>
           <Ribbon />
-          <Show when={workspace.left.open}>
-            <SidePanel />
-          </Show>
+          <SidePanel />
           <main class="nmain" data-tour="editor">
             <PaneGrid />
             {/* 图谱铺在编辑区之上：切回编辑只要关掉它，标签与光标都还在 */}
