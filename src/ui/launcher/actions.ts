@@ -13,9 +13,7 @@ import type { LauncherState } from "./state";
 /** 启动台上的动作。打开失败只影响这一次，不把异常抛给渲染层。 */
 export function createLauncherActions(state: LauncherState) {
   const open = (entry: WorkspaceEntry) => {
-    void openWorkspaceAt(entry.mode, entry.root).catch(() =>
-      showToast(t("toast.openFailed", { code: "workspace" })),
-    );
+    void openWorkspaceAt(entry.mode, entry.root).catch(() => showToast(t("launcher.pickFailed")));
   };
 
   const pick = (mode: ModeId) => {
@@ -23,7 +21,7 @@ export function createLauncherActions(state: LauncherState) {
       showToast(t("toast.noFs"));
       return;
     }
-    void pickWorkspace(mode).catch(() => showToast(t("toast.openFailed", { code: "dialog" })));
+    void pickWorkspace(mode).catch(() => showToast(t("launcher.dialogFailed")));
   };
 
   const pin = (entry: WorkspaceEntry) => {

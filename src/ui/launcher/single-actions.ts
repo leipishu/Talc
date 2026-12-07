@@ -12,9 +12,7 @@ function modeOf(kind: SingleKind): "notes" | "blog" {
 export function openSingle(kind: SingleKind): void {
   const root = singleRoot(kind);
   if (!root) return;
-  void openWorkspaceAt(modeOf(kind), root).catch(() =>
-    showToast(t("toast.openFailed", { code: "workspace" })),
-  );
+  void openWorkspaceAt(modeOf(kind), root).catch(() => showToast(t("launcher.pickFailed")));
 }
 
 export async function pickSingle(kind: SingleKind): Promise<void> {
@@ -38,7 +36,7 @@ export async function createSingle(kind: SingleKind): Promise<void> {
   try {
     await createDir(picked);
   } catch {
-    showToast(t("toast.createFailed", { code: "folder" }));
+    showToast(t("launcher.mkdirFailed"));
     return;
   }
   setSingleRoot(kind, picked);

@@ -10,16 +10,13 @@ import { DEMO_ROOT } from "../demo";
 import { IconNote } from "../../ui/icons";
 import { ImportStep, NewStep, PresetStep, StartStep } from "./OnboardingSteps";
 import { useImportFlow } from "./useImportFlow";
+import { codeOf, errorText } from "../errors";
 
 type Step = "start" | "new" | "preset" | "import";
 
 function join(parent: string, name: string): string {
   const separator = parent.includes("\\") ? "\\" : "/";
   return `${parent.replace(/[\\/]+$/, "")}${separator}${name}`;
-}
-
-function codeOf(error: unknown): string {
-  return (error as { code?: string }).code ?? "unknown";
 }
 
 async function scaffold(root: string, preset: "sample" | "blank"): Promise<void> {
@@ -67,7 +64,7 @@ async function createVault(options: {
     markOnboardingDone();
     await scaffold(root, options.preset);
   } catch (err) {
-    options.onError(t("notes.onboarding.error", { code: codeOf(err) }));
+    options.onError(t("notes.onboarding.error", { reason: errorText(err) }));
   } finally {
     options.onBusy(false);
   }

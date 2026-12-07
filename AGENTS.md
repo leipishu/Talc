@@ -13,26 +13,26 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 ## 目录职责（以代码为准）
 
-| 路径                                   | 职责                                                   |
-| -------------------------------------- | ------------------------------------------------------ |
-| `src/app/`                             | 应用装配、全局状态、快捷键、文档打开文件流程           |
-| `src/app/modes/`                       | 模式注册表与会话：blog / notes / simple 三套独立状态   |
-| `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览          |
-| `src/preview/`                         | Markdown 渲染与预览容器                                |
-| `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件  |
-| `src/notes/index/`                     | 笔记索引的前端层：状态、查询门面、本地链接解析         |
-| `src/notes/graph/`                     | 图谱：Worker 力导向、Canvas 绘制、过滤与位置缓存       |
-| `src/notes/daily/`                     | 日记路径、模板变量替换；纯字符串处理，不读写磁盘       |
-| `src/notes/snapshots/`                 | 历史版本：列表、预览、回滚（回滚不直接写盘）           |
-| `src/ext/`                             | 扩展块：公式 / Mermaid / 白板的渲染、开关读取与补渲染  |
-| `src/ui/ext/`                          | 扩展块的可视化编辑器（公式 / 图表 / 白板三个面板）     |
-| `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方 |
-| `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                       |
-| `src-tauri/src/`                       | Tauri 命令层：参数校验 + 转发 + 注册，不写业务逻辑     |
-| `src-tauri/crates/`                    | 全部业务逻辑；可独立编译、可单测                       |
-| `src-tauri/crates/talc-index`          | 笔记索引：解析、链接解析、查询、替换、改名联动、图谱   |
-| `src-tauri/crates/talc-vault`          | 文件树、读写、回收站、附件、快照（`.talc/snapshots`）  |
-| `src-tauri/crates/talc-watch`          | 库级文件监听与 300ms 防抖，不认识索引                  |
+| 路径                                   | 职责                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| `src/app/`                             | 应用装配、全局状态、快捷键、文档打开文件流程                              |
+| `src/app/modes/`                       | 模式注册表与会话：blog / notes / simple 三套独立状态                      |
+| `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览                             |
+| `src/preview/`                         | Markdown 渲染与预览容器                                                   |
+| `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件                     |
+| `src/notes/index/`                     | 笔记索引的前端层：状态、查询门面、本地链接解析                            |
+| `src/notes/graph/`                     | 图谱：Worker 力导向、Canvas 绘制、过滤与位置缓存                          |
+| `src/notes/daily/`                     | 日记路径、模板变量替换；纯字符串处理，不读写磁盘                          |
+| `src/notes/snapshots/`                 | 历史版本：列表、预览、回滚（回滚不直接写盘）                              |
+| `src/ext/`                             | 扩展块：公式 / Mermaid / 白板的渲染、开关读取与补渲染                     |
+| `src/ui/ext/`                          | 扩展块的可视化编辑器（公式 / 图表 / 白板三个面板）                        |
+| `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方                    |
+| `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                                          |
+| `src-tauri/src/commands/`              | Tauri 命令层：`vault` / `git` / `site` / `notes` 四组，只做参数校验与转发 |
+| `src-tauri/crates/`                    | 全部业务逻辑；可独立编译、可单测                                          |
+| `src-tauri/crates/talc-index`          | 笔记索引：解析、链接解析、查询、替换、改名联动、图谱                      |
+| `src-tauri/crates/talc-vault`          | 文件树、读写、回收站、附件、快照（`.talc/snapshots`）                     |
+| `src-tauri/crates/talc-watch`          | 库级文件监听与 300ms 防抖，不认识索引                                     |
 
 ## 不可绕过的架构约束
 
@@ -40,11 +40,17 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
    标签按 `Pane`（`main` / `split`）分组。不要引入跨模式的共享可变状态，不要在
    simple 模式挂侧栏工具（其 `tools` 为空数组）。
 2. **IPC 单一出口。** 新增后端能力必须同时做三件事：在 `src/ipc/` 定义类型化封装并在
-   每个函数首行调用 `requireDesktop()`；在 `src-tauri/src/commands.rs` 增加命令；在
+   每个函数首行调用 `requireDesktop()`；在 `src-tauri/src/commands/` 对应的域文件里增加命令；在
    `src-tauri/src/lib.rs` 的 `generate_handler!` 注册。禁止在组件里直接 `invoke`。
+   跨 IPC 的结构体以 Rust 为唯一事实源：加 `#[derive(TS)]` 与
+   `#[ts(export, export_to = "../../../../src/ipc/bindings/")]`，跑 `pnpm gen:bindings`
+   生成到 `src/ipc/bindings/`（不要手改、不要格式化），前端只 `export type` 再导出，
+   不再手写 interface。改字段不重新生成，CI 的 `ipc bindings` 步骤会失败。
 3. **命令层保持薄。** Rust 命令只做路径规范化与参数校验，业务放进 crate。错误用
    `talc_core::AppError { code, detail }`：`code` 是稳定的点分标识，`detail` 仅供开发者，
-   永不直接呈现给用户。
+   永不直接呈现给用户。错误码只从 `talc_core::codes` 取，不要写字面量；前端码表
+   `src/ipc/codes.ts` 由 `pnpm gen:codes` 生成，文案是 `errors.<code>`，缺一个
+   `pnpm check:codes` 就会失败。
 4. **文件系统只走自有命令。** `capabilities/default.json` 明确未启用 fs 插件；不要为图
    方便加权限。`open_external` 只放行 `http://`、`https://`、`mailto:`，不要放宽白名单。
 5. **索引是缓存，不是真相。** 笔记的搜索、反链、出链、标签、大纲、双链补全都走
@@ -72,7 +78,11 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
     只输出占位元素，由 `src/ext/hydrate.ts` 在 DOM 挂上之后补渲染。新增一类块要
     同时改：`blockSource` 的别名、`markdownRules` 的占位、`hydrate` 的补渲染、
     `extBlocks` 的块装饰、`ui/ext` 的编辑器。依据见 `docs/adr/0015`。
-12. **快照是安全网，不是版本库。** 笔记的保存走 `notes_save`（覆盖前留一份），
+12. **行数有棘轮。** `pnpm check:lines`（`tools/line-budget.mjs`）扫描 `src-tauri/`：
+    不在 `tools/line-budget.json` 白名单里的 `.rs` 超过 400 行直接失败，白名单里的只允许
+    变小。拆文件用纯移动 + `mod` 重导出，不要顺手改逻辑；`pub` 按 crate 需要收紧。
+
+13. **快照是安全网，不是版本库。** 笔记的保存走 `notes_save`（覆盖前留一份），
     回滚只把文本放回缓冲区、由保存落盘；不要让新的写盘路径绕开快照，也不要
     放宽"20 份 / 7 天 / 15 秒最小间隔"而不改 RFC-0007 §4.9。
 
@@ -114,4 +124,7 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 ## 已知技术债（不是约定）
 
-- `talc-git/src/lib.rs` 已超过 1000 行，属于遗留技术债，不要以此为新代码的尺度。
+- `talc-git/src/lib.rs`（约 1050 行）与 `talc-index/src/parse.rs`（约 580 行）仍超上限，
+  登记在 `tools/line-budget.json` 里，只能变小。拆 `talc-git` 单独开 PR。
+- 目录职责表里 `src-tauri/src/` 现在写的是 `commands/{vault,git,site,notes}.rs`，
+  命令层仍然只做参数校验与转发。

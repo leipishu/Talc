@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+// 冷启动基准：无头 Chrome 打开应用，读首屏时间与资源开销。
+//
+//   pnpm dev                                   # 开发模式基线
+//   node tools/boot-bench.mjs --url http://localhost:5183/
+//   pnpm build && npx vite preview --port 5184  # 生产基线
+//   node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
+//
+// 量的是「从页面导航开始到窗口该露面的时刻」：
+//   reveal  —— `app:revealed` 埋点，首屏块到货且画进 DOM 之后
+//   boot    —— `app:boot`，入口模块开始求值（之前是下载 + 解析）
+//   resources/transfer —— 首屏之前的请求数与字节数
+//
+// 只依赖本机 Chrome 与 Node 22 的 WebSocket，不装浏览器。
+
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const PORT = 9451;
+const RUNS = 3;
+const BUDGET_FILE = "tools/boot-baseline.json";
+
+const args = process.argv.slice(2);
+const urlFlag = args.indexOf("--url");
+const URL_ARG = urlFlag >= 0 ? args[urlFlag + 1] : "http://localhost:5183/";
+const enforce = args.includes("--enforce");
+const PAGE = `${URL_ARG}${URL_ARG.includes("?") ? "&" : "?"}profile=1`;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function findChrome() {
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH))
+    return process.env.CHROME_PATH;
+  const candidates = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ];
+  return candidates.find((item) => existsSync(item)) ?? null;
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 1;
+    this.pending = new Map();
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      const resolve = this.pending.get(message.id);
+      if (resolve) {
+        this.pending.delete(message.id);
+        resolve(message);
+      }
+    };
+  }
+  static async connect(url) {
+    const ws = new WebSocket(url);
+    await new Promise((ok, fail) => {
+      ws.onopen = ok;
+      ws.onerror = fail;
+    });
+    return new Cdp(ws);
+  }
+  send(method, params = {}) {
+    const id = this.id++;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve) => this.pending.set(id, resolve));
+  }
+  async evaluate(expression) {
+    const res = await this.send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.result?.exceptionDetails) throw new Error(JSON.stringify(res.result.exceptionDetails));
+    return res.result?.result?.value;
+  }
+  close() {
+    this.ws.close();
+  }
+}
+
+const PROBE = `(() => {
+  const marks = Object.fromEntries(performance.getEntriesByType('mark').map((e) => [e.name, e.startTime]));
+  const paint = Object.fromEntries(performance.getEntriesByType('paint').map((e) => [e.name, e.startTime]));
+  const resources = performance.getEntriesByType('resource');
+  return {
+    reveal: marks['app:revealed'] ?? null,
+    boot: marks['app:boot'] ?? null,
+    fcp: paint['first-contentful-paint'] ?? null,
+    resources: resources.length,
+    transfer: resources.reduce((sum, item) => sum + (item.encodedBodySize || 0), 0),
+  };
+})()`;
+
+const chrome = findChrome();
+if (!chrome) {
+  console.error("找不到 Chrome/Edge：设置 CHROME_PATH 指向浏览器可执行文件");
+  process.exit(1);
+}
+
+async function reachable(url) {
+  try {
+    const res = await fetch(url);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+if (!(await reachable(URL_ARG))) {
+  console.error(`等不到 ${URL_ARG}：先把 dev server 或 vite preview 跑起来`);
+  process.exit(1);
+}
+
+const samples = [];
+// 第一轮只当热身：操作系统文件缓存、字体缓存、DNS/端口都还没热，冷跑能比稳态
+// 慢一倍。把它算进中位数只会让门禁在 CI 上随机失败。
+for (let run = -1; run < RUNS; run += 1) {
+  const profile = mkdtempSync(join(tmpdir(), "talc-boot-"));
+  const child = spawn(
+    chrome,
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      "--no-first-run",
+      `--remote-debugging-port=${PORT}`,
+      `--user-data-dir=${profile}`,
+      "--window-size=1280,820",
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
+
+  try {
+    for (let i = 0; i < 60; i += 1) {
+      if (await reachable(`http://localhost:${PORT}/json/version`)) break;
+      await sleep(200);
+    }
+    const list = await (await fetch(`http://localhost:${PORT}/json/list`)).json();
+    const page = list.find((item) => item.type === "page");
+    const cdp = await Cdp.connect(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Network.enable");
+    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await cdp.send("Page.navigate", { url: PAGE });
+
+    for (let i = 0; i < 100; i += 1) {
+      await sleep(100);
+      const done = await cdp.evaluate(
+        "document.readyState === 'complete' && !!window.talcPerf && window.talcPerf.snapshot().measures.some((m) => m.name === 'app:revealed')",
+      );
+      if (done) break;
+    }
+    if (run >= 0) samples.push(await cdp.evaluate(PROBE));
+    cdp.close();
+  } finally {
+    child.kill();
+    await sleep(250);
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {
+      // 临时目录删不掉不影响结论
+    }
+  }
+}
+
+function median(values) {
+  const sorted = values.filter((value) => typeof value === "number").sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+const metrics = {
+  reveal: median(samples.map((sample) => sample.reveal)),
+  boot: median(samples.map((sample) => sample.boot)),
+  fcp: median(samples.map((sample) => sample.fcp)),
+  resources: median(samples.map((sample) => sample.resources)),
+  transferKb: Math.round(median(samples.map((sample) => sample.transfer)) / 1024),
+};
+
+const round = (value) => (typeof value === "number" ? Math.round(value * 10) / 10 : null);
+console.log(`URL ${PAGE}（${RUNS} 次中位数）`);
+for (const [key, value] of Object.entries(metrics))
+  console.log(`  ${key.padEnd(12)} ${round(value)}`);
+
+const baseline = existsSync(BUDGET_FILE) ? JSON.parse(readFileSync(BUDGET_FILE, "utf8")) : null;
+if (baseline) {
+  const limits = baseline[URL_ARG.includes("5183") ? "dev" : "prod"] ?? {};
+  const failed = Object.entries(limits).filter(([key, limit]) => metrics[key] > limit * 1.1);
+  for (const [key, limit] of Object.entries(limits)) {
+    console.log(`  ${key} 预算 ${limit}（上限 ${round(limit * 1.1)}）：${round(metrics[key])}`);
+  }
+  if (failed.length > 0 && enforce) {
+    console.error("启动超出预算 10%");
+    process.exit(1);
+  }
+}

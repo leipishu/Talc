@@ -8,7 +8,7 @@ import { createLoader } from "../editor/kit/loader";
 import { isDesktop } from "../ipc";
 import { spanAsync } from "../perf/marks";
 import { clearViews } from "./editor/cache";
-import { codeOf } from "./errors";
+import { errorText } from "./errors";
 import { baseName, chooseNote, chooseVault, readNote, readNoteEncoded, writeNote } from "./fs";
 import { isDemoVault } from "./demo";
 import { createLeaf } from "./layout/layoutTree";
@@ -50,7 +50,7 @@ export async function pickVault(): Promise<void> {
     markOnboardingDone();
     if (!isDesktop) showToast(t("notes.toast.demo"));
   } catch (error) {
-    showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.openFailed", { reason: errorText(error) }));
   }
 }
 
@@ -65,7 +65,7 @@ export async function pickNote(): Promise<void> {
     const path = await chooseNote();
     if (path) await loadInto(path);
   } catch (error) {
-    showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.openFailed", { reason: errorText(error) }));
   }
 }
 
@@ -90,7 +90,7 @@ export async function loadInto(
       tabs: Object.keys(workspace.tabs).length,
     });
   } catch (error) {
-    showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.openFailed", { reason: errorText(error) }));
   }
 }
 
@@ -169,7 +169,7 @@ export async function saveTab(tabId: string): Promise<void> {
     if (now.text === text) setTabSaved(tabId, text);
     else setWorkspace("tabs", tabId, { saved: text, dirty: true });
   } catch (error) {
-    showToast(t("notes.toast.saveFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.saveFailed", { reason: errorText(error) }));
   } finally {
     setSaving(false);
   }

@@ -1,3 +1,4 @@
+import { errorText } from "../notes/errors";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
 import { forgetEol, normalizeEol, restoreEol } from "../doc/eol";
@@ -71,7 +72,7 @@ export async function openFile(): Promise<void> {
     });
     showToast(t("toast.opened"));
   } catch (error) {
-    showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.openFailed", { reason: errorText(error) }));
   }
 }
 
@@ -92,7 +93,7 @@ export async function saveFile(): Promise<void> {
   if (!tab) return;
   // 补读失败（文件被删、被独占）：宁可这次不存，也不能拿空串覆盖
   if (tab.stale === true) {
-    showToast(t("toast.openFailed", { code: "stale" }));
+    showToast(t("toast.openFailed", { reason: t("toast.stale") }));
     return;
   }
 
@@ -127,7 +128,7 @@ export async function saveFile(): Promise<void> {
     bumpFs();
     showToast(t("toast.saved"));
   } catch (error) {
-    showToast(t("toast.saveFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.saveFailed", { reason: errorText(error) }));
   }
 }
 
@@ -163,7 +164,7 @@ export async function readInto(input: string): Promise<void> {
     const content = await loadDocument(path);
     openDoc(path, content);
   } catch (error) {
-    showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.openFailed", { reason: errorText(error) }));
   }
 }
 
@@ -177,7 +178,7 @@ export async function reloadFromDisk(path: string): Promise<boolean> {
     if (id) patch(id, { scroll });
     return true;
   } catch (error) {
-    showToast(t("toast.openFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.openFailed", { reason: errorText(error) }));
     return false;
   }
 }
@@ -208,7 +209,7 @@ export async function newNote(name: string): Promise<string | null> {
     showToast(t("toast.created"));
     return path;
   } catch (error) {
-    showToast(t("toast.createFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.createFailed", { reason: errorText(error) }));
     return null;
   }
 }
@@ -238,7 +239,7 @@ export async function renameFile(input: string, nextName: string): Promise<boole
     showToast(t("toast.renamed"));
     return true;
   } catch (error) {
-    showToast(t("toast.renameFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.renameFailed", { reason: errorText(error) }));
     return false;
   }
 }
@@ -259,7 +260,7 @@ export async function trashFile(input: string): Promise<void> {
     refreshVault();
     showToast(t("toast.trashed"));
   } catch (error) {
-    showToast(t("toast.deleteFailed", { code: (error as { code?: string }).code ?? "unknown" }));
+    showToast(t("toast.deleteFailed", { reason: errorText(error) }));
   }
 }
 

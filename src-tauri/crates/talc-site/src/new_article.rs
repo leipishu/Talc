@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 use crate::detect;
 
@@ -50,7 +50,7 @@ fn unique_path(dir: &Path, stem: &str) -> std::path::PathBuf {
 fn relative_dir(input: &str) -> Result<std::path::PathBuf> {
     let path = std::path::Path::new(input.trim());
     if input.trim().is_empty() || path.is_absolute() {
-        return Err(AppError::new("path.outside", input.to_string()));
+        return Err(AppError::new(codes::PATH_OUTSIDE, input.to_string()));
     }
     if path.components().any(|part| {
         matches!(
@@ -60,7 +60,7 @@ fn relative_dir(input: &str) -> Result<std::path::PathBuf> {
                 | std::path::Component::Prefix(_)
         )
     }) {
-        return Err(AppError::new("path.outside", input.to_string()));
+        return Err(AppError::new(codes::PATH_OUTSIDE, input.to_string()));
     }
     Ok(path.to_path_buf())
 }
@@ -76,7 +76,10 @@ pub fn create_article(
     draft: bool,
 ) -> Result<String> {
     if !root.is_dir() {
-        return Err(AppError::new("vault.not_found", root.display().to_string()));
+        return Err(AppError::new(
+            codes::VAULT_NOT_FOUND,
+            root.display().to_string(),
+        ));
     }
 
     let content_root = match dir.map(str::trim).filter(|value| !value.is_empty()) {
@@ -89,7 +92,7 @@ pub fn create_article(
     };
 
     let dir = root.join(&content_root);
-    std::fs::create_dir_all(&dir).map_err(|err| AppError::io("article.unwritable", &err))?;
+    std::fs::create_dir_all(&dir).map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))?;
 
     let stem = slugify(title);
     let path = unique_path(&dir, &stem);
@@ -104,7 +107,7 @@ pub fn create_article(
         "---\ntitle: {display_title}\ndate: {date}\nlastmod: {date}\ntags: []\ncategories: []\ndraft: {draft_value}\n---{TEMPLATE_TAIL}"
     );
 
-    std::fs::write(&path, body).map_err(|err| AppError::io("article.unwritable", &err))?;
+    std::fs::write(&path, body).map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))?;
     Ok(path.to_string_lossy().to_string())
 }
 

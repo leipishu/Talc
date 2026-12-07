@@ -15,7 +15,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 /// 目录形式的忽略规则：末尾的斜杠让规则只匹配目录。
 const PATTERN_TAIL: &str = ".talc/";
@@ -52,7 +52,7 @@ pub fn ensure_talc_ignored(root: &Path) -> Result<bool> {
     // linked worktree 是 `<主仓>/.git/worktrees/<名>`，git 各自读自己那份 exclude。
     let exclude = repo.path().join("info").join("exclude");
     if let Some(parent) = exclude.parent() {
-        fs::create_dir_all(parent).map_err(|err| AppError::io("git.failed", &err))?;
+        fs::create_dir_all(parent).map_err(|err| AppError::io(codes::GIT_FAILED, &err))?;
     }
     append(&exclude, &pattern)?;
     Ok(true)
@@ -74,11 +74,11 @@ fn append(file: &Path, pattern: &str) -> Result<()> {
         body.push(b'\n');
     }
     body.extend_from_slice(format!("# Talc 工作目录\n{pattern}\n").as_bytes());
-    fs::write(file, body).map_err(|err| AppError::io("git.failed", &err))
+    fs::write(file, body).map_err(|err| AppError::io(codes::GIT_FAILED, &err))
 }
 
 fn canonical(path: &Path) -> Result<PathBuf> {
-    fs::canonicalize(path).map_err(|err| AppError::io("git.failed", &err))
+    fs::canonicalize(path).map_err(|err| AppError::io(codes::GIT_FAILED, &err))
 }
 
 fn slash(path: &Path) -> String {

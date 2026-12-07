@@ -2,17 +2,20 @@
 //! 持久化也复用同一套结构，不另建一份"存储格式"。
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// 一个标题。`line` 是整篇文档里的 1 基行号（含 front-matter）。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Heading {
     pub level: u8,
     pub text: String,
     pub line: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub enum LinkKind {
     /// `[[笔记]]`
     Wiki,
@@ -22,8 +25,9 @@ pub enum LinkKind {
 
 /// 一条链接（含嵌入）。`start`/`end` 是**目标文本**在全文里的字节区间：
 /// 重命名时只替换这一段，`[[`、`|别名`、`#标题` 都原样保留。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct LinkRef {
     pub target: String,
     /// `[[笔记#标题]]` 的标题部分；`[[笔记#^abc]]` 的块 id 也放这里
@@ -40,8 +44,9 @@ pub struct LinkRef {
     pub resolved: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct TaskRef {
     pub line: usize,
     pub text: String,
@@ -50,12 +55,15 @@ pub struct TaskRef {
 
 /// 一篇笔记的元数据。正文不进这里——它单独存在索引条目里，
 /// 只给搜索用，不进 IPC。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct NoteMeta {
     /// 库内相对路径，分隔符统一成 `/`
     pub path: String,
+    #[ts(type = "number")]
     pub mtime: u64,
+    #[ts(type = "number")]
     pub size: u64,
     /// 首个 H1；没有就用文件名
     pub title: String,
@@ -68,19 +76,22 @@ pub struct NoteMeta {
 
 /// 给前端的轻量列表项：快速切换、双链补全、标签都靠它。
 /// 一万篇大约 1MB，一次取回之后前端本地过滤，不再每键一次 IPC。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct NoteBrief {
     pub path: String,
     pub title: String,
     pub aliases: Vec<String>,
     pub tags: Vec<String>,
+    #[ts(type = "number")]
     pub mtime: u64,
 }
 
 /// 反链：谁引用了这一篇，在第几行。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct BacklinkRef {
     pub path: String,
     pub line: usize,
@@ -89,8 +100,9 @@ pub struct BacklinkRef {
 }
 
 /// 出链：这一篇指向了谁（含未解析）。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct OutgoingRef {
     pub target: String,
     pub resolved: Option<String>,
@@ -99,8 +111,9 @@ pub struct OutgoingRef {
     pub embed: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct LinkInfo {
     pub backlinks: Vec<BacklinkRef>,
     pub outgoing: Vec<OutgoingRef>,
@@ -108,14 +121,16 @@ pub struct LinkInfo {
 
 /// 命中区间：UTF-16 列偏移。前端直接按这个下标切字符串，
 /// 中文、emoji 都不会错位。
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Span {
     pub start: usize,
     pub end: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct SearchHit {
     pub path: String,
     pub title: String,
@@ -125,8 +140,9 @@ pub struct SearchHit {
     pub spans: Vec<Span>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct SearchResult {
     pub hits: Vec<SearchHit>,
     /// 命中行总数（截断前）
@@ -135,8 +151,9 @@ pub struct SearchResult {
     pub truncated: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct TagNode {
     pub name: String,
     /// 含子标签的总数
@@ -144,8 +161,9 @@ pub struct TagNode {
     pub children: Vec<TagNode>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct GraphNode {
     pub id: String,
     pub label: String,
@@ -155,15 +173,17 @@ pub struct GraphNode {
     pub resolved: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct GraphEdge {
     pub source: String,
     pub target: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct GraphData {
     pub nodes: Vec<GraphNode>,
     pub edges: Vec<GraphEdge>,
@@ -171,8 +191,9 @@ pub struct GraphData {
 
 /// 图谱的取数条件。一次请求拿全：过滤、局部跳数、未解析节点都在 Rust 侧算完，
 /// 前端只做布局与绘制，不为了"换个过滤"再来回传一遍边表。
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct GraphQuery {
     /// 只看带这个标签（含子标签）的笔记
     pub tag: Option<String>,
@@ -202,8 +223,9 @@ impl Default for GraphQuery {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct RenameReport {
     pub files: Vec<String>,
     pub rewritten: usize,
@@ -211,8 +233,9 @@ pub struct RenameReport {
     pub skipped: Vec<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct ReplaceReport {
     pub files: Vec<String>,
     pub count: usize,
@@ -220,15 +243,29 @@ pub struct ReplaceReport {
     pub skipped: Vec<String>,
 }
 
-/// 索引状态。`state` 只有三种：`building` / `ready` / `error`。
-#[derive(Debug, Clone, Serialize)]
+/// 索引当前在做什么。前端据此决定要不要显示进度，所以是枚举而不是字符串。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub enum IndexState {
+    Idle,
+    Building,
+    Ready,
+    Error,
+}
+
+/// 索引状态。`state` 只有四种：`idle` / `building` / `ready` / `error`。
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct IndexStatus {
-    pub state: &'static str,
+    pub state: IndexState,
+    #[ts(type = "number")]
     pub rev: u64,
     pub notes: usize,
     pub links: usize,
     pub root: Option<String>,
+    #[ts(type = "number")]
     pub built_at: u64,
 }
 

@@ -21,7 +21,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 pub use diff::Diff;
 pub use ignore::ensure_talc_ignored;
@@ -176,13 +176,13 @@ fn command(root: &Path, args: &[&str]) -> Command {
 fn spawn(root: &Path, args: &[&str]) -> Result<Output> {
     command(root, args)
         .output()
-        .map_err(|err| AppError::io("git.missing", &err))
+        .map_err(|err| AppError::io(codes::GIT_MISSING, &err))
 }
 
 fn failure(output: &Output) -> AppError {
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     AppError::new(
-        "git.failed",
+        codes::GIT_FAILED,
         if stderr.is_empty() {
             "git failed".to_string()
         } else {
@@ -428,7 +428,7 @@ pub fn snapshot(root: &Path, limit: usize) -> Result<Snapshot> {
         let status = status(root)?;
         let log = handle
             .join()
-            .map_err(|_| AppError::new("git.failed", "log thread panicked"))??;
+            .map_err(|_| AppError::new(codes::GIT_FAILED, "log thread panicked"))??;
         Ok::<Snapshot, AppError>(Snapshot { status, log })
     })?;
     Ok(status)
@@ -744,7 +744,7 @@ pub fn resolve(root: &Path, path: &str, side: &str) -> Result<()> {
         "theirs" => "--theirs",
         other => {
             return Err(AppError::new(
-                "git.bad_side",
+                codes::GIT_BAD_SIDE,
                 format!("unknown resolution side: {other}"),
             ))
         }
@@ -785,7 +785,8 @@ pub fn discard(root: &Path, paths: &[String]) -> Result<()> {
         if tracked {
             run(root, &["restore", "--worktree", "--", path])?;
         } else if full.is_file() {
-            std::fs::remove_file(&full).map_err(|err| AppError::io("file.unwritable", &err))?;
+            std::fs::remove_file(&full)
+                .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
         }
     }
     Ok(())
@@ -794,7 +795,7 @@ pub fn discard(root: &Path, paths: &[String]) -> Result<()> {
 pub fn commit(root: &Path, message: &str, paths: &[String]) -> Result<()> {
     if message.trim().is_empty() {
         return Err(AppError::new(
-            "git.empty_message",
+            codes::GIT_EMPTY_MESSAGE,
             "commit message is empty",
         ));
     }

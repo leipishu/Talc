@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use talc_index::{GraphQuery, Index};
+use talc_index::{GraphQuery, Index, IndexState};
 
 const SEED: u64 = 0x7a1c_2026;
 /// 夹具格式版本：生成规则变了要 +1，否则会一直复用旧夹具。
@@ -98,7 +98,7 @@ fn run() -> Result<(), String> {
         .map(|meta| meta.len())
         .unwrap_or(0);
 
-    let status = index.status("ready");
+    let status = index.status(IndexState::Ready);
     // 先把驻留内存量下来，再丢掉索引去读缓存：两个索引同时在场会把 RSS 算成两倍
     let build_rss = rss_mb();
     drop(index);

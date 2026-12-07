@@ -5,12 +5,9 @@ import { DEMO_ROOT } from "../demo";
 import { chooseVault } from "../fs";
 import { loadInto, openVault } from "../io";
 import { updateNotesConfig, type NotesConfig } from "../store/config";
+import { errorText } from "../errors";
 import { markOnboardingDone } from "./store";
 import type { ImportState } from "./OnboardingSteps";
-
-function codeOf(error: unknown): string {
-  return (error as { code?: string }).code ?? "unknown";
-}
 
 /** Obsidian 导入：先读取配置给用户看，确认后才打开库。 */
 export function useImportFlow(options: {
@@ -33,7 +30,7 @@ export function useImportFlow(options: {
       setImporting({ root, profile });
       options.onReady();
     } catch (err) {
-      options.setError(t("notes.onboarding.error", { code: codeOf(err) }));
+      options.setError(t("notes.onboarding.error", { reason: errorText(err) }));
     }
   };
 

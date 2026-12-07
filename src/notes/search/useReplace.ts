@@ -3,7 +3,7 @@ import type { Accessor } from "solid-js";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import type { SearchResult } from "../../ipc/notes";
-import { codeOf } from "../errors";
+import { errorText } from "../errors";
 import * as api from "../index/api";
 import { bumpIndex } from "../index/state";
 import { dirtyPaths, refreshTabs } from "../index/sync";
@@ -33,7 +33,7 @@ export function useReplace(
       bumpIndex();
       await refresh();
     } catch (error) {
-      showToast(t("notes.search.replaceFailed", { code: codeOf(error) }));
+      showToast(t("notes.search.replaceFailed", { reason: errorText(error) }));
     } finally {
       setBusy(false);
     }

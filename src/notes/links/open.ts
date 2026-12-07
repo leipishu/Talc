@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { viewOf } from "../editor/cache";
-import { codeOf } from "../errors";
+import { codeOf, errorText } from "../errors";
 import { createNoteFile, joinPath, notePath, parentOf } from "../fs";
 import { loadInto } from "../io";
 import { bumpIndex } from "../index/state";
@@ -124,7 +124,7 @@ export async function createFromLink(name: string, near?: string): Promise<void>
   } catch (error) {
     // 已存在（比如外面刚建好）：直接打开，不算失败
     if (codeOf(error) !== "file.exists") {
-      showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
+      showToast(t("notes.toast.createFailed", { reason: errorText(error) }));
       return;
     }
   }

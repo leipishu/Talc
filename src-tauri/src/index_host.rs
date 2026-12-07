@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
-use talc_index::{Index, IndexStatus};
+use talc_core::{codes, AppError, Result};
+use talc_index::{Index, IndexState, IndexStatus};
 use talc_watch::{Batch, Watch};
 use tauri::{AppHandle, Emitter};
 
@@ -23,7 +23,7 @@ const SAVE_EVERY: Duration = Duration::from_secs(30);
 struct IndexEvent {
     rev: u64,
     changed: Vec<String>,
-    state: &'static str,
+    state: IndexState,
 }
 
 struct State {
@@ -53,7 +53,7 @@ pub struct IndexHost {
 
 fn empty_status() -> IndexStatus {
     IndexStatus {
-        state: "idle",
+        state: IndexState::Idle,
         rev: 0,
         notes: 0,
         links: 0,
@@ -87,7 +87,7 @@ impl IndexHost {
         let host = self.clone();
         tauri::async_runtime::spawn_blocking(move || work(host))
             .await
-            .map_err(|err| AppError::new("index.busy", err.to_string()))?
+            .map_err(|err| AppError::new(codes::INDEX_BUSY, err.to_string()))?
     }
 
     pub fn new() -> Self {
@@ -110,7 +110,7 @@ impl IndexHost {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
 
         if let Some(mut old) = guard.watch.take() {
             old.stop();
@@ -123,7 +123,7 @@ impl IndexHost {
         let status = guard
             .index
             .as_ref()
-            .map(|index| index.status("ready"))
+            .map(|index| index.status(IndexState::Ready))
             .unwrap_or_else(empty_status);
         drop(guard);
 
@@ -139,7 +139,7 @@ impl IndexHost {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
         guard.root = Some(root.to_path_buf());
         guard.dirty = false;
         guard.last_save = Instant::now();
@@ -147,7 +147,7 @@ impl IndexHost {
         let status = guard
             .index
             .as_ref()
-            .map(|index| index.status("ready"))
+            .map(|index| index.status(IndexState::Ready))
             .unwrap_or_else(empty_status);
         drop(guard);
 
@@ -171,11 +171,11 @@ impl IndexHost {
         let guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
         let index = guard
             .index
             .as_ref()
-            .ok_or_else(|| AppError::new("index.not_open", "no vault is indexed"))?;
+            .ok_or_else(|| AppError::new(codes::INDEX_NOT_OPEN, "no vault is indexed"))?;
         Ok(run(index))
     }
 
@@ -183,11 +183,11 @@ impl IndexHost {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
         let index = guard
             .index
             .as_mut()
-            .ok_or_else(|| AppError::new("index.not_open", "no vault is indexed"))?;
+            .ok_or_else(|| AppError::new(codes::INDEX_NOT_OPEN, "no vault is indexed"))?;
         let value = run(index)?;
         guard.dirty = true;
         Ok(value)
@@ -214,7 +214,7 @@ impl IndexHost {
                 if state.dirty && state.last_save.elapsed() >= SAVE_EVERY {
                     should_save = true;
                 }
-                status = index.status("ready");
+                status = index.status(IndexState::Ready);
             }
         }
 
@@ -297,7 +297,7 @@ impl IndexHost {
             }
 
             state.dirty |= touched;
-            status = index.status("ready");
+            status = index.status(IndexState::Ready);
         }
 
         if touched {

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 /// 安静多久算"这一批改完了"。
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
@@ -68,7 +68,10 @@ where
     F: Fn(Batch) + Send + 'static,
 {
     if !root.is_dir() {
-        return Err(AppError::new("vault.not_found", root.display().to_string()));
+        return Err(AppError::new(
+            codes::VAULT_NOT_FOUND,
+            root.display().to_string(),
+        ));
     }
 
     let (tx, rx) = channel();
@@ -76,11 +79,11 @@ where
         // 发送失败说明接收端已经退出，丢掉即可
         let _ = tx.send(event);
     })
-    .map_err(|err| AppError::new("watch.failed", err.to_string()))?;
+    .map_err(|err| AppError::new(codes::WATCH_FAILED, err.to_string()))?;
 
     watcher
         .watch(root, RecursiveMode::Recursive)
-        .map_err(|err| AppError::new("watch.failed", err.to_string()))?;
+        .map_err(|err| AppError::new(codes::WATCH_FAILED, err.to_string()))?;
 
     let stop = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&stop);

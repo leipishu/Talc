@@ -13,3 +13,6 @@ design/icons/_trace*.json
 
 # 工作区记忆与本地数据
 .workbuddy-ai/
+
+# ts-rs 生成的 IPC 绑定：格式由 Rust 侧决定，不要手改也不要格式化
+src/ipc/bindings/

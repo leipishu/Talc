@@ -45,6 +45,25 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # 行数棘轮与错误码生成：只读文件、只跑 node 脚本，1 秒内跑完，不需要工具链。
+  budgets:
+    name: budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: rust file budget
+        run: node tools/line-budget.mjs
+
+      # 前端码表是从 codes.rs 生成的：产物落后于源码就失败，顺带校验两个语言包的覆盖
+      - name: error codes
+        run: node tools/error-codes.mjs --check
+
   web:
     name: web
     runs-on: ubuntu-latest
@@ -99,6 +118,13 @@ jobs:
 
       - name: clippy
         run: cargo clippy --workspace --exclude talc --all-targets -- -D warnings
+
+      # 绑定的唯一事实源是 Rust 结构体：重新导出后工作区必须没有 diff，
+      # 否则说明有人改了字段却没提交 `src/ipc/bindings`。
+      - name: ipc bindings
+        run: |
+          cargo test -p talc-index export_bindings
+          git diff --exit-code -- src/ipc/bindings
 
       # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。
       - name: test crates

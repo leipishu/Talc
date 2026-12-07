@@ -1,18 +1,15 @@
 import { Show, createEffect, on } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { extEdit } from "../ui/ext/store";
-import { TooltipLayer } from "../ui/shell/TooltipLayer";
 import { Async } from "./async";
+import { shellReady } from "./boot";
 import { chunk } from "./chunks";
-import { currentMode, route } from "./modes";
+import { currentMode, route } from "./modes/state";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
 import { applyTheme, immersive, settingsOpen, toggleImmersive } from "./settings";
 import { theme, toastText } from "./store";
-import { useGlobalKeys } from "./useGlobalKeys";
-import { useLifecycle } from "./lifecycle";
 import { t } from "../i18n";
 import { mark } from "../perf/marks";
 
@@ -26,8 +23,9 @@ const NotesApp = Async("chunk:notes-app", chunk.notesApp, () => (
   <div class="napp napp--boot" data-app="notes" />
 ));
 
-/** 启动台也按需：它带着工作区历史与打开动作，占着 index 会把笔记首屏撑过预算。
- *  本地块，取回来之前先留一块同色画布，避免白闪。 */
+/** 启动台是默认屏，但仍单独成块：并进启动包会让**每个模式**的静态闭包都背上
+ *  它的十几个模块（笔记首屏的体积预算就是这么超的）。窗口露面由 `firstScreen()`
+ *  卡住，chunk 到货并画进 DOM 之后才叫醒窗口，所以不会出现「空壳 → 卡片弹入」。 */
 const Launcher = Async("chunk:launcher", chunk.launcher, () => <div class="launcher" />);
 
 /** 设置中心目录大，整块按需加载：没打开过设置的会话不会下载它。 */
@@ -35,6 +33,10 @@ const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);
 
 /** 公式 / 图表 / 白板的可视化编辑器：点开某一块时才加载。 */
 const ExtEditorHost = Async("chunk:ext-editor", chunk.extEditor);
+
+/** 首帧之后才挂的外壳运行时（快捷键、生命周期、右键菜单、tooltip）。
+ *  它带着 `modes/store` 整条链，挡在启动图之外能省二十来个模块。 */
+const ShellRuntime = Async("chunk:shell-runtime", chunk.shellRuntime);
 
 /** 博客 / 简单 / 启动台共用的外壳。笔记模式不走这里。 */
 function SharedShell() {
@@ -65,9 +67,6 @@ function SharedShell() {
 }
 
 export function App() {
-  useGlobalKeys();
-  useLifecycle();
-
   createEffect(() => {
     applyTheme(theme());
   });
@@ -104,8 +103,9 @@ export function App() {
       <Show when={settingsOpen()}>
         <SettingsDialog />
       </Show>
-      <TooltipLayer />
-      <ContextMenu />
+      <Show when={shellReady()}>
+        <ShellRuntime />
+      </Show>
       <div class="toast" classList={{ "is-on": toastText() !== "" }}>
         {toastText()}
       </div>

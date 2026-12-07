@@ -19,7 +19,7 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:ipc",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:ipc && pnpm check:lines && pnpm check:codes",
     "check:ipc": "node tools/unused-ipc.mjs",
     "tauri": "tauri",
     "bench": "node tools/bench.mjs",
@@ -27,7 +27,13 @@
     "bench:bundle": "node tools/bundle-budget.mjs",
     "bench:bundle:check": "node tools/bundle-budget.mjs --enforce",
     "bench:ui": "node tools/ui-bench.mjs",
-    "bench:ui:check": "node tools/ui-bench.mjs --enforce"
+    "bench:ui:check": "node tools/ui-bench.mjs --enforce",
+    "check:lines": "node tools/line-budget.mjs",
+    "gen:codes": "node tools/error-codes.mjs",
+    "check:codes": "node tools/error-codes.mjs --check",
+    "gen:bindings": "cargo test -p talc-index export_bindings --quiet",
+    "check:bindings": "pnpm gen:bindings && git diff --exit-code -- src/ipc/bindings",
+    "bench:boot": "node tools/boot-bench.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
