@@ -1,0 +1,250 @@
+//! Git 行为测试。用临时仓库跑真实 `git`，不 mock 进程。
+
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+
+use super::*;
+
+use crate::branch::{conflicted_paths, rev_parse};
+use crate::diff_text::diff_cli;
+use crate::exec::run;
+use crate::history::log_cli;
+use crate::status::status_cli;
+
+fn sandbox(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("talc-git-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn seeded(tag: &str) -> std::path::PathBuf {
+    let dir = sandbox(tag);
+    run(&dir, &["init", "-q"]).unwrap();
+    run(&dir, &["config", "user.email", "t@example.com"]).unwrap();
+    run(&dir, &["config", "user.name", "Talc"]).unwrap();
+    run(&dir, &["config", "commit.gpgsign", "false"]).unwrap();
+    fs::write(dir.join("note.md"), "# hi\n").unwrap();
+    run(&dir, &["add", "-A"]).unwrap();
+    run(&dir, &["commit", "-q", "-m", "init"]).unwrap();
+    dir
+}
+
+#[test]
+fn reports_failure_outside_repository() {
+    let dir = sandbox("plain");
+    let error = status(&dir).unwrap_err();
+    assert_eq!(error.code, "git.failed");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn lists_untracked_files() {
+    let dir = sandbox("repo");
+    run(&dir, &["init", "-q"]).unwrap();
+    fs::write(dir.join("note.md"), "# hi\n").unwrap();
+
+    let repo = status(&dir).unwrap();
+    assert!(repo.changes.iter().any(|change| change.path == "note.md"));
+    assert_eq!(repo.changes[0].code, "??");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn splits_staged_and_worktree_columns() {
+    let dir = seeded("columns");
+    fs::write(dir.join("note.md"), "# hi\nmore\n").unwrap();
+    stage(&dir, &["note.md".to_string()]).unwrap();
+
+    let repo = status(&dir).unwrap();
+    let change = repo
+        .changes
+        .iter()
+        .find(|item| item.path == "note.md")
+        .unwrap();
+    assert_eq!(change.staged, "M");
+    assert_eq!(change.worktree, "");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn diffs_worktree_and_untracked() {
+    let dir = seeded("diff");
+    fs::write(dir.join("note.md"), "# hi\nchanged\n").unwrap();
+    let patch = diff(&dir, Some("note.md"), false, None).unwrap();
+    assert!(patch.contains("+changed"));
+
+    let parsed = diff_parsed(&dir, Some("note.md"), false, None).unwrap();
+    assert_eq!(parsed.add, 1);
+
+    fs::write(dir.join("fresh.md"), "a\nb\n").unwrap();
+    let added = diff(&dir, Some("fresh.md"), false, None).unwrap();
+    assert!(added.contains("+a") && added.contains("+b"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn unstage_and_discard_restore_state() {
+    let dir = seeded("discard");
+    fs::write(dir.join("note.md"), "# hi\nedit\n").unwrap();
+    stage(&dir, &["note.md".to_string()]).unwrap();
+    unstage(&dir, &["note.md".to_string()]).unwrap();
+    discard(&dir, &["note.md".to_string()]).unwrap();
+    // checkout 会按 core.autocrlf 还原换行，只比较内容
+    let restored = fs::read_to_string(dir.join("note.md")).unwrap();
+    assert!(restored.contains("# hi") && !restored.contains("edit"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rejects_empty_commit_message() {
+    let dir = sandbox("empty");
+    run(&dir, &["init", "-q"]).unwrap();
+    assert_eq!(
+        commit(&dir, "  ", &[]).unwrap_err().code,
+        "git.empty_message"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn log_cache_matches_uncached() {
+    let dir = seeded("cache");
+    let direct = log(&dir, 10, 0).unwrap();
+    let first = log_cached(&dir, 10, 0).unwrap();
+    let second = log_cached(&dir, 10, 0).unwrap();
+    assert_eq!(direct.len(), first.len());
+    assert_eq!(first[0].hash, second[0].hash);
+    assert_eq!(first[0].subject, "init");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn commit_detail_lists_files() {
+    let dir = seeded("detail");
+    fs::write(dir.join("note.md"), "# hi\nmore\n").unwrap();
+    commit(&dir, "second", &[]).unwrap();
+    let head = rev_parse(&dir, "HEAD").unwrap();
+    let detail = commit_detail(&dir, &head).unwrap();
+    assert_eq!(detail.subject, "second");
+    assert_eq!(detail.files.len(), 1);
+    assert_eq!(detail.files[0].status, "M");
+    assert_eq!(detail.files[0].add, 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn branches_report_current() {
+    let dir = seeded("branches");
+    let list = branches(&dir).unwrap();
+    assert!(list.iter().any(|branch| branch.current));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn merge_conflict_is_reported_not_thrown() {
+    let dir = seeded("merge");
+    run(&dir, &["checkout", "-q", "-b", "side"]).unwrap();
+    fs::write(dir.join("note.md"), "# side\n").unwrap();
+    commit(&dir, "side", &[]).unwrap();
+    run(&dir, &["checkout", "-q", "-"]).unwrap();
+    fs::write(dir.join("note.md"), "# main\n").unwrap();
+    commit(&dir, "main", &[]).unwrap();
+
+    let outcome = merge(&dir, "side").unwrap();
+    assert_eq!(outcome.kind, "conflict");
+    assert_eq!(outcome.conflicts, vec!["note.md".to_string()]);
+
+    resolve(&dir, "note.md", "ours").unwrap();
+    assert!(conflicted_paths(&dir).is_empty());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 混合改动（工作区修改、暂存新增、重命名、未跟踪、删除）下，
+/// libgit2 给出的两列状态必须和 porcelain 完全一致。
+fn messy(tag: &str) -> std::path::PathBuf {
+    let dir = seeded(tag);
+    fs::write(dir.join("old.md"), "# old\n").unwrap();
+    commit(&dir, "old", &[]).unwrap();
+
+    fs::write(dir.join("note.md"), "# hi\nedited\n").unwrap();
+    fs::write(dir.join("staged.md"), "a\n").unwrap();
+    run(&dir, &["add", "staged.md"]).unwrap();
+    run(&dir, &["mv", "old.md", "new.md"]).unwrap();
+    fs::write(dir.join("loose.md"), "b\n").unwrap();
+    dir
+}
+
+#[test]
+fn fast_status_matches_porcelain() {
+    let dir = messy("parity-status");
+    let expected = status_cli(&dir).unwrap();
+    let actual = fast::status(&dir).unwrap();
+
+    let mut want: Vec<(String, String)> = expected
+        .changes
+        .iter()
+        .map(|change| (change.path.clone(), change.code.clone()))
+        .collect();
+    let mut got: Vec<(String, String)> = actual
+        .changes
+        .iter()
+        .map(|change| (change.path.clone(), change.code.clone()))
+        .collect();
+    want.sort();
+    got.sort();
+
+    assert_eq!(want, got);
+    assert_eq!(expected.branch, actual.branch);
+    assert_eq!(expected.conflicted, actual.conflicted);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fast_log_matches_cli() {
+    let dir = messy("parity-log");
+    let expected = log_cli(&dir, 10, 0).unwrap();
+    let actual = fast::log(&dir, 10, 0).unwrap();
+
+    let want: Vec<&str> = expected.iter().map(|commit| commit.hash.as_str()).collect();
+    let got: Vec<&str> = actual.iter().map(|commit| commit.hash.as_str()).collect();
+    assert_eq!(want, got);
+    assert_eq!(expected[0].subject, actual[0].subject);
+    assert_eq!(expected[0].author, actual[0].author);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fast_diff_matches_cli() {
+    let dir = messy("parity-diff");
+    let expected = diff_cli(&dir, Some("note.md"), false, None).unwrap();
+    let actual = fast::diff(&dir, Some("note.md"), false, None).unwrap();
+
+    // 头部行（index 行、文件模式行）两边写法不同，只比正文改动
+    let changes = |patch: &str| -> Vec<String> {
+        patch
+            .lines()
+            .filter(|line| line.starts_with('+') || line.starts_with('-'))
+            .filter(|line| !line.starts_with("+++") && !line.starts_with("---"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(changes(&expected), changes(&actual));
+
+    // 暂存区 vs HEAD
+    let staged_expected = diff_cli(&dir, Some("staged.md"), true, None).unwrap();
+    let staged_actual = fast::diff(&dir, Some("staged.md"), true, None).unwrap();
+    assert_eq!(changes(&staged_expected), changes(&staged_actual));
+
+    // 指定提交：`git show <hash> --format=` 等价于与第一父提交比较
+    let head = rev_parse(&dir, "HEAD").unwrap();
+    let commit_expected = diff_cli(&dir, None, false, Some(&head)).unwrap();
+    let commit_actual = fast::diff(&dir, None, false, Some(&head)).unwrap();
+    assert_eq!(changes(&commit_expected), changes(&commit_actual));
+
+    // 未跟踪文件没有 diff，两边都要合成一份全新增的补丁
+    let added = fast::diff(&dir, Some("loose.md"), false, None).unwrap();
+    assert!(added.contains("+b"));
+    let _ = fs::remove_dir_all(&dir);
+}

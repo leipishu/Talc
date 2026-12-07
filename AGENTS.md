@@ -124,7 +124,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 ## 已知技术债（不是约定）
 
-- `talc-git/src/lib.rs`（约 1050 行）与 `talc-index/src/parse.rs`（约 580 行）仍超上限，
-  登记在 `tools/line-budget.json` 里，只能变小。拆 `talc-git` 单独开 PR。
-- 目录职责表里 `src-tauri/src/` 现在写的是 `commands/{vault,git,site,notes}.rs`，
-  命令层仍然只做参数校验与转发。
+- 还有四个文件略超 400 行：`talc-site/src/articles.rs`(464)、`talc-git/src/fast.rs`(443)、
+  `talc-site/src/search.rs`(417)、`talc-git/src/diff.rs`(403)。都只超 3–64 行，暂时没有
+  清晰的职责接缝，登记在 `tools/line-budget.json` 里只允许变小；等下一次功能改动顺带拆。
+- `talc-git` 与 `talc-index::parse` 已经拆完：前者 `{model,exec,status,history,diff_text,branch,write}`，
+  后者 `parse/{mod,links,tags}`。

@@ -1,8 +1,6 @@
 {
   "limit": 400,
   "allow": {
-    "crates/talc-git/src/lib.rs": 1057,
-    "crates/talc-index/src/parse.rs": 583,
     "crates/talc-site/src/articles.rs": 464,
     "crates/talc-git/src/fast.rs": 443,
     "crates/talc-site/src/search.rs": 417,
