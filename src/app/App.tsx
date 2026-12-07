@@ -1,6 +1,5 @@
 import { Show, createEffect, on } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { Launcher } from "../ui/Launcher";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { extEdit } from "../ui/ext/store";
 import { Async } from "./async";
@@ -24,11 +23,10 @@ const NotesApp = Async("chunk:notes-app", chunk.notesApp, () => (
   <div class="napp napp--boot" data-app="notes" />
 ));
 
-/** 启动台是默认屏：直接进启动包，不再按需。
- *
- *  按需加载意味着「App 求值完 → 才发 chunk 请求 → 再解析十几个模块」，在
- *  dev 上这一段要 100ms 以上；窗口又必须等它到货才能露面，于是首屏多等一个
- *  瀑布。并进启动包之后，它和外壳一起并行加载，首帧就是完整的一张卡片墙。 */
+/** 启动台是默认屏，但仍单独成块：并进启动包会让**每个模式**的静态闭包都背上
+ *  它的十几个模块（笔记首屏的体积预算就是这么超的）。窗口露面由 `firstScreen()`
+ *  卡住，chunk 到货并画进 DOM 之后才叫醒窗口，所以不会出现「空壳 → 卡片弹入」。 */
+const Launcher = Async("chunk:launcher", chunk.launcher, () => <div class="launcher" />);
 
 /** 设置中心目录大，整块按需加载：没打开过设置的会话不会下载它。 */
 const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);

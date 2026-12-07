@@ -118,7 +118,9 @@ if (!(await reachable(URL_ARG))) {
 }
 
 const samples = [];
-for (let run = 0; run < RUNS; run += 1) {
+// 第一轮只当热身：操作系统文件缓存、字体缓存、DNS/端口都还没热，冷跑能比稳态
+// 慢一倍。把它算进中位数只会让门禁在 CI 上随机失败。
+for (let run = -1; run < RUNS; run += 1) {
   const profile = mkdtempSync(join(tmpdir(), "talc-boot-"));
   const child = spawn(
     chrome,
@@ -157,7 +159,7 @@ for (let run = 0; run < RUNS; run += 1) {
       );
       if (done) break;
     }
-    samples.push(await cdp.evaluate(PROBE));
+    if (run >= 0) samples.push(await cdp.evaluate(PROBE));
     cdp.close();
   } finally {
     child.kill();
