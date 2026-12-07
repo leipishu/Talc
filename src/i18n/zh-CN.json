@@ -883,5 +883,9 @@
   "errors.snapshot.unwritable": "历史版本写不进去",
   "errors.vault.not_found": "找不到这个库",
   "errors.vault.unreadable": "这个库读不出来",
-  "errors.watch.failed": "文件监听没有启动起来"
+  "errors.watch.failed": "文件监听没有启动起来",
+  "toast.stale": "磁盘上的文件已经变了",
+  "launcher.pickFailed": "没能打开这个文件夹",
+  "launcher.dialogFailed": "文件夹选择器没有打开",
+  "launcher.mkdirFailed": "没能新建文件夹"
 }

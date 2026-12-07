@@ -112,7 +112,7 @@ export async function resolveConflict(tabId: string, choice: "local" | "disk"): 
       setWorkspace("tabs", tabId, { external: false });
       showToast(t("notes.toast.conflictLoaded"));
     } catch {
-      showToast(t("notes.toast.openFailed", { code: "file.not_found" }));
+      showToast(t("notes.toast.openFailed", { reason: t("errors.file.not_found") }));
     }
     return;
   }
@@ -124,7 +124,7 @@ export async function resolveConflict(tabId: string, choice: "local" | "disk"): 
     await saveTab(tabId);
     if (backup) showToast(t("notes.toast.conflictKept", { file: backup }));
   } catch {
-    showToast(t("notes.toast.saveFailed", { code: "file.unwritable" }));
+    showToast(t("notes.toast.saveFailed", { reason: t("errors.file.unwritable") }));
   }
 }
 

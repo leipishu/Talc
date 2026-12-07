@@ -5,7 +5,7 @@ import { DEMO_ROOT } from "../demo";
 import { chooseVault } from "../fs";
 import { loadInto, openVault } from "../io";
 import { updateNotesConfig, type NotesConfig } from "../store/config";
-import { codeOf } from "../errors";
+import { errorText } from "../errors";
 import { markOnboardingDone } from "./store";
 import type { ImportState } from "./OnboardingSteps";
 
@@ -30,7 +30,7 @@ export function useImportFlow(options: {
       setImporting({ root, profile });
       options.onReady();
     } catch (err) {
-      options.setError(t("notes.onboarding.error", { code: codeOf(err) }));
+      options.setError(t("notes.onboarding.error", { reason: errorText(err) }));
     }
   };
 

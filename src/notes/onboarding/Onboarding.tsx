@@ -10,7 +10,7 @@ import { DEMO_ROOT } from "../demo";
 import { IconNote } from "../../ui/icons";
 import { ImportStep, NewStep, PresetStep, StartStep } from "./OnboardingSteps";
 import { useImportFlow } from "./useImportFlow";
-import { codeOf } from "../errors";
+import { codeOf, errorText } from "../errors";
 
 type Step = "start" | "new" | "preset" | "import";
 
@@ -64,7 +64,7 @@ async function createVault(options: {
     markOnboardingDone();
     await scaffold(root, options.preset);
   } catch (err) {
-    options.onError(t("notes.onboarding.error", { code: codeOf(err) }));
+    options.onError(t("notes.onboarding.error", { reason: errorText(err) }));
   } finally {
     options.onBusy(false);
   }

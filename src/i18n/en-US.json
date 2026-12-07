@@ -883,5 +883,9 @@
   "errors.snapshot.unwritable": "Couldn't write the snapshot",
   "errors.vault.not_found": "Vault not found",
   "errors.vault.unreadable": "Couldn't read the vault",
-  "errors.watch.failed": "File watching didn't start"
+  "errors.watch.failed": "File watching didn't start",
+  "toast.stale": "The file changed on disk",
+  "launcher.pickFailed": "Couldn't open that folder",
+  "launcher.dialogFailed": "The folder picker didn't open",
+  "launcher.mkdirFailed": "Couldn't create the folder"
 }

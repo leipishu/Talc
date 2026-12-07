@@ -1,5 +1,6 @@
 import { refreshGit, showToast } from "../../app/store";
 import { t } from "../../i18n";
+import { errorText } from "../../notes/errors";
 import type { Setter } from "solid-js";
 import type { GitChange } from "../../ipc";
 import type { SheetState } from "./DiffView";
@@ -25,10 +26,6 @@ export interface Runner {
   onRoot: (action: (root: string) => Promise<void>) => void;
 }
 
-function errorCode(error: unknown): string {
-  return (error as { code?: string }).code ?? "git.failed";
-}
-
 export function createRunner(deps: GitDeps): Runner {
   const run = (action: () => Promise<void>): void => {
     if (deps.busy()) return;
@@ -39,7 +36,7 @@ export function createRunner(deps: GitDeps): Runner {
         // 走全局计数：状态栏、文章库和这里共用同一条刷新路径
         refreshGit();
       } catch (error) {
-        showToast(t("toast.gitFailed", { code: errorCode(error) }));
+        showToast(t("toast.gitFailed", { reason: errorText(error) }));
       } finally {
         deps.setBusy(false);
       }
