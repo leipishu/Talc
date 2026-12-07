@@ -1,12 +1,14 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
+use ts_rs::TS;
 
 use talc_core::{codes, AppError, Result};
 
 /// Obsidian 配置的只读映射。缺字段就是 None，不替用户猜。
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct ObsidianProfile {
     pub found: bool,
     pub attachment_dir: Option<String>,

@@ -3507,6 +3507,7 @@ dependencies = [
  "git2",
  "serde",
  "talc-core",
+ "ts-rs",
 ]
 
 [[package]]
@@ -3537,6 +3538,7 @@ dependencies = [
  "serde",
  "talc-core",
  "talc-md",
+ "ts-rs",
 ]
 
 [[package]]
@@ -3547,6 +3549,7 @@ dependencies = [
  "serde",
  "serde_json",
  "talc-core",
+ "ts-rs",
 ]
 
 [[package]]

@@ -1,124 +1,36 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { RepoStatus } from "./bindings/RepoStatus";
+import type { Commit } from "./bindings/Commit";
+import type { GitSnapshot as Snapshot } from "./bindings/GitSnapshot";
+import type { Branch } from "./bindings/Branch";
+import type { CommitDetail } from "./bindings/CommitDetail";
+import type { MergeOutcome } from "./bindings/MergeOutcome";
+import type { Diff as StructuredDiff } from "./bindings/Diff";
 import { requireDesktop } from "./desktop";
 
-export interface GitChange {
-  /** 相对仓库根，`/` 分隔 */
-  path: string;
-  /** 两列 porcelain 原始码，例如 `M `、` M`、`??` */
-  code: string;
-  /** 已暂存的那一列 */
-  staged: string;
-  /** 工作区那一列 */
-  worktree: string;
-  /** 改名 / 复制之前的路径 */
-  origin?: string | null;
-  /** 这个文件处于冲突状态（UU/AA/DU/…） */
-  conflicted?: boolean;
-}
+export type { Change as GitChange } from "./bindings/Change";
 
-export interface RepoStatus {
-  branch: string;
-  ahead: number;
-  behind: number;
-  changes: GitChange[];
-  /** 跟踪的上游分支，没有则为空串 */
-  upstream?: string;
-  /** 合并进行中 */
-  merging?: boolean;
-  conflicted?: number;
-}
+export type { RepoStatus } from "./bindings/RepoStatus";
 
-export interface Commit {
-  hash: string;
-  short: string;
-  author: string;
-  date: string;
-  /** Unix 秒，界面用来按天分组 */
-  time: number;
-  subject: string;
-  /** `%D`：分支与标签装饰，逗号分隔 */
-  refs: string;
-  parents: string[];
-}
+export type { Commit } from "./bindings/Commit";
 
-export interface Snapshot {
-  status: RepoStatus;
-  log: Commit[];
-}
+export type { GitSnapshot as Snapshot } from "./bindings/GitSnapshot";
 
-export interface Branch {
-  name: string;
-  short: string;
-  date: string;
-  subject: string;
-  current: boolean;
-  remote: boolean;
-  upstream: string;
-}
+export type { Branch } from "./bindings/Branch";
 
-export interface FileStat {
-  path: string;
-  /** M | A | D | R | C */
-  status: string;
-  add: number;
-  del: number;
-  binary: boolean;
-}
+export type { FileStat } from "./bindings/FileStat";
 
-export interface CommitDetail {
-  hash: string;
-  short: string;
-  author: string;
-  email: string;
-  date: string;
-  subject: string;
-  body: string;
-  parents: string[];
-  refs: string;
-  files: FileStat[];
-}
+export type { CommitDetail } from "./bindings/CommitDetail";
 
-export interface MergeOutcome {
-  /** up-to-date | fast-forward | merged | conflict */
-  kind: string;
-  conflicts: string[];
-  message: string;
-}
+export type { MergeOutcome } from "./bindings/MergeOutcome";
 
-export interface DiffLine {
-  kind: "add" | "del" | "ctx";
-  /** 旧文件里的行号（新增行为 null） */
-  old: number | null;
-  /** 新文件里的行号（删除行为 null） */
-  new: number | null;
-  text: string;
-}
+export type { DiffLine } from "./bindings/DiffLine";
 
-export interface DiffHunk {
-  old_start: number;
-  old_lines: number;
-  new_start: number;
-  new_lines: number;
-  section: string;
-  lines: DiffLine[];
-}
+export type { Hunk as DiffHunk } from "./bindings/Hunk";
 
-export interface DiffFile {
-  old_path: string;
-  new_path: string;
-  /** modified | added | deleted | renamed | copied */
-  status: string;
-  binary: boolean;
-  add: number;
-  del: number;
-  hunks: DiffHunk[];
-}
+export type { FileDiff as DiffFile } from "./bindings/FileDiff";
 
-export interface StructuredDiff {
-  files: DiffFile[];
-  add: number;
-  del: number;
-}
+export type { Diff as StructuredDiff } from "./bindings/Diff";
 
 export async function gitStatus(path: string): Promise<RepoStatus> {
   requireDesktop();

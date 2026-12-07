@@ -5,9 +5,11 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
+use ts_rs::TS;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct TrashEntry {
     /// 回收站里的实际路径，恢复/彻底删除时原样传回。
     pub path: String,
@@ -16,8 +18,10 @@ pub struct TrashEntry {
     /// 删除时在库里的相对路径。
     pub original: String,
     /// 删除时间（unix 秒）；老条目没有记录时为 0。
+    #[ts(type = "number")]
     pub deleted_at: u64,
     /// 字节数；目录记 0。
+    #[ts(type = "number")]
     pub size: u64,
 }
 

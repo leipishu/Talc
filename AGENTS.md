@@ -43,9 +43,11 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
    每个函数首行调用 `requireDesktop()`；在 `src-tauri/src/commands/` 对应的域文件里增加命令；在
    `src-tauri/src/lib.rs` 的 `generate_handler!` 注册。禁止在组件里直接 `invoke`。
    跨 IPC 的结构体以 Rust 为唯一事实源：加 `#[derive(TS)]` 与
-   `#[ts(export, export_to = "../../../../src/ipc/bindings/")]`，跑 `pnpm gen:bindings`
-   生成到 `src/ipc/bindings/`（不要手改、不要格式化），前端只 `export type` 再导出，
-   不再手写 interface。改字段不重新生成，CI 的 `ipc bindings` 步骤会失败。
+   `#[ts(export, export_to = "../../../../src/ipc/bindings/")]`（路径相对**crate 的 src 目录**，
+   不是文件所在目录），跑 `pnpm gen:bindings` 生成到 `src/ipc/bindings/`（不要手改、
+   不要格式化），前端只 `export type` 再导出，不再手写 interface。`u64` 要标
+   `#[ts(type = "number")]`，否则生成 `bigint`。改字段不重新生成，CI 的
+   `ipc bindings` 步骤会失败。
 3. **命令层保持薄。** Rust 命令只做路径规范化与参数校验，业务放进 crate。错误用
    `talc_core::AppError { code, detail }`：`code` 是稳定的点分标识，`detail` 仅供开发者，
    永不直接呈现给用户。错误码只从 `talc_core::codes` 取，不要写字面量；前端码表
@@ -124,7 +126,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 ## 已知技术债（不是约定）
 
-- `talc-git/src/lib.rs`（约 1050 行）与 `talc-index/src/parse.rs`（约 580 行）仍超上限，
-  登记在 `tools/line-budget.json` 里，只能变小。拆 `talc-git` 单独开 PR。
-- 目录职责表里 `src-tauri/src/` 现在写的是 `commands/{vault,git,site,notes}.rs`，
-  命令层仍然只做参数校验与转发。
+- 还有四个文件略超 400 行：`talc-site/src/articles.rs`(464)、`talc-git/src/fast.rs`(443)、
+  `talc-site/src/search.rs`(417)、`talc-git/src/diff.rs`(403)。都只超 3–64 行，暂时没有
+  清晰的职责接缝，登记在 `tools/line-budget.json` 里只允许变小；等下一次功能改动顺带拆。
+- `talc-git` 与 `talc-index::parse` 已经拆完：前者 `{model,exec,status,history,diff_text,branch,write}`，
+  后者 `parse/{mod,links,tags}`。

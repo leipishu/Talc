@@ -1,56 +1,32 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Stamp as FileStamp } from "./bindings/Stamp";
+import type { Node as VaultNode } from "./bindings/Node";
+import type { ObsidianProfile } from "./bindings/ObsidianProfile";
+import type { TrashEntry } from "./bindings/TrashEntry";
+import type { SiteProfile } from "./bindings/SiteProfile";
+import type { Article } from "./bindings/Article";
+import type { Issue } from "./bindings/Issue";
+import type { ArticleSearch } from "./bindings/ArticleSearch";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
 export * from "./git";
 
-export interface VaultNode {
-  name: string;
-  path: string;
-  kind: "dir" | "file";
-  depth: number;
-}
+export type { Node as VaultNode } from "./bindings/Node";
 
-export interface SiteProfile {
-  id: string;
-  name: string;
-  content_roots: string[];
-  front_matter: string;
-  marker: string;
-}
+export type { SiteProfile } from "./bindings/SiteProfile";
 
-export type ArticleKind = "post" | "page" | "meta";
+export type { ArticleKind } from "./bindings/ArticleKind";
 
-export interface Article {
-  path: string;
-  title: string;
-  date: string;
-  draft: boolean;
-  tags: string[];
-  kind: ArticleKind;
-}
+export type { Article } from "./bindings/Article";
 
-export interface Issue {
-  level: "error" | "warn" | "note";
-  code: string;
-  message: string;
-  line: number;
-}
+export type { Issue } from "./bindings/Issue";
 
 /** 文件指纹：外部编辑器改过文件之后，这两项至少有一个变。 */
-export interface FileStamp {
-  mtime: number;
-  size: number;
-}
+export type { Stamp as FileStamp } from "./bindings/Stamp";
 
 /** 回收站条目。`original` 是删除时在库里的相对路径。 */
-export interface TrashEntry {
-  path: string;
-  name: string;
-  original: string;
-  deletedAt: number;
-  size: number;
-}
+export type { TrashEntry } from "./bindings/TrashEntry";
 
 export async function readDocument(path: string): Promise<string> {
   requireDesktop();
@@ -106,15 +82,7 @@ export async function trashPath(root: string, path: string): Promise<string> {
 }
 
 /** 落一张附件（base64，可带 data: 前缀），返回相对库根的路径。 */
-export interface ObsidianProfile {
-  found: boolean;
-  attachmentDir?: string | null;
-  newNoteLocation?: "root" | "current" | "folder" | null;
-  newNoteDir?: string | null;
-  dailyDir?: string | null;
-  dailyFormat?: string | null;
-  dailyTemplate?: string | null;
-}
+export type { ObsidianProfile } from "./bindings/ObsidianProfile";
 
 /** 只读探测 Obsidian 配置；没有 .obsidian 时 found=false。 */
 export async function probeObsidian(root: string): Promise<ObsidianProfile> {
@@ -170,28 +138,9 @@ export async function listArticles(path: string): Promise<Article[]> {
 }
 
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */
-export interface ArticleHit {
-  path: string;
-  title: string;
-  date: string;
-  tags: string[];
-  draft: boolean;
-  kind: ArticleKind;
-  /** 命中行（从 1 起）；命中标题、标签或 front-matter 时为 0 */
-  line: number;
-  snippet: string;
-  /** 命中的 front-matter 键；正文与标题命中为 null */
-  field: string | null;
-}
+export type { ArticleHit } from "./bindings/ArticleHit";
 
-export interface ArticleSearch {
-  hits: ArticleHit[];
-  /** 匹配篇数，可能大于 hits.length（被 limit 截断时） */
-  total: number;
-  /** 这次查询扫过多少篇 */
-  scanned: number;
-  truncated: boolean;
-}
+export type { ArticleSearch } from "./bindings/ArticleSearch";
 
 /** 查询语法：裸词搜标题 / 正文 / 标签 / 路径，`key:value` 过滤 front-matter，
  *  `-` 取反。解析在 `talc-site::search_articles`，前端不再复制一份。 */
