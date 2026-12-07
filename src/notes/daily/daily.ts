@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { showToast } from "../../app/store";
 import { viewOf } from "../editor/cache";
-import { codeOf } from "../errors";
+import { codeOf, errorText } from "../errors";
 import { baseName, createNoteFile, listRoot, readNote } from "../fs";
 import { loadInto } from "../io";
 import { bumpIndex } from "../index/state";
@@ -52,7 +52,7 @@ async function templateText(root: string, title: string, date: Date): Promise<st
     const raw = await readNote(root, path);
     return renderTemplate(raw, { title, date });
   } catch (error) {
-    showToast(t("notes.toast.templateMissing", { name: baseName(path), code: codeOf(error) }));
+    showToast(t("notes.toast.templateMissing", { name: baseName(path), reason: errorText(error) }));
     return `# ${title}\n\n`;
   }
 }
@@ -101,7 +101,7 @@ export async function openDaily(offset = 0, force = false): Promise<void> {
     await readNote(root, rel);
   } catch (error) {
     if (codeOf(error) !== "file.not_found") {
-      showToast(t("notes.toast.openFailed", { code: codeOf(error) }));
+      showToast(t("notes.toast.openFailed", { reason: errorText(error) }));
       return;
     }
     created = true;
@@ -113,7 +113,7 @@ export async function openDaily(offset = 0, force = false): Promise<void> {
       bumpFs();
       bumpIndex();
     } catch (error) {
-      showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
+      showToast(t("notes.toast.createFailed", { reason: errorText(error) }));
       return;
     }
   }

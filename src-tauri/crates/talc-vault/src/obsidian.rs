@@ -2,7 +2,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::Path;
 
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 /// Obsidian 配置的只读映射。缺字段就是 None，不替用户猜。
 #[derive(Debug, Default, Serialize)]
@@ -38,7 +38,10 @@ fn string_at(value: &serde_json::Value, key: &str) -> Option<String> {
 /// 读取 `.obsidian/app.json` 与 `daily-notes.json`。只读，不创建、不修改。
 pub fn probe_obsidian(root: &Path) -> Result<ObsidianProfile> {
     if !root.is_dir() {
-        return Err(AppError::new("vault.not_found", root.display().to_string()));
+        return Err(AppError::new(
+            codes::VAULT_NOT_FOUND,
+            root.display().to_string(),
+        ));
     }
     let folder = root.join(".obsidian");
     if !folder.is_dir() {

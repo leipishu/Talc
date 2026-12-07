@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 const SKIP_DIRS: [&str; 6] = [".git", "node_modules", "dist", "target", ".next", ".cache"];
 const SKIP_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
@@ -35,7 +35,10 @@ fn should_skip(name: &str, kind: NodeKind) -> bool {
 /// Depth-first listing, directories before files, both case-insensitive.
 pub fn list_tree(root: &Path, max_depth: usize) -> Result<Vec<Node>> {
     if !root.is_dir() {
-        return Err(AppError::new("vault.not_found", root.display().to_string()));
+        return Err(AppError::new(
+            codes::VAULT_NOT_FOUND,
+            root.display().to_string(),
+        ));
     }
 
     let mut out = Vec::new();
@@ -48,7 +51,7 @@ fn walk(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec<Node>) -> Resu
         return Ok(());
     }
 
-    let entries = fs::read_dir(dir).map_err(|err| AppError::io("vault.unreadable", &err))?;
+    let entries = fs::read_dir(dir).map_err(|err| AppError::io(codes::VAULT_UNREADABLE, &err))?;
     // (类型, 原名, 小写排序键, 路径)。`entry.file_type()` 用的是目录枚举时
     // 已经拿到的数据，不再对每个条目单独 stat 一次——600 个文件就是 600 次
     // 系统调用，在 Windows 上是这条路径一半的开销。

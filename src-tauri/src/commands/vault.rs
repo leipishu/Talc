@@ -1,6 +1,6 @@
 //! 文件库命令：读写、树、回收站、附件、快照与外部链接。
 
-use talc_core::{normalize, AppError, Result};
+use talc_core::{codes, normalize, AppError, Result};
 use talc_site::SiteProfile;
 use talc_vault::{Node, Stamp, TrashEntry};
 
@@ -55,7 +55,7 @@ pub fn reveal_path(path: String) -> Result<()> {
     let target = normalize(&path)?;
     if !target.exists() {
         return Err(AppError::new(
-            "file.not_found",
+            codes::FILE_NOT_FOUND,
             target.display().to_string(),
         ));
     }
@@ -68,7 +68,7 @@ fn reveal(target: &std::path::Path) -> Result<()> {
     std::process::Command::new("explorer")
         .arg(format!("/select,{}", target.display()))
         .spawn()
-        .map_err(|err| AppError::io("file.unwritable", &err))?;
+        .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     Ok(())
 }
 
@@ -78,7 +78,7 @@ fn reveal(target: &std::path::Path) -> Result<()> {
         .arg("-R")
         .arg(target)
         .spawn()
-        .map_err(|err| AppError::io("file.unwritable", &err))?;
+        .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     Ok(())
 }
 
@@ -88,7 +88,7 @@ fn reveal(target: &std::path::Path) -> Result<()> {
     std::process::Command::new("xdg-open")
         .arg(dir)
         .spawn()
-        .map_err(|err| AppError::io("file.unwritable", &err))?;
+        .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     Ok(())
 }
 
@@ -223,7 +223,7 @@ pub fn open_external(url: String) -> Result<()> {
         .iter()
         .any(|scheme| lower.starts_with(scheme));
     if !allowed {
-        return Err(AppError::new("link.blocked", trimmed));
+        return Err(AppError::new(codes::LINK_BLOCKED, trimmed));
     }
 
     #[cfg(windows)]
@@ -234,21 +234,21 @@ pub fn open_external(url: String) -> Result<()> {
             .args(["/C", "start", "", trimmed])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map_err(|err| AppError::io("link.failed", &err))?;
+            .map_err(|err| AppError::io(codes::LINK_FAILED, &err))?;
     }
     #[cfg(target_os = "macos")]
     {
         std::process::Command::new("open")
             .arg(trimmed)
             .spawn()
-            .map_err(|err| AppError::io("link.failed", &err))?;
+            .map_err(|err| AppError::io(codes::LINK_FAILED, &err))?;
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         std::process::Command::new("xdg-open")
             .arg(trimmed)
             .spawn()
-            .map_err(|err| AppError::io("link.failed", &err))?;
+            .map_err(|err| AppError::io(codes::LINK_FAILED, &err))?;
     }
 
     Ok(())

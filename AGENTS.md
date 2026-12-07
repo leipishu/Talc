@@ -44,7 +44,9 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
    `src-tauri/src/lib.rs` 的 `generate_handler!` 注册。禁止在组件里直接 `invoke`。
 3. **命令层保持薄。** Rust 命令只做路径规范化与参数校验，业务放进 crate。错误用
    `talc_core::AppError { code, detail }`：`code` 是稳定的点分标识，`detail` 仅供开发者，
-   永不直接呈现给用户。
+   永不直接呈现给用户。错误码只从 `talc_core::codes` 取，不要写字面量；前端码表
+   `src/ipc/codes.ts` 由 `pnpm gen:codes` 生成，文案是 `errors.<code>`，缺一个
+   `pnpm check:codes` 就会失败。
 4. **文件系统只走自有命令。** `capabilities/default.json` 明确未启用 fs 插件；不要为图
    方便加权限。`open_external` 只放行 `http://`、`https://`、`mailto:`，不要放宽白名单。
 5. **索引是缓存，不是真相。** 笔记的搜索、反链、出链、标签、大纲、双链补全都走

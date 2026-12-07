@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 use crate::io::write_text;
 
@@ -13,7 +13,7 @@ const ASSET_DIR: &str = "assets";
 fn safe_relative(input: &str) -> Result<PathBuf> {
     let path = Path::new(input.trim());
     if input.trim().is_empty() || path.is_absolute() {
-        return Err(AppError::new("path.outside", input.to_string()));
+        return Err(AppError::new(codes::PATH_OUTSIDE, input.to_string()));
     }
     if path.components().any(|part| {
         matches!(
@@ -23,7 +23,7 @@ fn safe_relative(input: &str) -> Result<PathBuf> {
                 | std::path::Component::Prefix(_)
         )
     }) {
-        return Err(AppError::new("path.outside", input.to_string()));
+        return Err(AppError::new(codes::PATH_OUTSIDE, input.to_string()));
     }
     Ok(path.to_path_buf())
 }
@@ -33,12 +33,12 @@ fn safe_relative(input: &str) -> Result<PathBuf> {
 pub fn save_attachment(root: &Path, name: &str, base64: &str, dir: Option<&str>) -> Result<String> {
     let bytes = decode_base64(base64)?;
     if bytes.is_empty() {
-        return Err(AppError::new("file.empty", name.to_string()));
+        return Err(AppError::new(codes::FILE_EMPTY, name.to_string()));
     }
 
     let relative = safe_relative(dir.unwrap_or(ASSET_DIR))?;
     let dir = root.join(&relative);
-    fs::create_dir_all(&dir).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::create_dir_all(&dir).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
 
     let safe = sanitize_name(name);
     let mut target = dir.join(&safe);
@@ -48,7 +48,7 @@ pub fn save_attachment(root: &Path, name: &str, base64: &str, dir: Option<&str>)
         bump += 1;
     }
 
-    fs::write(&target, &bytes).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::write(&target, &bytes).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     let file = target
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -61,7 +61,7 @@ pub fn save_attachment(root: &Path, name: &str, base64: &str, dir: Option<&str>)
 /// 返回相对路径，前端可以告诉用户备份在哪儿。
 pub fn write_conflict(root: &Path, name: &str, content: &str) -> Result<String> {
     let dir = root.join(CONFLICT_DIR);
-    fs::create_dir_all(&dir).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::create_dir_all(&dir).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
 
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -117,7 +117,12 @@ pub(crate) fn decode_base64(input: &str) -> Result<Vec<u8>> {
             b'/' => 63,
             b'=' => break,
             b'\n' | b'\r' | b' ' | b'\t' => continue,
-            _ => return Err(AppError::new("file.bad_base64", (byte as char).to_string())),
+            _ => {
+                return Err(AppError::new(
+                    codes::FILE_BAD_BASE64,
+                    (byte as char).to_string(),
+                ))
+            }
         };
 
         buffer = (buffer << 6) | u32::from(value);

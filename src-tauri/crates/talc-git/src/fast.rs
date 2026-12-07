@@ -19,12 +19,12 @@ use std::path::Path;
 use git2::{
     BranchType, DiffFindOptions, DiffFormat, DiffOptions, Repository, Sort, Status, StatusOptions,
 };
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 use crate::{Branch, Change, Commit, RepoStatus};
 
 fn fail(err: git2::Error) -> AppError {
-    AppError::new("git.failed", err.message().to_string())
+    AppError::new(codes::GIT_FAILED, err.message().to_string())
 }
 
 fn open(root: &Path) -> Result<Repository> {

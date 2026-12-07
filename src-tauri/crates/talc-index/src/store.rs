@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 use crate::index::Index;
 use crate::model::NoteMeta;
@@ -69,7 +69,8 @@ pub fn save(index: &Index) -> Result<()> {
     let root = index.root();
     let path = cache_path(root);
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|err| AppError::io("index.unwritable", &err))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|err| AppError::io(codes::INDEX_UNWRITABLE, &err))?;
     }
 
     let (notes, files) = index.export();
@@ -85,9 +86,9 @@ pub fn save(index: &Index) -> Result<()> {
             .collect(),
     };
     let body = serde_json::to_string(&payload)
-        .map_err(|err| AppError::new("index.serialize", err.to_string()))?;
+        .map_err(|err| AppError::new(codes::INDEX_SERIALIZE, err.to_string()))?;
 
     let temp = path.with_extension("tmp");
-    std::fs::write(&temp, body).map_err(|err| AppError::io("index.unwritable", &err))?;
-    std::fs::rename(&temp, &path).map_err(|err| AppError::io("index.unwritable", &err))
+    std::fs::write(&temp, body).map_err(|err| AppError::io(codes::INDEX_UNWRITABLE, &err))?;
+    std::fs::rename(&temp, &path).map_err(|err| AppError::io(codes::INDEX_UNWRITABLE, &err))
 }

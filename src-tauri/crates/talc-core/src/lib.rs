@@ -6,6 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod codes;
+
 use serde::Serialize;
 
 /// A failure that crosses the IPC boundary.
@@ -37,7 +39,7 @@ pub type Result<T> = std::result::Result<T, AppError>;
 pub fn normalize(input: &str) -> Result<PathBuf> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
-        return Err(AppError::new("path.empty", "path is empty"));
+        return Err(AppError::new(codes::PATH_EMPTY, "path is empty"));
     }
 
     let expanded = match trimmed.strip_prefix("~/") {
@@ -52,7 +54,7 @@ pub fn normalize(input: &str) -> Result<PathBuf> {
         expanded
     } else {
         std::env::current_dir()
-            .map_err(|err| AppError::io("path.cwd", &err))?
+            .map_err(|err| AppError::io(codes::PATH_CWD, &err))?
             .join(expanded)
     };
 

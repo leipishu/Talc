@@ -45,9 +45,9 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # 行数棘轮：只读文件、只数行，1 秒内跑完。放在 Ubuntu 上，不需要任何工具链。
-  line-budget:
-    name: line-budget
+  # 行数棘轮与错误码生成：只读文件、只跑 node 脚本，1 秒内跑完，不需要工具链。
+  budgets:
+    name: budgets
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -59,6 +59,10 @@ jobs:
 
       - name: rust file budget
         run: node tools/line-budget.mjs
+
+      # 前端码表是从 codes.rs 生成的：产物落后于源码就失败，顺带校验两个语言包的覆盖
+      - name: error codes
+        run: node tools/error-codes.mjs --check
 
   web:
     name: web

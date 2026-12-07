@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use rayon::prelude::*;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 use crate::model::NoteMeta;
 use crate::parse;
@@ -74,7 +74,10 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<Source>) {
 
 pub(super) fn collect(root: &Path) -> Result<Vec<Source>> {
     if !root.is_dir() {
-        return Err(AppError::new("vault.not_found", root.display().to_string()));
+        return Err(AppError::new(
+            codes::VAULT_NOT_FOUND,
+            root.display().to_string(),
+        ));
     }
     let mut out = Vec::new();
     walk(root, root, &mut out);

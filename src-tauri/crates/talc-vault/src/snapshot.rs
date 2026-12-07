@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 const SNAPSHOT_DIR: &str = ".talc/snapshots";
 const KEEP_PER_FILE: usize = 20;
@@ -88,7 +88,7 @@ fn newest_id(dir: &Path) -> u64 {
 /// 存一份快照，并把超出配额的旧份清掉。返回新快照的 id。
 pub fn save(root: &Path, path: &Path, content: &str) -> Result<u64> {
     let dir = dir_for(root, path);
-    fs::create_dir_all(&dir).map_err(|err| AppError::io("snapshot.unwritable", &err))?;
+    fs::create_dir_all(&dir).map_err(|err| AppError::io(codes::SNAPSHOT_UNWRITABLE, &err))?;
 
     // 同一毫秒内连续两次保存（自动保存 + 手动保存）不能互相覆盖
     let mut id = now_millis().max(newest_id(&dir).saturating_add(1));
@@ -96,7 +96,7 @@ pub fn save(root: &Path, path: &Path, content: &str) -> Result<u64> {
         id += 1;
     }
     let target = file_for(root, path, id);
-    fs::write(&target, content).map_err(|err| AppError::io("snapshot.unwritable", &err))?;
+    fs::write(&target, content).map_err(|err| AppError::io(codes::SNAPSHOT_UNWRITABLE, &err))?;
 
     prune(&dir);
     Ok(id)
@@ -107,7 +107,8 @@ pub fn save_before_write(root: &Path, path: &Path) -> Result<Option<u64>> {
     if !path.exists() {
         return Ok(None);
     }
-    let text = fs::read_to_string(path).map_err(|err| AppError::io("file.unreadable", &err))?;
+    let text =
+        fs::read_to_string(path).map_err(|err| AppError::io(codes::FILE_UNREADABLE, &err))?;
     if redundant(root, path, &text) {
         return Ok(None);
     }
@@ -157,11 +158,11 @@ pub fn read(root: &Path, path: &Path, id: u64) -> Result<String> {
     let target = file_for(root, path, id);
     if !target.exists() {
         return Err(AppError::new(
-            "snapshot.missing",
+            codes::SNAPSHOT_MISSING,
             format!("{id} for {}", path.display()),
         ));
     }
-    fs::read_to_string(&target).map_err(|err| AppError::io("file.unreadable", &err))
+    fs::read_to_string(&target).map_err(|err| AppError::io(codes::FILE_UNREADABLE, &err))
 }
 
 /// 保留最新 20 份、7 天内的；其余删掉。删失败不影响这次保存。

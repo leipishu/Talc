@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 use talc_index::{Index, IndexStatus};
 use talc_watch::{Batch, Watch};
 use tauri::{AppHandle, Emitter};
@@ -87,7 +87,7 @@ impl IndexHost {
         let host = self.clone();
         tauri::async_runtime::spawn_blocking(move || work(host))
             .await
-            .map_err(|err| AppError::new("index.busy", err.to_string()))?
+            .map_err(|err| AppError::new(codes::INDEX_BUSY, err.to_string()))?
     }
 
     pub fn new() -> Self {
@@ -110,7 +110,7 @@ impl IndexHost {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
 
         if let Some(mut old) = guard.watch.take() {
             old.stop();
@@ -139,7 +139,7 @@ impl IndexHost {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
         guard.root = Some(root.to_path_buf());
         guard.dirty = false;
         guard.last_save = Instant::now();
@@ -171,11 +171,11 @@ impl IndexHost {
         let guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
         let index = guard
             .index
             .as_ref()
-            .ok_or_else(|| AppError::new("index.not_open", "no vault is indexed"))?;
+            .ok_or_else(|| AppError::new(codes::INDEX_NOT_OPEN, "no vault is indexed"))?;
         Ok(run(index))
     }
 
@@ -183,11 +183,11 @@ impl IndexHost {
         let mut guard = self
             .state
             .lock()
-            .map_err(|_| AppError::new("index.busy", "state poisoned"))?;
+            .map_err(|_| AppError::new(codes::INDEX_BUSY, "state poisoned"))?;
         let index = guard
             .index
             .as_mut()
-            .ok_or_else(|| AppError::new("index.not_open", "no vault is indexed"))?;
+            .ok_or_else(|| AppError::new(codes::INDEX_NOT_OPEN, "no vault is indexed"))?;
         let value = run(index)?;
         guard.dirty = true;
         Ok(value)

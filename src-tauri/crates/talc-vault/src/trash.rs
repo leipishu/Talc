@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,7 +29,10 @@ const TRASH_META: &str = ".meta";
 /// 返回移动后的路径。
 pub fn trash_path(root: &Path, path: &Path) -> Result<String> {
     if !path.exists() {
-        return Err(AppError::new("file.not_found", path.display().to_string()));
+        return Err(AppError::new(
+            codes::FILE_NOT_FOUND,
+            path.display().to_string(),
+        ));
     }
 
     let stamp = std::time::SystemTime::now()
@@ -42,7 +45,7 @@ pub fn trash_path(root: &Path, path: &Path) -> Result<String> {
         .unwrap_or_else(|| "untitled".to_string());
 
     let trash = root.join(TRASH_DIR);
-    fs::create_dir_all(&trash).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::create_dir_all(&trash).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
 
     let mut target = trash.join(format!("{stamp}-{name}"));
     let mut bump = 1;
@@ -51,7 +54,7 @@ pub fn trash_path(root: &Path, path: &Path) -> Result<String> {
         bump += 1;
     }
 
-    fs::rename(path, &target).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::rename(path, &target).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     let original = path
         .strip_prefix(root)
         .unwrap_or(path)
@@ -118,7 +121,7 @@ fn ensure_in_trash(root: &Path, entry: &Path) -> Result<()> {
     let trash = trash_root(root);
     if !entry.starts_with(&trash) {
         return Err(AppError::new(
-            "file.outside_trash",
+            codes::FILE_OUTSIDE_TRASH,
             entry.display().to_string(),
         ));
     }
@@ -134,7 +137,7 @@ pub fn list_trash(root: &Path) -> Result<Vec<TrashEntry>> {
 
     let mut out = Vec::new();
     for entry in fs::read_dir(&trash)
-        .map_err(|err| AppError::io("vault.unreadable", &err))?
+        .map_err(|err| AppError::io(codes::VAULT_UNREADABLE, &err))?
         .flatten()
     {
         let path = entry.path();
@@ -176,7 +179,10 @@ pub fn list_trash(root: &Path) -> Result<Vec<TrashEntry>> {
 pub fn restore_trash(root: &Path, entry: &Path) -> Result<String> {
     ensure_in_trash(root, entry)?;
     if !entry.exists() {
-        return Err(AppError::new("file.not_found", entry.display().to_string()));
+        return Err(AppError::new(
+            codes::FILE_NOT_FOUND,
+            entry.display().to_string(),
+        ));
     }
 
     let (original, _) = read_meta(entry).unwrap_or_else(|| {
@@ -192,10 +198,10 @@ pub fn restore_trash(root: &Path, entry: &Path) -> Result<String> {
         target = unique_path(&target);
     }
     if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|err| AppError::io("file.unwritable", &err))?;
+        fs::create_dir_all(parent).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     }
 
-    fs::rename(entry, &target).map_err(|err| AppError::io("file.unwritable", &err))?;
+    fs::rename(entry, &target).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     let _ = fs::remove_file(meta_path(entry));
     Ok(target.to_string_lossy().to_string())
 }
@@ -225,7 +231,7 @@ fn remove_any(path: &Path) -> Result<()> {
     } else {
         fs::remove_file(path)
     };
-    result.map_err(|err| AppError::io("file.unwritable", &err))
+    result.map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
 }
 
 /// `a.md` 被占用时找 `a 2.md`、`a 3.md`…

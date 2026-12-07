@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { showToast } from "../app/store";
-import { codeOf } from "./errors";
+import { errorText } from "./errors";
 import { emptyTrashBin, purgeTrashEntry, restoreTrashEntry } from "./fs";
 import { bumpFs } from "./store/status";
 import { workspace } from "./store/workspace";
@@ -17,7 +17,7 @@ export async function restoreFromTrash(entryPath: string): Promise<void> {
     bumpFs();
     showToast(t("notes.toast.restored"));
   } catch (error) {
-    showToast(t("notes.toast.restoreFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.restoreFailed", { reason: errorText(error) }));
   }
 }
 
@@ -30,7 +30,7 @@ export async function purgeFromTrash(entryPath: string): Promise<void> {
     bumpFs();
     showToast(t("notes.toast.purged"));
   } catch (error) {
-    showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.trashFailed", { reason: errorText(error) }));
   }
 }
 
@@ -43,6 +43,6 @@ export async function clearTrash(): Promise<void> {
     bumpFs();
     showToast(t("notes.toast.purged"));
   } catch (error) {
-    showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.trashFailed", { reason: errorText(error) }));
   }
 }

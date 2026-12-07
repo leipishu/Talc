@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 use talc_vault::write_text;
 
 use crate::index::Index;
@@ -49,7 +49,7 @@ pub fn apply(
 ) -> Result<ReplaceReport> {
     let query = query::parse(input);
     if query.is_empty() || !query.has_terms() {
-        return Err(AppError::new("search.no_terms", input.to_string()));
+        return Err(AppError::new(codes::SEARCH_NO_TERMS, input.to_string()));
     }
     let mut report = ReplaceReport::default();
     for (path, meta, text) in index.each_note() {

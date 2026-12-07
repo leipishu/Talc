@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
-use talc_core::{AppError, Result};
+use talc_core::{codes, AppError, Result};
 
 use crate::snapshot;
 
@@ -24,8 +24,10 @@ pub struct DecodedText {
 /// 非法 UTF-8 一律按它解，避免中文笔记直接打不开。
 pub fn read_text_detected(path: &Path) -> Result<DecodedText> {
     let bytes = fs::read(path).map_err(|err| match err.kind() {
-        std::io::ErrorKind::NotFound => AppError::new("file.not_found", path.display().to_string()),
-        _ => AppError::io("file.unreadable", &err),
+        std::io::ErrorKind::NotFound => {
+            AppError::new(codes::FILE_NOT_FOUND, path.display().to_string())
+        }
+        _ => AppError::io(codes::FILE_UNREADABLE, &err),
     })?;
 
     if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
@@ -85,15 +87,20 @@ pub fn write_text_encoded(path: &Path, content: &str, encoding: &str) -> Result<
         "gb18030" => encoding_rs::GB18030.encode(content).0.into_owned(),
         "utf-16le" | "utf-16be" => {
             return Err(AppError::new(
-                "file.encoding_unsupported",
+                codes::FILE_ENCODING_UNSUPPORTED,
                 "UTF-16 write-back is not supported yet",
             ))
         }
-        other => return Err(AppError::new("file.encoding_unknown", other.to_string())),
+        other => {
+            return Err(AppError::new(
+                codes::FILE_ENCODING_UNKNOWN,
+                other.to_string(),
+            ))
+        }
     };
     let temp = path.with_extension("talc-tmp");
-    fs::write(&temp, bytes).map_err(|err| AppError::io("file.unwritable", &err))?;
-    fs::rename(&temp, path).map_err(|err| AppError::io("file.unwritable", &err))
+    fs::write(&temp, bytes).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
+    fs::rename(&temp, path).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
 }
 
 /// 写盘前留一份快照，返回快照 id（新建文件时为 None）。
@@ -129,7 +136,7 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return Ok(Stamp { mtime: 0, size: 0 })
         }
-        Err(err) => return Err(AppError::io("file.unreadable", &err)),
+        Err(err) => return Err(AppError::io(codes::FILE_UNREADABLE, &err)),
     };
 
     let mtime = meta
@@ -148,10 +155,13 @@ pub fn stamp(path: &Path) -> Result<Stamp> {
 /// 新建一个文件。父目录不存在就补上；目标已存在则报错，绝不静默覆盖。
 pub fn create_note(path: &Path, content: &str) -> Result<()> {
     if path.exists() {
-        return Err(AppError::new("file.exists", path.display().to_string()));
+        return Err(AppError::new(
+            codes::FILE_EXISTS,
+            path.display().to_string(),
+        ));
     }
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|err| AppError::io("file.unwritable", &err))?;
+        fs::create_dir_all(parent).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     }
     write_text(path, content)
 }
@@ -159,21 +169,27 @@ pub fn create_note(path: &Path, content: &str) -> Result<()> {
 /// 新建目录（父目录不存在时一并创建）。已存在时报错，让前端能提示重名。
 pub fn create_dir(path: &Path) -> Result<()> {
     if path.exists() {
-        return Err(AppError::new("file.exists", path.display().to_string()));
+        return Err(AppError::new(
+            codes::FILE_EXISTS,
+            path.display().to_string(),
+        ));
     }
-    fs::create_dir_all(path).map_err(|err| AppError::io("file.unwritable", &err))
+    fs::create_dir_all(path).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
 }
 
 /// 改名或移动。目标已存在时报错，避免覆盖别人的文件。
 pub fn rename_path(from: &Path, to: &Path) -> Result<()> {
     if !from.exists() {
-        return Err(AppError::new("file.not_found", from.display().to_string()));
+        return Err(AppError::new(
+            codes::FILE_NOT_FOUND,
+            from.display().to_string(),
+        ));
     }
     if to.exists() {
-        return Err(AppError::new("file.exists", to.display().to_string()));
+        return Err(AppError::new(codes::FILE_EXISTS, to.display().to_string()));
     }
     if let Some(parent) = to.parent() {
-        fs::create_dir_all(parent).map_err(|err| AppError::io("file.unwritable", &err))?;
+        fs::create_dir_all(parent).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     }
-    fs::rename(from, to).map_err(|err| AppError::io("file.unwritable", &err))
+    fs::rename(from, to).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
 }

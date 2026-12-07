@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { showToast } from "../app/store";
-import { codeOf } from "./errors";
+import { errorText } from "./errors";
 import {
   baseName,
   createFolder,
@@ -72,7 +72,7 @@ export async function createUntitled(
       bumpIndex();
       return path;
     } catch (error) {
-      showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
+      showToast(t("notes.toast.createFailed", { reason: errorText(error) }));
       return null;
     }
   }
@@ -163,7 +163,7 @@ async function moveNote(from: string, to: string): Promise<void> {
       showToast(t("notes.toast.linksSkipped", { count: report.skipped.length }));
     }
   } catch (error) {
-    showToast(t("notes.toast.renameFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.renameFailed", { reason: errorText(error) }));
   }
 }
 
@@ -195,7 +195,7 @@ export async function createFolderIn(dir?: string): Promise<string | null> {
       bumpIndex();
       return path;
     } catch (error) {
-      showToast(t("notes.toast.createFailed", { code: codeOf(error) }));
+      showToast(t("notes.toast.createFailed", { reason: errorText(error) }));
       return null;
     }
   }
@@ -207,7 +207,7 @@ export async function revealNoteFile(path: string): Promise<void> {
   try {
     await revealNote(path);
   } catch (error) {
-    showToast(t("notes.toast.revealFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.revealFailed", { reason: errorText(error) }));
   }
 }
 
@@ -227,7 +227,7 @@ export async function trashNoteFile(path: string): Promise<void> {
   try {
     await trashNote(root, path);
   } catch (error) {
-    showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
+    showToast(t("notes.toast.trashFailed", { reason: errorText(error) }));
     return;
   }
 
@@ -249,7 +249,7 @@ export async function trashNoteFiles(paths: string[]): Promise<void> {
       closeTabsUnder(path);
       done += 1;
     } catch (error) {
-      showToast(t("notes.toast.trashFailed", { code: codeOf(error) }));
+      showToast(t("notes.toast.trashFailed", { reason: errorText(error) }));
       break;
     }
   }
