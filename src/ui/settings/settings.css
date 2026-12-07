@@ -109,27 +109,89 @@
   font-size: var(--fs-meta);
 }
 
-.settings__about {
-  padding: 10px 2px;
-  color: var(--text-2);
-  font-size: var(--fs-ui);
-  line-height: 1.7;
+/* 关于：图标 → 字标 → 版本 → 说明 → 三行元信息，整列居中。
+   面板很高，光靠顶部对齐会让下半截空着，所以整列在面板里垂直居中；
+   窗口矮的时候 .about 比面板高，滚动照常，不会被裁掉。 */
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  text-align: center;
 }
 
-.settings__about dl {
+/* 图标就是应用图标本身：深色圆角方块 + 低多边形石头。
+   它不跟随主题变浅——图标是"实物"，两套主题下保持同一个样子。 */
+.about__icon {
   display: grid;
-  grid-template-columns: 80px 1fr;
-  gap: 6px 12px;
-  margin: 12px 0 0;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #1d211d, #0d0f0d);
+  border: 1px solid color-mix(in srgb, var(--stroke) 70%, transparent);
+  box-shadow:
+    0 12px 26px -14px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
-
-.settings__about dt {
+.about__word {
+  margin-top: 20px;
+  color: var(--text-1);
+}
+.about__version {
+  margin: 12px 0 0;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+.about__version span {
+  margin-right: 5px;
   color: var(--text-3);
 }
-
-.settings__about dd {
+.about__desc {
+  margin: 22px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+.about__meta {
+  width: 100%;
+  margin: 30px 0 0;
+  border-top: 1px solid var(--stroke);
+  text-align: left;
+}
+.about__meta > div {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--stroke);
+  font-size: 12px;
+}
+.about__meta dt {
+  flex: none;
+  width: 56px;
+  color: var(--text-3);
+}
+.about__meta dd {
   margin: 0;
+  min-width: 0;
   color: var(--text-1);
+}
+.about__link {
+  font-size: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.about__link:hover {
+  color: var(--accent-hover);
+  border-bottom-color: currentColor;
 }
 
 /* 扩展能力：一行三个模式的小开关，比三行重复的行更省地方 */
