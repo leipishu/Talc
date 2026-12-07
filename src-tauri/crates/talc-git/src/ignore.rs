@@ -1,13 +1,16 @@
-//! 打开工作区时把 Talc 自己的工作目录写进 `.gitignore`。
+//! 打开工作区时把 Talc 自己的工作目录写进仓库的忽略列表。
 //!
 //! 索引缓存、快照、回收站、冲突副本都落在 `<库根>/.talc/` 下，它们只反映这台
-//! 机器的状态，进版本库只会制造噪音。用户把库放在 git 仓库里（库根就是仓库根，
-//! 或者仓库里某个子目录）时，第一次打开就把这一行补上——和编辑器替自己的配置
-//! 目录加忽略是同一件事。
+//! 机器的状态，进版本库只会制造噪音。所以打开时就替用户忽略掉。
 //!
-//! 只在真的没被忽略时才写：`.gitignore`、`.git/info/exclude`、全局 exclude
-//! 任何一处已经盖住它，就一个字节都不动。写失败也只是让 git 面板多几行未跟踪
-//! 文件，不值得挡住打开流程，所以调用方可以忽略返回的错误。
+//! 写的是 `.git/info/exclude` 而不是 `.gitignore`：后者是被版本库跟踪的文件，
+//! 替用户改它会凭空多出一条未提交改动，还要用户自己去提交、去和其他人协调。
+//! `info/exclude` 只属于这一份克隆，git 同样认，改动也只影响本机——`.talc/`
+//! 本来就是本机状态，放在这里才是对的层。
+//!
+//! 只在真的没被忽略时才写：`.gitignore`、`info/exclude`、全局 exclude 任何一处
+//! 已经盖住它，就一个字节都不动。写失败也只是让 git 面板多几行未跟踪文件，
+//! 不值得挡住打开流程，所以调用方可以忽略返回的错误。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,7 +22,7 @@ const PATTERN_TAIL: &str = ".talc/";
 
 /// `root` 在某个 git 工作区内时，确保它的 `.talc/` 被忽略。
 ///
-/// 返回 `true` 表示这次真的往 `.gitignore` 追加了规则；已经在忽略、不在仓库里、
+/// 返回 `true` 表示这次真的往 `info/exclude` 追加了规则；已经在忽略、不在仓库里、
 /// 或者仓库没有工作区（裸仓库）都返回 `false`。
 pub fn ensure_talc_ignored(root: &Path) -> Result<bool> {
     let Ok(repo) = git2::Repository::discover(root) else {
@@ -45,7 +48,13 @@ pub fn ensure_talc_ignored(root: &Path) -> Result<bool> {
         return Ok(false);
     }
 
-    append(&workdir.join(".gitignore"), &pattern)?;
+    // `repo.path()` 是这份工作区的 git 目录：普通仓库是 `<根>/.git`，
+    // linked worktree 是 `<主仓>/.git/worktrees/<名>`，git 各自读自己那份 exclude。
+    let exclude = repo.path().join("info").join("exclude");
+    if let Some(parent) = exclude.parent() {
+        fs::create_dir_all(parent).map_err(|err| AppError::io("git.failed", &err))?;
+    }
+    append(&exclude, &pattern)?;
     Ok(true)
 }
 
@@ -81,11 +90,18 @@ fn slash(path: &Path) -> String {
 mod tests {
     use super::*;
 
+    /// `git init` 会先写一份带注释的模板，所以断言一律只看结尾，不看全文。
+    const BLOCK: &str = "# Talc 工作目录\n.talc/\n";
+
     fn sandbox(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("talc-ignore-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    fn exclude(dir: &Path) -> String {
+        fs::read_to_string(dir.join(".git/info/exclude")).unwrap_or_default()
     }
 
     fn gitignore(dir: &Path) -> String {
@@ -98,37 +114,53 @@ mod tests {
         git2::Repository::init(&dir).unwrap();
 
         assert!(ensure_talc_ignored(&dir).unwrap());
-        assert_eq!(gitignore(&dir), "# Talc 工作目录\n.talc/\n");
+        let body = exclude(&dir);
+        assert!(body.ends_with(BLOCK), "{body}");
+        assert_eq!(body.matches(".talc/").count(), 1);
 
         // 第二次打开不能再追加一份
         assert!(!ensure_talc_ignored(&dir).unwrap());
-        assert_eq!(gitignore(&dir), "# Talc 工作目录\n.talc/\n");
+        assert_eq!(exclude(&dir), body);
 
         fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
-    fn keeps_existing_rules_and_fixes_missing_newline() {
-        let dir = sandbox("existing");
+    fn never_touches_the_tracked_gitignore() {
+        let dir = sandbox("tracked");
         git2::Repository::init(&dir).unwrap();
         fs::write(dir.join(".gitignore"), "node_modules/\n*.log").unwrap();
 
         assert!(ensure_talc_ignored(&dir).unwrap());
+        assert_eq!(gitignore(&dir), "node_modules/\n*.log");
+        assert!(exclude(&dir).ends_with(BLOCK));
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn keeps_existing_exclude_rules_and_fixes_missing_newline() {
+        let dir = sandbox("existing");
+        git2::Repository::init(&dir).unwrap();
+        fs::write(dir.join(".git/info/exclude"), "# 本地草稿\nscratch.md").unwrap();
+
+        assert!(ensure_talc_ignored(&dir).unwrap());
         assert_eq!(
-            gitignore(&dir),
-            "node_modules/\n*.log\n# Talc 工作目录\n.talc/\n"
+            exclude(&dir),
+            "# 本地草稿\nscratch.md\n# Talc 工作目录\n.talc/\n"
         );
 
         fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
-    fn respects_an_existing_rule() {
+    fn respects_a_rule_in_the_gitignore() {
         let dir = sandbox("covered");
         git2::Repository::init(&dir).unwrap();
         fs::write(dir.join(".gitignore"), ".talc/\n").unwrap();
 
         assert!(!ensure_talc_ignored(&dir).unwrap());
+        assert!(!exclude(&dir).contains(".talc"), "{}", exclude(&dir));
         assert_eq!(gitignore(&dir), ".talc/\n");
 
         fs::remove_dir_all(&dir).unwrap();
@@ -142,7 +174,7 @@ mod tests {
         fs::create_dir_all(&vault).unwrap();
 
         assert!(ensure_talc_ignored(&vault).unwrap());
-        assert_eq!(gitignore(&dir), "# Talc 工作目录\nnotes/.talc/\n");
+        assert!(exclude(&dir).ends_with("notes/.talc/\n"));
 
         fs::remove_dir_all(&dir).unwrap();
     }

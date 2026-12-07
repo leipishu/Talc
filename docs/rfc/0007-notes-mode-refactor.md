@@ -246,8 +246,9 @@
 **行为**
 
 - 库 = 任意文件夹。首次打开写入 `.talc/notes.json`（库级配置）与 `.talc/index/`（索引缓存）。
-- 库在 git 仓库里时（库根即仓库根，或仓库内的子目录），打开时把 `.talc/` 追加进仓库根的
-  `.gitignore`；已被 `.gitignore`、`.git/info/exclude` 或全局 exclude 覆盖则不动。写失败
+- 库在 git 仓库里时（库根即仓库根，或仓库内的子目录），打开时把 `.talc/` 追加进仓库的
+  本地忽略列表 `.git/info/exclude`——不碰被版本库跟踪的 `.gitignore`，也就不会凭空多出
+  一条未提交改动；已被 `.gitignore`、`info/exclude` 或全局 exclude 覆盖则不动。写失败
   不阻断打开。博客与简单模式在设置根时走同一条规则（删除文件同样会产生 `.talc/trash/`）。
 - 识别已有 `.obsidian/`：不修改它，读取 `app.json` 的 `attachmentFolderPath`、
   `daily-notes.json` 的 `folder/format/template`，映射为 Talc 配置；弹出"兼容模式"说明。

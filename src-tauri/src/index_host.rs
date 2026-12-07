@@ -102,8 +102,8 @@ impl IndexHost {
 
     /// 打开（或切换）库：先停旧监听，再读缓存/重建，最后挂新监听。
     pub fn open(&self, app: &AppHandle, root: &Path) -> Result<IndexStatus> {
-        // 库在 git 仓库里时先把 `.talc/` 补进忽略规则。索引、快照、回收站都写在
-        // 那里，不该进版本库；写不进去也不该挡住打开，所以错误只丢不报。
+        // 库在 git 仓库里时先把 `.talc/` 补进仓库的本地忽略列表。索引、快照、回收站
+        // 都写在那里，不该进版本库；写不进去也不该挡住打开，所以错误只丢不报。
         let _ = talc_git::ensure_talc_ignored(root);
         let index = Index::open(root)?;
 

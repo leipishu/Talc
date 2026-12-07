@@ -125,8 +125,8 @@ export async function gitStatus(path: string): Promise<RepoStatus> {
   return invoke<RepoStatus>("git_status", { path });
 }
 
-/** 打开工作区时调用：把 `<根>/.talc/` 补进所在仓库的 `.gitignore`。
- *  返回是否真的写了；不在仓库里或已经被忽略都是 `false`。 */
+/** 打开工作区时调用：把 `<根>/.talc/` 补进仓库的本地忽略列表（`.git/info/exclude`），
+ *  不改被跟踪的 `.gitignore`。返回是否真的写了；不在仓库里或已经被忽略都是 `false`。 */
 export async function ignoreTalc(root: string): Promise<boolean> {
   requireDesktop();
   return invoke<boolean>("git_ignore_talc", { root });
