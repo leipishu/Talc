@@ -98,6 +98,17 @@ jobs:
       - name: bundle budget
         run: pnpm bench:bundle:check
 
+      # 启动基准：只硬判请求数与字节数（确定性）。耗时在共享 runner 上抖得厉害，
+      # 本地想看时间门禁用 --enforce-timing。
+      - name: boot budget
+        run: |
+          npx vite preview --port 5184 --strictPort &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:5184/ && break
+            sleep 1
+          done
+          node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
+
   # 格式化、lint 与单测都不依赖 Windows：`talc` 之外的 crate 只用到 serde / git2 /
   # notify 这些可移植依赖。放到 Ubuntu 上跑，Windows runner 只留给真正需要 WebView2 的应用壳。
   rust-lint:
