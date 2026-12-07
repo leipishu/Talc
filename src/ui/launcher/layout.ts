@@ -89,7 +89,8 @@ const CONTINUE_SIZES: Array<[number, number]> = [
   [2, 2],
   [4, 2],
 ];
-const KEY = "talc.launcher.cards.v1";
+/** 默认排版换过一次，旧键里的坐标是上一版默认，整份作废一次即可。 */
+const KEY = "talc.launcher.cards.v2";
 
 export function sizesFor(id: string): Array<[number, number]> {
   if (id === "continue") return CONTINUE_SIZES;
@@ -134,17 +135,19 @@ function pack(items: Array<{ id: string; w: number; h: number }>): CardLayout[] 
   return out;
 }
 
-/** 默认布局：继续写、时钟 / 快速开始、打开一排，下面日历、单一笔记、收藏一排。 */
+/** 默认布局：左上是继续写大卡，时钟压在它右边、快速开始垫在时钟下方，
+ *  单一笔记贴右边缘；第二排日历、打开、收藏各占一格宽。
+ *  坐标写死而不是靠 pack 顺序推，改一排只动一行。 */
 export function defaultLayout(): CardLayout[] {
-  return pack([
-    { id: "continue", w: 2, h: 2 },
-    { id: "clock", w: 1, h: 1 },
-    { id: "quick", w: 1, h: 1 },
-    { id: "open", w: 1, h: 2 },
-    { id: "calendar", w: 2, h: 2 },
-    { id: "single-note", w: 2, h: 2 },
-    { id: "favorites", w: 1, h: 2 },
-  ]);
+  return [
+    { id: "continue", w: 2, h: 2, x: 0, y: 0 },
+    { id: "clock", w: 1, h: 1, x: 2, y: 0 },
+    { id: "quick", w: 1, h: 1, x: 2, y: 1 },
+    { id: "single-note", w: 1, h: 2, x: 3, y: 0 },
+    { id: "calendar", w: 2, h: 2, x: 0, y: 2 },
+    { id: "open", w: 1, h: 2, x: 2, y: 2 },
+    { id: "favorites", w: 1, h: 2, x: 3, y: 2 },
+  ];
 }
 
 /** 布局只保留已注册的组件卡：旧版本自动生成的仓库小卡在这里一并丢弃。 */
