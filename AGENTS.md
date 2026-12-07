@@ -42,6 +42,10 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 2. **IPC 单一出口。** 新增后端能力必须同时做三件事：在 `src/ipc/` 定义类型化封装并在
    每个函数首行调用 `requireDesktop()`；在 `src-tauri/src/commands/` 对应的域文件里增加命令；在
    `src-tauri/src/lib.rs` 的 `generate_handler!` 注册。禁止在组件里直接 `invoke`。
+   跨 IPC 的结构体以 Rust 为唯一事实源：加 `#[derive(TS)]` 与
+   `#[ts(export, export_to = "../../../../src/ipc/bindings/")]`，跑 `pnpm gen:bindings`
+   生成到 `src/ipc/bindings/`（不要手改、不要格式化），前端只 `export type` 再导出，
+   不再手写 interface。改字段不重新生成，CI 的 `ipc bindings` 步骤会失败。
 3. **命令层保持薄。** Rust 命令只做路径规范化与参数校验，业务放进 crate。错误用
    `talc_core::AppError { code, detail }`：`code` 是稳定的点分标识，`detail` 仅供开发者，
    永不直接呈现给用户。错误码只从 `talc_core::codes` 取，不要写字面量；前端码表

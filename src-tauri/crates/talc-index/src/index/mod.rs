@@ -19,7 +19,7 @@ mod tests;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-use crate::model::{Heading, IndexStatus, NoteMeta};
+use crate::model::{Heading, IndexState, IndexStatus, NoteMeta};
 use crate::resolve::{self, Lookups};
 
 /// 一次目录遍历的结果。`markdown` 决定要不要解析，附件只进文件名表。
@@ -82,7 +82,7 @@ impl Index {
             .sum()
     }
 
-    pub fn status(&self, state: &'static str) -> IndexStatus {
+    pub fn status(&self, state: IndexState) -> IndexStatus {
         IndexStatus {
             state,
             rev: self.rev,

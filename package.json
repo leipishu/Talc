@@ -30,7 +30,9 @@
     "bench:ui:check": "node tools/ui-bench.mjs --enforce",
     "check:lines": "node tools/line-budget.mjs",
     "gen:codes": "node tools/error-codes.mjs",
-    "check:codes": "node tools/error-codes.mjs --check"
+    "check:codes": "node tools/error-codes.mjs --check",
+    "gen:bindings": "cargo test -p talc-index export_bindings --quiet",
+    "check:bindings": "pnpm gen:bindings && git diff --exit-code -- src/ipc/bindings"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

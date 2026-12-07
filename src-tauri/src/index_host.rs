@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
-use talc_index::{Index, IndexStatus};
+use talc_index::{Index, IndexState, IndexStatus};
 use talc_watch::{Batch, Watch};
 use tauri::{AppHandle, Emitter};
 
@@ -23,7 +23,7 @@ const SAVE_EVERY: Duration = Duration::from_secs(30);
 struct IndexEvent {
     rev: u64,
     changed: Vec<String>,
-    state: &'static str,
+    state: IndexState,
 }
 
 struct State {
@@ -53,7 +53,7 @@ pub struct IndexHost {
 
 fn empty_status() -> IndexStatus {
     IndexStatus {
-        state: "idle",
+        state: IndexState::Idle,
         rev: 0,
         notes: 0,
         links: 0,
@@ -123,7 +123,7 @@ impl IndexHost {
         let status = guard
             .index
             .as_ref()
-            .map(|index| index.status("ready"))
+            .map(|index| index.status(IndexState::Ready))
             .unwrap_or_else(empty_status);
         drop(guard);
 
@@ -147,7 +147,7 @@ impl IndexHost {
         let status = guard
             .index
             .as_ref()
-            .map(|index| index.status("ready"))
+            .map(|index| index.status(IndexState::Ready))
             .unwrap_or_else(empty_status);
         drop(guard);
 
@@ -214,7 +214,7 @@ impl IndexHost {
                 if state.dirty && state.last_save.elapsed() >= SAVE_EVERY {
                     should_save = true;
                 }
-                status = index.status("ready");
+                status = index.status(IndexState::Ready);
             }
         }
 
@@ -297,7 +297,7 @@ impl IndexHost {
             }
 
             state.dirty |= touched;
-            status = index.status("ready");
+            status = index.status(IndexState::Ready);
         }
 
         if touched {

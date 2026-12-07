@@ -119,6 +119,13 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --exclude talc --all-targets -- -D warnings
 
+      # 绑定的唯一事实源是 Rust 结构体：重新导出后工作区必须没有 diff，
+      # 否则说明有人改了字段却没提交 `src/ipc/bindings`。
+      - name: ipc bindings
+        run: |
+          cargo test -p talc-index export_bindings
+          git diff --exit-code -- src/ipc/bindings
+
       # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。
       - name: test crates
         run: cargo test --workspace --exclude talc

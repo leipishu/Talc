@@ -1,131 +1,50 @@
 import { invoke } from "@tauri-apps/api/core";
 import { requireDesktop } from "./desktop";
 import type { FileStamp } from "./index";
+import type { GraphData } from "./bindings/GraphData";
+import type { GraphQuery } from "./bindings/GraphQuery";
+import type { Heading } from "./bindings/Heading";
+import type { IndexState } from "./bindings/IndexState";
+import type { IndexStatus } from "./bindings/IndexStatus";
+import type { LinkInfo } from "./bindings/LinkInfo";
+import type { NoteBrief } from "./bindings/NoteBrief";
+import type { RenameReport } from "./bindings/RenameReport";
+import type { ReplaceReport } from "./bindings/ReplaceReport";
+import type { SearchResult } from "./bindings/SearchResult";
+import type { TagNode } from "./bindings/TagNode";
 
 /** 笔记索引的 IPC 边界。Rust 侧的 `talc-index` 是唯一实现，
  *  前端不自己扫目录、不自己解析 Markdown——两边各算一遍必然对不上。
  *
  *  一次交互一次往返：搜索一次调用、反链一次调用；不做逐键 IPC。 */
 
-export interface IndexStatus {
-  state: "idle" | "building" | "ready";
-  rev: number;
-  notes: number;
-  links: number;
-  root: string | null;
-  builtAt: number;
-}
+export type { BacklinkRef } from "./bindings/BacklinkRef";
+export type { GraphData } from "./bindings/GraphData";
+export type { GraphEdge } from "./bindings/GraphEdge";
+export type { GraphNode } from "./bindings/GraphNode";
+export type { GraphQuery } from "./bindings/GraphQuery";
+export type { Heading } from "./bindings/Heading";
+export type { IndexState } from "./bindings/IndexState";
+export type { IndexStatus } from "./bindings/IndexStatus";
+export type { LinkInfo } from "./bindings/LinkInfo";
+export type { NoteBrief } from "./bindings/NoteBrief";
+export type { OutgoingRef } from "./bindings/OutgoingRef";
+export type { RenameReport } from "./bindings/RenameReport";
+export type { ReplaceReport } from "./bindings/ReplaceReport";
+export type { SearchHit } from "./bindings/SearchHit";
+export type { SearchResult } from "./bindings/SearchResult";
+export type { Span } from "./bindings/Span";
+export type { TagNode } from "./bindings/TagNode";
 
 /** 索引事件的载荷。`changed` 为空表示"整体刷新"，不是"什么都没变"。 */
 export interface IndexEvent {
   rev: number;
   changed: string[];
-  state: string;
+  state: IndexState;
 }
 
-export interface NoteBrief {
-  path: string;
-  title: string;
-  aliases: string[];
-  tags: string[];
-  mtime: number;
-}
-
-export interface Span {
-  start: number;
-  end: number;
-}
-
-export interface SearchHit {
-  path: string;
-  title: string;
-  line: number;
-  text: string;
-  spans: Span[];
-}
-
-export interface SearchResult {
-  hits: SearchHit[];
-  total: number;
-  files: number;
-  truncated: boolean;
-}
-
-export interface BacklinkRef {
-  path: string;
-  line: number;
-  text: string;
-  embed: boolean;
-}
-
-export interface OutgoingRef {
-  target: string;
-  resolved: string | null;
-  line: number;
-  text: string;
-  embed: boolean;
-}
-
-export interface LinkInfo {
-  backlinks: BacklinkRef[];
-  outgoing: OutgoingRef[];
-}
-
-export interface Heading {
-  level: number;
-  text: string;
-  line: number;
-}
-
-export interface TagNode {
-  name: string;
-  count: number;
-  children: TagNode[];
-}
-
-export interface RenameReport {
-  files: string[];
-  rewritten: number;
-  skipped: string[];
-}
-
-export interface ReplaceReport {
-  files: string[];
-  count: number;
-  skipped: string[];
-}
-
-export interface GraphNode {
-  id: string;
-  label: string;
-  tags: string[];
-  degree: number;
-  /** false = 未解析的目标，磁盘上还没有这一篇 */
-  resolved: boolean;
-}
-
-export interface GraphEdge {
-  source: string;
-  target: string;
-}
-
-export interface GraphData {
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-}
-
-/** 图谱的取数条件。与 Rust 侧 `GraphQuery` 一一对应：
- *  过滤与跳数都在后端算完，前端只负责布局与绘制。 */
-export interface GraphFilter {
-  tag?: string | null;
-  search?: string | null;
-  /** 局部图谱的中心笔记（库内相对路径） */
-  focus?: string | null;
-  /** 0 = 全库；1..=3 = 跳数 */
-  depth?: number;
-  orphans?: boolean;
-  unresolved?: boolean;
-}
+/** 图谱的取数条件：Rust 的 `GraphQuery` 每个字段都可以缺省，缺省即"全库、保留孤立"。 */
+export type GraphFilter = Partial<GraphQuery>;
 
 /** 一份历史快照。`id` 是文件名里的毫秒时间戳，读与回滚时原样传回。 */
 export interface Snapshot {
