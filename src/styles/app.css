@@ -139,11 +139,6 @@
   position: relative;
   flex: none;
 }
-.mode-menu__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-}
 .mode-menu__pop {
   position: absolute;
   top: calc(100% + 6px);
