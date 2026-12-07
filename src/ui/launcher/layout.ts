@@ -1,5 +1,4 @@
 import { t } from "../../i18n";
-import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 
 /** 启动台是显式坐标的 4 列网格：卡片记 x/y，拖动才能落进任意空格。 */
 export const COLS = 4;
@@ -18,7 +17,7 @@ export interface WidgetDef {
   sizes: Array<[number, number]>;
 }
 
-/** 可以从浮岛添加的组件。工作区卡片由历史自动生成，不在这里。 */
+/** 可以从浮岛添加的组件。最近打开的工作区统一收进「继续写」卡片，不再单独出卡。 */
 export const WIDGETS: WidgetDef[] = [
   {
     id: "continue",
@@ -90,21 +89,10 @@ const CONTINUE_SIZES: Array<[number, number]> = [
   [2, 2],
   [4, 2],
 ];
-const WORKSPACE_SIZES: Array<[number, number]> = [
-  [1, 1],
-  [2, 1],
-  [2, 2],
-];
-
 const KEY = "talc.launcher.cards.v1";
-
-export function wsCardId(entry: WorkspaceEntry): string {
-  return `ws:${workspaceKey(entry)}`;
-}
 
 export function sizesFor(id: string): Array<[number, number]> {
   if (id === "continue") return CONTINUE_SIZES;
-  if (id.startsWith("ws:")) return WORKSPACE_SIZES;
   return WIDGETS.find((widget) => widget.id === id)?.sizes ?? [[1, 1]];
 }
 
@@ -146,52 +134,27 @@ function pack(items: Array<{ id: string; w: number; h: number }>): CardLayout[] 
   return out;
 }
 
-function latestId(entries: WorkspaceEntry[]): string | null {
-  if (entries.length === 0) return null;
-  const latest = [...entries].sort((a, b) => b.lastUsed - a.lastUsed)[0];
-  return wsCardId(latest);
-}
-
-export function defaultLayout(entries: WorkspaceEntry[]): CardLayout[] {
-  const skip = latestId(entries);
+/** 默认布局：继续写、时钟 / 快速开始、打开一排，下面日历、单一笔记、收藏一排。 */
+export function defaultLayout(): CardLayout[] {
   return pack([
     { id: "continue", w: 2, h: 2 },
-    ...entries
-      .filter((entry) => wsCardId(entry) !== skip)
-      .map((entry) => ({ id: wsCardId(entry), w: 1, h: 1 })),
+    { id: "clock", w: 1, h: 1 },
     { id: "quick", w: 1, h: 1 },
     { id: "open", w: 1, h: 2 },
-    { id: "favorites", w: 1, h: 2 },
     { id: "calendar", w: 2, h: 2 },
-    { id: "clock", w: 1, h: 1 },
+    { id: "single-note", w: 2, h: 2 },
+    { id: "favorites", w: 1, h: 2 },
   ]);
 }
 
-/** 让布局跟上历史：新仓库补在第一个空位，删掉的仓库连同卡片一起消失。 */
-export function reconcile(layout: CardLayout[], entries: WorkspaceEntry[]): CardLayout[] {
-  const known = new Set(entries.map(wsCardId));
-  // 继续写已经代表最近一个仓库：不再重复放一张同仓库的小卡
-  const skip = layout.some((item) => item.id === "continue") ? latestId(entries) : null;
+/** 布局只保留已注册的组件卡：旧版本自动生成的仓库小卡在这里一并丢弃。 */
+export function reconcile(layout: CardLayout[]): CardLayout[] {
   const seen = new Set<string>();
-  const out = layout.filter((item) => {
+  return layout.filter((item) => {
     if (seen.has(item.id)) return false;
     seen.add(item.id);
-    if (item.id === "continue") return true;
-    if (item.id.startsWith("ws:")) {
-      if (skip && item.id === skip) return false;
-      return known.has(item.id);
-    }
     return Boolean(widgetDef(item.id));
   });
-  const present = new Set(out.map((item) => item.id));
-  for (const entry of entries) {
-    const id = wsCardId(entry);
-    if (skip && id === skip) continue;
-    if (present.has(id)) continue;
-    out.push({ id, w: 1, h: 1, ...firstFit(out, 1, 1) });
-    present.add(id);
-  }
-  return out;
 }
 
 /** 把卡片放到指定格子；同尺寸互换，其余碰撞的卡片向下让位。 */

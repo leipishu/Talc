@@ -1,18 +1,10 @@
 import type { JSX } from "solid-js";
-import { workspaces } from "../../app/workspaces";
 import { t } from "../../i18n";
 import { openCustomMenu, type MenuItem } from "../shell/menu";
 import type { LauncherActions } from "./actions";
 import { CalendarBody } from "./calendar";
-import {
-  ContinueBody,
-  ContinueEmptyBody,
-  FavoritesBody,
-  OpenBody,
-  QuickBody,
-  WorkspaceBody,
-} from "./cards";
-import { sizesFor, widgetDef, wsCardId, type CardLayout } from "./layout";
+import { ContinueBody, ContinueEmptyBody, FavoritesBody, OpenBody, QuickBody } from "./cards";
+import { sizesFor, widgetDef, type CardLayout } from "./layout";
 import { SingleBody } from "./single-card";
 import type { LauncherState } from "./state";
 import { ClockBody } from "./widgets";
@@ -23,14 +15,15 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
   if (id === "continue") {
     const last = state.latest();
     return last ? (
-      <ContinueBody entry={last} h={item.h} onOpen={() => actions.open(last)} />
+      <ContinueBody
+        entry={last}
+        h={item.h}
+        onOpen={() => actions.open(last)}
+        onOpenEntry={actions.open}
+      />
     ) : (
       <ContinueEmptyBody />
     );
-  }
-  if (id.startsWith("ws:")) {
-    const entry = workspaces().find((row) => wsCardId(row) === id);
-    return entry ? <WorkspaceBody entry={entry} h={item.h} /> : null;
   }
   if (id === "single-note") return <SingleBody kind="note" actions={actions} />;
   if (id === "single-blog") return <SingleBody kind="blog" actions={actions} />;
@@ -44,10 +37,6 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
 
 function titleOf(item: CardLayout): string {
   if (item.id === "continue") return t("launcher.resume");
-  if (item.id.startsWith("ws:")) {
-    const entry = workspaces().find((row) => wsCardId(row) === item.id);
-    return entry?.name ?? item.id;
-  }
   return widgetDef(item.id)?.title() ?? item.id;
 }
 
@@ -55,8 +44,6 @@ function CardFrame(props: {
   item: CardLayout;
   editing: boolean;
   dragging: boolean;
-  openable: boolean;
-  onOpen: () => void;
   onMenu: (event: MouseEvent) => void;
   onDragStart: (event: PointerEvent) => void;
   children: JSX.Element;
@@ -74,23 +61,7 @@ function CardFrame(props: {
         if (props.editing) props.onDragStart(event);
       }}
     >
-      <div
-        class="wcard__body"
-        role={props.openable && !props.editing ? "button" : undefined}
-        tabIndex={props.openable && !props.editing ? 0 : undefined}
-        onClick={() => {
-          if (!props.editing && props.openable) props.onOpen();
-        }}
-        onKeyDown={(event) => {
-          if (!props.openable || props.editing || event.target !== event.currentTarget) return;
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            props.onOpen();
-          }
-        }}
-      >
-        {props.children}
-      </div>
+      <div class="wcard__body">{props.children}</div>
     </div>
   );
 }
@@ -125,15 +96,6 @@ export function Card(props: {
   onRemove: () => void;
   onDragStart: (event: PointerEvent, title: string) => void;
 }) {
-  const target = () => {
-    if (props.item.id === "continue") return props.state.latest();
-    if (!props.item.id.startsWith("ws:")) return null;
-    return workspaces().find((row) => wsCardId(row) === props.item.id) ?? null;
-  };
-  const open = () => {
-    const entry = target();
-    if (entry) props.actions.open(entry);
-  };
   const menu = (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -150,8 +112,6 @@ export function Card(props: {
       item={props.item}
       editing={props.editing}
       dragging={props.dragging}
-      openable={Boolean(target()) && props.item.id !== "continue"}
-      onOpen={open}
       onMenu={menu}
       onDragStart={(event) => props.onDragStart(event, titleOf(props.item))}
     >

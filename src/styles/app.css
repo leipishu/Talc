@@ -1372,6 +1372,38 @@ body.is-dragging * {
 .wcard__foot .ws-cta {
   margin-left: auto;
 }
+/* 继续写大卡底部的最近小入口：图标 + 名称，点击直达 */
+.wcard__recents {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.wcard__recent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 110px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  font-size: 10.5px;
+  color: var(--text-2);
+  background: var(--bg-hover);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.wcard__recent:hover {
+  color: var(--text-1);
+  background: var(--bg-active);
+}
+.wcard__recent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .wcard--empty {
   align-items: center;
   justify-content: center;

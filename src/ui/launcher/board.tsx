@@ -1,5 +1,4 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { forgetWorkspace, workspaces } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import { Card } from "./card";
 import { EmptyBody } from "./cards";
@@ -13,16 +12,15 @@ import {
   readLayout,
   reconcile,
   withSize,
-  wsCardId,
   writeLayout,
   type CardLayout,
 } from "./layout";
 import type { LauncherState } from "./state";
 
-/** 布局状态：读存储、跟上历史、保存改动。 */
+/** 布局状态：读存储、跟上组件定义、保存改动。 */
 export function useBoardLayout() {
   const [layout, setLayout] = createSignal<CardLayout[] | null>(readLayout());
-  const items = createMemo(() => reconcile(layout() ?? defaultLayout(workspaces()), workspaces()));
+  const items = createMemo(() => reconcile(layout() ?? defaultLayout()));
   const save = (next: CardLayout[]) => {
     setLayout(next);
     writeLayout(next);
@@ -41,16 +39,12 @@ export function useBoardLayout() {
     setSize,
     place,
     available,
-    reset: () => save(defaultLayout(workspaces())),
+    reset: () => save(defaultLayout()),
   };
 }
 
 function removeCard(board: ReturnType<typeof useBoardLayout>, item: CardLayout): void {
   if (board.items().length <= 1) return;
-  if (item.id.startsWith("ws:")) {
-    const entry = workspaces().find((row) => wsCardId(row) === item.id);
-    if (entry) forgetWorkspace(entry.mode, entry.root);
-  }
   animateLayout(() => board.remove(item.id));
 }
 
@@ -80,14 +74,6 @@ export function Board(props: {
 }) {
   const board = props.board;
   const drag = createCardDrag((id, x, y) => animateLayout(() => board.place(id, x, y)));
-  const visible = createMemo(() => new Set(props.state.visible().map(wsCardId)));
-  const cards = createMemo(() =>
-    board.items().filter((item) => {
-      if (item.id === "continue") return true;
-      if (item.id.startsWith("ws:")) return visible().has(item.id);
-      return true;
-    }),
-  );
   const filtered = () => Boolean(props.state.query()) || props.state.filter() !== "all";
   const showEmpty = () => filtered() && props.state.order().length === 0;
 
@@ -109,7 +95,7 @@ export function Board(props: {
           </div>
         </div>
       </Show>
-      <For each={cards()}>
+      <For each={board.items()}>
         {(item) => (
           <Card
             item={item}
