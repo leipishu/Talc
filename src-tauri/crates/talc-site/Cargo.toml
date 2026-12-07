@@ -9,6 +9,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+ts-rs.workspace = true
 talc-core = { path = "../talc-core" }
 talc-md = { path = "../talc-md" }
 serde.workspace = true

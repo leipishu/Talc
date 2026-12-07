@@ -1,8 +1,10 @@
 //! 跨 IPC 的数据类型。字段形状就是前端拿到的形状（camelCase 由 serde 处理）。
 
 use serde::Serialize;
+use ts_rs::TS;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Change {
     /// Repo-relative path with `/` separators.
     pub path: String,
@@ -18,7 +20,8 @@ pub struct Change {
     pub conflicted: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Commit {
     pub hash: String,
     pub short: String,
@@ -26,6 +29,7 @@ pub struct Commit {
     /// `%ad` with `--date=short`.
     pub date: String,
     /// Unix timestamp, used for grouping in the UI.
+    #[ts(type = "number")]
     pub time: i64,
     pub subject: String,
     /// `%D`: branch and tag decorations, comma separated.
@@ -33,7 +37,8 @@ pub struct Commit {
     pub parents: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct RepoStatus {
     pub branch: String,
     pub ahead: u32,
@@ -47,13 +52,16 @@ pub struct RepoStatus {
 }
 
 /// Everything the panel needs for its first paint, in one IPC call.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+#[ts(rename = "GitSnapshot")]
 pub struct Snapshot {
     pub status: RepoStatus,
     pub log: Vec<Commit>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Branch {
     pub name: String,
     pub short: String,
@@ -64,7 +72,8 @@ pub struct Branch {
     pub upstream: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct FileStat {
     pub path: String,
     /// `M` | `A` | `D` | `R` | `C`
@@ -74,7 +83,8 @@ pub struct FileStat {
     pub binary: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct CommitDetail {
     pub hash: String,
     pub short: String,
@@ -88,7 +98,8 @@ pub struct CommitDetail {
     pub files: Vec<FileStat>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct MergeOutcome {
     /// `up-to-date` | `fast-forward` | `merged` | `conflict`
     pub kind: String,

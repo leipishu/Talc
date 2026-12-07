@@ -9,6 +9,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+ts-rs.workspace = true
 talc-core = { path = "../talc-core" }
 serde.workspace = true
 # 只读路径走 libgit2：读状态、读历史、算 diff 都不需要起进程。

@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
+use ts_rs::TS;
 
 use crate::snapshot;
 
@@ -13,7 +14,8 @@ use crate::snapshot;
 /// "文件不存在"必须单独报 `file.not_found`：调用方（今日日记、从模板新建）
 /// 靠这个码决定"没就建一个"。全都报 `file.unreadable` 的话，空库第一次点
 /// 今日日记会变成一个错误弹窗，而不是把日记建出来。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct DecodedText {
     pub text: String,
     /// "utf-8" | "utf-8-bom" | "gb18030" | "utf-16le" | "utf-16be"
@@ -123,10 +125,13 @@ pub fn write_text_with_snapshot_encoded(
 }
 
 /// 文件指纹：外部编辑器改过文件之后，这两项必然有一个变。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct Stamp {
     /// 修改时间，毫秒时间戳；文件不存在时为 0。
+    #[ts(type = "number")]
     pub mtime: u64,
+    #[ts(type = "number")]
     pub size: u64,
 }
 
