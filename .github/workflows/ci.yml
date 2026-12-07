@@ -45,6 +45,21 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # 行数棘轮：只读文件、只数行，1 秒内跑完。放在 Ubuntu 上，不需要任何工具链。
+  line-budget:
+    name: line-budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: rust file budget
+        run: node tools/line-budget.mjs
+
   web:
     name: web
     runs-on: ubuntu-latest

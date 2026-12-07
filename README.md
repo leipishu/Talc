@@ -151,8 +151,9 @@ perf(doc): 属性写回改为最小 splice
 **分支**：trunk-based。`main` 永远可发布；工作分支 `feat/<scope>-<slug>`、
 `fix/`、`refactor/`、`docs/`，存活不超过 5 天。合并用 squash。
 
-**规模**：单文件 ≤ 300 行（TS，ESLint 强制）、≤ 400 行（Rust，约定）、单函数 ≤ 60 行、
-嵌套 ≤ 4 层。超过就拆，不要靠注释分区。
+**规模**：单文件 ≤ 300 行（TS，ESLint 强制）、≤ 400 行（Rust，CI 的 `pnpm check:lines`
+强制）、单函数 ≤ 60 行、嵌套 ≤ 4 层。超过就拆，不要靠注释分区。Rust 侧的历史欠账
+登记在 `tools/line-budget.json`，棘轮只允许变小。
 
 **依赖**：许可证限 MIT / Apache-2.0 / BSD / ISC。新增依赖需在 PR 里说明用途。
 

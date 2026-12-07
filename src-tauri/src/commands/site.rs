@@ -1,0 +1,47 @@
+//! 站点命令：文章库、搜索、新建文章、发布前检查。
+
+use talc_core::{normalize, Result};
+use talc_site::{Article, Issue};
+
+#[tauri::command]
+pub fn list_articles(path: String) -> Result<Vec<Article>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::list_articles(&target))
+}
+
+/// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，
+/// 缺省取 200——侧栏一次画不出更多，翻页不如收窄查询。
+#[tauri::command]
+pub fn search_articles(
+    path: String,
+    query: String,
+    limit: Option<usize>,
+) -> Result<talc_site::ArticleSearch> {
+    let target = normalize(&path)?;
+    Ok(talc_site::search_articles(
+        &target,
+        &query,
+        limit.unwrap_or(200),
+    ))
+}
+
+#[tauri::command]
+pub fn new_article(
+    path: String,
+    title: String,
+    date: String,
+    dir: Option<String>,
+    draft: Option<bool>,
+) -> Result<String> {
+    let root = normalize(&path)?;
+    talc_site::create_article(&root, &title, &date, dir.as_deref(), draft.unwrap_or(true))
+}
+
+#[tauri::command]
+pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>> {
+    let document = match path {
+        Some(value) if !value.trim().is_empty() => Some(normalize(&value)?),
+        _ => None,
+    };
+    Ok(talc_site::check(document.as_deref(), &source))
+}
