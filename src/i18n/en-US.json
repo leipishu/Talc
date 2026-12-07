@@ -111,7 +111,7 @@
   "settings.resetConfirm": "Reset all local settings?",
   "settings.capabilitiesTitle": "Capabilities",
   "settings.capabilitiesHint": "Graph, templates, bookmarks and daily notes switches arrive in the next batch.",
-  "settings.aboutBody": "Markdown is the only source of truth: notes, backlinks and a static blog, all living in your own folder.",
+  "settings.aboutBody": "An all-in-one Markdown editor",
   "settings.language": "Language",
   "settings.languageZh": "简体中文",
   "settings.languageEn": "English",
