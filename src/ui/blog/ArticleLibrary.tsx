@@ -12,6 +12,8 @@ import { blogConfig } from "../../app/blogConfig";
 import { IconPlus } from "../icons";
 import { RenameInput } from "../RenameInput";
 import { useLibrary } from "./useLibrary";
+import { Button } from "../kit/core/Button";
+import { IconButton } from "../kit/core/IconButton";
 
 function join(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
@@ -68,9 +70,9 @@ function NewArticleRow(props: { onCreate: (title: string) => void }) {
           }
         }}
       />
-      <button class="icon-btn" title={t("article.create")} onClick={submit}>
+      <IconButton label={t("article.create")} onClick={submit}>
         <IconPlus size={13} />
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -219,9 +221,9 @@ export function ArticleLibrary() {
       fallback={
         <div class="panel-empty">
           <p>{t("article.noRepo")}</p>
-          <button class="btn" onClick={() => void openFolder()}>
+          <Button size="sm" onClick={() => void openFolder()}>
             {t("article.openFolder")}
-          </button>
+          </Button>
         </div>
       }
     >

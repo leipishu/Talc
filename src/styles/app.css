@@ -353,69 +353,13 @@ body.is-tab-dragging .tip {
   display: none;
 }
 
-/* ── 分段控件 ───────────────────────────────────────────── */
+/* ── 分段控件 ─────────────────────────────────────────────
+ * 已迁到 kit.css 的 .ui-seg / .ui-seg__item，组件在 ui/kit/core/Segmented.tsx。
+ * 三处调用（博客顶栏、笔记顶栏、Git diff）原来各写一套几何。 */
 
-.seg {
-  display: flex;
-  gap: 1px;
-  padding: 2px;
-  background: var(--bg-inset);
-  border-radius: 8px;
-}
-.seg__item {
-  height: 22px;
-  padding: 0 11px;
-  font-size: 12px;
-  color: var(--text-2);
-  border-radius: 6px;
-  transition:
-    color var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease);
-}
-.seg__item:hover {
-  color: var(--text-1);
-}
-.seg__item.is-on {
-  background: var(--bg-raise);
-  color: var(--text-1);
-  box-shadow: var(--shadow-ctl);
-}
-
-/* ── 图标按钮与窗口按钮 ─────────────────────────────────── */
-
-.icon-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--h-ctl);
-  height: var(--h-ctl);
-  border-radius: var(--r-md);
-  color: var(--text-2);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.icon-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-.icon-btn.is-on {
-  color: var(--accent);
-}
-.icon-btn .badge {
-  position: absolute;
-  top: 3px;
-  right: 2px;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
-  font-size: 9px;
-  line-height: 13px;
-  text-align: center;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-radius: 7px;
-}
+/* ── 窗口按钮 ─────────────────────────────────────────────
+ * 图标按钮本体在 kit.css 的 .ui-icon-btn（组件 ui/kit/core/IconButton.tsx）。
+ * 原来这里有 .icon-btn / .rail__btn / .toolbar__btn 三套，尺寸 28 / 32 / 30。 */
 
 .win {
   display: flex;
@@ -539,31 +483,7 @@ body.is-tab-dragging .tip {
   border-right: 1px solid var(--stroke);
   user-select: none;
 }
-.rail__btn {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-md);
-  color: var(--text-3);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.rail__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-/* 选中：整块浅色水洗 + 强调色图标。
-   以前画的是一条贴在按钮左外侧的 2px 竖线，和圆角对不上，看着像错位。 */
-.rail__btn.is-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.rail__btn.is-on:hover {
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
-}
+/* 图标条按钮本体在 kit.css 的 .ui-icon-btn（RailButton 传 size="lg"） */
 .rail__gap {
   flex: 1;
 }
@@ -2151,21 +2071,11 @@ body.is-dragging * {
   border-right: 0;
   padding-right: 0;
 }
+/* 格式栏按钮：外观来自 .ui-btn.is-bare，这里只补一条几何——
+   符号按钮（加粗的 B、代码的 `）比图标按钮窄，需要统一最小宽度。 */
 .toolbar__btn {
-  display: grid;
-  place-items: center;
-  min-width: 30px;
-  height: 30px;
+  min-width: var(--ctl-h);
   padding: 0 7px;
-  border-radius: 6px;
-  color: var(--text-2);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.toolbar__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
 }
 .toolbar__label {
   font-size: 12px;
@@ -2233,39 +2143,12 @@ body.is-dragging * {
   flex-direction: column;
   gap: 12px;
 }
-.sheet__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.sheet__label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--fs-ui);
-  color: var(--text-1);
-}
-.sheet__label em {
-  font-style: normal;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-/* 设置里的单行输入：宽度固定，避免长路径把整行撑开导致标签换行 */
+/* 行与标签已迁到 kit.css 的 .ui-field（组件 ui/kit/core/Field.tsx） */
+
+/* 设置里的单行输入：只留宽度，外观来自 .ui-input。
+   宽度固定，避免长路径把整行撑开导致标签换行。 */
 .sheet__input {
   width: 220px;
-  height: var(--h-ctl);
-  padding: 0 8px;
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-md);
-  background: var(--bg-inset);
-  color: var(--text-1);
-  font: inherit;
-  font-size: var(--fs-ui);
-}
-.sheet__input:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 .accents {
   display: flex;

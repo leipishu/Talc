@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { t, type MessageKey } from "../../i18n";
 import { IconX } from "../../ui/icons";
 import { closeHelp, helpOpen } from "./store";
+import { IconButton } from "../../ui/kit/core/IconButton";
 
 const WORKFLOWS: { title: MessageKey; steps: MessageKey[] }[] = [
   {
@@ -33,9 +34,9 @@ export function HelpPanel() {
         <div class="sheet__panel" onClick={(event) => event.stopPropagation()}>
           <header class="sheet__head">
             <h2>{t("notes.help.title")}</h2>
-            <button class="icon-btn" title={t("notes.help.close")} onClick={closeHelp}>
+            <IconButton label={t("notes.help.close")} onClick={closeHelp}>
               <IconX size={12} />
-            </button>
+            </IconButton>
           </header>
           <div class="sheet__body">
             <For each={WORKFLOWS}>

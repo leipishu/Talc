@@ -4,6 +4,7 @@ import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { createTemplate } from "./templates";
 import { workspace } from "../store/workspace";
+import { Button } from "../../ui/kit/core/Button";
 
 /** 新建模板：一个只做一件事的小弹窗。
  *
@@ -67,16 +68,17 @@ export function TemplateDialog(props: { onClose: () => void; onSaved: (path: str
           </div>
 
           <footer class="ndiff__foot">
-            <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+            <Button size="sm" onClick={props.onClose}>
               {t("settings.close")}
-            </button>
-            <button
-              class="nbtn nbtn--tiny nbtn--primary"
+            </Button>
+            <Button
+              size="sm"
+              tone="accent"
               disabled={name().trim().length === 0 || busy()}
               onClick={() => void save()}
             >
               {t("notes.template.save")}
-            </button>
+            </Button>
           </footer>
         </div>
       </div>

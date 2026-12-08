@@ -8,6 +8,8 @@ import { refreshTree } from "../fileOps";
 import { clearTrash, purgeFromTrash, restoreFromTrash } from "../trash";
 import { fsRev } from "../store/status";
 import { workspace } from "../store/workspace";
+import { Button } from "../../ui/kit/core/Button";
+import { IconButton } from "../../ui/kit/core/IconButton";
 
 /** 体积只用来帮用户认条目，精确到 KB 就够了。 */
 function sizeOf(bytes: number): string {
@@ -42,20 +44,18 @@ function TrashRow(props: { entry: TrashEntry; onPreview: (entry: TrashEntry) => 
         <span class="ntrash__meta">{props.entry.original}</span>
       </div>
       <div class="ntrash__actions">
-        <button class="nbtn nbtn--tiny" onClick={() => props.onPreview(props.entry)}>
+        <Button size="sm" onClick={() => props.onPreview(props.entry)}>
           {t("notes.trash.preview")}
-        </button>
-        <button class="nbtn nbtn--tiny" onClick={() => void restoreFromTrash(props.entry.path)}>
+        </Button>
+        <Button size="sm" onClick={() => void restoreFromTrash(props.entry.path)}>
           {t("notes.trash.restore")}
-        </button>
-        <button
-          class="icon-btn"
-          title={t("notes.trash.purge")}
-          aria-label={t("notes.trash.purge")}
+        </Button>
+        <IconButton
+          label={t("notes.trash.purge")}
           onClick={() => void purgeFromTrash(props.entry.path)}
         >
           <IconTrash size={13} />
-        </button>
+        </IconButton>
       </div>
     </div>
   );
@@ -87,9 +87,9 @@ function TrashPreview(props: { entry: TrashEntry; onClose: () => void }) {
             </div>
           </div>
           <footer class="ndiff__foot">
-            <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+            <Button size="sm" onClick={props.onClose}>
               {t("settings.close")}
-            </button>
+            </Button>
           </footer>
         </div>
       </div>
@@ -117,21 +117,16 @@ export function TrashPanel() {
     <div class="ntrash">
       <div class="ntrash__head">
         <span class="ntrash__title">{t("notes.trash.title")}</span>
-        <button
-          class="icon-btn"
-          title={t("notes.tree.refresh")}
-          aria-label={t("notes.tree.refresh")}
-          onClick={() => refreshTree()}
-        >
+        <IconButton label={t("notes.tree.refresh")} onClick={() => refreshTree()}>
           <IconRefresh size={14} />
-        </button>
-        <button
-          class="nbtn nbtn--tiny"
+        </IconButton>
+        <Button
+          size="sm"
           disabled={(entries() ?? []).length === 0}
           onClick={() => void clearTrash()}
         >
           {t("notes.trash.clear")}
-        </button>
+        </Button>
       </div>
 
       <Show

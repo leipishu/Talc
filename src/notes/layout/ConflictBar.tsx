@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import { readNote } from "../fs";
 import { resolveConflict } from "../store/conflicts";
 import { workspace } from "../store/workspace";
+import { Button } from "../../ui/kit/core/Button";
 
 type Choice = "local" | "disk";
 
@@ -32,15 +33,15 @@ function ConflictDiff(props: {
             </div>
           </div>
           <footer class="ndiff__foot">
-            <button class="nbtn nbtn--tiny" onClick={() => props.onChoose("local")}>
+            <Button size="sm" onClick={() => props.onChoose("local")}>
               {t("notes.conflict.keepLocal")}
-            </button>
-            <button class="nbtn nbtn--tiny" onClick={() => props.onChoose("disk")}>
+            </Button>
+            <Button size="sm" onClick={() => props.onChoose("disk")}>
               {t("notes.conflict.loadDisk")}
-            </button>
-            <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+            </Button>
+            <Button size="sm" onClick={props.onClose}>
               {t("settings.close")}
-            </button>
+            </Button>
           </footer>
         </div>
       </div>
@@ -75,15 +76,15 @@ export function ConflictBar(props: { tabId: string }) {
     <>
       <div class="nconflict">
         <span class="nconflict__text">{t("notes.conflict.title")}</span>
-        <button class="nbtn nbtn--tiny" onClick={() => choose("local")}>
+        <Button size="sm" onClick={() => choose("local")}>
           {t("notes.conflict.keepLocal")}
-        </button>
-        <button class="nbtn nbtn--tiny" onClick={() => choose("disk")}>
+        </Button>
+        <Button size="sm" onClick={() => choose("disk")}>
           {t("notes.conflict.loadDisk")}
-        </button>
-        <button class="nbtn nbtn--tiny" onClick={() => setDiff(true)}>
+        </Button>
+        <Button size="sm" onClick={() => setDiff(true)}>
           {t("notes.conflict.compare")}
-        </button>
+        </Button>
       </div>
 
       <Show when={diff()}>

@@ -3,6 +3,7 @@ import { t } from "../../i18n";
 import type { SearchResult } from "../../ipc/notes";
 import { ReplaceBar } from "./ReplaceBar";
 import type { useReplace } from "./useReplace";
+import { Button } from "../../ui/kit/core/Button";
 
 type Replace = ReturnType<typeof useReplace>;
 
@@ -26,14 +27,14 @@ export function SearchToolbar(props: {
           onInput={(event) => props.onQuery(event.currentTarget.value)}
           onKeyDown={(event) => props.onKeyDown(event)}
         />
-        <button
-          class="nbtn nbtn--tiny"
-          classList={{ "is-on": props.replace.replacing() }}
+        <Button
+          size="sm"
+          on={props.replace.replacing()}
           title={t("notes.search.replace")}
           onClick={() => props.replace.setReplacing(!props.replace.replacing())}
         >
           {t("notes.search.replace")}
-        </button>
+        </Button>
       </div>
 
       <ReplaceBar replace={props.replace} />

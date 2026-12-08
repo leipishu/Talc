@@ -260,32 +260,7 @@
   width: 110px;
 }
 
-.switch {
-  position: relative;
-  width: 34px;
-  height: 19px;
-  border-radius: 999px;
-  background: var(--bg-active);
-  transition: background var(--t-mid) var(--ease);
-}
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--bg-elevated);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-  transition: transform var(--t-mid) var(--ease);
-}
-.switch.is-on {
-  background: var(--accent);
-}
-.switch.is-on::after {
-  transform: translateX(15px);
-}
+/* 开关已迁到 kit.css 的 .ui-switch，组件在 ui/kit/core/Toggle.tsx */
 
 /* ── Editor host ────────────────────────────────────────── */
 
@@ -857,34 +832,13 @@
   gap: 6px;
 }
 /* 侧栏只有 240 多像素，三个按钮挤一行必然折字：让它们自动换行、各自等分 */
-.git-actions .btn {
+.git-actions .ui-btn {
   flex: 1 1 auto;
-  padding: 0 8px;
+  padding: 0 var(--ctl-pad-sm);
   white-space: nowrap;
 }
-.btn {
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--stroke);
-  border-radius: 5px;
-  background: var(--bg-elevated);
-  color: var(--text-1);
-  font-size: var(--fs-meta);
-}
-.btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-.btn:disabled {
-  opacity: 0.45;
-}
-.btn--ghost {
-  background: transparent;
-}
-.btn--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
+
+/* 按钮本体已迁到 kit.css 的 .ui-btn，组件在 ui/kit/core/Button.tsx */
 
 /* ── Backlinks ──────────────────────────────────────────── */
 
@@ -2095,27 +2049,7 @@
   align-items: center;
   gap: 6px;
 }
-.dvs__seg {
-  display: flex;
-  padding: 2px;
-  border-radius: 6px;
-  background: var(--bg-inset);
-}
-.dvs__seg button {
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 4px;
-  font-size: 11px;
-  color: var(--text-3);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.dvs__seg button.is-on {
-  background: var(--bg-elevated);
-  color: var(--text-1);
-  box-shadow: var(--shadow-ctl);
-}
+/* 分段控件已迁到 kit.css 的 .ui-seg，这里只留位置容器 */
 .dvs__toggle {
   height: 24px;
   padding: 0 8px;

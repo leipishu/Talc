@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import type { DiffFile } from "../../ipc";
 import { t } from "../../i18n";
+import { Segmented } from "../kit/core/Segmented";
 import { ROW_H, buildSplit, buildUnified, type SplitRow, type UnifiedRow } from "./diffModel";
 import { SplitHalf, UnifiedLine, statusLabel } from "./diffRows";
 import type { DiffSheetState } from "./sheet";
@@ -60,20 +61,16 @@ function DiffFileBar(props: {
         <i>−{props.file.del}</i>
       </span>
       <div class="dvs__tools">
-        <div class="seg dvs__seg">
-          <button
-            classList={{ "is-on": props.mode === "split" }}
-            onClick={() => props.onMode("split")}
-          >
-            {t("git.split")}
-          </button>
-          <button
-            classList={{ "is-on": props.mode === "unified" }}
-            onClick={() => props.onMode("unified")}
-          >
-            {t("git.unified")}
-          </button>
-        </div>
+        <Segmented
+          size="sm"
+          class="dvs__seg"
+          value={props.mode}
+          options={[
+            { id: "split", label: t("git.split") },
+            { id: "unified", label: t("git.unified") },
+          ]}
+          onPick={props.onMode}
+        />
         <button class="dvs__toggle" classList={{ "is-on": props.wrap }} onClick={props.onWrap}>
           {t("git.wrap")}
         </button>

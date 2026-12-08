@@ -190,28 +190,23 @@
   animation: m-rise var(--t-mid) var(--ease-out);
 }
 
-/* ── 控件：按下有回弹感，切换有底色过渡 ─────────────────── */
+/* ── 控件：按下有回弹感，切换有底色过渡 ───────────────────
+ * 按钮类（.ui-btn / .ui-icon-btn）的过渡与按下反馈已经在 kit.css 的
+ * .ui-hit 里，这里只剩还没迁到组件层的行与菜单项。 */
 
-.icon-btn,
-.toolbar__btn,
-.rail__btn,
 .side-row,
 .node,
 .crumb,
 .tab,
 .sb-act,
 .mode-menu__item,
-.ctx__item,
-.seg__item {
+.ctx__item {
   transition:
     background var(--t-fast) var(--ease),
     color var(--t-fast) var(--ease),
     transform var(--t-fast) var(--ease);
 }
 
-.icon-btn:active,
-.toolbar__btn:active,
-.rail__btn:active,
 .crumb:active,
 .sb-act:active,
 .mode-menu__item:active,
@@ -220,7 +215,7 @@
 }
 
 /* 分段控件：选中项从略小处弹回，指明"换了一个视图" */
-.seg__item.is-on {
+.ui-seg__item.is-on {
   animation: m-shrink var(--t-mid) var(--ease-out);
 }
 

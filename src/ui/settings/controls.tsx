@@ -1,6 +1,11 @@
-import { For, Show, type JSX } from "solid-js";
+import { Show, type JSX } from "solid-js";
+import { Button } from "../kit/core/Button";
+import { Field } from "../kit/core/Field";
+import { Input } from "../kit/core/Input";
 
-/** 设置页的行与控件。所有分类共用，避免每个 section 复制一遍 label/control 布局。 */
+/** 设置页的行与控件。分类布局留在这里，控件本体全部来自 ui/kit。
+ *  这样设置页和笔记弹窗用的是同一套按钮与输入框，不再各长一套。 */
+
 export function Section(props: { title: string; children: JSX.Element }) {
   return (
     <section class="sheet__section">
@@ -12,47 +17,9 @@ export function Section(props: { title: string; children: JSX.Element }) {
 
 export function Row(props: { label: string; hint?: string; children: JSX.Element }) {
   return (
-    <div class="sheet__row">
-      <div class="sheet__label">
-        <span>{props.label}</span>
-        {props.hint ? <em>{props.hint}</em> : null}
-      </div>
-      <div class="sheet__control">{props.children}</div>
-    </div>
-  );
-}
-
-export function Segmented<T extends string>(props: {
-  value: T;
-  options: { id: T; label: string }[];
-  onPick: (id: T) => void;
-}) {
-  return (
-    <div class="seg">
-      <For each={props.options}>
-        {(option) => (
-          <button
-            class="seg__item"
-            classList={{ "is-on": props.value === option.id }}
-            onClick={() => props.onPick(option.id)}
-          >
-            {option.label}
-          </button>
-        )}
-      </For>
-    </div>
-  );
-}
-
-export function Toggle(props: { on: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <button
-      class="switch"
-      classList={{ "is-on": props.on }}
-      role="switch"
-      aria-checked={props.on}
-      onClick={() => props.onChange(!props.on)}
-    />
+    <Field label={props.label} hint={props.hint}>
+      {props.children}
+    </Field>
   );
 }
 
@@ -67,9 +34,9 @@ export function Empty(props: {
       <p>{props.body}</p>
       <Show when={props.action}>
         {(action) => (
-          <button class="btn btn--tiny" onClick={() => action().run()}>
+          <Button size="sm" onClick={() => action().run()}>
             {action().label}
-          </button>
+          </Button>
         )}
       </Show>
     </div>
@@ -85,13 +52,12 @@ export function TextRow(props: {
 }) {
   return (
     <Row label={props.label} hint={props.hint}>
-      <input
+      <Input
         class="sheet__input"
         value={props.value}
-        placeholder={props.placeholder ?? ""}
-        spellcheck={false}
+        placeholder={props.placeholder}
         // 失焦/回车才写回：每敲一个字都落一次 localStorage 没有意义
-        onChange={(event) => props.onCommit(event.currentTarget.value)}
+        onChange={props.onCommit}
       />
     </Row>
   );

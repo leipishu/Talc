@@ -7,6 +7,7 @@ import type { Row } from "./rows";
 import { ROW } from "./rows";
 import { useTreeKeys } from "./treeKeys";
 import { useVirtual } from "./virtual";
+import { IconButton } from "../../ui/kit/core/IconButton";
 
 /** 键盘回车"打开"时用的事件：没有修饰键，等同于普通单击。 */
 const plainClick = new MouseEvent("click");
@@ -36,30 +37,15 @@ export function TreeHead(props: {
         value={props.query}
         onInput={(event) => props.onQuery(event.currentTarget.value)}
       />
-      <button
-        class="icon-btn"
-        title={t("notes.tree.refresh")}
-        aria-label={t("notes.tree.refresh")}
-        onClick={props.onRefresh}
-      >
+      <IconButton label={t("notes.tree.refresh")} onClick={props.onRefresh}>
         <IconRefresh size={14} />
-      </button>
-      <button
-        class="icon-btn"
-        title={t("notes.tree.newFolder")}
-        aria-label={t("notes.tree.newFolder")}
-        onClick={props.onNewFolder}
-      >
+      </IconButton>
+      <IconButton label={t("notes.tree.newFolder")} onClick={props.onNewFolder}>
         <IconFolderPlus size={14} />
-      </button>
-      <button
-        class="icon-btn"
-        title={t("notes.tree.newNote")}
-        aria-label={t("notes.tree.newNote")}
-        onClick={props.onNewNote}
-      >
+      </IconButton>
+      <IconButton label={t("notes.tree.newNote")} onClick={props.onNewNote}>
         <IconPlus size={14} />
-      </button>
+      </IconButton>
     </div>
   );
 }

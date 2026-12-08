@@ -31,6 +31,7 @@
   --r-md: 7px;
   --r-lg: 10px;
   --r-xl: 14px;
+  --r-pill: 999px;
 
   /* 外壳尺寸：顶栏 40 / 侧栏 268 / 控件 28 */
   --h-bar: 40px;
@@ -41,8 +42,9 @@
 
   /* 控件尺寸阶梯：组件只消费这三档，不写死高度。
      写死高度的那几个按钮（旧 .btn 24 / .toolbar__btn 30 / .rail__btn 32 /
-     .seg__item 22）正是密度设置管不住的几个，见 RFC-0010 §3.1。 */
-  --ctl-h-sm: 24px;
+     .seg__item 22）正是密度设置管不住的几个，见 RFC-0010 §3.1。
+     sm 取 26 而不是 24：面板里的输入框一直是 26，改成 24 会让搜索框变矮。 */
+  --ctl-h-sm: 26px;
   --ctl-h: var(--h-ctl);
   --ctl-h-lg: 32px;
   --ctl-pad-sm: 8px;
@@ -114,6 +116,7 @@
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-ctl: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.28);
   --titlebar-bg: var(--bg-bar);
 
   --accent-talc: #93b29a;
@@ -443,7 +446,7 @@ select::-ms-expand {
 :root[data-density="compact"] {
   --h-ctl: 26px;
   --h-bar: 36px;
-  --ctl-h-sm: 22px;
+  --ctl-h-sm: 24px;
   --ctl-h-lg: 30px;
 }
 

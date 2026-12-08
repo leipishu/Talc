@@ -8,6 +8,7 @@ import type { NewNoteLocation } from "../store/config";
 import { TemplateDialog } from "./TemplateDialog";
 import { TemplateList } from "./TemplateList";
 import { useNewNoteTarget, useTemplateChoice } from "./useNewNote";
+import { Button } from "../../ui/kit/core/Button";
 
 /** 新建笔记：先挑模板，再起名字。
  *
@@ -93,12 +94,12 @@ function Footer(props: {
         onFolder={props.onFolder}
       />
       <div class="nnew__spacer" />
-      <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+      <Button size="sm" onClick={props.onClose}>
         {t("settings.close")}
-      </button>
-      <button class="nbtn nbtn--tiny nbtn--primary" onClick={props.onCreate}>
+      </Button>
+      <Button size="sm" tone="accent" onClick={props.onCreate}>
         {t("notes.newNote.create")}
-      </button>
+      </Button>
     </footer>
   );
 }

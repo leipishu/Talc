@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { IconChevron } from "../ui/icons";
 import type { Article } from "./markdown";
 import { loadRenderer } from "./renderer";
+import { IconButton } from "../ui/kit/core/IconButton";
 
 /** Debounced so a fast typist does not pay a full re-render per keystroke.
  *  160ms 之后再排进空闲时段：整篇 markdown 渲染是几毫秒到几十毫秒的活，
@@ -118,13 +119,9 @@ export function Preview(props: {
         <span class="pv-dot" />
         <span>{t("preview.title")}</span>
         <span>{t("preview.builtin")}</span>
-        <button
-          class="icon-btn pv-collapse"
-          title={t("preview.collapse")}
-          onClick={props.onCollapse}
-        >
+        <IconButton label={t("preview.collapse")} class="pv-collapse" onClick={props.onCollapse}>
           <IconChevron size={11} />
-        </button>
+        </IconButton>
       </div>
 
       <div class="pv-scroll">

@@ -11,6 +11,7 @@ import { CapabilitiesSection } from "./sections/Capabilities";
 import { EditorSettings } from "./sections/Editor";
 import { ExtensionsSection } from "./sections/Extensions";
 import { NotesSection } from "./sections/Notes";
+import { IconButton } from "../kit/core/IconButton";
 import "./settings.css";
 
 type SectionId =
@@ -99,9 +100,9 @@ export function SettingsDialog() {
       >
         <header class="settings__head">
           <h2>{t("settings.title")}</h2>
-          <button class="icon-btn" title={t("settings.close")} onClick={close}>
+          <IconButton label={t("settings.close")} onClick={close}>
             <IconX size={12} />
-          </button>
+          </IconButton>
         </header>
         <div class="settings__body">
           <SettingsNav active={active()} onPick={setActive} />

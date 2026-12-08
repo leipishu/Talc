@@ -22,6 +22,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:ipc && pnpm check:lines && pnpm check:codes && pnpm check:styles",
     "check:ipc": "node tools/unused-ipc.mjs",
     "check:styles": "node tools/check-styles.mjs",
+    "shot": "node tools/shot.mjs",
     "tauri": "tauri",
     "bench": "node tools/bench.mjs",
     "bench:enforce": "node tools/bench.mjs --enforce",

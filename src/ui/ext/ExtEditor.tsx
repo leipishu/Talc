@@ -6,6 +6,8 @@ import { CanvasPane } from "./CanvasPane";
 import { MathPane } from "./MathPane";
 import { MermaidPane } from "./MermaidPane";
 import { closeExtEditor, type ExtEdit } from "./store";
+import { Button } from "../kit/core/Button";
+import { IconButton } from "../kit/core/IconButton";
 import "./ext.css";
 
 const TITLES: Record<ExtKind, MessageKey> = {
@@ -56,9 +58,9 @@ export function ExtEditor(props: { edit: ExtEdit }) {
       >
         <header class="ext-dialog__head">
           <h2>{t(TITLES[props.edit.kind])}</h2>
-          <button class="icon-btn" title={t("ext.cancel")} onClick={close}>
+          <IconButton label={t("ext.cancel")} onClick={close}>
             <IconX size={12} />
-          </button>
+          </IconButton>
         </header>
 
         <div class="ext-dialog__body">
@@ -75,12 +77,12 @@ export function ExtEditor(props: { edit: ExtEdit }) {
 
         <footer class="ext-dialog__foot">
           <span class="ext-dialog__hint">{t("ext.dialogHint")}</span>
-          <button class="btn btn--tiny" onClick={close}>
+          <Button size="sm" onClick={close}>
             {t("ext.cancel")}
-          </button>
-          <button class="btn btn--tiny btn--primary" onClick={save}>
+          </Button>
+          <Button size="sm" tone="accent" onClick={save}>
             {t(props.edit.source ? "ext.save" : "ext.insert")}
-          </button>
+          </Button>
         </footer>
       </div>
     </div>

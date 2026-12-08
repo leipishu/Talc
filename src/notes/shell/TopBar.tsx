@@ -1,16 +1,18 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
 import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
 import { TalcMark, TalcWordmark } from "../../ui/brand";
 import { IconChevronDown, IconGear, IconMoon, IconSun } from "../../ui/icons";
+import { Segmented } from "../../ui/kit/core/Segmented";
 import { ModeMenu } from "../../ui/shell/ModeMenu";
 import { WindowControls } from "../../ui/shell/WindowControls";
 import { pickVault } from "../io";
 import { activeTab, setTabMode } from "../store/tabs";
 import { vaultName, workspace } from "../store/workspace";
+import { IconButton } from "../../ui/kit/core/IconButton";
 
 /** 顶栏整条可拖，但按钮与输入框除外。与共享 TitleBar 同一套做法。 */
 function startDrag(event: PointerEvent): void {
@@ -21,7 +23,7 @@ function startDrag(event: PointerEvent): void {
 }
 
 /** 与博客完全一致的三种视图：源码 / 混合 / 直观。
- *  控件也是博客那套 `.seg`，文案共用 `mode.*`，两边不再各叫各的。 */
+ *  控件也是博客那套 <Segmented>，文案共用 `mode.*`，两边不再各叫各的。 */
 const VIEWS = [
   { id: "wysiwyg", label: "mode.wysiwyg" },
   { id: "hybrid", label: "mode.hybrid" },
@@ -34,24 +36,16 @@ function ViewSwitch() {
 
   return (
     <Show when={tab()}>
-      <div class="seg" role="tablist" aria-label={t("view.label")}>
-        <For each={VIEWS}>
-          {(view) => (
-            <button
-              class="seg__item"
-              classList={{ "is-on": current() === view.id }}
-              role="tab"
-              aria-selected={current() === view.id}
-              onClick={() => {
-                const target = tab();
-                if (target) setTabMode(target.id, view.id);
-              }}
-            >
-              {t(view.label)}
-            </button>
-          )}
-        </For>
-      </div>
+      <Segmented
+        role="tablist"
+        label={t("view.label")}
+        value={current()}
+        options={VIEWS.map((view) => ({ id: view.id, label: t(view.label) }))}
+        onPick={(mode) => {
+          const target = tab();
+          if (target) setTabMode(target.id, mode);
+        }}
+      />
     </Show>
   );
 }
@@ -85,14 +79,14 @@ export function TopBar() {
 
       <ViewSwitch />
 
-      <button class="icon-btn" title={t("theme.toggle")} onClick={cycleTheme}>
+      <IconButton label={t("theme.toggle")} onClick={cycleTheme}>
         <Show when={theme() === "dark"} fallback={<IconSun />}>
           <IconMoon />
         </Show>
-      </button>
-      <button class="icon-btn" title={t("cmd.settings")} onClick={() => setSettingsOpen(true)}>
+      </IconButton>
+      <IconButton label={t("cmd.settings")} onClick={() => setSettingsOpen(true)}>
         <IconGear />
-      </button>
+      </IconButton>
       <WindowControls />
     </header>
   );

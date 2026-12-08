@@ -18,6 +18,7 @@ import type { Pane } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { ChipInput } from "../ChipInput";
 import { IconPlus, IconX } from "../icons";
+import { Button } from "../kit/core/Button";
 
 function asText(value: FieldValue | undefined): string {
   if (value === undefined) return "";
@@ -242,9 +243,9 @@ function EmptyState(props: { onCreate: () => void }) {
   return (
     <div class="props__empty">
       <p>{t("meta.empty")}</p>
-      <button class="btn btn--tiny" onClick={props.onCreate}>
+      <Button size="sm" onClick={props.onCreate}>
         {t("meta.addFront")}
-      </button>
+      </Button>
     </div>
   );
 }

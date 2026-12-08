@@ -15,6 +15,8 @@ import { closeLeaf, focusLeaf } from "../store/pane";
 import { activateTab, closeOthers, closeRight, closeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
+import { Button } from "../../ui/kit/core/Button";
+import { IconButton } from "../../ui/kit/core/IconButton";
 import {
   clickSuppressed,
   dragLabel,
@@ -29,9 +31,9 @@ function Empty() {
     <div class="nempty">
       <p class="nempty__title">{t("notes.tab.empty")}</p>
       <p class="nempty__hint">{t("notes.tab.emptyHint")}</p>
-      <button class="nbtn nbtn--primary" onClick={() => openNewNote()}>
+      <Button tone="accent" onClick={() => openNewNote()}>
         {t("notes.tree.newNote")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -203,37 +205,28 @@ function Strip(props: {
 function Actions(props: { leafId: string; single: boolean }) {
   return (
     <div class="ntabs__actions">
-      <button
-        class="icon-btn"
-        title={t("notes.tab.open")}
-        aria-label={t("notes.tab.open")}
+      <IconButton
+        label={t("notes.tab.open")}
         onClick={() => {
           focusLeaf(props.leafId);
           void pickNote();
         }}
       >
         <IconNote size={14} />
-      </button>
-      <button
-        class="icon-btn"
-        title={t("notes.tree.newNote")}
-        aria-label={t("notes.tree.newNote")}
+      </IconButton>
+      <IconButton
+        label={t("notes.tree.newNote")}
         onClick={() => {
           focusLeaf(props.leafId);
           openNewNote();
         }}
       >
         <IconPlus size={14} />
-      </button>
+      </IconButton>
       <Show when={!props.single}>
-        <button
-          class="icon-btn"
-          title={t("notes.cmd.closePane")}
-          aria-label={t("notes.cmd.closePane")}
-          onClick={() => closeLeaf(props.leafId)}
-        >
+        <IconButton label={t("notes.cmd.closePane")} onClick={() => closeLeaf(props.leafId)}>
           <IconX size={13} />
-        </button>
+        </IconButton>
       </Show>
     </div>
   );

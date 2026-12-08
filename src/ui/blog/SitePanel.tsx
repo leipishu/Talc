@@ -3,6 +3,7 @@ import { openFolder } from "../../app/document";
 import { useMode } from "../../app/modes/context";
 import { t } from "../../i18n";
 import { vault } from "../../app/vault";
+import { Button } from "../kit/core/Button";
 
 function Row(props: { label: string; value: string; title?: string }) {
   return (
@@ -24,9 +25,9 @@ export function SitePanel() {
       fallback={
         <div class="panel-empty">
           <p>{t("article.noRepo")}</p>
-          <button class="btn" onClick={() => void openFolder()}>
+          <Button size="sm" onClick={() => void openFolder()}>
             {t("article.openFolder")}
-          </button>
+          </Button>
         </div>
       }
     >

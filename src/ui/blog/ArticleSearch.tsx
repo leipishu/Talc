@@ -11,6 +11,7 @@ import type { ArticleHit } from "../../ipc";
 import { IconSearch } from "../icons";
 import { markParts, plainTerms } from "./snippet";
 import { useArticleSearch } from "./useArticleSearch";
+import { Button } from "../kit/core/Button";
 
 type Search = ReturnType<typeof useArticleSearch>;
 
@@ -226,9 +227,9 @@ export function ArticleSearch() {
       fallback={
         <div class="panel-empty">
           <p>{t("article.noRepo")}</p>
-          <button class="btn" onClick={() => void openFolder()}>
+          <Button size="sm" onClick={() => void openFolder()}>
             {t("article.openFolder")}
-          </button>
+          </Button>
         </div>
       }
     >

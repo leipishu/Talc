@@ -6,7 +6,10 @@ import { notesConfig, updateNotesConfig, type NewNoteLocation } from "../../../n
 import { setWorkspace, workspace } from "../../../notes/store/workspace";
 import { pickVault } from "../../../notes/io";
 import { ChipInput } from "../../ChipInput";
-import { Empty, Row, Section, Segmented, TextRow, Toggle } from "../controls";
+import { Empty, Row, Section, TextRow } from "../controls";
+import { Segmented } from "../../kit/core/Segmented";
+import { Toggle } from "../../kit/core/Toggle";
+import { Button } from "../../kit/core/Button";
 
 function NotesPaths() {
   const config = () => notesConfig();
@@ -141,15 +144,15 @@ function NotesTour() {
   return (
     <Section title={t("settings.tourTitle")}>
       <Row label={t("settings.tour")} hint={t("settings.tourHint")}>
-        <button
-          class="btn btn--tiny"
+        <Button
+          size="sm"
           onClick={() => {
             setSettingsOpen(false);
             replayTour();
           }}
         >
           {t("settings.tourAction")}
-        </button>
+        </Button>
       </Row>
     </Section>
   );

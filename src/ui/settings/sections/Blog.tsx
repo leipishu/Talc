@@ -2,7 +2,8 @@ import { Show } from "solid-js";
 import { blogConfig, updateBlogConfig } from "../../../app/blogConfig";
 import { sessions } from "../../../app/modes";
 import { t } from "../../../i18n";
-import { Empty, Row, Section, TextRow, Toggle } from "../controls";
+import { Empty, Row, Section, TextRow } from "../controls";
+import { Toggle } from "../../kit/core/Toggle";
 
 export function BlogSection() {
   const root = () => sessions.blog.root;
