@@ -24,7 +24,7 @@ import {
   stateFor,
   tabScroll,
 } from "../app/modes/store";
-import type { Pane } from "../app/modes/types";
+import type { LeafId } from "../app/modes/types";
 import { settings } from "../app/settings";
 import { reportCursor } from "../app/cursor";
 import { countWords } from "../app/text";
@@ -47,8 +47,8 @@ function noteNames(): string[] {
     .map((node) => node.name);
 }
 
-/** 博客侧的状态存取：主栏的滚动在会话上，副栏的滚动挂在标签上。 */
-export function useBlogStore(ctx: ModeContextValue, pane: () => Pane): SessionStore {
+/** 博客侧的状态存取：滚动位置挂在标签上，切回来才回到原处。 */
+export function useBlogStore(ctx: ModeContextValue, pane: () => LeafId): SessionStore {
   return {
     stateFor: (key) => stateFor(key),
     saveState: (key, state) => saveState(key, state),
@@ -56,21 +56,16 @@ export function useBlogStore(ctx: ModeContextValue, pane: () => Pane): SessionSt
     viewFor: () => cachedView(ctx.id, pane()),
     keepView: (view) => cacheView(ctx.id, pane(), view),
     forgetView: (view) => forgetView(ctx.id, pane(), view),
-    scroll: () =>
-      pane() === "main" ? ctx.session.scroll : tabScroll(ctx.id, paneTab(ctx.id, pane())),
+    scroll: () => tabScroll(ctx.id, paneTab(ctx.id, pane())),
     saveScroll: (top) => {
-      if (pane() === "main") {
-        ctx.patch({ scroll: top });
-        return;
-      }
       const tabId = paneTab(ctx.id, pane());
       if (tabId) setTabScroll(ctx.id, tabId, top);
     },
   };
 }
 
-/** 博客的变更处理：字数、脏标记、自动保存；副栏只回写标签，不动会话投影。 */
-export function useBlogChange(ctx: ModeContextValue, pane: () => Pane) {
+/** 博客的变更处理：字数、脏标记、自动保存；非焦点栏只回写标签，不动会话投影。 */
+export function useBlogChange(ctx: ModeContextValue, pane: () => LeafId) {
   const textAfter = createMirror();
   let autosave: number | undefined;
 
@@ -79,8 +74,8 @@ export function useBlogChange(ctx: ModeContextValue, pane: () => Pane) {
     // 先把字数算掉（只重数改动那一段），页脚与属性条随后读同一个字符串就直接命中
     countWords(text, edit);
 
-    if (pane() !== "main") {
-      const tabId = paneTab(ctx.id, "split");
+    if (focusPane(ctx.id) !== pane()) {
+      const tabId = paneTab(ctx.id, pane());
       if (tabId) setTabText(ctx.id, tabId, text);
       return;
     }
@@ -102,7 +97,7 @@ export function useBlogChange(ctx: ModeContextValue, pane: () => Pane) {
 /** 博客建状态时挂的模块：双链补全、选区工具条、附件粘贴。 */
 export function blogBuild(
   ctx: ModeContextValue,
-  pane: () => Pane,
+  pane: () => LeafId,
   onChange: (update: ViewUpdate) => void,
 ) {
   return (doc: string): EditorState =>
@@ -157,7 +152,7 @@ function restoreCursor(
 /** 行号是独立开关，和视图模式分开重配。 */
 function useLineNumbers(
   ctx: ModeContextValue,
-  pane: () => Pane,
+  pane: () => LeafId,
   view: () => EditorView | null,
 ): void {
   createEffect(() => {
@@ -174,7 +169,7 @@ function useLineNumbers(
  *  生命周期全在 `EditorSession` 里，切标签与切模式的接线在 `kit/tabSync`，
  *  与笔记模式共用同一份。 */
 /** 挂载 + 把光标放回上次的位置；焦点栏才更新状态栏的行列号。 */
-function resume(session: EditorSession, ctx: ModeContextValue, pane: () => Pane): void {
+function resume(session: EditorSession, ctx: ModeContextValue, pane: () => LeafId): void {
   session.mount();
   restoreCursor(ctx, paneTab(ctx.id, pane()), session);
   if (focusPane(ctx.id) === pane() && session.current) reportCursor(session.current.state);
@@ -188,7 +183,7 @@ function useExtRefresh(session: () => EditorSession | undefined): void {
 export function useBlogSession(args: {
   host: () => HTMLElement | undefined;
   ctx: ModeContextValue;
-  pane: () => Pane;
+  pane: () => LeafId;
   build: (doc: string) => EditorState;
 }): { current: () => EditorSession | undefined } {
   const { ctx, pane, build } = args;

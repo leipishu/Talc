@@ -1,4 +1,3 @@
-import { resizeSplit } from "../store/pane";
 import type { Rect } from "./layoutTree";
 
 const BAR = 5;
@@ -26,6 +25,9 @@ function place(dir: "row" | "col", rect: Rect, ratio: number): Record<string, st
 
 /** 分屏分隔条。拖动只改比例，不重建任何子树；每帧最多提交一次。
  *
+ *  笔记与博客共用这一份：几何、夹紧、指针捕获都一样，只有样式类与
+ *  "比例写回哪棵布局树"不同，由 `class` 与 `onResize` 传进来。
+ *
  *  用位移算比例而不是读 `event.currentTarget`：Solid 把 pointerdown 委托到
  *  document 上，处理函数里 `currentTarget` 是 document，拿不到自己的父元素。 */
 export function PaneSplitter(props: {
@@ -33,6 +35,8 @@ export function PaneSplitter(props: {
   dir: "row" | "col";
   rect: Rect;
   ratio: number;
+  class: string;
+  onResize: (splitId: string, ratio: number) => void;
 }) {
   let bar: HTMLDivElement | undefined;
   let frame = 0;
@@ -57,7 +61,7 @@ export function PaneSplitter(props: {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        resizeSplit(props.splitId, ratio);
+        props.onResize(props.splitId, ratio);
       });
     };
 
@@ -78,7 +82,7 @@ export function PaneSplitter(props: {
   return (
     <div
       ref={bar}
-      class="ngrid__bar"
+      class={props.class}
       classList={{ "is-col": props.dir === "col" }}
       style={place(props.dir, props.rect, props.ratio)}
       role="separator"

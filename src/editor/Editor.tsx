@@ -1,7 +1,7 @@
 import { createEffect } from "solid-js";
 import { useMode } from "../app/modes/context";
-import { setFocusPane } from "../app/modes/store";
-import type { Pane } from "../app/modes/types";
+import { focusPane, setFocusPane } from "../app/modes/store";
+import type { LeafId } from "../app/modes/types";
 import { setAssetRoot } from "./assets";
 import { blogBuild, useBlogChange, useBlogSession } from "./hooks";
 
@@ -9,9 +9,9 @@ import { blogBuild, useBlogChange, useBlogSession } from "./hooks";
  *
  *  生命周期在 `EditorSession`，博客特有的东西（字数、自动保存、补读调度）
  *  在 `hooks.ts`。这个组件本身只剩"把 host 交给它"这一件事。 */
-export function Editor(props: { pane?: Pane }) {
+export function Editor(props: { leafId?: LeafId }) {
   const ctx = useMode();
-  const pane = () => props.pane ?? "main";
+  const pane = () => props.leafId ?? focusPane(ctx.id);
   let host: HTMLDivElement | undefined;
 
   // 图片相对路径按仓库根解析；换仓库时要跟着换

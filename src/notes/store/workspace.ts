@@ -1,6 +1,6 @@
 import { createStore, produce } from "solid-js/store";
-import { isLeaf } from "../layout/layoutTree";
-import type { LayoutNode } from "../layout/layoutTree";
+import { cloneTree } from "../../layout/layoutTree";
+import type { LayoutNode } from "../../layout/layoutTree";
 import { loadWorkspace, WORKSPACE_KEY } from "./session";
 import type { NotesTab, NotesWorkspace } from "./types";
 
@@ -33,20 +33,6 @@ export function dropTabs(ids: string[]): void {
  *  叶子最多 4 个，整棵复制一遍比排查这类自我引用便宜得多。 */
 export function setLayout(next: LayoutNode): void {
   setWorkspace("layout", cloneTree(next));
-}
-
-function cloneTree(node: LayoutNode): LayoutNode {
-  if (isLeaf(node)) {
-    return { kind: "leaf", id: node.id, tabs: [...node.tabs], active: node.active };
-  }
-  return {
-    kind: "split",
-    id: node.id,
-    dir: node.dir,
-    ratio: node.ratio,
-    first: cloneTree(node.first),
-    second: cloneTree(node.second),
-  };
 }
 
 let timer: number | undefined;

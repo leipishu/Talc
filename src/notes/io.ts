@@ -11,7 +11,7 @@ import { clearViews } from "./editor/cache";
 import { errorText } from "./errors";
 import { baseName, chooseNote, chooseVault, readNote, readNoteEncoded, writeNote } from "./fs";
 import { isDemoVault } from "./demo";
-import { createLeaf } from "./layout/layoutTree";
+import { createLeaf } from "../layout/layoutTree";
 import { bumpIndex } from "./index/state";
 import { bumpFs, setSaving } from "./store/status";
 import { openNote, setTabSaved } from "./store/tabs";

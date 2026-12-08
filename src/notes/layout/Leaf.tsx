@@ -10,7 +10,7 @@ import { useFlip, useReveal } from "../../ui/shell/stripMotion";
 import { ConflictBar } from "./ConflictBar";
 import { pickNote } from "../io";
 import { openNewNote } from "../templates/store";
-import { collectLeaves, findLeaf } from "../layout/layoutTree";
+import { collectLeaves, findLeaf } from "../../layout/layoutTree";
 import { closeLeaf, focusLeaf } from "../store/pane";
 import { activateTab, closeOthers, closeRight, closeTab } from "../store/tabs";
 import { workspace } from "../store/workspace";

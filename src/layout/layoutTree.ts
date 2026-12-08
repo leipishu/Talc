@@ -202,6 +202,22 @@ export function normalize(node: LayoutNode | null): LayoutNode | null {
   return { ...node, ratio: clampRatio(node.ratio), first, second };
 }
 
+/** 整棵树深拷贝。写回 Solid store 之前必须换成一批全新对象：
+ *  节点被搬到新位置时旧代理仍指在原路径上，不克隆会读到"自己"。 */
+export function cloneTree(node: LayoutNode): LayoutNode {
+  if (isLeaf(node)) {
+    return { kind: "leaf", id: node.id, tabs: [...node.tabs], active: node.active };
+  }
+  return {
+    kind: "split",
+    id: node.id,
+    dir: node.dir,
+    ratio: node.ratio,
+    first: cloneTree(node.first),
+    second: cloneTree(node.second),
+  };
+}
+
 export function clampRatio(ratio: number): number {
   if (!Number.isFinite(ratio)) return 0.5;
   return Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));

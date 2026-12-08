@@ -1,18 +1,24 @@
 import { setPropsOpen, setSplitPropsOpen } from "../store";
+import { findLeaf, moveTabInTree, splitTabInTree, updateLeaf } from "../../layout/layoutTree";
+import type { SplitSide } from "../../layout/layoutTree";
+import { addTab, closePane, dropTab, setLayout } from "./layout";
+import { newLeafId } from "./migrate";
 import {
   currentMode,
   docKey,
   focusPane,
   groupTabs,
+  leafIds,
   paneTab,
   persist,
+  projectLeaf,
   schedulePersist,
   sessions,
   setSessions,
   states,
   tabOf,
 } from "./state";
-import { MODE_IDS, type ModeId, type Pane, type TabState, type ViewMode } from "./types";
+import { MODE_IDS, type LeafId, type ModeId, type TabState, type ViewMode } from "./types";
 
 /** 标签不是越多越好：持久化进 localStorage，留太多会把配额吃穿。 */
 const MAX_TABS = 12;
@@ -23,93 +29,46 @@ export function samePath(a: string | null, b: string | null): boolean {
   return a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
 }
 
-/** 主栏那一篇进会话投影：面板、保存、状态栏都读它。 */
-function loadProjection(id: ModeId, tabId: string): void {
-  const tab = sessions[id].tabs.find((item) => item.id === tabId) ?? null;
-  setSessions(id, {
-    docPath: tab?.path ?? null,
-    text: tab?.text ?? "",
-    saved: tab?.saved ?? "",
-    dirty: tab?.dirty ?? false,
-    external: tab?.external ?? false,
-    scroll: tab?.scroll ?? 0,
-  });
-}
-
-/** 空窗格没有存在的意义：副栏空了就收起；主栏空了就把副栏整组提上来。
- *  顺便把两组各自的"选中项"修正到还存在的标签上。 */
-export function rebalance(id: ModeId): void {
-  const now = sessions[id];
-  const main = now.tabs.filter((tab) => tab.group === "main");
-  const split = now.tabs.filter((tab) => tab.group === "split");
-
-  if (split.length === 0) {
-    if (now.splitOpen) {
-      setSessions(id, { splitOpen: false, splitTab: "" });
-      if (now.pane === "split") setSessions(id, "pane", "main");
-    }
-    if (main.length === 0) {
-      if (now.activeTab !== "") {
-        setSessions(id, "activeTab", "");
-        loadProjection(id, "");
-      }
-    } else if (!main.some((tab) => tab.id === now.activeTab)) {
-      setSessions(id, "activeTab", main[0].id);
-      loadProjection(id, main[0].id);
-    }
-    return;
-  }
-
-  if (main.length > 0) {
-    if (!split.some((tab) => tab.id === now.splitTab)) setSessions(id, "splitTab", split[0].id);
-    if (!main.some((tab) => tab.id === now.activeTab)) {
-      setSessions(id, "activeTab", main[0].id);
-      loadProjection(id, main[0].id);
-    }
-    return;
-  }
-
-  // 主栏空了：副栏整组提上来，分屏自然消失
-  const moved = now.tabs.map((tab) => ({ ...tab, group: "main" as const }));
-  setSessions(id, "tabs", moved);
-  const next = moved.find((tab) => tab.id === now.splitTab) ?? moved[0];
-  setSessions(id, { activeTab: next.id, splitTab: "", splitOpen: false, pane: "main" });
-  loadProjection(id, next.id);
-}
-
 /** 焦点换到某一栏。只影响"保存哪一篇"和键盘动作。 */
-export function setFocusPane(id: ModeId, pane: Pane): void {
-  if (pane === "split" && !sessions[id].splitOpen) return;
-  if (sessions[id].pane !== pane) setSessions(id, "pane", pane);
+export function setFocusPane(id: ModeId, leafId: LeafId): void {
+  if (focusPane(id) === leafId) return;
+  if (!findLeaf(sessions[id].layout, leafId)) return;
+  setSessions(id, "activeLeaf", leafId);
+  projectLeaf(id, leafId);
+  schedulePersist();
 }
 
-/** 选中某个标签：它属于哪一组，焦点就跟到哪一组。 */
+/** 选中某个标签：它属于哪一叶，焦点就跟到哪一叶。 */
 export function activateTab(id: ModeId, tabId: string): void {
-  const tab = sessions[id].tabs.find((item) => item.id === tabId);
-  if (!tab) return;
-  if (tab.group === "split") {
-    setSessions(id, { splitTab: tabId, pane: "split" });
-  } else {
-    setSessions(id, { activeTab: tabId, pane: "main" });
-    loadProjection(id, tabId);
-  }
+  const now = sessions[id];
+  const tab = now.tabs.find((item) => item.id === tabId);
+  if (!tab || !findLeaf(now.layout, tab.group)) return;
+  setSessions(id, "activeLeaf", tab.group);
+  setLayout(
+    id,
+    updateLeaf(now.layout, tab.group, (leaf) => ({ ...leaf, active: tabId })),
+  );
+  projectLeaf(id, tab.group);
   persist();
 }
 
-/** 超出上限时先丢最旧的、没有未保存修改的标签。 */
+/** 超出上限时先丢最旧的、没有未保存修改的标签。
+ *  布局树里的那份也要摘掉，否则关掉的标签会永远占着一格。 */
 export function trim(id: ModeId, tabs: TabState[]): TabState[] {
   const next = [...tabs];
   while (next.length > MAX_TABS) {
     const victim = next.findIndex((item) => !item.dirty && item.id !== sessions[id].activeTab);
     if (victim < 0) break;
-    states.delete(docKey(id, next[victim].id));
+    const dead = next[victim];
+    states.delete(docKey(id, dead.id));
+    dropTab(id, dead.group, dead.id);
     next.splice(victim, 1);
   }
   return next;
 }
 
 /** 打开一篇文档：已经开着就切过去（不重复开），没开就放进指定窗格。 */
-export function openDoc(path: string | null, content: string, group?: Pane): void {
+export function openDoc(path: string | null, content: string, leafId?: LeafId): void {
   const id = currentMode();
   if (!id) return;
   setPropsOpen(false);
@@ -121,16 +80,14 @@ export function openDoc(path: string | null, content: string, group?: Pane): voi
     return;
   }
 
-  const target = group ?? focusPane(id);
+  const asked = leafId && findLeaf(sessions[id].layout, leafId) ? leafId : null;
+  const target = asked ?? focusPane(id);
   // 新标签继承会话上最近一次选的视图：换视图是"这一篇的偏好"，也是下一篇的起点
   const tab = tabOf(path, content, target, sessions[id].view);
   setSessions(id, "tabs", trim(id, [...sessions[id].tabs, tab]));
-  if (target === "split") setSessions(id, "splitTab", tab.id);
-  else {
-    setSessions(id, "activeTab", tab.id);
-    loadProjection(id, tab.id);
-  }
-  setSessions(id, "pane", target);
+  addTab(id, target, tab.id);
+  setSessions(id, "activeLeaf", target);
+  projectLeaf(id, target);
   persist();
 }
 
@@ -167,33 +124,24 @@ export function reloadDoc(path: string, content: string): void {
 export type CloseResult = "closed" | "dirty" | "missing";
 
 /** 关标签。有未保存修改时拒绝关闭，由调用方提示用户先保存。
- *  关掉副栏最后一个标签 = 收起分屏；主栏空了就把副栏整组提上来。 */
+ *  关掉一栏的最后一个标签 = 收起那一栏（只剩一栏时留着空纸）。 */
 export function closeTab(id: ModeId, tabId: string, force = false): CloseResult {
   const now = sessions[id];
   const tab = now.tabs.find((item) => item.id === tabId);
   if (!tab) return "missing";
   if (tab.dirty && !force) return "dirty";
 
-  const siblings = now.tabs.filter((item) => item.group === tab.group);
-  const at = siblings.findIndex((item) => item.id === tabId);
   states.delete(docKey(id, tabId));
+  setSessions(
+    id,
+    "tabs",
+    now.tabs.filter((item) => item.id !== tabId),
+  );
+  dropTab(id, tab.group, tabId);
 
-  const rest = now.tabs.filter((item) => item.id !== tabId);
-  setSessions(id, "tabs", rest);
-
-  // 先在本组里挑个邻居顶上；组空了交给 rebalance 收窗格
-  const left = rest.filter((item) => item.group === tab.group);
-  if (left.length > 0) {
-    const next = left[Math.min(at, left.length - 1)];
-    if (tab.group === "split") {
-      if (now.splitTab === tabId) setSessions(id, "splitTab", next.id);
-    } else if (now.activeTab === tabId) {
-      setSessions(id, "activeTab", next.id);
-      loadProjection(id, next.id);
-    }
-  }
-
-  rebalance(id);
+  const focus = focusPane(id);
+  setSessions(id, "activeLeaf", focus);
+  projectLeaf(id, focus);
   persist();
   return "closed";
 }
@@ -206,41 +154,57 @@ export function closeActiveTab(force = false): CloseResult {
   return closeTab(id, tabId, force);
 }
 
-/** 关掉一整组标签（关窗格）。有一个没保存就整组拒绝。 */
-export function closeGroup(id: ModeId, pane: Pane): CloseResult {
-  const tabs = groupTabs(id, pane);
+/** 关掉一整栏（关窗格）。有一个没保存就整栏拒绝。
+ *  标签逐个关掉时布局已经顺手收栏，所以这里只要保证"最后一栏不会被删空"。 */
+export function closeGroup(id: ModeId, leafId: LeafId): CloseResult {
+  const tabs = groupTabs(id, leafId);
   if (tabs.some((tab) => tab.dirty)) return "dirty";
-
-  for (const tab of tabs) closeTab(id, tab.id, true);
-  if (pane === "split") {
-    setSessions(id, { splitOpen: false, splitTab: "", pane: "main" });
+  if (tabs.length === 0) {
+    // 空窗格也要能关：只把布局里的这个叶子摘掉
+    if (leafIds(id).length <= 1) return "missing";
+    closePane(id, leafId);
     persist();
     return "closed";
   }
-  return tabs.length > 0 ? "closed" : "missing";
+
+  for (const tab of tabs) closeTab(id, tab.id, true);
+  persist();
+  return "closed";
 }
 
-/** 拖动排序；拖到另一组就换组。index 是目标组内的插入位置。 */
-export function moveTab(id: ModeId, tabId: string, group: Pane, index: number): void {
-  const tabs = [...sessions[id].tabs];
-  const from = tabs.findIndex((item) => item.id === tabId);
-  if (from < 0) return;
+/** 拖动排序；拖到另一叶就换组。index 是目标叶内的插入位置。 */
+export function moveTab(id: ModeId, tabId: string, leafId: LeafId, index: number): void {
+  const moved = moveTabInTree(sessions[id].layout, tabId, leafId, index);
+  if (!moved) return;
 
-  const [tab] = tabs.splice(from, 1);
-  const moved = { ...tab, group };
-  const anchor = tabs.filter((item) => item.group === group)[index];
-  const at = anchor ? tabs.indexOf(anchor) : tabs.length;
-  tabs.splice(at, 0, moved);
-  setSessions(id, "tabs", tabs);
+  setSessions(
+    id,
+    "tabs",
+    sessions[id].tabs.map((tab) => (tab.id === tabId ? { ...tab, group: moved.leafId } : tab)),
+  );
+  setLayout(id, moved.layout);
+  setSessions(id, "activeLeaf", moved.leafId);
+  projectLeaf(id, moved.leafId);
+  persist();
+}
 
-  if (tab.group !== group) {
-    if (group === "split") setSessions(id, { splitTab: tabId, pane: "split" });
-    else {
-      setSessions(id, { activeTab: tabId, pane: "main" });
-      loadProjection(id, tabId);
-    }
+/** 拖动标签到某一叶的边缘：在那一侧开新窗格并把标签搬进去。
+ *  同一栏只有这一篇时做不到（搬过去主栏就空了），只把焦点交给它。 */
+export function splitTab(id: ModeId, tabId: string, leafId: LeafId, side: SplitSide): void {
+  const moved = splitTabInTree(sessions[id].layout, tabId, leafId, side, newLeafId());
+  if (!moved) {
+    const tab = sessions[id].tabs.find((item) => item.id === tabId);
+    if (tab) setFocusPane(id, tab.group);
+    return;
   }
-  rebalance(id);
+  setSessions(
+    id,
+    "tabs",
+    sessions[id].tabs.map((tab) => (tab.id === tabId ? { ...tab, group: moved.leafId } : tab)),
+  );
+  setLayout(id, moved.layout);
+  setSessions(id, "activeLeaf", moved.leafId);
+  projectLeaf(id, moved.leafId);
   persist();
 }
 
@@ -259,10 +223,10 @@ export function retargetPath(from: string, to: string | null): void {
 export function cycleTab(step: 1 | -1): void {
   const id = currentMode();
   if (!id) return;
-  const group = focusPane(id);
-  const list = groupTabs(id, group);
+  const leafId = focusPane(id);
+  const list = groupTabs(id, leafId);
   if (list.length < 2) return;
-  const current = paneTab(id, group);
+  const current = paneTab(id, leafId);
   const index = list.findIndex((tab) => tab.id === current);
   const next = list[(index + step + list.length) % list.length];
   if (next) activateTab(id, next.id);

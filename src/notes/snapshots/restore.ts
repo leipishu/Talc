@@ -4,7 +4,7 @@ import { viewOf } from "../editor/cache";
 import { writeNote } from "../fs";
 import { bumpIndex } from "../index/state";
 import { loadInto } from "../io";
-import { collectLeaves } from "../layout/layoutTree";
+import { collectLeaves } from "../../layout/layoutTree";
 import { bumpFs } from "../store/status";
 import { workspace } from "../store/workspace";
 

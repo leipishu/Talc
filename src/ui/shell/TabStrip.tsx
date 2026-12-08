@@ -8,11 +8,12 @@ import {
   closeTab,
   currentMode,
   groupTabs,
-  sessions,
+  leafIds,
+  paneTab,
   setFocusPane,
   tabName,
 } from "../../app/modes/store";
-import type { ModeId, Pane, TabState } from "../../app/modes/types";
+import type { LeafId, ModeId, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
@@ -48,10 +49,7 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
   const active = () => {
     const mode = currentMode();
     if (!mode) return false;
-    const now = sessions[mode];
-    return props.tab.group === "split"
-      ? now.splitTab === props.tab.id
-      : now.activeTab === props.tab.id;
+    return paneTab(mode, props.tab.group) === props.tab.id;
   };
   const close = () => {
     const mode = currentMode();
@@ -105,18 +103,18 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
 }
 
 /** 标签条右端：在这一栏新开文件，或整栏关掉。 */
-function GroupActions(props: { pane: Pane }) {
+function GroupActions(props: { leafId: LeafId; single: boolean }) {
   const id = () => currentMode();
 
   const open = () => {
     const mode = id();
-    if (mode) setFocusPane(mode, props.pane);
+    if (mode) setFocusPane(mode, props.leafId);
     void openFile();
   };
   const shut = () => {
     const mode = id();
     if (!mode) return;
-    if (closeGroup(mode, props.pane) === "dirty") showToast(t("tab.closeDirty"));
+    if (closeGroup(mode, props.leafId) === "dirty") showToast(t("tab.closeDirty"));
   };
 
   return (
@@ -124,17 +122,19 @@ function GroupActions(props: { pane: Pane }) {
       <button class="tabstrip__add" title={t("tab.open")} onClick={open}>
         <IconPlus size={12} />
       </button>
-      <button class="tabstrip__add tabstrip__shut" title={t("tab.closeGroup")} onClick={shut}>
-        <IconX size={11} />
-      </button>
+      <Show when={!props.single}>
+        <button class="tabstrip__add tabstrip__shut" title={t("tab.closeGroup")} onClick={shut}>
+          <IconX size={11} />
+        </button>
+      </Show>
     </>
   );
 }
 
 /** 这一栏当前选中的标签 id（跟随响应式）。 */
-function activeId(mode: ModeId | null, pane: Pane): string {
+function activeId(mode: ModeId | null, leafId: LeafId): string {
   if (!mode) return "";
-  return pane === "split" ? sessions[mode].splitTab : sessions[mode].activeTab;
+  return paneTab(mode, leafId);
 }
 
 /** 标签条的列表部分：拖动时被拖的那一篇从条上摘下，落点位置放一个同形的替身。 */
@@ -210,7 +210,7 @@ function StripMenu(props: { menu: StripMenuState | null; onDone: () => void }) {
 
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
  *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。 */
-export function TabStrip(props: { pane: Pane }) {
+export function TabStrip(props: { leafId: LeafId }) {
   const id = () => currentMode();
   const [menu, setMenu] = createSignal<StripMenuState | null>(null);
 
@@ -219,13 +219,13 @@ export function TabStrip(props: { pane: Pane }) {
     const mode = id();
     if (!mode) return [];
     const drag = draggingTab();
-    return groupTabs(mode, props.pane).filter((tab) => tab.id !== drag);
+    return groupTabs(mode, props.leafId).filter((tab) => tab.id !== drag);
   };
 
   // 占位块插在第几个之前；null 表示不显示
   const insert = () => {
     const at = dropIndex();
-    return at && at.group === props.pane && draggingTab() ? at.index : null;
+    return at && at.leafId === props.leafId && draggingTab() ? at.index : null;
   };
 
   let strip: HTMLDivElement | undefined;
@@ -235,7 +235,7 @@ export function TabStrip(props: { pane: Pane }) {
   );
   useReveal(
     () => strip,
-    () => [list().length, activeId(id(), props.pane)],
+    () => [list().length, activeId(id(), props.leafId)],
     "tab is-on",
   );
 
@@ -248,14 +248,17 @@ export function TabStrip(props: { pane: Pane }) {
       }}
       role="tablist"
       aria-label={t("tab.list")}
-      data-tab-group={props.pane}
+      data-leaf-id={props.leafId}
     >
       <TabList
         tabs={list()}
         insert={insert()}
         onMenu={(event, tab) => setMenu({ x: event.clientX, y: event.clientY, tab })}
       />
-      <GroupActions pane={props.pane} />
+      <GroupActions
+        leafId={props.leafId}
+        single={id() ? leafIds(id() as ModeId).length <= 1 : true}
+      />
       <StripMenu menu={menu()} onDone={() => setMenu(null)} />
     </div>
   );

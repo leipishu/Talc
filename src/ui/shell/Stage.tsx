@@ -1,41 +1,58 @@
-import { Show, createEffect } from "solid-js";
+import { For, Show, createEffect, createMemo } from "solid-js";
 import { reportFocused } from "../../app/cursor";
 import type { FeatureMode } from "../../app/features";
 import { useMode } from "../../app/modes/context";
 import { useWidth } from "./useWidth";
-import { paneTab, paneText, paneView, setFocusPane, splitOpen } from "../../app/modes/store";
-import type { Pane } from "../../app/modes/types";
+import {
+  leafIds,
+  paneTab,
+  paneText,
+  paneView,
+  patchPreview,
+  previewOf,
+  setFocusPane,
+} from "../../app/modes/store";
+import type { LeafId } from "../../app/modes/types";
+import { resizeSplit } from "../../app/modes/layout";
+import { boundsOf, splitLines } from "../../layout/layoutTree";
+import type { Rect } from "../../layout/layoutTree";
+import { PaneSplitter } from "../../layout/PaneSplitter";
 import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
 import { EditorSurface } from "../editor/EditorSurface";
 import { IconChevron } from "../icons";
-import { DropRegion } from "./DropRegion";
+import { DropHint } from "./DropHint";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
-import { draggingArticle, draggingTab, dropPane, dropSide } from "./tabDrag";
+import { dragLabel, draggingArticle, draggingTab, dropPane, dropSplit } from "./tabDrag";
 
-/** 一栏的预览状态：开合、方向、尺寸、上限，两栏各算各的。 */
-function usePanePreview(pane: Pane, width: () => number, enabled?: boolean) {
+const percent = (value: number): string => `${(value * 100).toFixed(4)}%`;
+
+function boxOf(rect: Rect | undefined): Record<string, string> {
+  if (!rect) return { display: "none" };
+  return {
+    left: percent(rect.x),
+    top: percent(rect.y),
+    width: percent(rect.w),
+    height: percent(rect.h),
+  };
+}
+
+/** 一栏的预览状态：开合、方向、尺寸、上限，各叶各算各的。 */
+function useLeafPreview(leafId: LeafId, width: () => number, enabled?: boolean) {
   const ctx = useMode();
-  const split = pane === "split";
+  const state = () => previewOf(ctx.id, leafId);
 
-  const open = () => (split ? ctx.session.splitPreviewOpen : ctx.session.previewOpen);
-  const setOpen = (value: boolean) =>
-    ctx.patch(split ? { splitPreviewOpen: value } : { previewOpen: value });
+  const open = () => state().open;
+  const setOpen = (value: boolean) => patchPreview(ctx.id, leafId, { open: value });
 
-  const base = () => (split ? ctx.session.splitPreview : ctx.session.preview);
-  const stacked = () => width() < 900 || width() - base() < 520;
+  const stacked = () => width() < 900 || width() - state().size < 520;
   const tiny = () => width() < 620;
   const max = () => Math.max(280, width() - 520);
-  const size = () => {
-    if (split) return stacked() ? ctx.session.splitPreviewHeight : ctx.session.splitPreview;
-    return stacked() ? ctx.session.previewHeight : ctx.session.preview;
-  };
-  const resize = (next: number) => {
-    if (split) ctx.patch(stacked() ? { splitPreviewHeight: next } : { splitPreview: next });
-    else ctx.patch(stacked() ? { previewHeight: next } : { preview: next });
-  };
+  const size = () => (stacked() ? state().height : state().size);
+  const resize = (next: number) =>
+    patchPreview(ctx.id, leafId, stacked() ? { height: next } : { size: next });
 
   createEffect(() => {
     if (enabled && tiny() && open()) setOpen(false);
@@ -94,55 +111,41 @@ function PanePreview(props: PanePreviewProps) {
   );
 }
 
-/** 一栏：自己的标签条 + 属性条 + 格式栏 + 编辑器，源码模式下还能带自己的预览。
- *  两栏完全对称，谁都可以单独关掉。 */
-function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => number }) {
+/** 一叶：自己的标签条 + 属性条 + 格式栏 + 编辑器，源码模式下还能带自己的预览。
+ *  每一叶完全对称，谁都可以单独关掉。 */
+function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
   const ctx = useMode();
   let host: HTMLDivElement | undefined;
   const width = useWidth(() => host);
 
-  const split = () => props.pane === "split";
   // 空窗格只留提示：没有文档就没有属性条、格式栏和编辑器
-  const hasDoc = () => paneTab(ctx.id, props.pane) !== "";
-  const view = usePanePreview(props.pane, () => width(), props.preview);
-
-  // 尺寸按可用空间夹紧：窗口变小以后旧尺寸不会把另一栏挤没
-  const style = () => {
-    if (!split()) return undefined;
-    // 上下分屏量的是高度，左右量的是宽度
-    if (ctx.session.splitSide === "bottom" || ctx.session.splitSide === "top") {
-      const cap = Math.max(200, Math.round(window.innerHeight * 0.55));
-      return { height: `${Math.min(ctx.session.splitSize, cap)}px` };
-    }
-    const cap = props.maxWidth?.() ?? Number.POSITIVE_INFINITY;
-    return { width: `${Math.min(ctx.session.splitSize, cap)}px` };
-  };
+  const hasDoc = () => paneTab(ctx.id, props.leafId) !== "";
+  const view = useLeafPreview(props.leafId, () => width(), props.preview);
 
   return (
     <main
       class="paper"
-      classList={{ "pane-split": split(), "is-drop-target": dropPane() === props.pane }}
-      style={style()}
-      data-pane={props.pane}
+      classList={{ "is-drop-target": dropPane() === props.leafId }}
+      data-leaf-id={props.leafId}
       onPointerDown={() => {
-        setFocusPane(ctx.id, props.pane);
+        setFocusPane(ctx.id, props.leafId);
         // 状态栏的行列号跟着焦点走：换栏之后立刻读一次那一栏的光标
         reportFocused();
       }}
     >
-      <TabStrip pane={props.pane} />
+      <TabStrip leafId={props.leafId} />
 
       <div class="paper__body" classList={{ "is-stacked": view.stacked() }} ref={host}>
         <div class="paper__main">
           <Show when={hasDoc()}>
-            <EditorSurface pane={props.pane} />
+            <EditorSurface leafId={props.leafId} />
           </Show>
-          <PaperEmpty pane={props.pane} />
+          <PaperEmpty leafId={props.leafId} />
         </div>
 
-        <Show when={props.preview && hasDoc() && paneView(ctx.id, props.pane) === "source"}>
+        <Show when={props.preview && hasDoc() && paneView(ctx.id, props.leafId) === "source"}>
           <PanePreview
-            text={() => paneText(ctx.id, props.pane)}
+            text={() => paneText(ctx.id, props.leafId)}
             mode={ctx.id}
             open={view.open}
             setOpen={view.setOpen}
@@ -157,70 +160,69 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
   );
 }
 
-/** 两栏的骨架：左右 / 上下由会话里的 splitSide 决定。 */
-function StageLayout(props: { preview?: boolean; width: () => number }) {
+/** 拖标签到某一叶的边缘：盖在那一半上的落点示意，松手之后新窗格就长在这一块。 */
+function useDropBox(): () => Record<string, string> | null {
   const ctx = useMode();
-  const split = () => splitOpen(ctx.id);
-  const left = () => ctx.session.splitSide === "left";
-  // 上下都是"沿 y 轴分"，区别只在副栏落在主栏下面还是上面（见 .stage.is-top）
-  const vertical = () => ctx.session.splitSide === "bottom" || ctx.session.splitSide === "top";
-  const splitMax = () => Math.max(280, props.width() - 420);
-  const resize = (size: number) => ctx.patch({ splitSize: size });
+  return createMemo(() => {
+    const at = dropSplit();
+    if (!at) return null;
+    const rect = boundsOf(ctx.session.layout).get(at.leafId);
+    if (!rect) return null;
 
-  return (
-    <>
-      <Show when={split() && left()}>
-        <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
-        <Splitter
-          axis="x"
-          size={() => ctx.session.splitSize}
-          max={splitMax()}
-          onResize={resize}
-          reset={420}
-        />
-      </Show>
-
-      <PaneSurface pane="main" preview={props.preview} />
-
-      <Show when={split() && !left()}>
-        <Splitter
-          axis={vertical() ? "y" : "x"}
-          invert
-          size={() => ctx.session.splitSize}
-          max={vertical() ? undefined : splitMax()}
-          onResize={resize}
-          reset={vertical() ? 260 : 420}
-        />
-        <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
-      </Show>
-    </>
-  );
+    const horizontal = at.side === "left" || at.side === "right";
+    const w = horizontal ? rect.w / 2 : rect.w;
+    const h = horizontal ? rect.h : rect.h / 2;
+    const x = at.side === "right" ? rect.x + rect.w / 2 : rect.x;
+    const y = at.side === "bottom" ? rect.y + rect.h / 2 : rect.y;
+    return boxOf({ x, y, w, h });
+  });
 }
 
-/** 编辑区：一栏或两栏。两栏是同级窗格，各有自己的标签条与预览。
- *  拖动标签到边缘时只盖一层落点轮廓，真正的排版一动不动。 */
+/** 编辑区：叶子平铺 + 分隔条浮在接缝上。
+ *
+ *  刻意不做递归组件。分屏意味着"某个叶子换了父节点"，递归写法会逼 Solid 把整棵
+ *  子树销毁重建——编辑器、滚动位置、撤销栈全跟着丢。这里按 id 列出叶子：
+ *  分屏只是多一个格子，原来的叶子原地不动。 */
 export function Stage(props: { preview?: boolean }) {
   const ctx = useMode();
-  let host: HTMLDivElement | undefined;
-  const width = useWidth(() => host);
+  const ids = createMemo(() => leafIds(ctx.id));
+  const rects = createMemo(() => boundsOf(ctx.session.layout));
+  const lines = createMemo(() => splitLines(ctx.session.layout));
+  const drop = useDropBox();
 
-  const split = () => splitOpen(ctx.id);
-  // 标签和侧栏文章都会开出分屏，落点提示是同一块：手上有没有东西由两个信号共同决定
-  const side = () => (draggingTab() || draggingArticle() ? dropSide() : null);
+  // 标签和侧栏文章都会开出分屏，落点提示是同一块
+  const dragSplit = () => (draggingTab() || draggingArticle() ? dropSplit() : null);
 
   return (
-    <div
-      class="stage"
-      ref={host}
-      classList={{
-        "is-split": split(),
-        "is-bottom": split() && ctx.session.splitSide === "bottom",
-        "is-top": split() && ctx.session.splitSide === "top",
-      }}
-      data-drop="editor"
-    >
-      <StageLayout preview={props.preview} width={width} />
-      <Show when={side()}>{(at) => <DropRegion side={at()} />}</Show>
+    <div class="stage" data-drop="editor" classList={{ "is-split": ids().length > 1 }}>
+      <For each={ids()}>
+        {(leafId) => (
+          <div class="stage__cell" style={boxOf(rects().get(leafId))}>
+            <PaneSurface leafId={leafId} preview={props.preview} />
+          </div>
+        )}
+      </For>
+
+      <For each={lines()}>
+        {(line) => (
+          <PaneSplitter
+            splitId={line.id}
+            dir={line.dir}
+            rect={line.rect}
+            ratio={line.ratio}
+            class="stage__bar"
+            onResize={(splitId, ratio) => resizeSplit(ctx.id, splitId, ratio)}
+          />
+        )}
+      </For>
+
+      <Show when={dragSplit() ? drop() : null}>
+        {(style) => (
+          <div class="stage__drop" style={style()} aria-hidden="true">
+            <DropHint label={dragLabel()} />
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

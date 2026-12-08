@@ -1,175 +1,22 @@
 import { createSignal } from "solid-js";
-import { settings } from "../settings";
 import { createStore } from "solid-js/store";
 import { recordWorkspace } from "../workspaces";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { collectLeaves, findLeaf } from "../../layout/layoutTree";
+import { blank, defaultPreview, restore, SESSIONS_KEY } from "./restore";
 import {
   MODE_IDS,
+  type LeafId,
   type ModeId,
   type ModeSession,
-  type Pane,
+  type PreviewState,
   type Route,
   type TabState,
   type ViewMode,
 } from "./types";
 
-const KEY = "talc.sessions.v3";
-const LEGACY_KEY = "talc.sessions.v2";
-
-function newTabId(): string {
-  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-}
-
-export function blank(): ModeSession {
-  return {
-    root: null,
-    tabs: [],
-    pane: "main",
-    splitOpen: false,
-    splitTab: "",
-    splitSide: "right",
-    splitSize: 420,
-    activeTab: "",
-    docPath: null,
-    text: "",
-    saved: "",
-    dirty: false,
-    view: settings().editor.defaultView,
-    tool: "",
-    panelOpen: true,
-    aside: "",
-    asideOpen: true,
-    reload: 0,
-    reloadTab: "",
-    scroll: 0,
-    preview: 380,
-    previewHeight: 260,
-    splitPreview: 380,
-    splitPreviewHeight: 260,
-    previewOpen: settings().editor.previewOpen,
-    splitPreviewOpen: settings().editor.previewOpen,
-    external: false,
-  };
-}
-
-export function tabOf(
-  path: string | null,
-  text: string,
-  group: Pane = "main",
-  view?: ViewMode,
-): TabState {
-  return {
-    id: newTabId(),
-    path,
-    text,
-    saved: text,
-    dirty: false,
-    external: false,
-    scroll: 0,
-    group,
-    view,
-  };
-}
-
-export function project(tab: TabState | null) {
-  return {
-    docPath: tab?.path ?? null,
-    text: tab?.text ?? "",
-    saved: tab?.saved ?? "",
-    dirty: false,
-    external: false,
-    scroll: tab?.scroll ?? 0,
-  };
-}
-
-function sanitizeTab(raw: Partial<TabState>): TabState {
-  const text = raw.text ?? "";
-  const path = raw.path ?? null;
-  return {
-    id: raw.id || newTabId(),
-    path,
-    text,
-    // 老会话可能没存 saved：把恢复出来的文本当成已保存版本
-    saved: raw.saved ?? text,
-    dirty: false,
-    external: false,
-    scroll: raw.scroll ?? 0,
-    group: raw.group === "split" ? "split" : "main",
-    view:
-      raw.view === "source" || raw.view === "hybrid" || raw.view === "wysiwyg"
-        ? raw.view
-        : undefined,
-    cursor: raw.cursor ?? null,
-    // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
-    stale: raw.stale ?? (path !== null && text === ""),
-  };
-}
-
-/** 迁移：单文档会话没有 tabs，按当前文档造一个。
- *  数组里混进 null / 字符串时先剔掉：一条坏记录不该让整个模式的标签消失。 */
-function tabsFrom(item: Partial<ModeSession>): TabState[] {
-  const raw: unknown[] = Array.isArray(item.tabs) ? item.tabs : [];
-  const tabs = raw
-    .filter((tab): tab is Partial<TabState> => Boolean(tab) && typeof tab === "object")
-    .map(sanitizeTab);
-  if (tabs.length > 0) return tabs;
-  if (item.docPath || item.text) return [tabOf(item.docPath ?? null, item.text ?? "")];
-  return [];
-}
-
-/** 某一组里"选中的那一篇"：优先用记下来的 id，失效了就取第一项。 */
-function pick(tabs: TabState[], group: Pane, id: string | undefined): TabState | null {
-  const pool = tabs.filter((tab) => tab.group === group);
-  return pool.find((tab) => tab.id === id) ?? pool[0] ?? null;
-}
-
-function restoreMode(item: Partial<ModeSession>): ModeSession {
-  const base = blank();
-  // 旧版本只有 source / live，live 即现在的所见即所得
-  const view = (item.view as string) === "live" ? "wysiwyg" : item.view;
-  const merged = { ...base, ...item, view: view ?? base.view };
-  const tabs = tabsFrom(item);
-  // 旧数据没有 group：splitTab 指的那一篇归到副栏
-  const legacy = merged.splitTab ? tabs.find((tab) => tab.id === merged.splitTab) : undefined;
-  if (legacy) legacy.group = "split";
-
-  const active = pick(tabs, "main", merged.activeTab);
-  const split = pick(tabs, "split", merged.splitTab);
-  return {
-    ...merged,
-    tabs,
-    activeTab: active?.id ?? "",
-    splitTab: split?.id ?? "",
-    // 没有副栏标签就不该有副栏：空窗格一律不恢复
-    splitOpen: split !== null,
-    pane: split && merged.pane === "split" ? "split" : "main",
-    ...project(active),
-    dirty: false,
-  };
-}
-
-function restore(): Record<ModeId, ModeSession> {
-  const out = { blog: blank(), notes: blank(), simple: blank() } as Record<ModeId, ModeSession>;
-  try {
-    const raw = window.localStorage.getItem(KEY) ?? window.localStorage.getItem(LEGACY_KEY);
-    if (!raw) return out;
-    const saved = JSON.parse(raw) as Partial<Record<ModeId, Partial<ModeSession>>>;
-    for (const id of MODE_IDS) {
-      const item = saved[id];
-      if (!item) continue;
-      // 一段载荷坏了只丢这个模式：不能让一个模式的脏数据把另外两个也清空
-      try {
-        out[id] = restoreMode(item);
-      } catch {
-        out[id] = blank();
-      }
-    }
-  } catch {
-    // 载荷损坏时从干净状态起步，不阻塞启动
-  }
-  return out;
-}
+export { blank, tabOf } from "./restore";
 
 const params = new URLSearchParams(window.location.search);
 
@@ -184,7 +31,7 @@ export const [sessions, setSessions] = createStore<Record<ModeId, ModeSession>>(
 /** 每个标签一份 CM6 状态：撤销栈、光标、折叠都在里面。键是 `模式:标签`。 */
 export const states = new Map<string, EditorState>();
 
-/** 常驻视图缓存：一栏一个，键是 `模式:栏`。切模式只搬 DOM，不重建编辑器。 */
+/** 常驻视图缓存：一叶一个，键是 `模式:叶子`。切模式只搬 DOM，不重建编辑器。 */
 export const views = new Map<string, EditorView>();
 
 export function docKey(id: ModeId, tabId: string = sessions[id].activeTab): string {
@@ -208,48 +55,82 @@ export function tabById(id: ModeId, tabId: string): TabState | null {
   return sessions[id].tabs.find((tab) => tab.id === tabId) ?? null;
 }
 
-/** 某一栏当前显示的标签 id。主栏就是会话投影指向的那个。 */
-/** 某一栏的正文：只认这一栏自己的标签。
- *  这一栏空着就返回空串——绝不能退回主栏的投影，否则空窗格会显示成另一篇的内容。 */
-export function paneText(id: ModeId, pane: Pane): string {
-  const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, pane));
+/** 全部叶子 id，按树里的顺序（渲染与遍历都用它）。 */
+export function leafIds(id: ModeId): LeafId[] {
+  return collectLeaves(sessions[id].layout).map((leaf) => leaf.id);
+}
+
+/** 某一叶当前显示的标签 id。 */
+export function paneTab(id: ModeId, leafId: LeafId): string {
+  return findLeaf(sessions[id].layout, leafId)?.active ?? "";
+}
+
+/** 把某一叶的选中项写进会话投影：activeTab 与"当前标签"那几个字段一起换。
+ *  面板、保存、状态栏只读投影，所以焦点一变就得走这一趟。 */
+export function projectLeaf(id: ModeId, leafId: LeafId): void {
+  const tabId = paneTab(id, leafId);
+  const tab = sessions[id].tabs.find((item) => item.id === tabId) ?? null;
+  setSessions(id, {
+    activeTab: tabId,
+    docPath: tab?.path ?? null,
+    text: tab?.text ?? "",
+    saved: tab?.saved ?? "",
+    dirty: tab?.dirty ?? false,
+    external: tab?.external ?? false,
+    scroll: tab?.scroll ?? 0,
+  });
+}
+
+/** 某一叶的正文：只认这一叶自己的标签。
+ *  这一叶空着就返回空串——绝不能退回主栏的投影，否则空窗格会显示成另一篇的内容。 */
+export function paneText(id: ModeId, leafId: LeafId): string {
+  const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, leafId));
   return tab ? tab.text : "";
 }
 
-/** 焦点栏的正文。侧栏里的大纲、检查、反链都跟着它走。 */
+/** 焦点叶的正文。侧栏里的大纲、检查、反链都跟着它走。 */
 export function focusedText(id: ModeId): string {
   return paneText(id, focusPane(id));
 }
 
-/** 某一篇自己的滚动位置：副栏不能借用主栏的。 */
+/** 某一篇自己的滚动位置：两栏不能互相借用。 */
 export function tabScroll(id: ModeId, tabId: string): number {
   return sessions[id].tabs.find((tab) => tab.id === tabId)?.scroll ?? 0;
 }
 
-export function paneTab(id: ModeId, pane: Pane): string {
-  return pane === "split" ? sessions[id].splitTab : sessions[id].activeTab;
-}
-
-/** 某一栏当前该用哪种视图：以标签自己的为准，老会话没有就退回会话默认。
+/** 某一叶当前该用哪种视图：以标签自己的为准，老会话没有就退回会话默认。
  *  与笔记的"每个标签各带一档"对齐——同一屏的两篇互不影响。 */
-export function paneView(id: ModeId, pane: Pane): ViewMode {
-  const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, pane));
+export function paneView(id: ModeId, leafId: LeafId): ViewMode {
+  const tab = sessions[id].tabs.find((item) => item.id === paneTab(id, leafId));
   return tab?.view ?? sessions[id].view;
 }
 
-/** 某一栏那一组标签，顺序即标签条顺序。 */
-export function groupTabs(id: ModeId, pane: Pane): TabState[] {
-  return sessions[id].tabs.filter((tab) => tab.group === pane);
+/** 某一叶那一组标签，顺序即标签条顺序（以布局树里的顺序为准）。 */
+export function groupTabs(id: ModeId, leafId: LeafId): TabState[] {
+  const leaf = findLeaf(sessions[id].layout, leafId);
+  if (!leaf) return [];
+  const tabs = sessions[id].tabs;
+  return leaf.tabs
+    .map((tabId) => tabs.find((tab) => tab.id === tabId))
+    .filter((tab): tab is TabState => tab !== undefined);
 }
 
-/** 副栏是否存在。空窗格也算：用户可能正要在那边开新文件。 */
-export function splitOpen(id: ModeId): boolean {
-  return sessions[id].splitOpen;
+/** 焦点在哪一叶；叶子被删掉之后一律算第一叶。 */
+export function focusPane(id: ModeId): LeafId {
+  const leaves = collectLeaves(sessions[id].layout);
+  if (leaves.some((leaf) => leaf.id === sessions[id].activeLeaf)) return sessions[id].activeLeaf;
+  return leaves[0]?.id ?? "main";
 }
 
-/** 焦点在哪一栏；副栏不存在时一律算主栏。 */
-export function focusPane(id: ModeId): Pane {
-  return sessions[id].splitOpen && sessions[id].pane === "split" ? "split" : "main";
+/** 某一叶的预览状态：没记录过就用默认值（老会话、新分屏）。 */
+export function previewOf(id: ModeId, leafId: LeafId): PreviewState {
+  return sessions[id].previews[leafId] ?? defaultPreview();
+}
+
+/** 改某一叶的预览尺寸 / 开合。两栏各拖各的，互不影响。 */
+export function patchPreview(id: ModeId, leafId: LeafId, next: Partial<PreviewState>): void {
+  setSessions(id, "previews", leafId, (prev) => ({ ...(prev ?? defaultPreview()), ...next }));
+  schedulePersist();
 }
 
 let persistTimer: number | undefined;
@@ -308,7 +189,7 @@ function write(): void {
   if (payload === lastPayload) return;
 
   try {
-    window.localStorage.setItem(KEY, payload);
+    window.localStorage.setItem(SESSIONS_KEY, payload);
     lastPayload = payload;
   } catch {
     // 配额不足时放弃持久化，内存中的会话仍然有效

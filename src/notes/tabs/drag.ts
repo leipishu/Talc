@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "../../ui/shell/tabLift";
-import { MAX_LEAVES, collectLeaves, findLeaf } from "../layout/layoutTree";
-import type { SplitSide } from "../layout/layoutTree";
+import { MAX_LEAVES, collectLeaves, findLeaf } from "../../layout/layoutTree";
+import type { SplitSide } from "../../layout/layoutTree";
 import { loadInto } from "../io";
 import { activeTab, leafOfTab, moveTab, splitWith } from "../store/tabs";
 import { workspace } from "../store/workspace";

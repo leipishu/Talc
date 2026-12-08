@@ -8,8 +8,8 @@ import {
   removeLeaf,
   splitTabInTree,
   updateLeaf,
-} from "../layout/layoutTree";
-import type { LeafNode, SplitSide } from "../layout/layoutTree";
+} from "../../layout/layoutTree";
+import type { LeafNode, SplitSide } from "../../layout/layoutTree";
 import { dropState } from "../editor/cache";
 import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";

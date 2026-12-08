@@ -1,14 +1,9 @@
 import { createSignal } from "solid-js";
-import {
-  currentMode,
-  groupTabs,
-  moveTab,
-  sessions,
-  setSplitSide,
-  splitOpen,
-  splitWith,
-} from "../../app/modes/store";
-import type { ModeId, Pane, SplitSide } from "../../app/modes/types";
+import type { SplitSide } from "../../layout/layoutTree";
+import { currentMode, groupTabs, sessions } from "../../app/modes/store";
+import { moveTab } from "../../app/modes/tabs";
+import { splitWith } from "../../app/modes/split";
+import type { LeafId, ModeId } from "../../app/modes/types";
 import { readIntoPane } from "../../app/document";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "./tabLift";
 
@@ -16,12 +11,16 @@ import { dissolveTab, liftTab, moveLifted, settleTab } from "./tabLift";
  *  Windows 上 Tauri 的窗口把拖放交给系统处理，页面内的 dragstart/drop 会被判成
  *  "不可投放"，光标显示禁止图标。自己跟踪指针就没有这层干扰。 */
 export const [draggingTab, setDraggingTab] = createSignal<string | null>(null);
-/** 拖到编辑区边缘时的落点（会开出分屏的那一侧） */
-export const [dropSide, setDropSide] = createSignal<SplitSide | null>(null);
-/** 拖到另一个窗格里：高亮那一栏，并在它的标签条末尾预演插入 */
-export const [dropPane, setDropPane] = createSignal<Pane | null>(null);
-/** 插入位置：哪一组、组内第几个（0..组内标签数） */
-export const [dropIndex, setDropIndex] = createSignal<{ group: Pane; index: number } | null>(null);
+/** 拖到某一叶的边缘：会开新窗格的那一侧 */
+export const [dropSplit, setDropSplit] = createSignal<{ leafId: LeafId; side: SplitSide } | null>(
+  null,
+);
+/** 拖到另一个窗格里：高亮那一叶，并在它的标签条末尾预演插入 */
+export const [dropPane, setDropPane] = createSignal<LeafId | null>(null);
+/** 插入位置：哪一叶、叶内第几个（0..叶内标签数） */
+export const [dropIndex, setDropIndex] = createSignal<{ leafId: LeafId; index: number } | null>(
+  null,
+);
 /** 被拖标签的宽度与名字：落点轮廓要和它同形同尺寸 */
 export const [dragWidth, setDragWidth] = createSignal(0);
 export const [dragLabel, setDragLabel] = createSignal("");
@@ -54,12 +53,12 @@ function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
 }
 
 type Target =
-  | { kind: "strip"; group: Pane; index: number }
-  | { kind: "editor"; pane: Pane; side: SplitSide | null }
+  | { kind: "strip"; leafId: LeafId; index: number }
+  | { kind: "editor"; leafId: LeafId; side: SplitSide | null }
   | { kind: "none" };
 
 /** 按标签的实际盒模型算插入位置：被拖的那一篇已经不在条上了，
- *  所以算出来的下标正好是 moveTab 要的"组内第几个"。 */
+ *  所以算出来的下标正好是 moveTab 要的"叶内第几个"。 */
 function stripIndex(strip: HTMLElement, x: number, dragId: string | null): number {
   const tabs = [...strip.querySelectorAll<HTMLElement>("[data-tab-index]")].filter(
     (el) => el.dataset.tabId !== dragId,
@@ -73,19 +72,15 @@ function stripIndex(strip: HTMLElement, x: number, dragId: string | null): numbe
   return index;
 }
 
-function groupOf(el: Element | null): Pane {
-  const strip = el?.closest<HTMLElement>("[data-tab-group]");
-  return strip?.dataset.tabGroup === "split" ? "split" : "main";
-}
-
-function paneOf(el: Element | null): Pane {
-  const pane = el?.closest<HTMLElement>("[data-pane]");
-  return pane?.dataset.pane === "split" ? "split" : "main";
+/** 指针所在的窗格：标签条与正文都挂在 `[data-leaf-id]` 上。 */
+function leafOf(el: Element | null): LeafId | null {
+  const host = el?.closest<HTMLElement>("[data-leaf-id]");
+  return host?.dataset.leafId ?? null;
 }
 
 /** 标签条下沿再往下放这么多像素，仍然算"在条上"。
  *  指针压着条底边走的时候手一抖就掉到下面的编辑器里：轻则占位块消失、
- *  看着像拖不稳；重则落进左右投放带，本来只想换个顺序却变成了开分屏。
+ *  看着像拖不稳；重则落进边缘投放带，本来只想换个顺序却变成了开分屏。
  *  所以判定区比视觉边界低一截，条下面这一条窄带仍按"换顺序"处理。 */
 const STRIP_GRAB = 20;
 
@@ -104,14 +99,17 @@ function stripNear(x: number, y: number): HTMLElement | null {
 function targetUnder(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
 
-  const strip = el?.closest<HTMLElement>(".tabstrip") ?? stripNear(x, y);
-  if (strip) {
-    return { kind: "strip", group: groupOf(strip), index: stripIndex(strip, x, draggingTab()) };
+  const strip = el?.closest<HTMLElement>(".tabstrip") ?? stripNear(x, y) ?? null;
+  const stripLeaf = leafOf(strip ?? null);
+  if (strip && stripLeaf) {
+    return { kind: "strip", leafId: stripLeaf, index: stripIndex(strip, x, draggingTab()) };
   }
 
   const editor = el?.closest<HTMLElement>("[data-drop='editor']");
-  if (editor) {
-    return { kind: "editor", pane: paneOf(el), side: sideAt(x, y, editor.getBoundingClientRect()) };
+  const editorLeaf = leafOf(el) ?? leafOf(editor ?? null);
+  if (editor && editorLeaf) {
+    const cell = el?.closest<HTMLElement>("[data-leaf-id]") ?? editor;
+    return { kind: "editor", leafId: editorLeaf, side: sideAt(x, y, cell.getBoundingClientRect()) };
   }
   return { kind: "none" };
 }
@@ -120,7 +118,7 @@ function clearState(): void {
   setDraggingTab(null);
   setDragWidth(0);
   setDragLabel("");
-  setDropSide(null);
+  setDropSplit(null);
   setDropPane(null);
   setDropIndex(null);
   document.body.classList.remove("is-tab-dragging");
@@ -134,62 +132,58 @@ function updateDrop(mode: ModeId, tabId: string, x: number, y: number): void {
   const group = tab.group;
 
   if (hit.kind === "strip") {
-    setDropIndex({ group: hit.group, index: hit.index });
-    setDropSide(null);
+    setDropIndex({ leafId: hit.leafId, index: hit.index });
+    setDropSplit(null);
     setDropPane(null);
     return;
   }
 
   if (hit.kind === "editor") {
-    // 只有"这一组还有别的标签"时开分屏才有意义，否则主栏搬空后立刻又被收回来
-    const canSplit = !splitOpen(mode) && groupTabs(mode, group).length > 1;
-    if (hit.side && (group === "split" || canSplit)) {
-      setDropSide(hit.side);
+    // 同一叶只有这一篇时开分屏没有意义：搬过去这一叶就空了
+    const canSplit = hit.leafId !== group || groupTabs(mode, group).length > 1;
+    if (hit.side && canSplit) {
+      setDropSplit({ leafId: hit.leafId, side: hit.side });
       setDropIndex(null);
       setDropPane(null);
       return;
     }
     // 落在另一栏的正文上：整栏高亮，并在那一栏的条尾预演插入
-    if (hit.pane !== group) {
-      setDropPane(hit.pane);
-      setDropIndex({ group: hit.pane, index: groupTabs(mode, hit.pane).length });
-      setDropSide(null);
+    if (hit.leafId !== group) {
+      setDropPane(hit.leafId);
+      setDropIndex({ leafId: hit.leafId, index: groupTabs(mode, hit.leafId).length });
+      setDropSplit(null);
       return;
     }
   }
 
   setDropIndex(null);
-  setDropSide(null);
+  setDropSplit(null);
   setDropPane(null);
 }
 
-/** 松手时按落点决定动作：开分屏 / 换分屏方向 / 搬到另一栏 / 换位置。 */
+/** 松手时按落点决定动作：开分屏 / 搬到另一栏 / 换位置。 */
 function applyDrop(
   mode: ModeId,
   tabId: string,
   hit: Target,
-  side: SplitSide | null,
+  split: { leafId: LeafId; side: SplitSide } | null,
   index: number | null,
 ): void {
   const group = sessions[mode].tabs.find((tab) => tab.id === tabId)?.group;
 
   if (hit.kind === "editor") {
-    if (side && !splitOpen(mode) && groupTabs(mode, group ?? "main").length > 1) {
-      splitWith(mode, tabId, side);
+    if (split) {
+      splitWith(mode, tabId, split.leafId, split.side);
       return;
     }
-    if (side && group === "split") {
-      setSplitSide(mode, side);
-      return;
-    }
-    if (group && hit.pane !== group) {
-      moveTab(mode, tabId, hit.pane, groupTabs(mode, hit.pane).length);
+    if (group && hit.leafId !== group) {
+      moveTab(mode, tabId, hit.leafId, groupTabs(mode, hit.leafId).length);
     }
     return;
   }
 
   if (index === null) return;
-  if (hit.kind === "strip") moveTab(mode, tabId, hit.group, index);
+  if (hit.kind === "strip") moveTab(mode, tabId, hit.leafId, index);
 }
 
 /** 捕获可能在元素被摘掉之后失效，释放失败不算错误。 */
@@ -295,30 +289,32 @@ function followPointer(ctx: {
       updateDrop(mode, tabId, event.clientX, event.clientY);
     },
     onFinish: (commit, event) => {
-      const side = dropSide();
+      const split = dropSplit();
       const at = dropIndex();
       const hit = commit && event ? targetUnder(event.clientX, event.clientY) : null;
       clearState();
       if (!hit) return dissolveTab();
-      applyDrop(mode, tabId, hit, side, at?.index ?? null);
+      applyDrop(mode, tabId, hit, split, at?.index ?? null);
       settleTab(tabId);
     },
   });
 }
 
 /** 指针落在编辑区的哪里：靠边就开分屏，中间就放进这一栏。 */
-function articleTarget(x: number, y: number): { side: SplitSide | null; pane: Pane } | null {
+function articleTarget(x: number, y: number): { side: SplitSide | null; leafId: LeafId } | null {
   const el = document.elementFromPoint(x, y) as HTMLElement | null;
   const editor = el?.closest<HTMLElement>("[data-drop='editor']");
-  if (!editor) return null;
-  return { side: sideAt(x, y, editor.getBoundingClientRect()), pane: paneOf(el) };
+  const leafId = leafOf(el) ?? leafOf(editor ?? null);
+  if (!editor || !leafId) return null;
+  const cell = el?.closest<HTMLElement>("[data-leaf-id]") ?? editor;
+  return { side: sideAt(x, y, cell.getBoundingClientRect()), leafId };
 }
 
 function clearArticle(): void {
   setDraggingArticle(null);
   setDragWidth(0);
   setDragLabel("");
-  setDropSide(null);
+  setDropSplit(null);
   setDropPane(null);
   document.body.classList.remove("is-tab-dragging");
 }
@@ -349,14 +345,14 @@ export function startArticleDrag(event: PointerEvent, path: string, label: strin
     onMove: (event, grabX, grabY) => {
       moveLifted(event.clientX - grabX, event.clientY - grabY);
       const hit = articleTarget(event.clientX, event.clientY);
-      setDropSide(hit?.side ?? null);
-      setDropPane(hit && !hit.side ? hit.pane : null);
+      setDropSplit(hit?.side ? { leafId: hit.leafId, side: hit.side } : null);
+      setDropPane(hit && !hit.side ? hit.leafId : null);
     },
     onFinish: (commit, event) => {
       const hit = commit && event ? articleTarget(event.clientX, event.clientY) : null;
       clearArticle();
       if (!hit) return dissolveTab();
-      void readIntoPane(path, hit.pane, hit.side);
+      void readIntoPane(path, hit.leafId, hit.side);
       dissolveTab();
     },
   });

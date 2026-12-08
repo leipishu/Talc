@@ -48,6 +48,12 @@
 
 **建议**：等笔记的布局树跑完 M1（文件与编辑闭环）确认稳定后回流，避免两边同时改。
 
+**实施（2026-12-08，[#9](https://github.com/leipishu/Talc/issues/9)）**：布局树搬到
+`src/layout/layoutTree.ts`（分隔条同目录），博客会话的 `pane` 换成 `layout` + `activeLeaf`，
+`TabState.group` 直接存叶子 id（旧会话的 `main` / `split` 正好仍是合法 id）。`Stage` 改成
+按 `boundsOf` 平铺的网格，分屏 / 关窗格不重建其它叶子的编辑器；拖动分隔条只改比例。
+旧的两栏会话在 `src/app/modes/restore.ts` 里折成布局树，标签与预览尺寸都保留。
+
 ### 2.2 虚拟滚动文件树
 
 **笔记**：`explorer/FileExplorer.tsx` 用固定行高（`--n-row` 26px）+ 只渲染可视区上下各 6 行，

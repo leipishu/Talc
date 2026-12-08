@@ -1,8 +1,9 @@
 import { For, Show, createMemo } from "solid-js";
-import { boundsOf, collectLeaves, splitLines } from "./layoutTree";
-import type { Rect } from "./layoutTree";
+import { boundsOf, collectLeaves, splitLines } from "../../layout/layoutTree";
+import type { Rect } from "../../layout/layoutTree";
 import { Leaf } from "./Leaf";
-import { PaneSplitter } from "./PaneSplitter";
+import { PaneSplitter } from "../../layout/PaneSplitter";
+import { resizeSplit } from "../store/pane";
 import { workspace } from "../store/workspace";
 import { clearRowDrop, dragLabel, dropRowsInto, dropSplit, updateRowDrop } from "../tabs/drag";
 import { PATH_MIME } from "../explorer/dnd";
@@ -43,6 +44,37 @@ function useDropBox(): () => Record<string, string> | null {
   });
 }
 
+/** 从树里拖文件进编辑区：整块都是落点，语义与拖标签一致。 */
+function rowDrop() {
+  return {
+    onDragOver: (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes(PATH_MIME)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      updateRowDrop(event.clientX, event.clientY);
+    },
+    onDragLeave: (event: DragEvent) => {
+      const to = event.relatedTarget as Node | null;
+      if (to && event.currentTarget instanceof Node && event.currentTarget.contains(to)) return;
+      clearRowDrop();
+    },
+    onDrop: (event: DragEvent) => {
+      const raw = event.dataTransfer?.getData(PATH_MIME) ?? "";
+      if (!raw) return;
+      event.preventDefault();
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        const paths = Array.isArray(parsed)
+          ? parsed.filter((item): item is string => typeof item === "string")
+          : [];
+        void dropRowsInto(paths);
+      } catch {
+        // 不是我们写进去的载荷，忽略
+      }
+    },
+  };
+}
+
 export function PaneGrid() {
   const ids = createMemo(() => collectLeaves(workspace.layout).map((leaf) => leaf.id));
   const rects = createMemo(() => boundsOf(workspace.layout));
@@ -50,35 +82,7 @@ export function PaneGrid() {
   const drop = useDropBox();
 
   return (
-    <div
-      class="ngrid"
-      onDragOver={(event) => {
-        if (!event.dataTransfer?.types.includes(PATH_MIME)) return;
-        // 树里拖出来的：整块编辑区都是落点，语义与拖标签一致
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        updateRowDrop(event.clientX, event.clientY);
-      }}
-      onDragLeave={(event) => {
-        const to = event.relatedTarget as Node | null;
-        if (to && event.currentTarget.contains(to)) return;
-        clearRowDrop();
-      }}
-      onDrop={(event) => {
-        const raw = event.dataTransfer?.getData(PATH_MIME) ?? "";
-        if (!raw) return;
-        event.preventDefault();
-        try {
-          const parsed: unknown = JSON.parse(raw);
-          const paths = Array.isArray(parsed)
-            ? parsed.filter((item): item is string => typeof item === "string")
-            : [];
-          void dropRowsInto(paths);
-        } catch {
-          // 不是我们写进去的载荷，忽略
-        }
-      }}
-    >
+    <div class="ngrid" {...rowDrop()}>
       <For each={ids()}>
         {(id) => (
           <div class="ngrid__cell" style={boxOf(rects().get(id))}>
@@ -89,7 +93,14 @@ export function PaneGrid() {
 
       <For each={lines()}>
         {(line) => (
-          <PaneSplitter splitId={line.id} dir={line.dir} rect={line.rect} ratio={line.ratio} />
+          <PaneSplitter
+            splitId={line.id}
+            dir={line.dir}
+            rect={line.rect}
+            ratio={line.ratio}
+            class="ngrid__bar"
+            onResize={resizeSplit}
+          />
         )}
       </For>
 

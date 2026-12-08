@@ -17,6 +17,7 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 | -------------------------------------- | ------------------------------------------------------------------------- |
 | `src/app/`                             | 应用装配、全局状态、快捷键、文档打开文件流程                              |
 | `src/app/modes/`                       | 模式注册表与会话：blog / notes / simple 三套独立状态                      |
+| `src/layout/`                          | 窗格布局树（纯函数）与分隔条；博客与笔记共用                              |
 | `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览                             |
 | `src/preview/`                         | Markdown 渲染与预览容器                                                   |
 | `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件                     |
@@ -37,8 +38,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 ## 不可绕过的架构约束
 
 1. **模式隔离。** `src/app/modes/types.ts` 中每个 `ModeId` 拥有一份 `ModeSession`；
-   标签按 `Pane`（`main` / `split`）分组。不要引入跨模式的共享可变状态，不要在
-   simple 模式挂侧栏工具（其 `tools` 为空数组）。
+   标签按布局树里的叶子 id（`LeafId`，最多 4 叶）分组，树的纯函数在 `src/layout/layoutTree.ts`。
+   不要引入跨模式的共享可变状态，不要在 simple 模式挂侧栏工具（其 `tools` 为空数组）。
 2. **IPC 单一出口。** 新增后端能力必须同时做三件事：在 `src/ipc/` 定义类型化封装并在
    每个函数首行调用 `requireDesktop()`；在 `src-tauri/src/commands/` 对应的域文件里增加命令；在
    `src-tauri/src/lib.rs` 的 `generate_handler!` 注册。禁止在组件里直接 `invoke`。
@@ -121,7 +122,8 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 - 新增 IPC 命令：类型化封装 + `requireDesktop()` + Rust 命令 + handler 注册 + i18n 文案。
   笔记索引类命令还要在 `src-tauri/src/index_host.rs` 里接上状态与事件（`notes://index`）。
 - 新增依赖：许可限 MIT / Apache-2.0 / BSD / ISC，PR 中说明用途，更新锁文件与 `NOTICE.md`。
-- 调整布局或状态：确认三种模式各自恢复、两栏分组互不串扰、会话持久化字段兼容。
+- 调整布局或状态：确认三种模式各自恢复、各叶分组互不串扰、会话持久化字段兼容
+  （旧的两栏会话由 `src/app/modes/restore.ts` 折成布局树）。
 - 修改错误路径：保持 `code` 稳定，前端用 `t()` 映射，不要把 `detail` 暴露给用户。
 
 ## 已知技术债（不是约定）

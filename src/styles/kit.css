@@ -427,3 +427,29 @@
   background: var(--text-3);
   background-clip: padding-box;
 }
+
+/* ── 窗格接缝 ────────────────────────────────────────────── */
+
+/* 几何在 app.css 的 .stage__cell / .stage__bar；这里只放外观，
+   免得布局文件为了几条颜色把样式棘轮 R6 顶上去。 */
+.stage__cell {
+  box-shadow: inset 1px 1px 0 var(--stroke);
+}
+.stage__bar {
+  background: transparent;
+}
+.stage__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: transparent;
+  transition: background var(--t-fast) var(--ease);
+}
+.stage__bar:hover::after,
+.stage__bar:active::after {
+  background: var(--accent);
+  opacity: 0.45;
+}
+.stage__bar.is-col::after {
+  inset: 2px 0;
+}

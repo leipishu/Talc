@@ -13,7 +13,7 @@ import {
   writeDocument,
   type FileStamp,
 } from "../ipc";
-import type { Pane, SplitSide } from "./modes/types";
+import type { LeafId, SplitSide } from "./modes/types";
 import {
   currentMode,
   focusPane,
@@ -26,6 +26,8 @@ import {
   retargetPath,
   sessions,
   setTabSaved,
+  setTabScroll,
+  tabScroll,
 } from "./modes/store";
 import { absoluteOf } from "./paths";
 import { recordWriting } from "./activity";
@@ -174,7 +176,7 @@ export async function readInto(input: string): Promise<void> {
  *  读盘是异步的，但落点在松手那一刻就定了，慢一拍也不会落错地方。 */
 export async function readIntoPane(
   input: string,
-  pane: Pane,
+  pane: LeafId,
   side: SplitSide | null,
 ): Promise<void> {
   const path = resolvePath(input);
@@ -182,7 +184,7 @@ export async function readIntoPane(
     const content = await loadDocument(path);
     const id = currentMode();
     if (!id) return;
-    if (side) openInSplit(id, path, content, side);
+    if (side) openInSplit(id, path, content, pane, side);
     else openDoc(path, content, pane);
   } catch (error) {
     showToast(t("toast.openFailed", { reason: errorText(error) }));
@@ -194,9 +196,11 @@ export async function reloadFromDisk(path: string): Promise<boolean> {
   try {
     const content = await loadDocument(path);
     const id = currentMode();
-    const scroll = id ? sessions[id].scroll : 0;
+    // 滚动位置挂在标签上：重载会重建编辑器状态，重载完再放回去
+    const tabId = id ? paneTab(id, focusPane(id)) : "";
+    const scroll = id ? tabScroll(id, tabId) : 0;
     reloadDoc(path, content);
-    if (id) patch(id, { scroll });
+    if (id) setTabScroll(id, tabId, scroll);
     return true;
   } catch (error) {
     showToast(t("toast.openFailed", { reason: errorText(error) }));
