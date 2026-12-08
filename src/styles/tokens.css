@@ -39,9 +39,35 @@
   --w-sidebar: 268px;
   --measure: 820px;
 
+  /* 控件尺寸阶梯：组件只消费这三档，不写死高度。
+     写死高度的那几个按钮（旧 .btn 24 / .toolbar__btn 30 / .rail__btn 32 /
+     .seg__item 22）正是密度设置管不住的几个，见 RFC-0010 §3.1。 */
+  --ctl-h-sm: 24px;
+  --ctl-h: var(--h-ctl);
+  --ctl-h-lg: 32px;
+  --ctl-pad-sm: 8px;
+  --ctl-pad: 12px;
+
+  /* 状态强度：一处改，全应用跟着变 */
+  --press-scale: 0.96;
+  --press-ink: var(--bg-active);
+  --ring: 2px;
+  --ring-offset: 1px;
+
+  /* 层级阶梯：替换散落的 18 种字面量 */
+  --z-bar: 30;
+  --z-sticky: 40;
+  --z-panel: 50;
+  --z-modal: 60;
+  --z-modal-top: 70;
+  --z-pop: 80;
+  --z-ctx: 90;
+  --z-toast: 200;
+
   /* 动效：一条主线（--ease）+ 一条进场线（--ease-out），四档时长 */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-press: 90ms;
   --t-fast: 120ms;
   --t-mid: 180ms;
   --t-slow: 240ms;
@@ -412,29 +438,27 @@ select::-ms-expand {
   --measure: 960px;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-radius: 3px;
+/* 紧凑密度：只收控件与外壳高度。三档控件尺寸一起收，
+   否则写死高度的按钮会落在阶梯之外。 */
+:root[data-density="compact"] {
+  --h-ctl: 26px;
+  --h-bar: 36px;
+  --ctl-h-sm: 22px;
+  --ctl-h-lg: 30px;
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+[data-density="compact"] [data-app="notes"] {
+  --n-row: 22px;
+  --n-tab: 30px;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+
+/* 键盘焦点：全局一条，组件内不要再写 outline: none */
+:focus-visible {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: var(--ring-offset);
 }
-::-webkit-scrollbar-thumb {
-  background: var(--stroke-strong);
-  border: 3px solid transparent;
-  background-clip: padding-box;
-  border-radius: 8px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--text-3);
-  background-clip: padding-box;
-}
+
+/* 滚动条已经搬到 kit.css（组件层唯一来源） */
 
 /* 系统要求减少动效时：保留状态变化，去掉时间 */
 @media (prefers-reduced-motion: reduce) {

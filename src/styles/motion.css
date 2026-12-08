@@ -247,16 +247,8 @@
   animation: m-drop var(--t-mid) var(--ease-out);
 }
 
-/* 紧凑密度只收控件与笔记行高；正文排版交给字号/栏宽设置 */
-:root[data-density="compact"] {
-  --h-ctl: 26px;
-  --h-bar: 36px;
-}
-
-[data-density="compact"] [data-app="notes"] {
-  --n-row: 22px;
-  --n-tab: 30px;
-}
+/* 密度令牌已经搬到 tokens.css（尺寸属于令牌，不属于动效）。
+   这里只留"减少动效"的开关。 */
 
 /* 减少动效：用户显式关闭；system 仍走操作系统的 prefers-reduced-motion */
 [data-motion="reduced"] *,
