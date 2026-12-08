@@ -5,10 +5,9 @@ import { Leaf } from "./Leaf";
 import { PaneSplitter } from "../../layout/PaneSplitter";
 import { resizeSplit } from "../store/pane";
 import { workspace } from "../store/workspace";
-import { clearRowDrop, dropRowsInto, updateRowDrop } from "../tabs/drag";
+import { clearRowDrop, draggingRows, dropRowsInto, updateRowDrop } from "../tabs/drag";
 import { overlayFor } from "../../ui/shell/dropTarget";
 import { DropZones } from "../../ui/shell/DropZones";
-import { PATH_MIME } from "../explorer/dnd";
 
 /** 窗格容器：叶子平铺 + 分隔条浮在接缝上。
  *
@@ -32,9 +31,11 @@ function boxOf(rect: Rect | undefined): Record<string, string> {
 function rowDrop() {
   return {
     onDragOver: (event: DragEvent) => {
-      if (!event.dataTransfer?.types.includes(PATH_MIME)) return;
+      // 只认"正在从文件树拖"，不看 dataTransfer.types：部分 WebView 在 dragover
+      // 阶段读不到自定义 MIME，按类型判断会让整个编辑区显示禁止符号。
+      if (draggingRows().length === 0) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
       updateRowDrop(event.clientX, event.clientY);
     },
     onDragLeave: (event: DragEvent) => {
@@ -51,18 +52,10 @@ function rowDrop() {
       clearRowDrop();
     },
     onDrop: (event: DragEvent) => {
-      const raw = event.dataTransfer?.getData(PATH_MIME) ?? "";
-      if (!raw) return;
+      const paths = draggingRows();
+      if (paths.length === 0) return;
       event.preventDefault();
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        const paths = Array.isArray(parsed)
-          ? parsed.filter((item): item is string => typeof item === "string")
-          : [];
-        void dropRowsInto(paths, event.clientX, event.clientY);
-      } catch {
-        // 不是我们写进去的载荷，忽略
-      }
+      void dropRowsInto(paths, event.clientX, event.clientY);
     },
   };
 }

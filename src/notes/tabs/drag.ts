@@ -21,6 +21,12 @@ import type { DropTarget } from "../../ui/shell/dropTarget";
  *  与博客的差别只在"落到哪棵布局树"——这里写笔记的 workspace。 */
 
 export const [draggingTab, setDraggingTab] = createSignal<string | null>(null);
+/** 正在从文件树拖的路径。
+ *
+ *  不能拿 dataTransfer.types 当判据：部分 WebView 在 dragover 阶段只暴露
+ *  text/plain，自定义 MIME 被藏起来，于是"这是我们自己的拖拽"永远判不出来，
+ *  整个编辑区都显示禁止符号。所以自己记一份，dragover / drop 都认它。 */
+export const [draggingRows, setDraggingRows] = createSignal<string[]>([]);
 /** 落点轮廓要与被拖的标签同形同尺寸 */
 export const [dragWidth, setDragWidth] = createSignal(0);
 export const [dragLabel, setDragLabel] = createSignal("");
@@ -227,12 +233,24 @@ export function clearRowDrop(): void {
   setDragLabel("");
 }
 
+/** 文件树开始拖：记下路径与名字，供落点判定与提示使用。 */
+export function beginRowDrag(paths: string[], label: string): void {
+  setDraggingRows(paths);
+  setDragLabel(label);
+}
+
+/** 拖拽结束（放下 / 取消 / 拖出窗口）：状态与落点一起收掉。 */
+export function endRowDrag(): void {
+  setDraggingRows([]);
+  clearRowDrop();
+}
+
 /** 松手结算：分屏优先，其次插进目标栏。
  *  多选时只开第一篇——一次拖十篇进来会把标签条瞬间塞满。 */
 export async function dropRowsInto(paths: string[], x?: number, y?: number): Promise<void> {
   const fresh = x !== undefined && y !== undefined ? resolveRowTarget(x, y) : null;
   const target = fresh ?? dropTarget();
-  clearRowDrop();
+  endRowDrag();
   const path = paths[0];
   if (!path || !target || target.kind === "blocked") return;
 
