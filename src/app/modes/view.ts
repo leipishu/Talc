@@ -1,25 +1,30 @@
 import { currentMode, focusPane, patch, sessions, views } from "./state";
 import type { EditorView } from "@codemirror/view";
-import type { ModeId, Pane } from "./types";
+import type { ModeId, LeafId } from "./types";
 
-function viewKey(id: ModeId, pane: Pane): string {
+function viewKey(id: ModeId, pane: LeafId): string {
   return `${id}:${pane}`;
 }
 
-export function cachedView(id: ModeId, pane: Pane): EditorView | null {
+export function cachedView(id: ModeId, pane: LeafId): EditorView | null {
   return views.get(viewKey(id, pane)) ?? null;
 }
 
-export function cacheView(id: ModeId, pane: Pane, view: EditorView): void {
+export function cacheView(id: ModeId, pane: LeafId, view: EditorView): void {
   views.set(viewKey(id, pane), view);
 }
 
-export function forgetView(id: ModeId, pane: Pane, candidate: EditorView): void {
+export function forgetView(id: ModeId, pane: LeafId, candidate: EditorView): void {
   if (views.get(viewKey(id, pane)) === candidate) views.delete(viewKey(id, pane));
 }
 
+/** 叶子被关掉：它缓存的视图没有继续存在的理由（不关就会一直占着编辑器实例）。 */
+export function dropView(id: ModeId, leafId: LeafId): void {
+  views.delete(viewKey(id, leafId));
+}
+
 /** 指定栏的编辑器实例；格式栏要改的是自己那一栏。 */
-export function viewFor(pane: Pane): EditorView | null {
+export function viewFor(pane: LeafId): EditorView | null {
   const id = currentMode();
   return id ? (views.get(viewKey(id, pane)) ?? null) : null;
 }
@@ -36,7 +41,7 @@ export function activeView(): EditorView | null {
  *  没有挂载视图时（面板在编辑器之外、切换模式的空档）直接改会话文本，
  *  否则这次写入会静默消失——用户看到的就是"属性面板写了但没生效"。 */
 /** 指定某一栏写入；存盘回填 lastmod 时要写到副栏那一份上。 */
-export function replaceDocIn(pane: Pane, next: string): void {
+export function replaceDocIn(pane: LeafId, next: string): void {
   const id = currentMode();
   const target = id ? views.get(viewKey(id, pane)) : null;
   if (!target) {

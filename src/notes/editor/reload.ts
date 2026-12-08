@@ -1,5 +1,5 @@
-import { collectLeaves } from "../layout/layoutTree";
-import type { LeafNode } from "../layout/layoutTree";
+import { collectLeaves } from "../../layout/layoutTree";
+import type { LeafNode } from "../../layout/layoutTree";
 import { workspace } from "../store/workspace";
 import { keepState, viewOf } from "./cache";
 

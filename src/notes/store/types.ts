@@ -1,5 +1,5 @@
 import type { ViewMode } from "../../app/modes/types";
-import type { LayoutNode } from "../layout/layoutTree";
+import type { LayoutNode } from "../../layout/layoutTree";
 
 export type RibbonId = "files" | "trash" | "search" | "tags" | "bookmarks" | "graph";
 export type SideView = "files" | "trash" | "search" | "tags" | "bookmarks";

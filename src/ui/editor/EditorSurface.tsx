@@ -1,8 +1,8 @@
 import { Show } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { paneView } from "../../app/modes/store";
+import { focusPane, paneView } from "../../app/modes/store";
 import { reloadFromDisk } from "../../app/document";
-import type { Pane } from "../../app/modes/types";
+import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { Async } from "../../app/async";
 import { chunk } from "../../app/chunks";
@@ -20,9 +20,9 @@ const Editor = Async("chunk:editor", chunk.editor, () => <div class="editor-host
 
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
-export function EditorSurface(props: { pane?: Pane }) {
+export function EditorSurface(props: { leafId?: LeafId }) {
   const ctx = useMode();
-  const pane = () => props.pane ?? "main";
+  const pane = () => props.leafId ?? focusPane(ctx.id);
 
   const reload = () => {
     const path = ctx.session.docPath;
@@ -31,11 +31,11 @@ export function EditorSurface(props: { pane?: Pane }) {
 
   return (
     <>
-      <PropsBar pane={pane()} />
+      <PropsBar leafId={pane()} />
       <Show when={paneView(ctx.id, pane()) === "wysiwyg"}>
-        <Toolbar pane={pane()} />
+        <Toolbar leafId={pane()} />
       </Show>
-      <Show when={pane() === "main" && ctx.session.external}>
+      <Show when={focusPane(ctx.id) === pane() && ctx.session.external}>
         <div class="conflict">
           <span class="conflict__text">{t("editor.external")}</span>
           <Button size="sm" onClick={reload}>
@@ -46,7 +46,7 @@ export function EditorSurface(props: { pane?: Pane }) {
           </Button>
         </div>
       </Show>
-      <Editor pane={pane()} />
+      <Editor leafId={pane()} />
     </>
   );
 }

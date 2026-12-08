@@ -1,6 +1,14 @@
 import { For, Show, createMemo } from "solid-js";
-import { currentMode, paneTab, paneText, sessions, tabName } from "../../app/modes/store";
-import type { Pane } from "../../app/modes/types";
+import {
+  currentMode,
+  focusPane,
+  leafIds,
+  paneTab,
+  paneText,
+  sessions,
+  tabName,
+} from "../../app/modes/store";
+import type { LeafId } from "../../app/modes/types";
 import { propsOpen, setPropsOpen, setSplitPropsOpen, splitPropsOpen } from "../../app/store";
 import { t } from "../../i18n";
 import { fieldsOf, splitFrontMatter, type FieldValue } from "../../doc/frontmatter";
@@ -84,16 +92,21 @@ function readMeta(source: string): Meta {
 
 /** 正文顶部的属性条：折叠时两行摘要，点开就地变成表单。
  *  两栏各有一份，各自编辑自己那一篇；展开状态也各自独立。 */
-export function PropsBar(props: { pane?: Pane }) {
-  const pane = () => props.pane ?? "main";
+export function PropsBar(props: { leafId?: LeafId }) {
   const id = () => currentMode();
+  const pane = () => props.leafId ?? focusPane(id() ?? "blog");
 
   const text = () => {
     const mode = id();
     return mode ? paneText(mode, pane()) : "";
   };
-  const open = () => (pane() === "split" ? splitPropsOpen() : propsOpen());
-  const toggle = () => (pane() === "split" ? setSplitPropsOpen(!open()) : setPropsOpen(!open()));
+  // 第一叶用主栏那份开合状态，其余叶子共用副栏那份：两栏各收各的，不再串
+  const first = () => {
+    const mode = id();
+    return mode ? (leafIds(mode)[0] ?? "main") : "main";
+  };
+  const open = () => (pane() === first() ? propsOpen() : splitPropsOpen());
+  const toggle = () => (pane() === first() ? setPropsOpen(!open()) : setSplitPropsOpen(!open()));
 
   const meta = createMemo(() => readMeta(text()));
 
@@ -135,7 +148,7 @@ export function PropsBar(props: { pane?: Pane }) {
 
       <Show when={open()}>
         <div class="propsbar__body">
-          <PropsForm pane={pane()} />
+          <PropsForm leafId={pane()} />
         </div>
       </Show>
     </div>

@@ -4,8 +4,8 @@
  *  恢复流程最容易在"存量数据变过形"时出问题（坏 JSON、树与标签表交叉引用不一致、
  *  v3 旧会话），所以它单独成一个模块，好让单测逐条盯住这些降级路径。 */
 
-import { collectLeaves, createLeaf, mapLeaves, normalize } from "../layout/layoutTree";
-import type { LayoutNode } from "../layout/layoutTree";
+import { collectLeaves, createLeaf, mapLeaves, normalize } from "../../layout/layoutTree";
+import type { LayoutNode } from "../../layout/layoutTree";
 import type { NotesTab, NotesWorkspace } from "./types";
 
 export const WORKSPACE_KEY = "talc.notes.workspace.v1";

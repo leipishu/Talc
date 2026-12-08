@@ -14,7 +14,7 @@ import {
   type FieldValue,
 } from "../../doc/frontmatter";
 import { fieldsForSite, type FieldSpec } from "../../doc/fields";
-import type { Pane } from "../../app/modes/types";
+import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { ChipInput } from "../ChipInput";
 import { IconPlus, IconX } from "../icons";
@@ -184,7 +184,7 @@ function AddField(props: { keys: string[]; onAdd: (key: string) => void }) {
 /** 属性区里的 Ctrl+Z 交给这一栏的编辑器：文本真相源在 CodeMirror，
  *  输入框自己的撤销栈只管一个 DOM 节点，撤了也不会写回文档。
  *  撤销命令按需取：属性条要在编辑器之前画出来，不该替它先把 CodeMirror 拉下来。 */
-function undoKey(pane: Pane, event: KeyboardEvent): void {
+function undoKey(pane: LeafId, event: KeyboardEvent): void {
   if (!(event.ctrlKey || event.metaKey)) return;
   const key = event.key.toLowerCase();
   const redoStep = key === "y" || (key === "z" && event.shiftKey);
@@ -252,9 +252,9 @@ function EmptyState(props: { onCreate: () => void }) {
 
 /** front-matter 的表单本体：两栏属性条与笔记右栏共用这一份。
  *  pane 决定改哪一篇：副栏的表单不能写到主栏去。 */
-export function PropsForm(props: { pane?: Pane }) {
+export function PropsForm(props: { leafId?: LeafId }) {
   const ctx = useMode();
-  const pane = () => props.pane ?? focusPane(ctx.id);
+  const pane = () => props.leafId ?? focusPane(ctx.id);
   const text = () => paneText(ctx.id, pane());
   const site = () => vault()?.site?.id ?? null;
   const front = () => splitFrontMatter(text());

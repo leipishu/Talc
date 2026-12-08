@@ -427,3 +427,93 @@
   background: var(--text-3);
   background-clip: padding-box;
 }
+
+/* ── 窗格接缝 ────────────────────────────────────────────── */
+
+/* 几何在 app.css 的 .stage__cell / .stage__bar；这里只放外观，
+   免得布局文件为了几条颜色把样式棘轮 R6 顶上去。 */
+.stage__cell {
+  box-shadow: inset 1px 1px 0 var(--stroke);
+}
+.stage__bar {
+  background: transparent;
+}
+.stage__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: transparent;
+  transition: background var(--t-fast) var(--ease);
+}
+.stage__bar:hover::after,
+.stage__bar:active::after {
+  background: var(--accent);
+  opacity: 0.45;
+}
+.stage__bar.is-col::after {
+  inset: 2px 0;
+}
+
+/* ── 拖拽落点分区 ────────────────────────────────────────── */
+
+/* 五个区直接画在窗格上：虚线圈出可落位置，实心块是松手后的结果。
+   几何由 JS 算（src/layout/dropZones.ts），这里只管长什么样。 */
+.dropzones {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-sticky);
+  pointer-events: none;
+}
+
+.dropzones__zone {
+  position: absolute;
+  border: 1px dashed color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 2%, transparent);
+  opacity: 0.9;
+  transition:
+    opacity var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.dropzones__zone.is-active {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.dropzones__result {
+  position: absolute;
+  display: grid;
+  place-items: end center;
+  /* 落在结果块底部：避开标签条、属性条，也避开跟手的拖拽幽灵 */
+  padding-bottom: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.dropzones__result.is-into {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.dropzones__result.is-blocked {
+  border-color: var(--status-warning);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--status-warning) 8%, transparent);
+}
+
+.dropzones__label {
+  padding: 4px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.dropzones__result.is-blocked .dropzones__label {
+  border-color: color-mix(in srgb, var(--status-warning) 45%, var(--stroke));
+  color: var(--text-1);
+}

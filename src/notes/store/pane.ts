@@ -7,8 +7,8 @@ import {
   removeLeaf,
   setRatio,
   splitLeaf,
-} from "../layout/layoutTree";
-import type { SplitSide } from "../layout/layoutTree";
+} from "../../layout/layoutTree";
+import type { SplitSide } from "../../layout/layoutTree";
 import { dropView } from "../editor/cache";
 import { dropTabs, newId, schedulePersist, setLayout, setWorkspace, workspace } from "./workspace";
 
