@@ -5,7 +5,6 @@ import { Leaf } from "./Leaf";
 import { PaneSplitter } from "../../layout/PaneSplitter";
 import { resizeSplit } from "../store/pane";
 import { workspace } from "../store/workspace";
-import { clearRowDrop, draggingRows, dropRowsInto, updateRowDrop } from "../tabs/drag";
 import { overlayFor } from "../../ui/shell/dropTarget";
 import { DropZones } from "../../ui/shell/DropZones";
 
@@ -27,46 +26,13 @@ function boxOf(rect: Rect | undefined): Record<string, string> {
   };
 }
 
-/** 从树里拖文件进编辑区：整块都是落点，语义与拖标签一致。 */
-function rowDrop() {
-  return {
-    onDragOver: (event: DragEvent) => {
-      // 只认"正在从文件树拖"，不看 dataTransfer.types：部分 WebView 在 dragover
-      // 阶段读不到自定义 MIME，按类型判断会让整个编辑区显示禁止符号。
-      if (draggingRows().length === 0) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      updateRowDrop(event.clientX, event.clientY);
-    },
-    onDragLeave: (event: DragEvent) => {
-      // relatedTarget 在 HTML5 拖拽里经常是 null，不能拿它判断"是否真的离开"。
-      // 按坐标看指针还在不在编辑区内：在里面就不清，避免落点框一闪一闪。
-      const host = event.currentTarget as HTMLElement;
-      const box = host.getBoundingClientRect();
-      const inside =
-        event.clientX >= box.left &&
-        event.clientX <= box.right &&
-        event.clientY >= box.top &&
-        event.clientY <= box.bottom;
-      if (inside) return;
-      clearRowDrop();
-    },
-    onDrop: (event: DragEvent) => {
-      const paths = draggingRows();
-      if (paths.length === 0) return;
-      event.preventDefault();
-      void dropRowsInto(paths, event.clientX, event.clientY);
-    },
-  };
-}
-
 export function PaneGrid() {
   const ids = createMemo(() => collectLeaves(workspace.layout).map((leaf) => leaf.id));
   const rects = createMemo(() => boundsOf(workspace.layout));
   const lines = createMemo(() => splitLines(workspace.layout));
 
   return (
-    <div class="ngrid" {...rowDrop()}>
+    <div class="ngrid">
       <For each={ids()}>
         {(id) => (
           <div class="ngrid__cell" style={boxOf(rects().get(id))}>

@@ -21,12 +21,6 @@ import type { DropTarget } from "../../ui/shell/dropTarget";
  *  与博客的差别只在"落到哪棵布局树"——这里写笔记的 workspace。 */
 
 export const [draggingTab, setDraggingTab] = createSignal<string | null>(null);
-/** 正在从文件树拖的路径。
- *
- *  不能拿 dataTransfer.types 当判据：部分 WebView 在 dragover 阶段只暴露
- *  text/plain，自定义 MIME 被藏起来，于是"这是我们自己的拖拽"永远判不出来，
- *  整个编辑区都显示禁止符号。所以自己记一份，dragover / drop 都认它。 */
-export const [draggingRows, setDraggingRows] = createSignal<string[]>([]);
 /** 落点轮廓要与被拖的标签同形同尺寸 */
 export const [dragWidth, setDragWidth] = createSignal(0);
 export const [dragLabel, setDragLabel] = createSignal("");
@@ -125,7 +119,57 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
   followPointer({ tabId, label, source, event });
 }
 
-/** 真正的跟踪循环：抬起、跟手、算落点、松手结算。 */
+/** 指针跟踪的骨架：阈值、捕获释放、Esc 取消、监听摘除。
+ *  标签拖拽与文件树拖拽只在"抬起什么、怎么算落点、松手做什么"上不同。 */
+export function trackPointer(ctx: {
+  source: HTMLElement;
+  event: PointerEvent;
+  onBegin: (rect: DOMRect) => void;
+  onMove: (event: PointerEvent, grabX: number, grabY: number) => void;
+  onFinish: (commit: boolean, event?: PointerEvent) => void;
+}): void {
+  // 尺寸必须在摘下来之前量：一旦把来源从布局里拿走，再量就是 0
+  const rect = ctx.source.getBoundingClientRect();
+  const grabX = ctx.event.clientX - rect.left;
+  const grabY = ctx.event.clientY - rect.top;
+  const origin = { x: ctx.event.clientX, y: ctx.event.clientY };
+  let active = false;
+
+  const up = (event: PointerEvent) => finish(true, event);
+  const cancel = () => finish(false);
+
+  const move = (event: PointerEvent) => {
+    if (!active) {
+      if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < THRESHOLD) return;
+      active = true;
+      ctx.onBegin(rect);
+    }
+    ctx.onMove(event, grabX, grabY);
+  };
+
+  function finish(commit: boolean, event?: PointerEvent): void {
+    detach();
+    if (!active) return;
+    ctx.onFinish(commit, event);
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") finish(false);
+  };
+  function detach(): void {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("keydown", onKey, true);
+    releaseCapture(ctx.source, ctx.event.pointerId);
+  }
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
+  window.addEventListener("keydown", onKey, true);
+}
+
+/** 标签的跟踪循环：抬起、跟手、算落点、松手结算。 */
 function followPointer(ctx: {
   tabId: string;
   label: string;
@@ -133,61 +177,31 @@ function followPointer(ctx: {
   event: PointerEvent;
 }): void {
   const { tabId, label, source, event } = ctx;
-  // 尺寸必须在摘下来之前量：setDraggingTab 一写，这一篇立刻从条上消失，之后量到的是 0
-  const rect = source.getBoundingClientRect();
-  const grabX = event.clientX - rect.left;
-  const grabY = event.clientY - rect.top;
-  const origin = { x: event.clientX, y: event.clientY };
-  let active = false;
-
-  const begin = () => {
-    active = true;
-    liftTab(source, rect);
-    setDragWidth(rect.width);
-    setDragLabel(label);
-    setDraggingTab(tabId);
-    document.body.classList.add("is-tab-dragging");
-  };
-
-  const up = () => finish(true);
-  const cancel = () => finish(false);
-
-  const move = (e: PointerEvent) => {
-    if (!active) {
-      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < THRESHOLD) return;
-      begin();
-    }
-    moveLifted(e.clientX - grabX, e.clientY - grabY);
-    updateDrop(tabId, e.clientX, e.clientY);
-  };
-
-  const finish = (commit: boolean) => {
-    detach();
-    if (!active) return;
-    suppressUntil = Date.now() + 250;
-    const moved = commit ? applyDrop(tabId) : false;
-    setDraggingTab(null);
-    setDragWidth(0);
-    setDragLabel("");
-    document.body.classList.remove("is-tab-dragging");
-    if (!moved) return dissolveTab();
-    settleTab(tabId, leafScope(tabId));
-  };
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") finish(false);
-  };
-  function detach(): void {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
-    window.removeEventListener("pointercancel", cancel);
-    window.removeEventListener("keydown", onKey, true);
-    releaseCapture(source, event.pointerId);
-  }
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
-  window.addEventListener("pointercancel", cancel);
-  window.addEventListener("keydown", onKey, true);
+  trackPointer({
+    source,
+    event,
+    onBegin: (rect) => {
+      liftTab(source, rect);
+      setDragWidth(rect.width);
+      setDragLabel(label);
+      setDraggingTab(tabId);
+      document.body.classList.add("is-tab-dragging");
+    },
+    onMove: (event, grabX, grabY) => {
+      moveLifted(event.clientX - grabX, event.clientY - grabY);
+      updateDrop(tabId, event.clientX, event.clientY);
+    },
+    onFinish: (commit) => {
+      suppressUntil = Date.now() + 250;
+      const moved = commit ? applyDrop(tabId) : false;
+      setDraggingTab(null);
+      setDragWidth(0);
+      setDragLabel("");
+      document.body.classList.remove("is-tab-dragging");
+      if (!moved) return dissolveTab();
+      settleTab(tabId, leafScope(tabId));
+    },
+  });
 }
 
 /** 同一篇笔记可能同时开在两个窗格：落位动画只能去它现在所在的那一栏里找。 */
@@ -233,16 +247,9 @@ export function clearRowDrop(): void {
   setDragLabel("");
 }
 
-/** 文件树开始拖：记下路径与名字，供落点判定与提示使用。 */
-export function beginRowDrag(paths: string[], label: string): void {
-  setDraggingRows(paths);
-  setDragLabel(label);
-}
-
-/** 拖拽结束（放下 / 取消 / 拖出窗口）：状态与落点一起收掉。 */
-export function endRowDrag(): void {
-  setDraggingRows([]);
-  clearRowDrop();
+/** 拖完紧接着的那次 click 要吞掉，否则松手会顺手打开这一篇。 */
+export function suppressClicks(): void {
+  suppressUntil = Date.now() + 250;
 }
 
 /** 松手结算：分屏优先，其次插进目标栏。
@@ -250,7 +257,7 @@ export function endRowDrag(): void {
 export async function dropRowsInto(paths: string[], x?: number, y?: number): Promise<void> {
   const fresh = x !== undefined && y !== undefined ? resolveRowTarget(x, y) : null;
   const target = fresh ?? dropTarget();
-  endRowDrag();
+  clearRowDrop();
   const path = paths[0];
   if (!path || !target || target.kind === "blocked") return;
 
