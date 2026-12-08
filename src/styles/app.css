@@ -639,9 +639,12 @@ body.is-tab-dragging .tip {
   overflow: hidden;
   background: var(--bg-canvas);
 }
-/* 上下分屏 */
+/* 上下分屏：DOM 顺序固定是 主栏 / 分隔条 / 副栏，靠方向把副栏翻到上面 */
 .stage.is-bottom {
   flex-direction: column;
+}
+.stage.is-top {
+  flex-direction: column-reverse;
 }
 
 /* 一栏内部：标签条在纸顶，下面是正文与预览 */
@@ -713,7 +716,9 @@ body.is-tab-dragging .tip {
   transform: rotate(180deg);
 }
 
-/* 分屏窗格：和主栏同级，只是宽度固定 */
+/* 分屏窗格：和主栏同级，只是尺寸固定。
+   边框只画在副栏上——主栏贴的是舞台边缘，画了也看不见，但会让下面这些
+   按方向覆盖的规则跟着错位（两边都是 .pane-split，:first-child 分不清谁是谁）。 */
 .pane-split {
   flex: none;
   min-width: 0;
@@ -722,14 +727,22 @@ body.is-tab-dragging .tip {
   flex-direction: column;
   overflow: hidden;
   background: var(--bg-canvas);
+}
+/* 副栏在右侧（默认）：分隔线在它的左沿 */
+.stage > .pane-split[data-pane="split"] {
   border-left: 1px solid var(--stroke);
 }
-.stage.is-bottom .pane-split {
+.stage.is-bottom > .pane-split[data-pane="split"] {
   border-left: 0;
   border-top: 1px solid var(--stroke);
 }
-/* 副栏在左侧时，分隔线画在它右边 */
-.stage > .pane-split:first-child {
+/* 副栏在上：分隔线画在它的下沿 */
+.stage.is-top > .pane-split[data-pane="split"] {
+  border-left: 0;
+  border-bottom: 1px solid var(--stroke);
+}
+/* 副栏在左侧：它是 DOM 里的第一个，分隔线画在它右边 */
+.stage > .pane-split[data-pane="split"]:first-child {
   border-left: 0;
   border-right: 1px solid var(--stroke);
 }
@@ -747,20 +760,32 @@ body.is-tab-dragging .tip {
 
 /* 松手后那一栏会落在哪。它是叠在布局之上的一层示意：
    尺寸与 splitWith 之后完全一致，但不参与排版、不参与命中检测，
-   所以拖动过程中窗格归属和边缘判定都还按真实布局算。 */
-.drop-region {
-  --drop-size: 420px;
-  position: absolute;
-  z-index: 12;
-  pointer-events: none;
+   所以拖动过程中窗格归属和边缘判定都还按真实布局算。
+
+   博客的分屏预览（.drop-region）与笔记的窗格预览（.ngrid__drop）共用这一套：
+   虚线框 + 框里那条模拟标签条。只画一个空虚线框的话，只能看出"这里会长出一栏"，
+   看不出长出来的那一栏里是哪一篇。 */
+.drop-region,
+.ngrid__drop {
   display: flex;
   flex-direction: column;
+  /* 窗口变小的时候落点会超出舞台，不夹住的话边框会被 overflow: hidden 切掉一半 */
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  pointer-events: none;
   border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--accent) 7%, transparent);
   /* 底下的正文退到"隔着玻璃"的位置：轮廓里不该有可读的内容，
      否则会被误当成"这一栏里已经有文章了" */
   backdrop-filter: blur(2px) saturate(0.85);
   animation: m-fade var(--t-fast) var(--ease-out);
+}
+.drop-region {
+  --drop-size: 420px;
+  position: absolute;
+  z-index: 12;
 }
 .drop-region--left {
   inset: 0 auto 0 0;
@@ -770,12 +795,17 @@ body.is-tab-dragging .tip {
   inset: 0 0 0 auto;
   width: min(var(--drop-size), max(280px, calc(100% - 420px)));
 }
+.drop-region--top {
+  inset: 0 0 auto 0;
+  height: min(var(--drop-size), 55vh);
+}
 .drop-region--bottom {
   inset: auto 0 0 0;
   height: min(var(--drop-size), 55vh);
 }
-/* 顶部那条只是"这一栏的标签条会长这样"，不画任何正文 */
-.drop-region__bar {
+
+/* 框里那条假标签条：写着"这一篇会落在这里"，其余什么也不画 */
+.drop-hint {
   flex: none;
   display: flex;
   align-items: flex-end;
@@ -785,7 +815,7 @@ body.is-tab-dragging .tip {
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
   background: color-mix(in srgb, var(--bg-bar) 62%, transparent);
 }
-.drop-region__tab {
+.drop-hint__tab {
   display: flex;
   align-items: center;
   max-width: 190px;
@@ -794,7 +824,7 @@ body.is-tab-dragging .tip {
   padding: 0 10px;
   border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   border-bottom: 0;
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
   font-size: 12px;
   color: var(--accent);
   white-space: nowrap;

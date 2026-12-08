@@ -1,5 +1,6 @@
 import { useMode } from "../../app/modes/context";
 import type { SplitSide } from "../../app/modes/types";
+import { DropHint } from "./DropHint";
 import { dragLabel } from "./tabDrag";
 
 /** 松手后那一栏会落在哪：只画区域轮廓，不画正文。
@@ -15,9 +16,7 @@ export function DropRegion(props: { side: SplitSide }) {
       style={{ "--drop-size": `${ctx.session.splitSize}px` } as Record<string, string>}
       aria-hidden="true"
     >
-      <div class="drop-region__bar">
-        <span class="drop-region__tab">{dragLabel()}</span>
-      </div>
+      <DropHint label={dragLabel()} />
     </div>
   );
 }

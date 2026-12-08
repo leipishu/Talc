@@ -48,6 +48,7 @@ function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
   const py = (y - box.top) / Math.max(1, box.height);
   if (px < 0.24) return "left";
   if (px > 0.76) return "right";
+  if (py < 0.18) return "top";
   if (py > 0.82) return "bottom";
   return null;
 }

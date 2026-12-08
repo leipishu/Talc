@@ -2,7 +2,8 @@ import { createSignal } from "solid-js";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "../../ui/shell/tabLift";
 import { MAX_LEAVES, collectLeaves, findLeaf } from "../layout/layoutTree";
 import type { SplitSide } from "../layout/layoutTree";
-import { leafOfTab, moveTab, splitWith } from "../store/tabs";
+import { loadInto } from "../io";
+import { activeTab, leafOfTab, moveTab, splitWith } from "../store/tabs";
 import { workspace } from "../store/workspace";
 
 /** 笔记标签条的拖拽：组内换位、跨叶子搬运、拖到叶子边缘开分屏。
@@ -246,4 +247,61 @@ function leafScope(tabId: string): ParentNode {
   const leaf = leafOfTab(tabId);
   if (!leaf) return document;
   return document.querySelector(`.nleaf[data-leaf="${CSS.escape(leaf.id)}"]`) ?? document;
+}
+
+/** 从文件树拖进窗格。树内移动走 HTML5 拖放（见 `explorer/Row.tsx`），
+ *  这里只补"落到编辑区"那一半——落点语义与拖标签完全相同：
+ *  条上插入、跨栏搬运、边缘开分屏。 */
+export function updateRowDrop(x: number, y: number): void {
+  const hit = targetUnder(x, y);
+
+  if (hit.kind === "strip") {
+    setDropAt({ leafId: hit.leafId, index: hit.index });
+    setDropSplit(null);
+    return;
+  }
+
+  if (hit.kind === "leaf") {
+    if (hit.side && collectLeaves(workspace.layout).length < MAX_LEAVES) {
+      setDropSplit({ leafId: hit.leafId, side: hit.side });
+      setDropAt(null);
+      return;
+    }
+    const target = findLeaf(workspace.layout, hit.leafId);
+    setDropAt({ leafId: hit.leafId, index: target?.tabs.length ?? 0 });
+    setDropSplit(null);
+    return;
+  }
+
+  setDropAt(null);
+  setDropSplit(null);
+}
+
+export function clearRowDrop(): void {
+  setDropAt(null);
+  setDropSplit(null);
+  setDragLabel("");
+}
+
+/** 松手结算：分屏优先，其次插进目标栏的条尾。
+ *  多选时只开第一篇——一次拖十篇进来会把标签条瞬间塞满。 */
+export async function dropRowsInto(paths: string[]): Promise<void> {
+  const split = dropSplit();
+  const at = dropAt();
+  clearRowDrop();
+  const path = paths[0];
+  if (!path) return;
+
+  if (split) {
+    // 先开在当前栏，再把它分出去：openNote 只认"已经存在的标签"
+    await loadInto(path);
+    const tab = activeTab();
+    if (tab) splitWith(tab.id, split.leafId, split.side);
+    return;
+  }
+
+  if (!at) return;
+  await loadInto(path, { leafId: at.leafId });
+  const tab = activeTab();
+  if (tab) moveTab(tab.id, at.leafId, at.index);
 }

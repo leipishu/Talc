@@ -397,16 +397,8 @@
   background: color-mix(in srgb, var(--accent) 4%, var(--n-canvas));
 }
 
-/* 拖到叶子边缘：新窗格就长在这一块 */
-.ngrid__drop {
-  position: absolute;
-  z-index: 3;
-  pointer-events: none;
-  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  animation: m-fade var(--t-fast) var(--ease-out);
-}
+/* 拖到叶子边缘：新窗格就长在这一块。
+   外观与框里的假标签条在 app.css 的 .drop-region / .drop-hint —— 和博客共用一套。 */
 
 /* ── 编辑器 ─────────────────────────────────────────────── */
 

@@ -16,7 +16,7 @@ export const MODE_IDS: ModeId[] = ["blog", "notes", "simple"];
 export type Pane = "main" | "split";
 
 /** 分屏方向：左 / 右 / 下。 */
-export type SplitSide = "left" | "right" | "bottom";
+export type SplitSide = "left" | "right" | "top" | "bottom";
 
 /** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。
  *  group 决定它挂在哪个窗格：两栏是两组独立的标签，各有自己的标签条。 */

@@ -4,7 +4,9 @@ import type { Rect } from "./layoutTree";
 import { Leaf } from "./Leaf";
 import { PaneSplitter } from "./PaneSplitter";
 import { workspace } from "../store/workspace";
-import { dropSplit } from "../tabs/drag";
+import { clearRowDrop, dragLabel, dropRowsInto, dropSplit, updateRowDrop } from "../tabs/drag";
+import { PATH_MIME } from "../explorer/dnd";
+import { DropHint } from "../../ui/shell/DropHint";
 
 /** 窗格容器：叶子平铺 + 分隔条浮在接缝上。
  *
@@ -48,7 +50,35 @@ export function PaneGrid() {
   const drop = useDropBox();
 
   return (
-    <div class="ngrid">
+    <div
+      class="ngrid"
+      onDragOver={(event) => {
+        if (!event.dataTransfer?.types.includes(PATH_MIME)) return;
+        // 树里拖出来的：整块编辑区都是落点，语义与拖标签一致
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        updateRowDrop(event.clientX, event.clientY);
+      }}
+      onDragLeave={(event) => {
+        const to = event.relatedTarget as Node | null;
+        if (to && event.currentTarget.contains(to)) return;
+        clearRowDrop();
+      }}
+      onDrop={(event) => {
+        const raw = event.dataTransfer?.getData(PATH_MIME) ?? "";
+        if (!raw) return;
+        event.preventDefault();
+        try {
+          const parsed: unknown = JSON.parse(raw);
+          const paths = Array.isArray(parsed)
+            ? parsed.filter((item): item is string => typeof item === "string")
+            : [];
+          void dropRowsInto(paths);
+        } catch {
+          // 不是我们写进去的载荷，忽略
+        }
+      }}
+    >
       <For each={ids()}>
         {(id) => (
           <div class="ngrid__cell" style={boxOf(rects().get(id))}>
@@ -63,7 +93,13 @@ export function PaneGrid() {
         )}
       </For>
 
-      <Show when={drop()}>{(style) => <div class="ngrid__drop" style={style()} />}</Show>
+      <Show when={drop()}>
+        {(style) => (
+          <div class="ngrid__drop" style={style()} aria-hidden="true">
+            <DropHint label={dragLabel()} />
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

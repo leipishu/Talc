@@ -2,12 +2,12 @@ import { Show, createSignal } from "solid-js";
 import type { VaultNode } from "../../ipc";
 import { IconChevron } from "../../ui/icons";
 import type { Row } from "./rows";
-
-const MIME = "application/x-talc-path";
+import { PATH_MIME } from "./dnd";
+import { setDragLabel } from "../tabs/drag";
 
 /** 行内拖动：把文件拖到目录上就是移动，多选时整组一起走。
  *  dragover 阶段拿不到 dataTransfer 的内容（浏览器安全限制），只能看类型，
- *  所以内部拖动额外写一个自定义 MIME，避免把外面拖进来的文字当成文件。 */
+ *  所以内部拖动额外写一个自定义 MIME（见 dnd.ts），避免把外面拖进来的文字当成文件。 */
 function useDrop(
   node: () => VaultNode,
   paths: () => string[],
@@ -20,13 +20,15 @@ function useDrop(
       const data = event.dataTransfer;
       if (!data) return;
       const payload = JSON.stringify(paths());
-      data.setData(MIME, payload);
+      data.setData(PATH_MIME, payload);
       data.setData("text/plain", payload);
       data.effectAllowed = "move";
+      // 落点提示里要写出"哪一篇会落在这里"，名字只能在 dragstart 这一刻拿到
+      setDragLabel(node().name);
     },
     onDragOver: (event: DragEvent) => {
       if (node().kind !== "dir") return;
-      if (!event.dataTransfer?.types.includes(MIME)) return;
+      if (!event.dataTransfer?.types.includes(PATH_MIME)) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
       setOver(true);
@@ -35,7 +37,7 @@ function useDrop(
     onDrop: (event: DragEvent) => {
       setOver(false);
       if (node().kind !== "dir") return;
-      const raw = event.dataTransfer?.getData(MIME) ?? "";
+      const raw = event.dataTransfer?.getData(PATH_MIME) ?? "";
       if (!raw) return;
       event.preventDefault();
       try {

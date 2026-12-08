@@ -407,7 +407,7 @@
 
 /* ── 滚动条 ───────────────────────────────────────────────
  * 全应用唯一来源（原来写在 tokens.css 里，和令牌混在一起）。
- * 默认 10px 细条、拇指半透明；需要彻底隐藏的地方加 .ui-scroll--hide。
+ * 默认 10px 细条、拇指半透明。
  */
 
 ::-webkit-scrollbar {
@@ -426,11 +426,4 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-3);
   background-clip: padding-box;
-}
-
-.ui-scroll--hide {
-  scrollbar-width: none;
-}
-.ui-scroll--hide::-webkit-scrollbar {
-  display: none;
 }

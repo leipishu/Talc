@@ -109,7 +109,8 @@ function PaneSurface(props: { pane: Pane; preview?: boolean; maxWidth?: () => nu
   // 尺寸按可用空间夹紧：窗口变小以后旧尺寸不会把另一栏挤没
   const style = () => {
     if (!split()) return undefined;
-    if (ctx.session.splitSide === "bottom") {
+    // 上下分屏量的是高度，左右量的是宽度
+    if (ctx.session.splitSide === "bottom" || ctx.session.splitSide === "top") {
       const cap = Math.max(200, Math.round(window.innerHeight * 0.55));
       return { height: `${Math.min(ctx.session.splitSize, cap)}px` };
     }
@@ -161,7 +162,8 @@ function StageLayout(props: { preview?: boolean; width: () => number }) {
   const ctx = useMode();
   const split = () => splitOpen(ctx.id);
   const left = () => ctx.session.splitSide === "left";
-  const bottom = () => ctx.session.splitSide === "bottom";
+  // 上下都是"沿 y 轴分"，区别只在副栏落在主栏下面还是上面（见 .stage.is-top）
+  const vertical = () => ctx.session.splitSide === "bottom" || ctx.session.splitSide === "top";
   const splitMax = () => Math.max(280, props.width() - 420);
   const resize = (size: number) => ctx.patch({ splitSize: size });
 
@@ -182,12 +184,12 @@ function StageLayout(props: { preview?: boolean; width: () => number }) {
 
       <Show when={split() && !left()}>
         <Splitter
-          axis={bottom() ? "y" : "x"}
+          axis={vertical() ? "y" : "x"}
           invert
           size={() => ctx.session.splitSize}
-          max={bottom() ? undefined : splitMax()}
+          max={vertical() ? undefined : splitMax()}
           onResize={resize}
-          reset={bottom() ? 260 : 420}
+          reset={vertical() ? 260 : 420}
         />
         <PaneSurface pane="split" preview={props.preview} maxWidth={splitMax} />
       </Show>
@@ -213,6 +215,7 @@ export function Stage(props: { preview?: boolean }) {
       classList={{
         "is-split": split(),
         "is-bottom": split() && ctx.session.splitSide === "bottom",
+        "is-top": split() && ctx.session.splitSide === "top",
       }}
       data-drop="editor"
     >

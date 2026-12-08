@@ -48,6 +48,7 @@ export function AddWidgets(props: {
                     <span>{widget.title()}</span>
                     <Button
                       size="sm"
+                      class="addw__add"
                       icon={<IconPlus size={12} />}
                       onClick={() => props.onAdd(widget.id)}
                     >

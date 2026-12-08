@@ -245,9 +245,10 @@ export function Leaf(props: { leafId: string }) {
   // 被拖的那一篇从条上摘下来：其它标签因此真的让开，而不是等松手才重排
   const ids = createMemo(() => (leaf()?.tabs ?? []).filter((id) => id !== draggingTab()));
   const active = createMemo(() => leaf()?.active ?? null);
+  // dropAt 只在拖动期间有值（拖标签或从树里拖文件），所以它本身就是"有东西在手上"的判据
   const insert = () => {
     const at = dropAt();
-    return at && at.leafId === props.leafId && draggingTab() ? at.index : null;
+    return at && at.leafId === props.leafId ? at.index : null;
   };
 
   return (
