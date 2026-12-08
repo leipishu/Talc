@@ -2,6 +2,7 @@ import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
 import type { Commit } from "../../ipc";
 import type { Git } from "./useGit";
+import { Button } from "../kit/core/Button";
 
 interface Day {
   date: string;
@@ -66,9 +67,9 @@ function LogFoot(props: { git: Git }) {
           when={!props.git.more()}
           fallback={<span class="git-more__busy">{t("git.loading")}</span>}
         >
-          <button class="btn btn--ghost" onClick={() => void props.git.loadMore()}>
+          <Button size="sm" appearance="ghost" onClick={() => void props.git.loadMore()}>
             {t("git.loadMore")}
-          </button>
+          </Button>
         </Show>
       </Show>
     </div>

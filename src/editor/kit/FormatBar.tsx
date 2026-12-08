@@ -5,6 +5,7 @@ import type { ExtFeature, FeatureMode } from "../../app/features";
 import { featureOn } from "../../ext/features";
 import type { ExtKind } from "../../ext/blockSource";
 import { t, type MessageKey } from "../../i18n";
+import { Button } from "../../ui/kit/core/Button";
 import { runFormat } from "../format";
 import { insertExtBlock } from "../extInsert";
 import { EDITOR_COMMANDS } from "./commands";
@@ -30,15 +31,16 @@ function ExtButtons(props: { view: () => EditorView | null; mode: FeatureMode })
         <For each={EXT_BUTTONS}>
           {(item) => (
             <Show when={featureOn(props.mode, item.feature)}>
-              <button
-                class="toolbar__btn toolbar__btn--ext"
+              <Button
+                appearance="bare"
+                class="toolbar__btn"
+                label={t(item.label)}
                 title={t(item.label)}
-                aria-label={t(item.label)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => insertExtBlock(props.view(), item.kind)}
               >
                 <span class="toolbar__label">{item.glyph}</span>
-              </button>
+              </Button>
             </Show>
           )}
         </For>
@@ -60,10 +62,11 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
           <div class="toolbar__group">
             <For each={group}>
               {(command) => (
-                <button
+                <Button
+                  appearance="bare"
                   class="toolbar__btn"
+                  label={titleOf(command)}
                   title={titleOf(command)}
-                  aria-label={titleOf(command)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => runFormat(props.view(), command.id)}
                 >
@@ -73,7 +76,7 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
                   >
                     {(icon) => <Dynamic component={icon()} size={16} />}
                   </Show>
-                </button>
+                </Button>
               )}
             </For>
           </div>

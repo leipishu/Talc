@@ -11,6 +11,8 @@ import { CapabilitiesSection } from "./sections/Capabilities";
 import { EditorSettings } from "./sections/Editor";
 import { ExtensionsSection } from "./sections/Extensions";
 import { NotesSection } from "./sections/Notes";
+import { IconButton } from "../kit/core/IconButton";
+import { Dialog } from "../kit/overlay/Dialog";
 import "./settings.css";
 
 type SectionId =
@@ -89,25 +91,17 @@ export function SettingsDialog() {
   const [active, setActive] = createSignal<SectionId>(initialSection());
 
   return (
-    <div class="sheet" onClick={close}>
-      <div
-        class="settings"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("settings.title")}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header class="settings__head">
-          <h2>{t("settings.title")}</h2>
-          <button class="icon-btn" title={t("settings.close")} onClick={close}>
-            <IconX size={12} />
-          </button>
-        </header>
-        <div class="settings__body">
-          <SettingsNav active={active()} onPick={setActive} />
-          <SettingsPane active={active()} />
-        </div>
+    <Dialog label={t("settings.title")} class="settings" onClose={close}>
+      <header class="settings__head">
+        <h2>{t("settings.title")}</h2>
+        <IconButton label={t("settings.close")} onClick={close}>
+          <IconX size={12} />
+        </IconButton>
+      </header>
+      <div class="settings__body">
+        <SettingsNav active={active()} onPick={setActive} />
+        <SettingsPane active={active()} />
       </div>
-    </div>
+    </Dialog>
   );
 }

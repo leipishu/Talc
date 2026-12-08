@@ -6,6 +6,9 @@ import { CanvasPane } from "./CanvasPane";
 import { MathPane } from "./MathPane";
 import { MermaidPane } from "./MermaidPane";
 import { closeExtEditor, type ExtEdit } from "./store";
+import { Button } from "../kit/core/Button";
+import { IconButton } from "../kit/core/IconButton";
+import { Dialog } from "../kit/overlay/Dialog";
 import "./ext.css";
 
 const TITLES: Record<ExtKind, MessageKey> = {
@@ -46,43 +49,35 @@ export function ExtEditor(props: { edit: ExtEdit }) {
   useDialogKeys(close, save);
 
   return (
-    <div class="sheet ext-sheet" onClick={close}>
-      <div
-        class="ext-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t(TITLES[props.edit.kind])}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header class="ext-dialog__head">
-          <h2>{t(TITLES[props.edit.kind])}</h2>
-          <button class="icon-btn" title={t("ext.cancel")} onClick={close}>
-            <IconX size={12} />
-          </button>
-        </header>
+    <Dialog label={t(TITLES[props.edit.kind])} class="ext-dialog" onClose={close}>
+      <header class="ext-dialog__head">
+        <h2>{t(TITLES[props.edit.kind])}</h2>
+        <IconButton label={t("ext.cancel")} onClick={close}>
+          <IconX size={12} />
+        </IconButton>
+      </header>
 
-        <div class="ext-dialog__body">
-          <Show when={props.edit.kind === "math"}>
-            <MathPane value={draft()} onInput={setDraft} initial={props.edit.initialMode} />
-          </Show>
-          <Show when={props.edit.kind === "mermaid"}>
-            <MermaidPane value={draft()} onInput={setDraft} initial={props.edit.initialMode} />
-          </Show>
-          <Show when={props.edit.kind === "canvas"}>
-            <CanvasPane value={draft()} onInput={setDraft} />
-          </Show>
-        </div>
-
-        <footer class="ext-dialog__foot">
-          <span class="ext-dialog__hint">{t("ext.dialogHint")}</span>
-          <button class="btn btn--tiny" onClick={close}>
-            {t("ext.cancel")}
-          </button>
-          <button class="btn btn--tiny btn--primary" onClick={save}>
-            {t(props.edit.source ? "ext.save" : "ext.insert")}
-          </button>
-        </footer>
+      <div class="ext-dialog__body">
+        <Show when={props.edit.kind === "math"}>
+          <MathPane value={draft()} onInput={setDraft} initial={props.edit.initialMode} />
+        </Show>
+        <Show when={props.edit.kind === "mermaid"}>
+          <MermaidPane value={draft()} onInput={setDraft} initial={props.edit.initialMode} />
+        </Show>
+        <Show when={props.edit.kind === "canvas"}>
+          <CanvasPane value={draft()} onInput={setDraft} />
+        </Show>
       </div>
-    </div>
+
+      <footer class="ext-dialog__foot">
+        <span class="ext-dialog__hint">{t("ext.dialogHint")}</span>
+        <Button size="sm" onClick={close}>
+          {t("ext.cancel")}
+        </Button>
+        <Button size="sm" tone="accent" onClick={save}>
+          {t(props.edit.source ? "ext.save" : "ext.insert")}
+        </Button>
+      </footer>
+    </Dialog>
   );
 }

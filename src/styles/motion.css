@@ -3,7 +3,26 @@
    1. 只动 opacity / 小位移（≤10px）/ 轻微缩放（≥0.94），不动排版属性；
    2. 进场有动画，退场即时 —— 关掉东西不该等；
    3. 一个动作只做一件事，不叠第二层装饰；
-   4. 每条 transition 只写一遍：后写的会整条覆盖前面的，所以合并到一处。 */
+   4. 每条 transition 只写一遍：后写的会整条覆盖前面的，所以合并到一处。
+
+   ── 契约 ────────────────────────────────────────────────
+   曲线只有两条：
+     --ease      状态变化（悬停、展开、换色）
+     --ease-out  进场（新东西出现）
+   时长只有四档：
+     --t-press 90   按下回弹
+     --t-fast  120  颜色、悬停
+     --t-mid   180  小元素进场、内容换页
+     --t-slow  240  浮层、弹窗
+     --t-slide 280  面板横向开合
+   效果只有六种（见下面的关键帧）：
+     m-fade        只淡入        —— 模式切换、整块内容替换
+     m-rise        淡入 + 上浮 4px —— 小元素、空状态、列表项
+     m-drop        淡入 + 下落 6px + 微缩 —— 浮层、弹窗、下拉
+     m-slide-right 淡入 + 右移 10px —— 右栏推入
+     m-shift       淡入 + 上浮 6px —— 同一块区域换内容（分类、页签）
+     m-lift        抬起（唯一允许放大）—— 拖拽幽灵
+   退场一律不做动画：关掉的东西不该等。 */
 
 /* ── 关键帧 ─────────────────────────────────────────────── */
 
@@ -34,16 +53,24 @@
   }
 }
 
-/* 居中定位的元素自己带 transform，动画必须把它一起写进关键帧，
-   否则入场那 180ms 会先跳到 left:50% 再弹回来——就是"左右闪一下"。 */
-@keyframes m-drop-center {
+/* 同一块区域换内容：比 m-rise 走得远一点，说明"换了一页"而不只是"补进来一项" */
+@keyframes m-shift {
   from {
     opacity: 0;
-    transform: translate(-50%, -6px) scale(0.985);
+    transform: translateY(6px);
+  }
+}
+
+/* 拿在手上的东西（拖拽幽灵）：进场时从略小抬到 1.02，落位后保持在抬起状态。
+   这是全应用唯一允许放大到 1 以上的地方——它是"被拿起来"的物理隐喻。 */
+@keyframes m-lift {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
   }
   to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    opacity: 0.92;
+    transform: scale(1.02);
   }
 }
 
@@ -54,6 +81,36 @@
   }
 }
 
+/* ── 通用进场：给容器加 .m-stagger，子项依次上浮 ─────────
+ * 只在首次挂载时播一次，不参与后续重排（拖拽、筛选不会闪）。
+ * 上限 8 项：再多就该用虚拟滚动，逐项延迟只会显得慢。 */
+
+.m-stagger > * {
+  animation: m-rise var(--t-mid) var(--ease-out) backwards;
+}
+
+.m-stagger > *:nth-child(2) {
+  animation-delay: 24ms;
+}
+.m-stagger > *:nth-child(3) {
+  animation-delay: 48ms;
+}
+.m-stagger > *:nth-child(4) {
+  animation-delay: 72ms;
+}
+.m-stagger > *:nth-child(5) {
+  animation-delay: 96ms;
+}
+.m-stagger > *:nth-child(6) {
+  animation-delay: 120ms;
+}
+.m-stagger > *:nth-child(7) {
+  animation-delay: 144ms;
+}
+.m-stagger > *:nth-child(8) {
+  animation-delay: 168ms;
+}
+
 /* ── 换主题：底色渐变，不闪白 ───────────────────────────── */
 
 .app,
@@ -61,7 +118,7 @@
 .pane,
 .paper,
 .launcher,
-.sheet__panel,
+.ui-dialog,
 .mode-menu__pop,
 .ctx {
   transition:
@@ -115,10 +172,12 @@
   animation: m-rise var(--t-mid) var(--ease-out);
 }
 
-/* 换 Git 页签同理：内容淡入，不要"啪"地换掉 */
+/* 换分类/换页签：同一块区域换了内容，比"补进一项"走得远一点 */
+.settings__pane > *,
 .git__pane > * {
-  animation: m-fade var(--t-fast) var(--ease);
+  animation: m-shift var(--t-mid) var(--ease-out);
 }
+
 /* 触屏没有 hover：把只在 hover 时出现的按钮直接放出来，
    否则这些操作在平板上一辈子点不到 */
 @media (pointer: coarse) {
@@ -190,28 +249,21 @@
   animation: m-rise var(--t-mid) var(--ease-out);
 }
 
-/* ── 控件：按下有回弹感，切换有底色过渡 ─────────────────── */
+/* ── 控件：按下有回弹感，切换有底色过渡 ───────────────────
+ * 按钮类（.ui-btn / .ui-icon-btn）的过渡与按下反馈已经在 kit.css 的
+ * .ui-hit 里，这里只剩还没迁到组件层的行与菜单项。 */
 
-.icon-btn,
-.toolbar__btn,
-.rail__btn,
-.side-row,
-.node,
 .crumb,
 .tab,
 .sb-act,
 .mode-menu__item,
-.ctx__item,
-.seg__item {
+.ctx__item {
   transition:
     background var(--t-fast) var(--ease),
     color var(--t-fast) var(--ease),
     transform var(--t-fast) var(--ease);
 }
 
-.icon-btn:active,
-.toolbar__btn:active,
-.rail__btn:active,
 .crumb:active,
 .sb-act:active,
 .mode-menu__item:active,
@@ -220,7 +272,7 @@
 }
 
 /* 分段控件：选中项从略小处弹回，指明"换了一个视图" */
-.seg__item.is-on {
+.ui-seg__item.is-on {
   animation: m-shrink var(--t-mid) var(--ease-out);
 }
 
@@ -232,14 +284,9 @@
   transform: rotate(180deg);
 }
 
-/* ── 浮层：设置、右键菜单、模式下拉 ─────────────────────── */
+/* ── 浮层：右键菜单、模式下拉 ─────────────────────────────
+ * 弹窗（.ui-scrim / .ui-dialog）的进场写在 kit.css 里，跟着组件走。 */
 
-.sheet {
-  animation: m-fade var(--t-mid) var(--ease);
-}
-.sheet__panel {
-  animation: m-drop var(--t-slow) var(--ease-out);
-}
 .ctx {
   animation: m-drop var(--t-fast) var(--ease-out);
 }
@@ -247,16 +294,8 @@
   animation: m-drop var(--t-mid) var(--ease-out);
 }
 
-/* 紧凑密度只收控件与笔记行高；正文排版交给字号/栏宽设置 */
-:root[data-density="compact"] {
-  --h-ctl: 26px;
-  --h-bar: 36px;
-}
-
-[data-density="compact"] [data-app="notes"] {
-  --n-row: 22px;
-  --n-tab: 30px;
-}
+/* 密度令牌已经搬到 tokens.css（尺寸属于令牌，不属于动效）。
+   这里只留"减少动效"的开关。 */
 
 /* 减少动效：用户显式关闭；system 仍走操作系统的 prefers-reduced-motion */
 [data-motion="reduced"] *,

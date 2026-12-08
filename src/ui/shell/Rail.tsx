@@ -1,4 +1,5 @@
 import type { JSX } from "solid-js";
+import { IconButton } from "../kit/core/IconButton";
 
 /** 活动条：44px 宽的图标条，笔记与博客共用同一条。
  *
@@ -16,8 +17,7 @@ export function Rail(props: { label: string; children: JSX.Element }) {
   );
 }
 
-/** 一个图标按钮。`on` 传访问器而不是布尔值：`classList` 与 `aria-pressed`
- *  要在状态变化时自己更新，传值会在渲染那一刻定格。 */
+/** 一个图标按钮。`on` 传访问器而不是布尔值：状态变化时按钮要自己重算。 */
 export function RailButton(props: {
   label: string;
   icon: JSX.Element;
@@ -26,17 +26,14 @@ export function RailButton(props: {
   tour?: string;
 }) {
   return (
-    <button
-      class="rail__btn"
-      classList={{ "is-on": props.on?.() ?? false }}
-      title={props.label}
-      aria-label={props.label}
-      aria-pressed={props.on?.() ?? false}
-      data-tour={props.tour}
+    <IconButton
+      size="lg"
+      label={props.label}
+      icon={props.icon}
+      on={props.on?.() ?? false}
+      tour={props.tour}
       onClick={props.onClick}
-    >
-      {props.icon}
-    </button>
+    />
   );
 }
 

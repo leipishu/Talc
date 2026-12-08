@@ -2,6 +2,7 @@ import { resetSettings, setSettingsOpen } from "../../../app/settings";
 import { t } from "../../../i18n";
 import { replayOnboarding } from "../../../notes/onboarding/store";
 import { Row, Section } from "../controls";
+import { Button } from "../../kit/core/Button";
 
 export function AdvancedSection() {
   const reset = () => {
@@ -12,20 +13,20 @@ export function AdvancedSection() {
   return (
     <Section title={t("settings.nav.advanced")}>
       <Row label={t("settings.reset")} hint={t("settings.resetHint")}>
-        <button class="btn btn--tiny" onClick={reset}>
+        <Button size="sm" onClick={reset}>
           {t("settings.resetAction")}
-        </button>
+        </Button>
       </Row>
       <Row label={t("settings.replay")} hint={t("settings.replayHint")}>
-        <button
-          class="btn btn--tiny"
+        <Button
+          size="sm"
           onClick={() => {
             setSettingsOpen(false);
             replayOnboarding();
           }}
         >
           {t("settings.replayAction")}
-        </button>
+        </Button>
       </Row>
     </Section>
   );

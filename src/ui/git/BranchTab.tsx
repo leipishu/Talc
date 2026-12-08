@@ -3,6 +3,7 @@ import { t } from "../../i18n";
 import type { Branch } from "../../ipc";
 import { IconBranch, IconCheck, IconRefresh } from "../icons";
 import type { Git } from "./useGit";
+import { Button } from "../kit/core/Button";
 
 function Row(props: { branch: Branch; git: Git; current: string }) {
   const mergeable = () => !props.branch.current && props.branch.short !== props.current;
@@ -68,9 +69,9 @@ export function BranchTab(props: { git: Git }) {
             if (event.key === "Enter") create();
           }}
         />
-        <button class="btn btn--ghost" disabled={name().trim() === ""} onClick={create}>
+        <Button size="sm" appearance="ghost" disabled={name().trim() === ""} onClick={create}>
           {t("git.create")}
-        </button>
+        </Button>
       </div>
 
       <Show

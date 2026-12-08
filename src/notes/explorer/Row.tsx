@@ -108,10 +108,10 @@ export function RowView(props: {
 
   return (
     <div
-      class="nrow"
+      class="ui-row nrow"
       classList={{
         "is-dir": node().kind === "dir",
-        "is-active": props.active,
+        "is-on": props.active,
         "is-selected": props.selected,
         "is-cursor": props.focused,
         "is-renaming": props.renaming,

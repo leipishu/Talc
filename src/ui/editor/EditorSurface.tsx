@@ -8,6 +8,7 @@ import { Async } from "../../app/async";
 import { chunk } from "../../app/chunks";
 import { PropsBar } from "../props/PropsBar";
 import { Toolbar } from "./Toolbar";
+import { Button } from "../kit/core/Button";
 
 /** 编辑器单独成块：CodeMirror 加上 markdown 语言包是启动包里最重的一块，
  *  它不该挡住「纸、标签条、属性条」的第一次绘制。
@@ -37,12 +38,12 @@ export function EditorSurface(props: { pane?: Pane }) {
       <Show when={pane() === "main" && ctx.session.external}>
         <div class="conflict">
           <span class="conflict__text">{t("editor.external")}</span>
-          <button class="btn btn--tiny" onClick={reload}>
+          <Button size="sm" onClick={reload}>
             {t("editor.externalReload")}
-          </button>
-          <button class="btn btn--tiny btn--ghost" onClick={() => ctx.patch({ external: false })}>
+          </Button>
+          <Button size="sm" appearance="ghost" onClick={() => ctx.patch({ external: false })}>
             {t("editor.externalKeep")}
-          </button>
+          </Button>
         </div>
       </Show>
       <Editor pane={pane()} />

@@ -10,6 +10,7 @@ import {
 } from "./tourStore";
 import { stepAt, stepCount, type TourStep } from "./tourSteps";
 import { CARD_WIDTH, placeFor, type Placement } from "./tourPlacement";
+import { Button } from "../../ui/kit/core/Button";
 
 /** 高亮区：压暗用超大扩散的阴影做，洞本身透明，目标元素原样可见。 */
 function Spotlight(props: { box: DOMRect }) {
@@ -66,13 +67,13 @@ function TourCard(props: {
           {t("notes.tour.skip")}
         </button>
         <Show when={props.at > 0}>
-          <button class="nbtn nbtn--tiny" onClick={props.onPrev}>
+          <Button size="sm" onClick={props.onPrev}>
             {t("notes.onboarding.back")}
-          </button>
+          </Button>
         </Show>
-        <button class="nbtn nbtn--tiny nbtn--primary" onClick={props.onNext}>
+        <Button size="sm" tone="accent" onClick={props.onNext}>
           {last() ? t("notes.tour.finish") : t("notes.onboarding.next")}
-        </button>
+        </Button>
       </footer>
     </div>
   );

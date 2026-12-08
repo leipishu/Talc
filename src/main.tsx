@@ -5,7 +5,16 @@ import { markRevealed } from "./app/boot";
 import { firstScreen } from "./app/firstScreen";
 import { isDesktop } from "./ipc/desktop";
 import { mark, measure, measureFromOrigin } from "./perf/marks";
+/* 样式引入顺序是契约，不要改成"谁 import 谁在前"：
+ *   1. tokens  语义令牌，唯一允许写字面量的地方
+ *   2. kit     组件状态契约（按下/选中/禁用/滚动条）
+ *   3. panels  面板布局
+ *   4. app     外壳布局
+ *   5. motion  动效，必须最后（它要覆盖前面的过渡）
+ * 以前 notes.css / settings.css / ext.css 由组件自己 import，层叠顺序取决于
+ * 模块图——这是隐性的顺序依赖，改一个 import 就可能改掉别人的样式。 */
 import "./styles/tokens.css";
+import "./styles/kit.css";
 import "./styles/panels.css";
 import "./styles/app.css";
 import "./styles/motion.css";

@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { t } from "../../i18n";
 import type { useReplace } from "./useReplace";
+import { Button } from "../../ui/kit/core/Button";
 
 /** 替换输入行：只在"替换"按钮打开时出现。 */
 export function ReplaceBar(props: { replace: ReturnType<typeof useReplace> }) {
@@ -13,13 +14,13 @@ export function ReplaceBar(props: { replace: ReturnType<typeof useReplace> }) {
           value={props.replace.replacement()}
           onInput={(event) => props.replace.setReplacement(event.currentTarget.value)}
         />
-        <button
-          class="nbtn nbtn--tiny"
+        <Button
+          size="sm"
           disabled={props.replace.busy() || props.replace.total() === 0}
           onClick={() => void props.replace.apply()}
         >
           {t("notes.search.replaceAll", { count: props.replace.total() })}
-        </button>
+        </Button>
       </div>
     </Show>
   );

@@ -8,6 +8,7 @@ import { BacklinksPane } from "./BacklinksPane";
 import { OutlinePane } from "./OutlinePane";
 import { OutgoingPane } from "./OutgoingPane";
 import { PropsPane } from "../props/PropsPane";
+import { IconButton } from "../../ui/kit/core/IconButton";
 
 /** 右栏：反链 / 出链 / 大纲 / 属性。
  *
@@ -50,14 +51,13 @@ export function Aside() {
             </button>
           )}
         </For>
-        <button
-          class="icon-btn naside__close"
-          title={t("notes.aside.close")}
-          aria-label={t("notes.aside.close")}
+        <IconButton
+          label={t("notes.aside.close")}
+          class="naside__close"
           onClick={() => setWorkspace("right", "open", false)}
         >
           <IconX size={11} />
-        </button>
+        </IconButton>
       </div>
 
       <div class="naside__body">

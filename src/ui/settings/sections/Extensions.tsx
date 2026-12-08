@@ -7,7 +7,8 @@ import {
   type FeatureMode,
 } from "../../../app/features";
 import { t, type MessageKey } from "../../../i18n";
-import { Row, Section, Toggle } from "../controls";
+import { Row, Section } from "../controls";
+import { Toggle } from "../../kit/core/Toggle";
 
 const MODE_LABEL: Record<FeatureMode, MessageKey> = {
   blog: "mode.blog",

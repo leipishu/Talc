@@ -3,6 +3,7 @@ import type { ObsidianProfile } from "../../ipc";
 import { t } from "../../i18n";
 import { IconFolder, IconNote, IconPlus } from "../../ui/icons";
 import { pickVault } from "../io";
+import { Button } from "../../ui/kit/core/Button";
 
 export type ImportState = { root: string; profile: ObsidianProfile };
 
@@ -47,10 +48,10 @@ export function NewStep(props: {
       <div class="nonboard__form">
         <label class="nonboard__label">{t("notes.onboarding.location")}</label>
         <div class="nonboard__row">
-          <button class="nbtn" onClick={props.onChooseParent}>
+          <Button onClick={props.onChooseParent}>
             <IconFolder size={12} />
             <span>{t("notes.onboarding.chooseParent")}</span>
-          </button>
+          </Button>
           <span class="nonboard__path">{props.parent || t("notes.onboarding.noParent")}</span>
         </div>
         <label class="nonboard__label" for="onboarding-name">
@@ -65,16 +66,10 @@ export function NewStep(props: {
         />
       </div>
       <div class="nonboard__actions">
-        <button class="nbtn" onClick={props.onBack}>
-          {t("notes.onboarding.back")}
-        </button>
-        <button
-          class="nbtn nbtn--primary"
-          disabled={!props.parent || !props.name.trim()}
-          onClick={props.onNext}
-        >
+        <Button onClick={props.onBack}>{t("notes.onboarding.back")}</Button>
+        <Button tone="accent" disabled={!props.parent || !props.name.trim()} onClick={props.onNext}>
           {t("notes.onboarding.next")}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -118,12 +113,12 @@ export function PresetStep(props: {
         <p class="nonboard__error">{props.error}</p>
       </Show>
       <div class="nonboard__actions">
-        <button class="nbtn" onClick={props.onBack} disabled={props.busy}>
+        <Button onClick={props.onBack} disabled={props.busy}>
           {t("notes.onboarding.back")}
-        </button>
-        <button class="nbtn nbtn--primary" onClick={props.onCreate} disabled={props.busy}>
+        </Button>
+        <Button tone="accent" onClick={props.onCreate} disabled={props.busy}>
           {props.busy ? t("notes.onboarding.creating") : t("notes.onboarding.create")}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -160,12 +155,10 @@ export function ImportStep(props: { item: ImportState; onBack: () => void; onOpe
         </div>
       </Show>
       <div class="nonboard__actions">
-        <button class="nbtn" onClick={props.onBack}>
-          {t("notes.onboarding.back")}
-        </button>
-        <button class="nbtn nbtn--primary" onClick={props.onOpen}>
+        <Button onClick={props.onBack}>{t("notes.onboarding.back")}</Button>
+        <Button tone="accent" onClick={props.onOpen}>
           {t("notes.onboarding.open")}
-        </button>
+        </Button>
       </div>
     </>
   );

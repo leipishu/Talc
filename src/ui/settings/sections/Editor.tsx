@@ -1,6 +1,9 @@
 import { settings, toggleImmersive, updateSettings, type DefaultView } from "../../../app/settings";
 import { t } from "../../../i18n";
-import { Row, Section, Segmented, Toggle } from "../controls";
+import { Row, Section } from "../controls";
+import { Segmented } from "../../kit/core/Segmented";
+import { Toggle } from "../../kit/core/Toggle";
+import { Button } from "../../kit/core/Button";
 
 function EditorBasics() {
   return (
@@ -84,9 +87,9 @@ function Writing() {
   return (
     <Section title={t("settings.writing")}>
       <Row label={t("settings.immersive")} hint={t("settings.immersiveHint")}>
-        <button class="btn btn--tiny" onClick={toggleImmersive}>
+        <Button size="sm" onClick={toggleImmersive}>
           {t("settings.enter")}
-        </button>
+        </Button>
       </Row>
     </Section>
   );

@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 import { currentMode, focusPane, paneTab, paneView, patch, setTabView } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import type { ModeId } from "../../app/modes/types";
@@ -9,9 +9,11 @@ import { t } from "../../i18n";
 import { isDesktop } from "../../ipc/desktop";
 import { TalcMark, TalcWordmark } from "../brand";
 import { IconGear, IconMoon, IconSun } from "../icons";
+import { Segmented } from "../kit/core/Segmented";
 import { ModeMenu } from "./ModeMenu";
 import { RootSwitch } from "./RootSwitch";
 import { WindowControls } from "./WindowControls";
+import { IconButton } from "../kit/core/IconButton";
 
 /** 视图切换跟着焦点栏走：切的是"这一栏正在看的这一篇"，与笔记的顶栏一致。
  *  两栏各带一档，改一边不会把另一边也改掉。 */
@@ -20,26 +22,18 @@ function ViewSwitch(props: { id: ModeId }) {
   const current = () => paneView(props.id, pane());
 
   return (
-    <div class="seg" role="tablist" aria-label={t("view.label")}>
-      <For each={MODES[props.id].views}>
-        {(view) => (
-          <button
-            class="seg__item"
-            classList={{ "is-on": current() === view }}
-            role="tab"
-            aria-selected={current() === view}
-            onClick={() => {
-              const tabId = paneTab(props.id, pane());
-              // 还没开文件时只改会话默认值：下一篇打开就是这一档
-              if (tabId) setTabView(props.id, tabId, view);
-              else patch(props.id, { view });
-            }}
-          >
-            {t(`mode.${view}`)}
-          </button>
-        )}
-      </For>
-    </div>
+    <Segmented
+      role="tablist"
+      label={t("view.label")}
+      value={current()}
+      options={MODES[props.id].views.map((view) => ({ id: view, label: t(`mode.${view}`) }))}
+      onPick={(view) => {
+        const tabId = paneTab(props.id, pane());
+        // 还没开文件时只改会话默认值：下一篇打开就是这一档
+        if (tabId) setTabView(props.id, tabId, view);
+        else patch(props.id, { view });
+      }}
+    />
   );
 }
 
@@ -74,14 +68,14 @@ export function TitleBar() {
 
       <div class="tb-right">
         <Show when={id()}>{(mode) => <ViewSwitch id={mode()} />}</Show>
-        <button class="icon-btn" title={t("theme.toggle")} onClick={cycleTheme}>
+        <IconButton label={t("theme.toggle")} onClick={cycleTheme}>
           <Show when={theme() === "dark"} fallback={<IconSun />}>
             <IconMoon />
           </Show>
-        </button>
-        <button class="icon-btn" title={t("cmd.settings")} onClick={() => setSettingsOpen(true)}>
+        </IconButton>
+        <IconButton label={t("cmd.settings")} onClick={() => setSettingsOpen(true)}>
           <IconGear />
-        </button>
+        </IconButton>
         <WindowControls />
       </div>
     </header>

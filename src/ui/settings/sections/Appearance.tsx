@@ -12,7 +12,9 @@ import {
   type WidthName,
 } from "../../../app/settings";
 import { locale, setLocale, t, type Locale, type MessageKey } from "../../../i18n";
-import { Row, Section, Segmented, Toggle } from "../controls";
+import { Row, Section } from "../controls";
+import { Segmented } from "../../kit/core/Segmented";
+import { Toggle } from "../../kit/core/Toggle";
 
 function LanguageRow() {
   return (

@@ -281,8 +281,8 @@
   will-change: transform;
   scale: 1;
   transition:
-    scale 150ms var(--ease),
-    box-shadow 150ms var(--ease);
+    scale var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 .tab-drag-ghost.is-lifted {
   scale: 1.04;
@@ -353,69 +353,13 @@ body.is-tab-dragging .tip {
   display: none;
 }
 
-/* ── 分段控件 ───────────────────────────────────────────── */
+/* ── 分段控件 ─────────────────────────────────────────────
+ * 已迁到 kit.css 的 .ui-seg / .ui-seg__item，组件在 ui/kit/core/Segmented.tsx。
+ * 三处调用（博客顶栏、笔记顶栏、Git diff）原来各写一套几何。 */
 
-.seg {
-  display: flex;
-  gap: 1px;
-  padding: 2px;
-  background: var(--bg-inset);
-  border-radius: 8px;
-}
-.seg__item {
-  height: 22px;
-  padding: 0 11px;
-  font-size: 12px;
-  color: var(--text-2);
-  border-radius: 6px;
-  transition:
-    color var(--t-fast) var(--ease),
-    background var(--t-fast) var(--ease);
-}
-.seg__item:hover {
-  color: var(--text-1);
-}
-.seg__item.is-on {
-  background: var(--bg-raise);
-  color: var(--text-1);
-  box-shadow: var(--shadow-ctl);
-}
-
-/* ── 图标按钮与窗口按钮 ─────────────────────────────────── */
-
-.icon-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--h-ctl);
-  height: var(--h-ctl);
-  border-radius: var(--r-md);
-  color: var(--text-2);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.icon-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-.icon-btn.is-on {
-  color: var(--accent);
-}
-.icon-btn .badge {
-  position: absolute;
-  top: 3px;
-  right: 2px;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
-  font-size: 9px;
-  line-height: 13px;
-  text-align: center;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-radius: 7px;
-}
+/* ── 窗口按钮 ─────────────────────────────────────────────
+ * 图标按钮本体在 kit.css 的 .ui-icon-btn（组件 ui/kit/core/IconButton.tsx）。
+ * 原来这里有 .icon-btn / .rail__btn / .toolbar__btn 三套，尺寸 28 / 32 / 30。 */
 
 .win {
   display: flex;
@@ -539,31 +483,7 @@ body.is-tab-dragging .tip {
   border-right: 1px solid var(--stroke);
   user-select: none;
 }
-.rail__btn {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-md);
-  color: var(--text-3);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.rail__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-/* 选中：整块浅色水洗 + 强调色图标。
-   以前画的是一条贴在按钮左外侧的 2px 竖线，和圆角对不上，看着像错位。 */
-.rail__btn.is-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.rail__btn.is-on:hover {
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
-}
+/* 图标条按钮本体在 kit.css 的 .ui-icon-btn（RailButton 传 size="lg"） */
 .rail__gap {
   flex: 1;
 }
@@ -654,51 +574,7 @@ body.is-tab-dragging .tip {
 }
 
 /* 侧栏内列表通用行（各面板自绘时也可复用） */
-.side-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 6px;
-  font-size: 12.5px;
-  color: var(--text-2);
-  text-align: left;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.side-row:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-.side-row.is-on {
-  background: var(--accent-soft);
-  color: var(--text-1);
-}
-.side-row__name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.side-row__meta {
-  margin-left: auto;
-  flex: none;
-  font-size: 11px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-.side-grp {
-  padding: 12px 8px 5px;
-  font-size: 11px;
-  font-weight: 590;
-  letter-spacing: 0.02em;
-  color: var(--text-3);
-}
-
+/* 博客侧栏的 .side-row / .side-grp 已随两栏布局删除，没有调用方 */
 .panel-empty {
   display: flex;
   flex-direction: column;
@@ -1062,10 +938,10 @@ body.is-resizing-row {
   position: fixed;
   left: 50%;
   bottom: 28px;
-  z-index: 80;
+  z-index: var(--z-toast);
   transform: translate(-50%, 8px);
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 12px;
   color: var(--text-1);
   background: var(--bg-elevated);
@@ -1183,9 +1059,9 @@ body.is-resizing-row {
   background: var(--bg-bar);
   border: 1px solid var(--stroke);
   border-radius: var(--r-md);
-  transition:
-    width var(--t-mid) var(--ease),
-    border-color var(--t-fast) var(--ease);
+  /* 只过渡描边：宽度是排版属性，动它会让整条搜索框每帧重排
+     （motion.css 的原则：不动排版属性） */
+  transition: border-color var(--t-fast) var(--ease);
 }
 .launcher__search:focus-within {
   width: 244px;
@@ -1730,28 +1606,12 @@ body.is-dragging * {
   background: var(--stroke);
 }
 
-.addw {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: grid;
-  place-items: center;
-}
-.addw__scrim {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.42);
-}
+/* 外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx），这里只留内容布局 */
 .addw__box {
-  position: relative;
-  width: min(780px, calc(100vw - 64px));
+  --dlg-w: 780px;
   max-height: 82vh;
   overflow: auto;
   padding: 18px;
-  background: var(--bg-bar);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-2);
 }
 .addw__head {
   display: flex;
@@ -1764,17 +1624,7 @@ body.is-dragging * {
   font-weight: 600;
 }
 .addw__close {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
   margin-left: auto;
-  border-radius: 6px;
-  color: var(--text-3);
-}
-.addw__close:hover {
-  color: var(--text-1);
-  background: var(--bg-hover);
 }
 .addw__grid {
   display: grid;
@@ -1808,20 +1658,7 @@ body.is-dragging * {
   color: var(--text-2);
 }
 .addw__add {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
   margin-left: auto;
-  padding: 0 9px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-ink);
-  background: var(--accent);
-}
-.addw__add:hover {
-  background: var(--accent-hover);
 }
 .addw__empty {
   margin: 24px 0;
@@ -1847,17 +1684,7 @@ body.is-dragging * {
   box-shadow: var(--shadow-2);
   opacity: 0.92;
   pointer-events: none;
-  animation: ghost-in 120ms var(--ease-out);
-}
-@keyframes ghost-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 0.92;
-    transform: scale(1.02);
-  }
+  animation: m-lift var(--t-fast) var(--ease-out);
 }
 
 /* 极简模式：只有继续写与新建 */
@@ -2151,21 +1978,11 @@ body.is-dragging * {
   border-right: 0;
   padding-right: 0;
 }
+/* 格式栏按钮：外观来自 .ui-btn.is-bare，这里只补一条几何——
+   符号按钮（加粗的 B、代码的 `）比图标按钮窄，需要统一最小宽度。 */
 .toolbar__btn {
-  display: grid;
-  place-items: center;
-  min-width: 30px;
-  height: 30px;
+  min-width: var(--ctl-h);
   padding: 0 7px;
-  border-radius: 6px;
-  color: var(--text-2);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.toolbar__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
 }
 .toolbar__label {
   font-size: 12px;
@@ -2179,24 +1996,11 @@ body.is-dragging * {
 
 /* ── 设置页 ─────────────────────────────────────────────── */
 
-.sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.42);
-}
+/* 弹窗外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx）。
+   .sheet 的遮罩已经删掉：它和 .gitsheet / .npalette / .addw 是同一件事的四份写法。 */
 .sheet__panel {
-  width: min(620px, calc(100vw - 48px));
-  max-height: min(720px, calc(100vh - 80px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
+  --dlg-w: 620px;
+  max-height: min(720px, 100%);
 }
 .sheet__head {
   display: flex;
@@ -2233,39 +2037,12 @@ body.is-dragging * {
   flex-direction: column;
   gap: 12px;
 }
-.sheet__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.sheet__label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--fs-ui);
-  color: var(--text-1);
-}
-.sheet__label em {
-  font-style: normal;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-/* 设置里的单行输入：宽度固定，避免长路径把整行撑开导致标签换行 */
+/* 行与标签已迁到 kit.css 的 .ui-field（组件 ui/kit/core/Field.tsx） */
+
+/* 设置里的单行输入：只留宽度，外观来自 .ui-input。
+   宽度固定，避免长路径把整行撑开导致标签换行。 */
 .sheet__input {
   width: 220px;
-  height: var(--h-ctl);
-  padding: 0 8px;
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-md);
-  background: var(--bg-inset);
-  color: var(--text-1);
-  font: inherit;
-  font-size: var(--fs-ui);
-}
-.sheet__input:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 .accents {
   display: flex;

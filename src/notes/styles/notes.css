@@ -400,8 +400,8 @@
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
   pointer-events: none;
   transition:
-    scale 150ms var(--ease),
-    box-shadow 150ms var(--ease);
+    scale var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 
 /* 按住标签条空白处横向拖动 */
@@ -478,56 +478,12 @@
   line-height: 1.6;
 }
 
-/* ── 按钮 ───────────────────────────────────────────────── */
+/* ── 按钮 ─────────────────────────────────────────────────
+ * 已迁到 kit.css 的 .ui-btn，组件在 ui/kit/core/Button.tsx。
+ * 这里只留两处布局修正：空态的主按钮要和说明文字拉开，弹窗底部是横排不能加。 */
 
-.nbtn {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 6px;
-  white-space: nowrap;
-  height: var(--h-ctl);
-  padding: 0 12px;
-  border: 1px solid var(--n-border);
-  border-radius: var(--r-md);
-  background: var(--bg-elevated);
-  color: var(--text-1);
-  font: inherit;
-  font-size: var(--fs-ui);
-  cursor: default;
-  transition:
-    background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease);
-}
-
-.nbtn:hover {
-  background: var(--bg-raise);
-}
-
-.nbtn--tiny {
-  height: 24px;
-  padding: 0 9px;
-  font-size: var(--fs-meta);
-}
-
-.nbtn:disabled {
-  opacity: 0.45;
-}
-
-.nbtn--primary {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 590;
-}
-
-.nbtn--primary:hover {
-  background: var(--accent-hover);
-}
-
-/* 空态是纵向堆叠，主按钮需要和说明文字拉开一点；弹窗底部是横排，不能加 */
-.nempty .nbtn--primary,
-.nwelcome .nbtn--primary {
+.nempty .ui-btn.is-solid.is-accent,
+.nwelcome .ui-btn.is-solid.is-accent {
   margin-top: 6px;
 }
 
@@ -595,6 +551,7 @@
 }
 
 /* 行：绝对定位是为了虚拟滚动，视觉参数与博客 .node 完全一致 */
+/* 行：几何留在这里，悬停/按下/选中来自 kit.css 的 .ui-row（Row.tsx 挂 ui-row） */
 .nrow {
   position: absolute;
   left: 8px;
@@ -609,29 +566,16 @@
   font-size: var(--fs-ui);
   cursor: default;
   user-select: none;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.nrow:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-
-.nrow.is-active {
-  background: var(--accent-soft);
-  color: var(--text-1);
 }
 
 /* 多选：比"当前打开"更淡一层，两者叠在一起时仍然看得出哪篇是打开的 */
 .nrow.is-selected {
-  background: var(--bg-active);
+  background-color: var(--bg-active);
   color: var(--text-1);
 }
 
-.nrow.is-selected.is-active {
-  background: var(--accent-soft);
+.nrow.is-selected.is-on {
+  background-color: var(--accent-soft);
 }
 
 .nrow.is-cursor {
@@ -1578,29 +1522,12 @@
   font-size: var(--fs-meta);
 }
 
-/* ── 快速切换 / 命令面板 ────────────────────────────────── */
-
-.npalette {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.38);
-}
+/* ── 快速切换 / 命令面板 ──────────────────────────────────
+ * 外壳（遮罩、圆角、阴影、贴顶定位、焦点陷阱）来自 .ui-dialog（place="top"）。 */
 
 .npalette__box {
-  width: min(600px, calc(100vw - 48px));
+  --dlg-w: 600px;
   max-height: 62vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
 }
 
 .npalette__input {
@@ -1705,12 +1632,6 @@
 }
 
 .nstatus__btn:hover {
-  color: var(--text-1);
-}
-
-.nbtn.is-on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
   color: var(--text-1);
 }
 
@@ -2311,14 +2232,16 @@
   position: fixed;
   z-index: 1;
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
   pointer-events: none;
+  /* 例外：聚光框要跟着目标元素改尺寸，只能过渡盒子本身。
+     它是 fixed + pointer-events: none，不影响周围排版，代价只有它自己重绘。 */
   transition:
-    left 0.16s var(--ease),
-    top 0.16s var(--ease),
-    width 0.16s var(--ease),
-    height 0.16s var(--ease);
+    left var(--t-mid) var(--ease),
+    top var(--t-mid) var(--ease),
+    width var(--t-mid) var(--ease),
+    height var(--t-mid) var(--ease);
 }
 
 .ntour__card {

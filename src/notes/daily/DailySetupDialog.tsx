@@ -7,6 +7,7 @@ import { workspace } from "../store/workspace";
 import { listTemplates } from "../templates/templates";
 import { openDaily } from "./daily";
 import { closeDailySetup, dailySetupOffset } from "./setup";
+import { Button } from "../../ui/kit/core/Button";
 
 /** 为当前库开启日记。
  *
@@ -91,12 +92,12 @@ export function DailySetupDialog() {
           />
 
           <footer class="ndiff__foot">
-            <button class="nbtn nbtn--tiny" onClick={closeDailySetup}>
+            <Button size="sm" onClick={closeDailySetup}>
               {t("settings.close")}
-            </button>
-            <button class="nbtn nbtn--tiny nbtn--primary" onClick={() => void enable()}>
+            </Button>
+            <Button size="sm" tone="accent" onClick={() => void enable()}>
               {t("notes.daily.enable")}
-            </button>
+            </Button>
           </footer>
         </div>
       </div>

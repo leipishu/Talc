@@ -166,16 +166,10 @@
 
 /* ── 弹窗 ─────────────────────────────────────────────────── */
 
+/* 外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx），这里只留尺寸 */
 .ext-dialog {
-  width: min(1080px, calc(100vw - 56px));
-  height: min(720px, calc(100vh - 56px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
+  --dlg-w: 1080px;
+  height: min(720px, 100%);
 }
 
 .ext-dialog__head {

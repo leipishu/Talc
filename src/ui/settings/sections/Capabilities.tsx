@@ -3,7 +3,8 @@ import type { MessageKey } from "../../../i18n";
 import { closeGraph, graphOpen } from "../../../notes/graph/store";
 import { setWorkspace, workspace } from "../../../notes/store/workspace";
 import { t } from "../../../i18n";
-import { Row, Section, Toggle } from "../controls";
+import { Row, Section } from "../controls";
+import { Toggle } from "../../kit/core/Toggle";
 
 const ITEMS: { id: keyof Capabilities; label: MessageKey; hint: MessageKey }[] = [
   { id: "graph", label: "settings.cap.graph", hint: "settings.cap.graphHint" },

@@ -1,6 +1,7 @@
 import { Show, createEffect, on } from "solid-js";
 import { t } from "../../i18n";
 import { IconSearch } from "../../ui/icons";
+import { Dialog } from "../../ui/kit/overlay/Dialog";
 import { PaletteList } from "./PaletteList";
 import { closePalette, paletteMode } from "./store";
 import { usePalette } from "./usePalette";
@@ -24,38 +25,38 @@ export function Palette() {
 
   return (
     <Show when={palette.open()}>
-      <div
-        class="npalette"
-        onClick={(event) => event.target === event.currentTarget && closePalette()}
+      <Dialog
+        label={t("notes.palette.title")}
+        class="npalette__box"
+        place="top"
+        onClose={closePalette}
       >
-        <div class="npalette__box" role="dialog" aria-label={t("notes.palette.title")}>
-          <div class="npalette__input">
-            <IconSearch size={14} />
-            <input
-              ref={(el) => {
-                input = el;
-              }}
-              placeholder={
-                palette.commandMode() ? t("notes.palette.command") : t("notes.palette.placeholder")
-              }
-              value={palette.query()}
-              spellcheck={false}
-              onInput={(event) => {
-                palette.setQuery(event.currentTarget.value);
-                palette.setActive(0);
-              }}
-              onKeyDown={(event) => palette.onKeyDown(event)}
-            />
-          </div>
-
-          <PaletteList
-            items={palette.items()}
-            active={palette.active()}
-            onHover={palette.setActive}
-            onPick={(index) => palette.run(index, false)}
+        <div class="npalette__input">
+          <IconSearch size={14} />
+          <input
+            ref={(el) => {
+              input = el;
+            }}
+            placeholder={
+              palette.commandMode() ? t("notes.palette.command") : t("notes.palette.placeholder")
+            }
+            value={palette.query()}
+            spellcheck={false}
+            onInput={(event) => {
+              palette.setQuery(event.currentTarget.value);
+              palette.setActive(0);
+            }}
+            onKeyDown={(event) => palette.onKeyDown(event)}
           />
         </div>
-      </div>
+
+        <PaletteList
+          items={palette.items()}
+          active={palette.active()}
+          onHover={palette.setActive}
+          onPick={(index) => palette.run(index, false)}
+        />
+      </Dialog>
     </Show>
   );
 }

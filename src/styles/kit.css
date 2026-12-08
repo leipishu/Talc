@@ -1,0 +1,436 @@
+/* 组件层 —— RFC-0010
+ *
+ * 这一层回答两件事：
+ *   1. 状态：被指到、被按下、被选中、被禁用时长什么样（§3.3 契约）；
+ *   2. 形状：按钮、输入框、分段控件、开关长什么样（§3.2 原子层）。
+ *
+ * 不回答"放在哪"——那是 app.css / panels.css / notes.css 的事。
+ *
+ * 三条硬约束：
+ *   1. 按下反馈用 :active，不用 JS 加类。旧实现只有 7 个选择器有按下反馈，
+ *      其余按钮、标签、列表行按下去毫无反应。
+ *   2. 行（列表、标签）不做缩放：虚拟滚动靠 top 定位，将来若改成 transform，
+ *      缩放会与之打架。行的按下反馈只改底色。
+ *   3. 禁用态一处定义。组件不再各自写 opacity: .45。
+ */
+
+/* ── 状态契约 ───────────────────────────────────────────── */
+
+/* 所有可点组件共用的过渡。只列会被状态改变的属性，不写 transition: all。 */
+.ui-hit,
+.ui-row {
+  transition:
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    transform var(--t-press) var(--ease);
+}
+
+/* 悬停：一条规则管全部，深浅由组件用 --hover-ink 覆盖。
+   以前 .btn 用 --bg-hover、.nbtn 用 --bg-raise，机制不同，换主题就会分叉。 */
+.ui-hit:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--hover-ink, var(--bg-hover));
+}
+
+/* 行悬停时字色也抬一级：列表行的可点区域比按钮大，只变底色不够明显 */
+.ui-row:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--hover-ink, var(--bg-hover));
+  color: var(--text-1);
+}
+
+/* 按下：缩到 --press-scale，回弹用同一档时长，松手不拖沓 */
+.ui-hit:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(var(--press-scale));
+}
+
+/* 行：不缩放，改为加深一层底色。--press-scale 仍保留（=1），
+   将来有人把行当按钮用时不会意外出现缩放。 */
+.ui-row {
+  --press-scale: 1;
+}
+.ui-row:active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--press-ink);
+}
+
+/* 选中：行的默认表达。按钮与分段控件各有自己的选中外观，不共用。 */
+.ui-row.is-on {
+  background-color: var(--accent-soft);
+  color: var(--text-1);
+}
+
+/* 禁用：一处定义 */
+.ui-hit:disabled,
+.ui-hit[aria-disabled="true"],
+.ui-row:disabled,
+.ui-row[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* ── 按钮 ───────────────────────────────────────────────── */
+
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  height: var(--ctl-h);
+  padding: 0 var(--ctl-pad);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.ui-btn.is-sm {
+  height: var(--ctl-h-sm);
+  padding: 0 var(--ctl-pad-sm);
+  font-size: var(--fs-meta);
+}
+
+.ui-btn.is-lg {
+  height: var(--ctl-h-lg);
+  padding: 0 var(--ctl-pad);
+  font-size: var(--fs-ui-lg);
+}
+
+/* 实心 + 中性：卡片底 + 描边，悬停抬一层 */
+.ui-btn.is-solid.is-neutral {
+  border-color: var(--stroke);
+  background-color: var(--bg-elevated);
+  --hover-ink: var(--bg-raise);
+}
+
+/* 实心 + 强调：字色用 --accent-ink 而不是 #fff。
+   深色主题下强调色是浅灰绿，白字对比度只有 2.31:1（旧 .btn--primary 的问题）。 */
+.ui-btn.is-solid.is-accent {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 590;
+  --hover-ink: var(--accent-hover);
+}
+
+.ui-btn.is-solid.is-danger {
+  border-color: var(--danger);
+  background-color: var(--danger);
+  color: var(--accent-ink);
+  --hover-ink: var(--danger);
+}
+
+/* 软底：强调色水洗，用于"次一级的主操作" */
+.ui-btn.is-soft {
+  background-color: var(--accent-soft);
+  color: var(--text-1);
+  --hover-ink: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* 描边：透明底 + 描边 */
+.ui-btn.is-ghost {
+  border-color: var(--stroke);
+  --hover-ink: var(--bg-hover);
+}
+
+/* 纯文字：没有底也没有边，只有字色变化 */
+.ui-btn.is-bare {
+  padding: 0 var(--ctl-pad-sm);
+  color: var(--text-2);
+  --hover-ink: var(--bg-hover);
+}
+.ui-btn.is-bare:hover:not(:disabled) {
+  color: var(--text-1);
+}
+
+/* 危险只改文字：删除这类动作通常是菜单项或纯文字按钮 */
+.ui-btn.is-ghost.is-danger,
+.ui-btn.is-bare.is-danger {
+  color: var(--danger);
+}
+
+/* 开关式按钮：底色水洗 + 描边转强调色。
+   写在实心规则之后，同权重时后写的赢，所以不必提高选择器层级。 */
+.ui-btn.is-on,
+.ui-btn.is-solid.is-on {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--text-1);
+  --hover-ink: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* ── 图标按钮 ───────────────────────────────────────────── */
+
+.ui-icon-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+}
+
+.ui-icon-btn.is-sm {
+  width: var(--ctl-h-sm);
+  height: var(--ctl-h-sm);
+}
+
+.ui-icon-btn.is-lg {
+  width: var(--ctl-h-lg);
+  height: var(--ctl-h-lg);
+}
+
+.ui-icon-btn:hover:not(:disabled) {
+  color: var(--text-1);
+}
+
+/* 选中：底色 accent-soft（来自契约），图标再染强调色 */
+.ui-icon-btn.is-on {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  --hover-ink: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* ── 输入框 ─────────────────────────────────────────────── */
+
+.ui-input {
+  height: var(--ctl-h);
+  padding: 0 var(--ctl-pad-sm);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  transition:
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+.ui-input.is-sm {
+  height: var(--ctl-h-sm);
+}
+
+.ui-input:hover:not(:disabled) {
+  border-color: var(--stroke-strong);
+}
+
+/* 焦点环自己画：border 换强调色 + 一圈水洗，比系统 outline 更贴合控件形状 */
+.ui-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.ui-input:disabled {
+  opacity: 0.45;
+}
+
+/* ── 表单行 ─────────────────────────────────────────────── */
+
+.ui-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ui-field.is-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ui-field__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-ui);
+  color: var(--text-1);
+}
+
+.ui-field__label > em {
+  font-style: normal;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.ui-field__control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* ── 分段控件 ───────────────────────────────────────────── */
+
+.ui-seg {
+  --seg-h: var(--ctl-h-sm);
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+
+.ui-seg.is-sm {
+  --seg-h: calc(var(--ctl-h-sm) - 4px);
+}
+
+.ui-seg__item {
+  height: var(--seg-h);
+  padding: 0 11px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.ui-seg.is-sm .ui-seg__item {
+  padding: 0 8px;
+}
+
+.ui-seg__item:hover:not(:disabled) {
+  color: var(--text-1);
+}
+
+/* 选中用"抬起来的实底"而不是水洗：分段控件是并排的，水洗分不清哪块是当前项 */
+.ui-seg__item.is-on {
+  background-color: var(--bg-raise);
+  color: var(--text-1);
+  box-shadow: var(--shadow-ctl);
+  --hover-ink: var(--bg-raise);
+}
+
+/* ── 开关 ───────────────────────────────────────────────── */
+
+/* 开关不挂 .ui-hit：它的背景就是"轨道颜色"，被通用悬停规则改写会露出底色。 */
+.ui-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 19px;
+  border-radius: var(--r-pill);
+  background-color: var(--bg-active);
+  transition:
+    background-color var(--t-mid) var(--ease),
+    transform var(--t-press) var(--ease);
+}
+
+.ui-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background-color: var(--bg-elevated);
+  box-shadow: var(--shadow-knob);
+  transition: transform var(--t-mid) var(--ease);
+}
+
+.ui-switch:hover:not(:disabled) {
+  background-color: var(--stroke-strong);
+}
+
+.ui-switch:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.ui-switch.is-on {
+  background-color: var(--accent);
+}
+
+.ui-switch.is-on:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.ui-switch.is-on::after {
+  transform: translateX(15px);
+}
+
+.ui-switch:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* ── 弹窗 ─────────────────────────────────────────────────
+ * 收掉 .sheet / .gitsheet / .npalette / .addw 四套外观。内部结构（分栏、标题栏、
+ * 底部按钮）仍由各弹窗自己的类排，这里只统一"外壳"：遮罩、圆角、阴影、进场。
+ * 焦点陷阱与 inert 在 ui/kit/overlay/Dialog.tsx。 */
+
+.ui-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background-color: var(--scrim);
+  animation: m-fade var(--t-fast) var(--ease);
+}
+
+/* 命令面板按惯例贴顶：眼睛不用往下找 */
+.ui-scrim.is-top {
+  align-items: start;
+  padding-top: 12vh;
+}
+
+.ui-dialog {
+  --dlg-w: 620px;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dlg-w), 100%);
+  max-height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-2);
+  animation: m-drop var(--t-slow) var(--ease-out);
+}
+
+.ui-dialog.is-sm {
+  --dlg-w: 480px;
+}
+.ui-dialog.is-lg {
+  --dlg-w: 880px;
+}
+.ui-dialog.is-wide {
+  --dlg-w: 1180px;
+  height: min(880px, 100%);
+}
+
+/* ── 滚动条 ───────────────────────────────────────────────
+ * 全应用唯一来源（原来写在 tokens.css 里，和令牌混在一起）。
+ * 默认 10px 细条、拇指半透明；需要彻底隐藏的地方加 .ui-scroll--hide。
+ */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--stroke-strong);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3);
+  background-clip: padding-box;
+}
+
+.ui-scroll--hide {
+  scrollbar-width: none;
+}
+.ui-scroll--hide::-webkit-scrollbar {
+  display: none;
+}

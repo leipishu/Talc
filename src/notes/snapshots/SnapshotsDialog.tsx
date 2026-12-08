@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import type { Snapshot } from "../../ipc/notes";
 import { restoreVersion } from "./restore";
 import { useSnapshots } from "./useSnapshots";
+import { Button } from "../../ui/kit/core/Button";
 
 /** 历史版本：列出、预览、回滚。
  *
@@ -84,16 +85,17 @@ export function SnapshotsDialog(props: { path: string; onClose: () => void }) {
           </div>
 
           <footer class="ndiff__foot">
-            <button class="nbtn nbtn--tiny" onClick={props.onClose}>
+            <Button size="sm" onClick={props.onClose}>
               {t("settings.close")}
-            </button>
-            <button
-              class="nbtn nbtn--tiny nbtn--primary"
+            </Button>
+            <Button
+              size="sm"
+              tone="accent"
               disabled={selected() === null}
               onClick={() => void restore()}
             >
               {t("notes.snapshots.restore")}
-            </button>
+            </Button>
           </footer>
         </div>
       </div>

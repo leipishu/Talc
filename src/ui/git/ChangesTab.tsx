@@ -3,6 +3,7 @@ import { readInto } from "../../app/document";
 import { t } from "../../i18n";
 import type { GitChange } from "../../ipc";
 import type { Git } from "./useGit";
+import { Button } from "../kit/core/Button";
 
 function letter(code: string): string {
   if (code.includes("?")) return "U";
@@ -104,19 +105,20 @@ function CommitForm(props: { git: Git }) {
         onInput={(event) => props.git.setMessage(event.currentTarget.value)}
       />
       <div class="git-actions">
-        <button
-          class="btn btn--ghost"
+        <Button
+          size="sm"
+          appearance="ghost"
           disabled={count() === 0}
           onClick={() => props.git.setMessage(suggestMessage(props.git.changes()))}
         >
           {t("git.suggest")}
-        </button>
-        <button class="btn" disabled={!ready()} onClick={() => props.git.commit(false)}>
+        </Button>
+        <Button size="sm" disabled={!ready()} onClick={() => props.git.commit(false)}>
           {props.git.staged().length > 0 ? t("git.commitStaged") : t("git.commit")}
-        </button>
-        <button class="btn btn--primary" disabled={!ready()} onClick={() => props.git.commit(true)}>
+        </Button>
+        <Button size="sm" tone="accent" disabled={!ready()} onClick={() => props.git.commit(true)}>
           {t("git.commitPush")}
-        </button>
+        </Button>
       </div>
     </div>
   );

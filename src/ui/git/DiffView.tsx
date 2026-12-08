@@ -1,7 +1,7 @@
 import { Show, onCleanup, onMount } from "solid-js";
-import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
 import { IconX } from "../icons";
+import { Dialog } from "../kit/overlay/Dialog";
 import { DiffBody } from "./DiffBody";
 import { CommitBody } from "./CommitBody";
 import type { CommitSheetState, DiffSheetState, SheetState } from "./sheet";
@@ -61,30 +61,23 @@ export function DiffSheet(props: {
   });
 
   return (
-    <Portal>
-      <div class="gitsheet" onClick={props.onClose}>
-        <div
-          class="gitsheet__panel"
-          role="dialog"
-          aria-modal="true"
-          onClick={(event) => event.stopPropagation()}
+    <Dialog
+      label={props.state.kind === "commit" ? props.state.detail.subject : props.state.title}
+      size="wide"
+      class="gitsheet__panel"
+      onClose={props.onClose}
+    >
+      <SheetHead state={props.state} onClose={props.onClose} onBack={props.onBack} />
+      <div class="gitsheet__body">
+        <Show
+          when={props.state.kind === "diff"}
+          fallback={
+            <CommitBody detail={(props.state as CommitSheetState).detail} onFile={props.onFile} />
+          }
         >
-          <SheetHead state={props.state} onClose={props.onClose} onBack={props.onBack} />
-          <div class="gitsheet__body">
-            <Show
-              when={props.state.kind === "diff"}
-              fallback={
-                <CommitBody
-                  detail={(props.state as CommitSheetState).detail}
-                  onFile={props.onFile}
-                />
-              }
-            >
-              <DiffBody state={props.state as DiffSheetState} />
-            </Show>
-          </div>
-        </div>
+          <DiffBody state={props.state as DiffSheetState} />
+        </Show>
       </div>
-    </Portal>
+    </Dialog>
   );
 }
