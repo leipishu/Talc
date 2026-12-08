@@ -9,6 +9,7 @@
   "tab.closeDirty": "Unsaved changes — save before closing",
   "tab.closeGroup": "Close this pane",
   "pane.split": "Split",
+  "pane.splitHint": "Split · right-click for directions",
   "pane.splitLeft": "Split left",
   "pane.splitRight": "Split right",
   "pane.splitUp": "Split up",

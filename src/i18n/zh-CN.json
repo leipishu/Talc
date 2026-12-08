@@ -9,6 +9,7 @@
   "tab.closeDirty": "有未保存修改，先保存再关闭",
   "tab.closeGroup": "关闭这一栏",
   "pane.split": "分屏",
+  "pane.splitHint": "分屏 · 右键选方向",
   "pane.splitLeft": "向左分屏",
   "pane.splitRight": "向右分屏",
   "pane.splitUp": "向上分屏",

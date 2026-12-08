@@ -100,10 +100,27 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
   );
 }
 
-/** 标签条右端：分屏菜单、在这一栏新开文件、整栏关掉。
+/** 右键菜单的四向分屏项：到 4 叶上限时整组置灰，关栏只剩一栏时也置灰。 */
+function splitItems(args: {
+  full: boolean;
+  single: boolean;
+  split: (side: SplitSide) => void;
+  shut: () => void;
+}): TabMenuItem[] {
+  const { full, single, split, shut } = args;
+  return [
+    { label: t("pane.splitLeft"), disabled: full, run: () => split("left") },
+    { label: t("pane.splitRight"), disabled: full, run: () => split("right") },
+    { label: t("pane.splitUp"), disabled: full, run: () => split("top") },
+    { label: t("pane.splitDown"), disabled: full, run: () => split("bottom") },
+    { label: t("tab.closeGroup"), disabled: single, run: shut },
+  ];
+}
+
+/** 标签条右端：分屏、在这一栏新开文件、整栏关掉。
  *
- *  分屏以前只有"拖到边缘"一条路，区域还是隐形的；菜单把四向分屏变成显式动作，
- *  与拖拽走同一套 splitPane / splitTab。到 4 叶上限时置灰。 */
+ *  分屏按钮点一下就向右分屏（最常用的一侧），右键才展开四向菜单——按钮是按钮，
+ *  菜单是菜单，不用点开才知道能分屏。两者与拖拽走同一套 splitPane，到 4 叶上限时置灰。 */
 function GroupActions(props: { leafId: LeafId; single: boolean }) {
   const id = () => currentMode();
   const [menu, setMenu] = createSignal<{ x: number; y: number } | null>(null);
@@ -126,22 +143,20 @@ function GroupActions(props: { leafId: LeafId; single: boolean }) {
   const items = (): TabMenuItem[] => {
     const mode = id();
     const full = mode ? leafIds(mode).length >= MAX_LEAVES : true;
-    return [
-      { label: t("pane.splitLeft"), disabled: full, run: () => split("left") },
-      { label: t("pane.splitRight"), disabled: full, run: () => split("right") },
-      { label: t("pane.splitUp"), disabled: full, run: () => split("top") },
-      { label: t("pane.splitDown"), disabled: full, run: () => split("bottom") },
-      { label: t("tab.closeGroup"), disabled: props.single, run: shut },
-    ];
+    return splitItems({ full, single: props.single, split, shut });
   };
 
   return (
     <>
       <button
         class="tabstrip__add"
-        title={t("pane.split")}
+        title={t("pane.splitHint")}
         aria-haspopup="menu"
-        onClick={(event) => setMenu({ x: event.clientX, y: event.clientY })}
+        onClick={() => split("right")}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setMenu({ x: event.clientX, y: event.clientY });
+        }}
       >
         <IconSplitRight size={12} />
       </button>
