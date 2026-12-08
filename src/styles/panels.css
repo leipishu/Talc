@@ -830,10 +830,8 @@
 
 /* ── Article library ────────────────────────────────────── */
 
-.sb-actions {
-  display: flex;
-  gap: 2px;
-}
+/* 行高固定 28px，与 `src/ui/blog/libraryRows.ts` 的 ROW 一一对应：
+   虚拟滚动只渲染可视区，位移、可见区间、总高度全靠这个数换算。 */
 .art-list {
   flex: 1;
   min-height: 0;
@@ -841,16 +839,30 @@
   padding: 2px 6px 12px;
 }
 .art-group {
-  padding: 12px 8px 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
   font-size: var(--fs-meta);
   color: var(--text-3);
+  text-align: left;
+}
+.art-group:hover {
+  background: var(--bg-hover);
+  color: var(--text-2);
 }
 .art-item {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 8px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 8px;
   border-radius: var(--r-sm);
   text-align: left;
   /* 可以整行拖去分屏：拖动时不该顺手选中标题文字 */
@@ -858,6 +870,10 @@
 }
 .art-item:hover {
   background: var(--bg-hover);
+}
+/* 键盘光标：比"当前打开"更淡一层，两者叠在一起时仍然看得出哪篇是打开的 */
+.art-item.is-cursor {
+  box-shadow: inset 0 0 0 1px var(--stroke-strong);
 }
 /* 当前打开的那一篇：与笔记文件树的 .nrow.is-active 同一套强调色。
    以前只有 is-on 这个类名，没有任何样式，看起来和未打开的一样。 */
@@ -880,19 +896,6 @@
   font-size: var(--fs-meta);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
-}
-.art-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 24px 14px;
-  font-size: var(--fs-ui);
-  color: var(--text-3);
-}
-.art-empty p {
-  margin: 0;
 }
 .art-hint {
   margin: 16px 10px;
@@ -1086,9 +1089,10 @@
   border-color: var(--accent);
   background: var(--bg-canvas);
 }
+/* 改名框正好占一行（26 + 1px 上下边距 = 28px），换行时列表不跳 */
 .art-rename {
   width: 100%;
-  height: 30px;
+  height: 26px;
   margin: 1px 0;
   padding: 0 8px;
   border: 1px solid var(--accent);
@@ -1369,23 +1373,6 @@
 }
 .pv .callout--caution::before {
   content: "危险";
-}
-
-.art-group--toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  margin-top: 6px;
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-  text-align: left;
-}
-.art-group--toggle:hover {
-  background: var(--bg-hover);
-  color: var(--text-2);
 }
 
 /* ── Git 历史 ───────────────────────────────────────────── */

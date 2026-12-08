@@ -5,8 +5,8 @@ import { samePath } from "../store/tabs";
 import { RowView } from "./Row";
 import type { Row } from "./rows";
 import { ROW } from "./rows";
-import { useTreeKeys } from "./treeKeys";
-import { useVirtual } from "./virtual";
+import { useTreeKeys } from "../../ui/tree/keys";
+import { useVirtual } from "../../ui/tree/virtual";
 import { IconButton } from "../../ui/kit/core/IconButton";
 
 /** 键盘回车"打开"时用的事件：没有修饰键，等同于普通单击。 */
@@ -84,6 +84,27 @@ function RowList(props: {
   );
 }
 
+/** 键盘动作的接线：行从 `props.rows` 取，回车按目录 / 文件分流。 */
+function bodyKeys(
+  props: {
+    rows: Row[];
+    closed: Set<string>;
+    onToggle: (path: string) => void;
+    onPick: (row: Row, event: MouseEvent) => void;
+  },
+  ensure: (index: number) => void,
+) {
+  return useTreeKeys({
+    count: () => props.rows.length,
+    pathAt: (index) => props.rows[index]?.node.path ?? "",
+    kindAt: (index) => props.rows[index]?.node.kind ?? "file",
+    pick: (index) => activate(props.rows[index], props.onToggle, props.onPick),
+    toggle: props.onToggle,
+    ensure,
+    isOpen: (path) => !props.closed.has(path),
+  });
+}
+
 export function TreeBody(props: {
   rows: Row[];
   closed: Set<string>;
@@ -97,14 +118,11 @@ export function TreeBody(props: {
   onMove: (paths: string[], toDir: string) => void;
   onContext: (event: MouseEvent) => void;
 }) {
-  const virtual = useVirtual(() => props.rows.length);
-  const keys = useTreeKeys(
-    () => props.rows,
-    (index) => activate(props.rows[index], props.onToggle, props.onPick),
-    props.onToggle,
-    virtual.ensure,
-    (path) => !props.closed.has(path),
+  const virtual = useVirtual(
+    () => props.rows.length,
+    () => ROW,
   );
+  const keys = bodyKeys(props, virtual.ensure);
 
   return (
     <Show
