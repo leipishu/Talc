@@ -13,6 +13,7 @@ import {
   setDropTarget,
   stripAt,
 } from "../../ui/shell/dropTarget";
+import type { DropTarget } from "../../ui/shell/dropTarget";
 
 /** 笔记标签条的拖拽：组内换位、跨叶子搬运、拖到叶子边缘开分屏。
  *
@@ -192,21 +193,33 @@ function leafScope(tabId: string): ParentNode {
 
 /** 从文件树拖进窗格。树内移动走 HTML5 拖放（见 `explorer/Row.tsx`），
  *  这里只补"落到编辑区"那一半——落点语义与拖标签完全相同。 */
-export function updateRowDrop(x: number, y: number): void {
+/** 只算落点、不写信号：松手那一刻要按坐标重算，不能信「拖动过程中最后写进去的值」。
+ *
+ *  HTML5 拖拽在指针进出子元素、切窗口时会补发 dragleave，updateRowDrop 里的
+ *  清理会把落点清空；只按信号结算就会出现「框闪一下、松手什么都不发生」。
+ *  所以这里做成纯函数，拖动时用来画，松手时用来算。 */
+export function resolveRowTarget(x: number, y: number): DropTarget | null {
+  const strip = stripAt(x, y, ".ntabs__list");
+  const stripLeaf = strip?.dataset.leaf;
+  if (strip && stripLeaf) {
+    return { kind: "insert", leafId: stripLeaf, index: stripIndex(strip, x, null) };
+  }
+
   const hit = leafAt(x, y, ".nleaf");
   const zone = hit ? zoneAt(x, y, hit.box) : null;
-  if (!hit || !zone) {
-    clearDropTarget();
-    return;
-  }
-  setDropTarget(
-    resolveDrop(hit.leafId, zone, {
-      sourceLeaf: null,
-      leaves: collectLeaves(workspace.layout).length,
-      maxLeaves: MAX_LEAVES,
-      tabsIn: (leafId) => findLeaf(workspace.layout, leafId)?.tabs.length ?? 0,
-    }),
-  );
+  if (!hit || !zone) return null;
+  return resolveDrop(hit.leafId, zone, {
+    sourceLeaf: null,
+    leaves: collectLeaves(workspace.layout).length,
+    maxLeaves: MAX_LEAVES,
+    tabsIn: (leafId) => findLeaf(workspace.layout, leafId)?.tabs.length ?? 0,
+  });
+}
+
+export function updateRowDrop(x: number, y: number): void {
+  const target = resolveRowTarget(x, y);
+  if (target) setDropTarget(target);
+  else clearDropTarget();
 }
 
 export function clearRowDrop(): void {
@@ -216,8 +229,9 @@ export function clearRowDrop(): void {
 
 /** 松手结算：分屏优先，其次插进目标栏。
  *  多选时只开第一篇——一次拖十篇进来会把标签条瞬间塞满。 */
-export async function dropRowsInto(paths: string[]): Promise<void> {
-  const target = dropTarget();
+export async function dropRowsInto(paths: string[], x?: number, y?: number): Promise<void> {
+  const fresh = x !== undefined && y !== undefined ? resolveRowTarget(x, y) : null;
+  const target = fresh ?? dropTarget();
   clearRowDrop();
   const path = paths[0];
   if (!path || !target || target.kind === "blocked") return;

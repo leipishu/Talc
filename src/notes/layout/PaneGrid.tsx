@@ -38,8 +38,16 @@ function rowDrop() {
       updateRowDrop(event.clientX, event.clientY);
     },
     onDragLeave: (event: DragEvent) => {
-      const to = event.relatedTarget as Node | null;
-      if (to && event.currentTarget instanceof Node && event.currentTarget.contains(to)) return;
+      // relatedTarget 在 HTML5 拖拽里经常是 null，不能拿它判断"是否真的离开"。
+      // 按坐标看指针还在不在编辑区内：在里面就不清，避免落点框一闪一闪。
+      const host = event.currentTarget as HTMLElement;
+      const box = host.getBoundingClientRect();
+      const inside =
+        event.clientX >= box.left &&
+        event.clientX <= box.right &&
+        event.clientY >= box.top &&
+        event.clientY <= box.bottom;
+      if (inside) return;
       clearRowDrop();
     },
     onDrop: (event: DragEvent) => {
@@ -51,7 +59,7 @@ function rowDrop() {
         const paths = Array.isArray(parsed)
           ? parsed.filter((item): item is string => typeof item === "string")
           : [];
-        void dropRowsInto(paths);
+        void dropRowsInto(paths, event.clientX, event.clientY);
       } catch {
         // 不是我们写进去的载荷，忽略
       }

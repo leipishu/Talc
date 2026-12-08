@@ -3,7 +3,7 @@ import type { VaultNode } from "../../ipc";
 import { IconChevron } from "../../ui/icons";
 import type { Row } from "./rows";
 import { PATH_MIME } from "./dnd";
-import { setDragLabel } from "../tabs/drag";
+import { clearRowDrop, setDragLabel } from "../tabs/drag";
 
 /** 行内拖动：把文件拖到目录上就是移动，多选时整组一起走。
  *  dragover 阶段拿不到 dataTransfer 的内容（浏览器安全限制），只能看类型，
@@ -34,6 +34,8 @@ function useDrop(
       setOver(true);
     },
     onDragLeave: () => setOver(false),
+    // 拖拽被取消（Esc、拖出窗口）时 dragleave 不一定会来，靠 dragend 兜底清掉落点框
+    onDragEnd: () => clearRowDrop(),
     onDrop: (event: DragEvent) => {
       setOver(false);
       if (node().kind !== "dir") return;
