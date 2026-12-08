@@ -98,8 +98,9 @@ for (const path of files) {
 
   for (const match of text.matchAll(/(^|\n)\s*([^\n{}]*?)\s*\{/g)) {
     for (const cls of match[2].matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)) {
-      // is-* 是状态修饰词的封闭词表，不算"新类名"，否则每加一个组件就虚增一批
-      if (cls[1].startsWith("is-")) continue;
+      // is-* 是状态修饰词、m-* 是动效工具，都是封闭词表，不算"新类名"；
+      // 否则每加一个组件就虚增一批，棘轮会逼着人不去复用它们。
+      if (cls[1].startsWith("is-") || cls[1].startsWith("m-")) continue;
       classes.add(cls[1]);
     }
   }

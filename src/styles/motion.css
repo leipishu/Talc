@@ -3,7 +3,26 @@
    1. 只动 opacity / 小位移（≤10px）/ 轻微缩放（≥0.94），不动排版属性；
    2. 进场有动画，退场即时 —— 关掉东西不该等；
    3. 一个动作只做一件事，不叠第二层装饰；
-   4. 每条 transition 只写一遍：后写的会整条覆盖前面的，所以合并到一处。 */
+   4. 每条 transition 只写一遍：后写的会整条覆盖前面的，所以合并到一处。
+
+   ── 契约 ────────────────────────────────────────────────
+   曲线只有两条：
+     --ease      状态变化（悬停、展开、换色）
+     --ease-out  进场（新东西出现）
+   时长只有四档：
+     --t-press 90   按下回弹
+     --t-fast  120  颜色、悬停
+     --t-mid   180  小元素进场、内容换页
+     --t-slow  240  浮层、弹窗
+     --t-slide 280  面板横向开合
+   效果只有六种（见下面的关键帧）：
+     m-fade        只淡入        —— 模式切换、整块内容替换
+     m-rise        淡入 + 上浮 4px —— 小元素、空状态、列表项
+     m-drop        淡入 + 下落 6px + 微缩 —— 浮层、弹窗、下拉
+     m-slide-right 淡入 + 右移 10px —— 右栏推入
+     m-shift       淡入 + 上浮 6px —— 同一块区域换内容（分类、页签）
+     m-lift        抬起（唯一允许放大）—— 拖拽幽灵
+   退场一律不做动画：关掉的东西不该等。 */
 
 /* ── 关键帧 ─────────────────────────────────────────────── */
 
@@ -34,6 +53,14 @@
   }
 }
 
+/* 同一块区域换内容：比 m-rise 走得远一点，说明"换了一页"而不只是"补进来一项" */
+@keyframes m-shift {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /* 拿在手上的东西（拖拽幽灵）：进场时从略小抬到 1.02，落位后保持在抬起状态。
    这是全应用唯一允许放大到 1 以上的地方——它是"被拿起来"的物理隐喻。 */
 @keyframes m-lift {
@@ -52,6 +79,36 @@
     opacity: 0.5;
     transform: scale(0.94);
   }
+}
+
+/* ── 通用进场：给容器加 .m-stagger，子项依次上浮 ─────────
+ * 只在首次挂载时播一次，不参与后续重排（拖拽、筛选不会闪）。
+ * 上限 8 项：再多就该用虚拟滚动，逐项延迟只会显得慢。 */
+
+.m-stagger > * {
+  animation: m-rise var(--t-mid) var(--ease-out) backwards;
+}
+
+.m-stagger > *:nth-child(2) {
+  animation-delay: 24ms;
+}
+.m-stagger > *:nth-child(3) {
+  animation-delay: 48ms;
+}
+.m-stagger > *:nth-child(4) {
+  animation-delay: 72ms;
+}
+.m-stagger > *:nth-child(5) {
+  animation-delay: 96ms;
+}
+.m-stagger > *:nth-child(6) {
+  animation-delay: 120ms;
+}
+.m-stagger > *:nth-child(7) {
+  animation-delay: 144ms;
+}
+.m-stagger > *:nth-child(8) {
+  animation-delay: 168ms;
 }
 
 /* ── 换主题：底色渐变，不闪白 ───────────────────────────── */
@@ -115,10 +172,12 @@
   animation: m-rise var(--t-mid) var(--ease-out);
 }
 
-/* 换 Git 页签同理：内容淡入，不要"啪"地换掉 */
+/* 换分类/换页签：同一块区域换了内容，比"补进一项"走得远一点 */
+.settings__pane > *,
 .git__pane > * {
-  animation: m-fade var(--t-fast) var(--ease);
+  animation: m-shift var(--t-mid) var(--ease-out);
 }
+
 /* 触屏没有 hover：把只在 hover 时出现的按钮直接放出来，
    否则这些操作在平板上一辈子点不到 */
 @media (pointer: coarse) {

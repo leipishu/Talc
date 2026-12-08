@@ -31,7 +31,7 @@ export function AddWidgets(props: {
           when={props.available.length > 0}
           fallback={<p class="addw__empty">{t("launcher.noWidgets")}</p>}
         >
-          <div class="addw__grid">
+          <div class="addw__grid m-stagger">
             <For each={props.available}>
               {(widget) => (
                 <div class="addw__item">
