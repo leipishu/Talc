@@ -56,6 +56,9 @@
   --ring: 2px;
   --ring-offset: 1px;
 
+  /* 遮罩：所有弹窗共用一档浓度。原来 .sheet 是 .42、.gitsheet 是 .36 */
+  --scrim: rgba(0, 0, 0, 0.42);
+
   /* 层级阶梯：替换散落的 18 种字面量 */
   --z-bar: 30;
   --z-sticky: 40;

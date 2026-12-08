@@ -1650,28 +1650,12 @@ body.is-dragging * {
   background: var(--stroke);
 }
 
-.addw {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: grid;
-  place-items: center;
-}
-.addw__scrim {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.42);
-}
+/* 外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx），这里只留内容布局 */
 .addw__box {
-  position: relative;
-  width: min(780px, calc(100vw - 64px));
+  --dlg-w: 780px;
   max-height: 82vh;
   overflow: auto;
   padding: 18px;
-  background: var(--bg-bar);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-2);
 }
 .addw__head {
   display: flex;
@@ -1684,17 +1668,7 @@ body.is-dragging * {
   font-weight: 600;
 }
 .addw__close {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
   margin-left: auto;
-  border-radius: 6px;
-  color: var(--text-3);
-}
-.addw__close:hover {
-  color: var(--text-1);
-  background: var(--bg-hover);
 }
 .addw__grid {
   display: grid;
@@ -1728,20 +1702,7 @@ body.is-dragging * {
   color: var(--text-2);
 }
 .addw__add {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
   margin-left: auto;
-  padding: 0 9px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-ink);
-  background: var(--accent);
-}
-.addw__add:hover {
-  background: var(--accent-hover);
 }
 .addw__empty {
   margin: 24px 0;
@@ -2089,24 +2050,11 @@ body.is-dragging * {
 
 /* ── 设置页 ─────────────────────────────────────────────── */
 
-.sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.42);
-}
+/* 弹窗外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx）。
+   .sheet 的遮罩已经删掉：它和 .gitsheet / .npalette / .addw 是同一件事的四份写法。 */
 .sheet__panel {
-  width: min(620px, calc(100vw - 48px));
-  max-height: min(720px, calc(100vh - 80px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
+  --dlg-w: 620px;
+  max-height: min(720px, 100%);
 }
 .sheet__head {
   display: flex;

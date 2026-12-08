@@ -1534,29 +1534,12 @@
   font-size: var(--fs-meta);
 }
 
-/* ── 快速切换 / 命令面板 ────────────────────────────────── */
-
-.npalette {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.38);
-}
+/* ── 快速切换 / 命令面板 ──────────────────────────────────
+ * 外壳（遮罩、圆角、阴影、贴顶定位、焦点陷阱）来自 .ui-dialog（place="top"）。 */
 
 .npalette__box {
-  width: min(600px, calc(100vw - 48px));
+  --dlg-w: 600px;
   max-height: 62vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
 }
 
 .npalette__input {

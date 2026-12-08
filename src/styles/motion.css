@@ -61,7 +61,7 @@
 .pane,
 .paper,
 .launcher,
-.sheet__panel,
+.ui-dialog,
 .mode-menu__pop,
 .ctx {
   transition:
@@ -227,14 +227,9 @@
   transform: rotate(180deg);
 }
 
-/* ── 浮层：设置、右键菜单、模式下拉 ─────────────────────── */
+/* ── 浮层：右键菜单、模式下拉 ─────────────────────────────
+ * 弹窗（.ui-scrim / .ui-dialog）的进场写在 kit.css 里，跟着组件走。 */
 
-.sheet {
-  animation: m-fade var(--t-mid) var(--ease);
-}
-.sheet__panel {
-  animation: m-drop var(--t-slow) var(--ease-out);
-}
 .ctx {
   animation: m-drop var(--t-fast) var(--ease-out);
 }

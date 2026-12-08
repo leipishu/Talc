@@ -1823,29 +1823,9 @@
    工作区上：左边文件清单，右边逐行差异，并排 / 统一两种视图。
    行高固定 20px，大 patch 走虚拟滚动（见 DiffView.tsx）。 */
 
-.gitsheet {
-  position: fixed;
-  inset: 0;
-  z-index: 72;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(var(--h-bar) + 18px) 32px 32px;
-  background: rgba(0, 0, 0, 0.36);
-  animation: m-fade var(--t-fast) var(--ease);
-}
+/* 弹窗外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx，size="wide"） */
 .gitsheet__panel {
-  display: flex;
-  flex-direction: column;
-  width: min(1180px, 100%);
-  height: min(880px, 100%);
-  min-height: 0;
-  overflow: hidden;
-  background: var(--bg-canvas);
-  border: 1px solid var(--stroke-strong);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-2);
-  animation: m-rise var(--t-mid) var(--ease-out);
+  --dlg-w: 1180px;
 }
 .gitsheet__head {
   flex: none;

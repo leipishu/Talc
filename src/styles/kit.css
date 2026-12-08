@@ -353,6 +353,53 @@
   pointer-events: none;
 }
 
+/* ── 弹窗 ─────────────────────────────────────────────────
+ * 收掉 .sheet / .gitsheet / .npalette / .addw 四套外观。内部结构（分栏、标题栏、
+ * 底部按钮）仍由各弹窗自己的类排，这里只统一"外壳"：遮罩、圆角、阴影、进场。
+ * 焦点陷阱与 inert 在 ui/kit/overlay/Dialog.tsx。 */
+
+.ui-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background-color: var(--scrim);
+  animation: m-fade var(--t-fast) var(--ease);
+}
+
+/* 命令面板按惯例贴顶：眼睛不用往下找 */
+.ui-scrim.is-top {
+  align-items: start;
+  padding-top: 12vh;
+}
+
+.ui-dialog {
+  --dlg-w: 620px;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dlg-w), 100%);
+  max-height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-2);
+  animation: m-drop var(--t-slow) var(--ease-out);
+}
+
+.ui-dialog.is-sm {
+  --dlg-w: 480px;
+}
+.ui-dialog.is-lg {
+  --dlg-w: 880px;
+}
+.ui-dialog.is-wide {
+  --dlg-w: 1180px;
+  height: min(880px, 100%);
+}
+
 /* ── 滚动条 ───────────────────────────────────────────────
  * 全应用唯一来源（原来写在 tokens.css 里，和令牌混在一起）。
  * 默认 10px 细条、拇指半透明；需要彻底隐藏的地方加 .ui-scroll--hide。

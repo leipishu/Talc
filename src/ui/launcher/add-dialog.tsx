@@ -1,6 +1,9 @@
 import { For, Show } from "solid-js";
 import { t } from "../../i18n";
 import { IconPlus, IconX } from "../icons";
+import { Button } from "../kit/core/Button";
+import { IconButton } from "../kit/core/IconButton";
+import { Dialog } from "../kit/overlay/Dialog";
 import type { LauncherActions } from "./actions";
 import { contentFor } from "./card";
 import type { WidgetDef } from "./layout";
@@ -17,46 +20,46 @@ export function AddWidgets(props: {
 }) {
   return (
     <Show when={props.open}>
-      <div class="addw">
-        <div class="addw__scrim" onClick={props.onClose} />
-        <div class="addw__box" role="dialog" aria-modal="true">
-          <header class="addw__head">
-            <h2>{t("launcher.addWidget")}</h2>
-            <button class="addw__close" onClick={props.onClose}>
-              <IconX size={14} />
-            </button>
-          </header>
-          <Show
-            when={props.available.length > 0}
-            fallback={<p class="addw__empty">{t("launcher.noWidgets")}</p>}
-          >
-            <div class="addw__grid">
-              <For each={props.available}>
-                {(widget) => (
-                  <div class="addw__item">
-                    <div class="addw__preview">
-                      <div class="wcard__body">
-                        {contentFor(
-                          { id: widget.id, w: 2, h: 1, x: 0, y: 0 },
-                          props.state,
-                          props.actions,
-                        )}
-                      </div>
-                    </div>
-                    <div class="addw__foot">
-                      <span>{widget.title()}</span>
-                      <button class="addw__add" onClick={() => props.onAdd(widget.id)}>
-                        <IconPlus size={12} />
-                        {t("launcher.add")}
-                      </button>
+      <Dialog label={t("launcher.addWidget")} class="addw__box" onClose={props.onClose}>
+        <header class="addw__head">
+          <h2>{t("launcher.addWidget")}</h2>
+          <IconButton label={t("launcher.close")} class="addw__close" onClick={props.onClose}>
+            <IconX size={14} />
+          </IconButton>
+        </header>
+        <Show
+          when={props.available.length > 0}
+          fallback={<p class="addw__empty">{t("launcher.noWidgets")}</p>}
+        >
+          <div class="addw__grid">
+            <For each={props.available}>
+              {(widget) => (
+                <div class="addw__item">
+                  <div class="addw__preview">
+                    <div class="wcard__body">
+                      {contentFor(
+                        { id: widget.id, w: 2, h: 1, x: 0, y: 0 },
+                        props.state,
+                        props.actions,
+                      )}
                     </div>
                   </div>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
-      </div>
+                  <div class="addw__foot">
+                    <span>{widget.title()}</span>
+                    <Button
+                      size="sm"
+                      icon={<IconPlus size={12} />}
+                      onClick={() => props.onAdd(widget.id)}
+                    >
+                      {t("launcher.add")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </For>
+          </div>
+        </Show>
+      </Dialog>
     </Show>
   );
 }

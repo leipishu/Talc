@@ -15,6 +15,7 @@ const arg = (name, fallback) => {
 const url = arg("url");
 const out = arg("out", ".perf/shot.png");
 const click = arg("click");
+const evaluate = arg("eval");
 const width = Number(arg("width", "1280"));
 const height = Number(arg("height", "820"));
 const scale = Number(arg("scale", "1"));
@@ -94,6 +95,11 @@ await send("Emulation.setDeviceMetricsOverride", {
 });
 await send("Page.navigate", { url });
 await sleep(2600);
+
+if (evaluate) {
+  await send("Runtime.evaluate", { expression: evaluate, returnByValue: true });
+  await sleep(700);
+}
 
 if (click) {
   const result = await send("Runtime.evaluate", {
