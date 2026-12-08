@@ -17,14 +17,8 @@ import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
 import { Button } from "../../ui/kit/core/Button";
 import { IconButton } from "../../ui/kit/core/IconButton";
-import {
-  clickSuppressed,
-  dragLabel,
-  dragWidth,
-  draggingTab,
-  dropAt,
-  startTabDrag,
-} from "../tabs/drag";
+import { clickSuppressed, dragLabel, dragWidth, draggingTab, startTabDrag } from "../tabs/drag";
+import { dropTarget } from "../../ui/shell/dropTarget";
 
 function Empty() {
   return (
@@ -245,10 +239,10 @@ export function Leaf(props: { leafId: string }) {
   // 被拖的那一篇从条上摘下来：其它标签因此真的让开，而不是等松手才重排
   const ids = createMemo(() => (leaf()?.tabs ?? []).filter((id) => id !== draggingTab()));
   const active = createMemo(() => leaf()?.active ?? null);
-  // dropAt 只在拖动期间有值（拖标签或从树里拖文件），所以它本身就是"有东西在手上"的判据
+  // dropTarget 只在拖动期间有值（拖标签或从树里拖文件），它本身就是"有东西在手上"的判据
   const insert = () => {
-    const at = dropAt();
-    return at && at.leafId === props.leafId ? at.index : null;
+    const at = dropTarget();
+    return at?.kind === "insert" && at.leafId === props.leafId ? at.index : null;
   };
 
   return (
@@ -257,7 +251,7 @@ export function Leaf(props: { leafId: string }) {
       data-leaf={props.leafId}
       classList={{
         "is-active": workspace.activeLeaf === props.leafId,
-        "is-drop": dropAt()?.leafId === props.leafId,
+        "is-drop": dropTarget()?.leafId === props.leafId,
       }}
       onPointerDown={() => focusLeaf(props.leafId)}
     >

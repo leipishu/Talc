@@ -21,11 +21,11 @@ import { t } from "../../i18n";
 import { Preview } from "../../preview/Preview";
 import { EditorSurface } from "../editor/EditorSurface";
 import { IconChevron } from "../icons";
-import { DropHint } from "./DropHint";
+import { DropZones } from "./DropZones";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
-import { dragLabel, draggingArticle, draggingTab, dropPane, dropSplit } from "./tabDrag";
+import { overlayFor } from "./dropTarget";
 
 const percent = (value: number): string => `${(value * 100).toFixed(4)}%`;
 
@@ -125,7 +125,6 @@ function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
   return (
     <main
       class="paper"
-      classList={{ "is-drop-target": dropPane() === props.leafId }}
       data-leaf-id={props.leafId}
       onPointerDown={() => {
         setFocusPane(ctx.id, props.leafId);
@@ -134,6 +133,7 @@ function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
       }}
     >
       <TabStrip leafId={props.leafId} />
+      <Show when={overlayFor(props.leafId)}>{(target) => <DropZones target={target()} />}</Show>
 
       <div class="paper__body" classList={{ "is-stacked": view.stacked() }} ref={host}>
         <div class="paper__main">
@@ -160,24 +160,6 @@ function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
   );
 }
 
-/** 拖标签到某一叶的边缘：盖在那一半上的落点示意，松手之后新窗格就长在这一块。 */
-function useDropBox(): () => Record<string, string> | null {
-  const ctx = useMode();
-  return createMemo(() => {
-    const at = dropSplit();
-    if (!at) return null;
-    const rect = boundsOf(ctx.session.layout).get(at.leafId);
-    if (!rect) return null;
-
-    const horizontal = at.side === "left" || at.side === "right";
-    const w = horizontal ? rect.w / 2 : rect.w;
-    const h = horizontal ? rect.h : rect.h / 2;
-    const x = at.side === "right" ? rect.x + rect.w / 2 : rect.x;
-    const y = at.side === "bottom" ? rect.y + rect.h / 2 : rect.y;
-    return boxOf({ x, y, w, h });
-  });
-}
-
 /** 编辑区：叶子平铺 + 分隔条浮在接缝上。
  *
  *  刻意不做递归组件。分屏意味着"某个叶子换了父节点"，递归写法会逼 Solid 把整棵
@@ -188,10 +170,6 @@ export function Stage(props: { preview?: boolean }) {
   const ids = createMemo(() => leafIds(ctx.id));
   const rects = createMemo(() => boundsOf(ctx.session.layout));
   const lines = createMemo(() => splitLines(ctx.session.layout));
-  const drop = useDropBox();
-
-  // 标签和侧栏文章都会开出分屏，落点提示是同一块
-  const dragSplit = () => (draggingTab() || draggingArticle() ? dropSplit() : null);
 
   return (
     <div class="stage" data-drop="editor" classList={{ "is-split": ids().length > 1 }}>
@@ -215,14 +193,6 @@ export function Stage(props: { preview?: boolean }) {
           />
         )}
       </For>
-
-      <Show when={dragSplit() ? drop() : null}>
-        {(style) => (
-          <div class="stage__drop" style={style()} aria-hidden="true">
-            <DropHint label={dragLabel()} />
-          </div>
-        )}
-      </Show>
     </div>
   );
 }

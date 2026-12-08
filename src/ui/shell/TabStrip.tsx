@@ -16,19 +16,17 @@ import {
 import type { LeafId, ModeId, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
-import { IconPlus, IconX } from "../icons";
+import { IconPlus, IconSplitRight, IconX } from "../icons";
 import { attachStrip } from "./stripScroll";
 import { TabMenu } from "./TabMenu";
 import type { TabMenuItem } from "./TabMenu";
 import { useFlip, useReveal } from "./stripMotion";
-import {
-  clickSuppressed,
-  dragLabel,
-  dragWidth,
-  draggingTab,
-  dropIndex,
-  startTabDrag,
-} from "./tabDrag";
+import { MAX_LEAVES } from "../../layout/layoutTree";
+import type { SplitSide } from "../../layout/layoutTree";
+import { splitPane } from "../../app/modes/layout";
+import { newLeafId } from "../../app/modes/migrate";
+import { clickSuppressed, dragLabel, dragWidth, draggingTab, startTabDrag } from "./tabDrag";
+import { dropTarget } from "./dropTarget";
 
 /** 落点轮廓：和被拖的标签同宽，只画一个虚线框。
  *  实体在光标上（那是真标签的克隆），条上留的是"它会插在这里"的位置，
@@ -102,9 +100,13 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
   );
 }
 
-/** 标签条右端：在这一栏新开文件，或整栏关掉。 */
+/** 标签条右端：分屏菜单、在这一栏新开文件、整栏关掉。
+ *
+ *  分屏以前只有"拖到边缘"一条路，区域还是隐形的；菜单把四向分屏变成显式动作，
+ *  与拖拽走同一套 splitPane / splitTab。到 4 叶上限时置灰。 */
 function GroupActions(props: { leafId: LeafId; single: boolean }) {
   const id = () => currentMode();
+  const [menu, setMenu] = createSignal<{ x: number; y: number } | null>(null);
 
   const open = () => {
     const mode = id();
@@ -116,9 +118,33 @@ function GroupActions(props: { leafId: LeafId; single: boolean }) {
     if (!mode) return;
     if (closeGroup(mode, props.leafId) === "dirty") showToast(t("tab.closeDirty"));
   };
+  const split = (side: SplitSide) => {
+    const mode = id();
+    if (mode) splitPane(mode, props.leafId, side, newLeafId());
+  };
+
+  const items = (): TabMenuItem[] => {
+    const mode = id();
+    const full = mode ? leafIds(mode).length >= MAX_LEAVES : true;
+    return [
+      { label: t("pane.splitLeft"), disabled: full, run: () => split("left") },
+      { label: t("pane.splitRight"), disabled: full, run: () => split("right") },
+      { label: t("pane.splitUp"), disabled: full, run: () => split("top") },
+      { label: t("pane.splitDown"), disabled: full, run: () => split("bottom") },
+      { label: t("tab.closeGroup"), disabled: props.single, run: shut },
+    ];
+  };
 
   return (
     <>
+      <button
+        class="tabstrip__add"
+        title={t("pane.split")}
+        aria-haspopup="menu"
+        onClick={(event) => setMenu({ x: event.clientX, y: event.clientY })}
+      >
+        <IconSplitRight size={12} />
+      </button>
       <button class="tabstrip__add" title={t("tab.open")} onClick={open}>
         <IconPlus size={12} />
       </button>
@@ -126,6 +152,17 @@ function GroupActions(props: { leafId: LeafId; single: boolean }) {
         <button class="tabstrip__add tabstrip__shut" title={t("tab.closeGroup")} onClick={shut}>
           <IconX size={11} />
         </button>
+      </Show>
+      <Show when={menu()}>
+        {(pos) => (
+          <TabMenu
+            x={pos().x}
+            y={pos().y}
+            title={t("pane.split")}
+            items={items()}
+            onDone={() => setMenu(null)}
+          />
+        )}
       </Show>
     </>
   );
@@ -224,8 +261,8 @@ export function TabStrip(props: { leafId: LeafId }) {
 
   // 占位块插在第几个之前；null 表示不显示
   const insert = () => {
-    const at = dropIndex();
-    return at && at.leafId === props.leafId && draggingTab() ? at.index : null;
+    const at = dropTarget();
+    return at?.kind === "insert" && at.leafId === props.leafId && draggingTab() ? at.index : null;
   };
 
   let strip: HTMLDivElement | undefined;

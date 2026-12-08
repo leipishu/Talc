@@ -1,52 +1,37 @@
 import { createSignal } from "solid-js";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "../../ui/shell/tabLift";
 import { MAX_LEAVES, collectLeaves, findLeaf } from "../../layout/layoutTree";
-import type { SplitSide } from "../../layout/layoutTree";
+import { zoneAt } from "../../layout/dropZones";
 import { loadInto } from "../io";
 import { activeTab, leafOfTab, moveTab, splitWith } from "../store/tabs";
 import { workspace } from "../store/workspace";
+import {
+  clearDropTarget,
+  dropTarget,
+  leafAt,
+  resolveDrop,
+  setDropTarget,
+  stripAt,
+} from "../../ui/shell/dropTarget";
 
 /** 笔记标签条的拖拽：组内换位、跨叶子搬运、拖到叶子边缘开分屏。
  *
- *  与博客共用"手上那一块"的动作（`ui/shell/tabLift`），但落点语义不同：
- *  博客是固定的主栏 / 副栏两组，笔记是一棵布局树，目标可以是任意叶子，
- *  分屏也发生在被指向的那一栏上，而不是整个编辑区。
- *
- *  走指针事件而不是 HTML5 拖放：Windows 上 Tauri 把窗口级拖放交给系统，
- *  页面内的 dragstart / drop 会被判成"不可投放"。 */
+ *  落点规则与博客共用 `ui/shell/dropTarget`：五分区、不可用置灰、条上只算插入。
+ *  与博客的差别只在"落到哪棵布局树"——这里写笔记的 workspace。 */
 
 export const [draggingTab, setDraggingTab] = createSignal<string | null>(null);
-/** 落到某条标签条上：插在第几个（去掉被拖那一篇之后的序号） */
-export const [dropAt, setDropAt] = createSignal<{ leafId: string; index: number } | null>(null);
-/** 落到某个叶子的边缘：往这一侧开分屏 */
-export const [dropSplit, setDropSplit] = createSignal<{ leafId: string; side: SplitSide } | null>(
-  null,
-);
 /** 落点轮廓要与被拖的标签同形同尺寸 */
 export const [dragWidth, setDragWidth] = createSignal(0);
 export const [dragLabel, setDragLabel] = createSignal("");
 
 /** 指针移动超过这个距离才算拖拽，避免点标签变成拖标签。 */
 const THRESHOLD = 4;
-/** 标签条下沿再往下这么多像素仍按"在条上"处理，手抖不会变成开分屏。 */
-const STRIP_GRAB = 20;
 
 let suppressUntil = 0;
 
 /** 拖完紧接着的那次 click 要吞掉，否则松手会顺手切标签。 */
 export function clickSuppressed(): boolean {
   return Date.now() < suppressUntil;
-}
-
-/** 边缘带：靠边就是"往这一侧开分屏"。 */
-function sideAt(x: number, y: number, box: DOMRect): SplitSide | null {
-  const px = (x - box.left) / Math.max(1, box.width);
-  const py = (y - box.top) / Math.max(1, box.height);
-  if (px < 0.24) return "left";
-  if (px > 0.76) return "right";
-  if (py < 0.18) return "top";
-  if (py > 0.82) return "bottom";
-  return null;
 }
 
 /** 按标签的实际盒模型算插入位置。被拖的那一篇已经不在条上了，
@@ -64,93 +49,46 @@ function stripIndex(strip: HTMLElement, x: number, dragId: string | null): numbe
   return index;
 }
 
-/** 指针是否在某条标签条上（含下沿容差带）。这一段不能靠 elementFromPoint：
- *  容差带里命中的是编辑器，不是条。 */
-function stripNear(x: number, y: number): HTMLElement | null {
-  for (const strip of document.querySelectorAll<HTMLElement>(".ntabs__list")) {
-    const box = strip.getBoundingClientRect();
-    if (x < box.left || x > box.right) continue;
-    if (y < box.top || y > box.bottom + STRIP_GRAB) continue;
-    return strip;
-  }
-  return null;
-}
-
-type Target =
-  | { kind: "strip"; leafId: string; index: number }
-  | { kind: "leaf"; leafId: string; side: SplitSide | null }
-  | { kind: "none" };
-
-function targetUnder(x: number, y: number): Target {
-  const el = document.elementFromPoint(x, y) as HTMLElement | null;
-
-  const strip = el?.closest<HTMLElement>(".ntabs__list") ?? stripNear(x, y);
-  const leafId = strip?.dataset.leaf;
-  if (strip && leafId) {
-    return { kind: "strip", leafId, index: stripIndex(strip, x, draggingTab()) };
-  }
-
-  const leaf = el?.closest<HTMLElement>(".nleaf");
-  const onLeaf = leaf?.dataset.leaf;
-  if (leaf && onLeaf) {
-    return { kind: "leaf", leafId: onLeaf, side: sideAt(x, y, leaf.getBoundingClientRect()) };
-  }
-  return { kind: "none" };
-}
-
-function clearState(): void {
-  setDraggingTab(null);
-  setDragWidth(0);
-  setDragLabel("");
-  setDropAt(null);
-  setDropSplit(null);
-  document.body.classList.remove("is-tab-dragging");
-}
-
-/** 每次移动重算落点。三种语义各自独立：条内换位、跨栏搬运、边缘开分屏。 */
+/** 每次移动重算落点。条上 → 插入；叶子正文 → 五分区之一。 */
 function updateDrop(tabId: string, x: number, y: number): void {
-  const hit = targetUnder(x, y);
   const from = leafOfTab(tabId);
   if (!from) return;
 
-  if (hit.kind === "strip") {
-    setDropAt({ leafId: hit.leafId, index: hit.index });
-    setDropSplit(null);
+  const strip = stripAt(x, y, ".ntabs__list");
+  const stripLeaf = strip?.dataset.leaf;
+  if (strip && stripLeaf) {
+    setDropTarget({ kind: "insert", leafId: stripLeaf, index: stripIndex(strip, x, tabId) });
     return;
   }
 
-  if (hit.kind === "leaf") {
-    const side = hit.side;
-    // 同一栏只有这一篇时开分屏会把主栏搬空，等于原地不动
-    const canSplit =
-      side !== null &&
-      collectLeaves(workspace.layout).length < MAX_LEAVES &&
-      (hit.leafId !== from.id || from.tabs.length > 1);
-    if (side && canSplit) {
-      setDropSplit({ leafId: hit.leafId, side });
-      setDropAt(null);
-      return;
-    }
-    // 落在另一栏的正文上：整栏接收，插到那一栏的条尾
-    if (hit.leafId !== from.id) {
-      const target = findLeaf(workspace.layout, hit.leafId);
-      setDropAt({ leafId: hit.leafId, index: target?.tabs.length ?? 0 });
-      setDropSplit(null);
-      return;
-    }
+  const hit = leafAt(x, y, ".nleaf");
+  const zone = hit ? zoneAt(x, y, hit.box) : null;
+  if (!hit || !zone) {
+    clearDropTarget();
+    return;
   }
 
-  setDropAt(null);
-  setDropSplit(null);
+  setDropTarget(
+    resolveDrop(hit.leafId, zone, {
+      sourceLeaf: from.id,
+      leaves: collectLeaves(workspace.layout).length,
+      maxLeaves: MAX_LEAVES,
+      tabsIn: (leafId) => findLeaf(workspace.layout, leafId)?.tabs.length ?? 0,
+    }),
+  );
 }
 
-/** 松手结算：分屏优先，其次换位 / 搬运。返回是否真的动了布局。 */
+/** 松手结算：读的就是屏幕上高亮的那一个落点。返回是否真的动了布局。 */
 function applyDrop(tabId: string): boolean {
-  const split = dropSplit();
-  if (split) return splitWith(tabId, split.leafId, split.side);
-
-  const at = dropAt();
-  if (at) return moveTab(tabId, at.leafId, at.index);
+  const target = dropTarget();
+  clearDropTarget();
+  if (!target) return false;
+  if (target.kind === "split") return splitWith(tabId, target.leafId, target.side);
+  if (target.kind === "into") {
+    const leaf = findLeaf(workspace.layout, target.leafId);
+    return moveTab(tabId, target.leafId, leaf?.tabs.length ?? 0);
+  }
+  if (target.kind === "insert") return moveTab(tabId, target.leafId, target.index);
   return false;
 }
 
@@ -221,7 +159,10 @@ function followPointer(ctx: {
     if (!active) return;
     suppressUntil = Date.now() + 250;
     const moved = commit ? applyDrop(tabId) : false;
-    clearState();
+    setDraggingTab(null);
+    setDragWidth(0);
+    setDragLabel("");
+    document.body.classList.remove("is-tab-dragging");
     if (!moved) return dissolveTab();
     settleTab(tabId, leafScope(tabId));
   };
@@ -250,58 +191,49 @@ function leafScope(tabId: string): ParentNode {
 }
 
 /** 从文件树拖进窗格。树内移动走 HTML5 拖放（见 `explorer/Row.tsx`），
- *  这里只补"落到编辑区"那一半——落点语义与拖标签完全相同：
- *  条上插入、跨栏搬运、边缘开分屏。 */
+ *  这里只补"落到编辑区"那一半——落点语义与拖标签完全相同。 */
 export function updateRowDrop(x: number, y: number): void {
-  const hit = targetUnder(x, y);
-
-  if (hit.kind === "strip") {
-    setDropAt({ leafId: hit.leafId, index: hit.index });
-    setDropSplit(null);
+  const hit = leafAt(x, y, ".nleaf");
+  const zone = hit ? zoneAt(x, y, hit.box) : null;
+  if (!hit || !zone) {
+    clearDropTarget();
     return;
   }
-
-  if (hit.kind === "leaf") {
-    if (hit.side && collectLeaves(workspace.layout).length < MAX_LEAVES) {
-      setDropSplit({ leafId: hit.leafId, side: hit.side });
-      setDropAt(null);
-      return;
-    }
-    const target = findLeaf(workspace.layout, hit.leafId);
-    setDropAt({ leafId: hit.leafId, index: target?.tabs.length ?? 0 });
-    setDropSplit(null);
-    return;
-  }
-
-  setDropAt(null);
-  setDropSplit(null);
+  setDropTarget(
+    resolveDrop(hit.leafId, zone, {
+      sourceLeaf: null,
+      leaves: collectLeaves(workspace.layout).length,
+      maxLeaves: MAX_LEAVES,
+      tabsIn: (leafId) => findLeaf(workspace.layout, leafId)?.tabs.length ?? 0,
+    }),
+  );
 }
 
 export function clearRowDrop(): void {
-  setDropAt(null);
-  setDropSplit(null);
+  clearDropTarget();
   setDragLabel("");
 }
 
-/** 松手结算：分屏优先，其次插进目标栏的条尾。
+/** 松手结算：分屏优先，其次插进目标栏。
  *  多选时只开第一篇——一次拖十篇进来会把标签条瞬间塞满。 */
 export async function dropRowsInto(paths: string[]): Promise<void> {
-  const split = dropSplit();
-  const at = dropAt();
+  const target = dropTarget();
   clearRowDrop();
   const path = paths[0];
-  if (!path) return;
+  if (!path || !target || target.kind === "blocked") return;
 
-  if (split) {
+  if (target.kind === "split") {
     // 先开在当前栏，再把它分出去：openNote 只认"已经存在的标签"
     await loadInto(path);
     const tab = activeTab();
-    if (tab) splitWith(tab.id, split.leafId, split.side);
+    if (tab) splitWith(tab.id, target.leafId, target.side);
     return;
   }
 
-  if (!at) return;
-  await loadInto(path, { leafId: at.leafId });
+  await loadInto(path, { leafId: target.leafId });
   const tab = activeTab();
-  if (tab) moveTab(tab.id, at.leafId, at.index);
+  if (!tab) return;
+  const leaf = findLeaf(workspace.layout, target.leafId);
+  const index = target.kind === "insert" ? target.index : (leaf?.tabs.length ?? 0);
+  moveTab(tab.id, target.leafId, index);
 }

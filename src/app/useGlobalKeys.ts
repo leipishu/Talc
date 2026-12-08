@@ -25,6 +25,8 @@ import {
   splitPropsOpen,
   theme,
 } from "./store";
+import { splitPane } from "./modes/layout";
+import { newLeafId } from "./modes/migrate";
 import { t } from "../i18n";
 
 function togglePanel(): void {
@@ -111,6 +113,15 @@ function handleInline(event: KeyboardEvent, key: string, shift: boolean): boolea
   return true;
 }
 
+/** Ctrl+\\ 向右分屏，Ctrl+Shift+\\ 向下分屏。与标签条菜单、拖拽共用 splitPane。 */
+function handleSplit(key: string, shift: boolean): boolean {
+  if (key !== "\\") return false;
+  const id = currentMode();
+  if (!id) return false;
+  splitPane(id, focusPane(id), shift ? "bottom" : "right", newLeafId());
+  return true;
+}
+
 function handleTab(key: string, shift: boolean): boolean {
   if (key === "tab") {
     cycleTab(shift ? -1 : 1);
@@ -160,7 +171,7 @@ function handle(event: KeyboardEvent): void {
     return;
   }
 
-  if (handleTab(key, shift)) {
+  if (handleTab(key, shift) || handleSplit(key, shift)) {
     event.preventDefault();
     return;
   }

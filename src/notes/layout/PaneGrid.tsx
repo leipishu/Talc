@@ -5,9 +5,10 @@ import { Leaf } from "./Leaf";
 import { PaneSplitter } from "../../layout/PaneSplitter";
 import { resizeSplit } from "../store/pane";
 import { workspace } from "../store/workspace";
-import { clearRowDrop, dragLabel, dropRowsInto, dropSplit, updateRowDrop } from "../tabs/drag";
+import { clearRowDrop, dropRowsInto, updateRowDrop } from "../tabs/drag";
+import { overlayFor } from "../../ui/shell/dropTarget";
+import { DropZones } from "../../ui/shell/DropZones";
 import { PATH_MIME } from "../explorer/dnd";
-import { DropHint } from "../../ui/shell/DropHint";
 
 /** 窗格容器：叶子平铺 + 分隔条浮在接缝上。
  *
@@ -25,23 +26,6 @@ function boxOf(rect: Rect | undefined): Record<string, string> {
     width: percent(rect.w),
     height: percent(rect.h),
   };
-}
-
-/** 拖标签时盖在目标叶子半边上的落点示意：松手之后新窗格就长在这一块。 */
-function useDropBox(): () => Record<string, string> | null {
-  return createMemo(() => {
-    const at = dropSplit();
-    if (!at) return null;
-    const rect = boundsOf(workspace.layout).get(at.leafId);
-    if (!rect) return null;
-
-    const horizontal = at.side === "left" || at.side === "right";
-    const w = horizontal ? rect.w / 2 : rect.w;
-    const h = horizontal ? rect.h : rect.h / 2;
-    const x = at.side === "right" ? rect.x + rect.w / 2 : rect.x;
-    const y = at.side === "bottom" ? rect.y + rect.h / 2 : rect.y;
-    return boxOf({ x, y, w, h });
-  });
 }
 
 /** 从树里拖文件进编辑区：整块都是落点，语义与拖标签一致。 */
@@ -79,7 +63,6 @@ export function PaneGrid() {
   const ids = createMemo(() => collectLeaves(workspace.layout).map((leaf) => leaf.id));
   const rects = createMemo(() => boundsOf(workspace.layout));
   const lines = createMemo(() => splitLines(workspace.layout));
-  const drop = useDropBox();
 
   return (
     <div class="ngrid" {...rowDrop()}>
@@ -87,6 +70,7 @@ export function PaneGrid() {
         {(id) => (
           <div class="ngrid__cell" style={boxOf(rects().get(id))}>
             <Leaf leafId={id} />
+            <Show when={overlayFor(id)}>{(target) => <DropZones target={target()} />}</Show>
           </div>
         )}
       </For>
@@ -103,14 +87,6 @@ export function PaneGrid() {
           />
         )}
       </For>
-
-      <Show when={drop()}>
-        {(style) => (
-          <div class="ngrid__drop" style={style()} aria-hidden="true">
-            <DropHint label={dragLabel()} />
-          </div>
-        )}
-      </Show>
     </div>
   );
 }
