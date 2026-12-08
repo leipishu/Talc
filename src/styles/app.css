@@ -2037,7 +2037,7 @@ body.is-dragging * {
   box-shadow: var(--shadow-1);
   pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, -2px);
+  transform: translate(-50%, var(--tip-shift, -2px));
   transition:
     opacity var(--t-fast) var(--ease),
     transform var(--t-fast) var(--ease);
