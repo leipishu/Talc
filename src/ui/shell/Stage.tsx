@@ -13,7 +13,7 @@ import { DropRegion } from "./DropRegion";
 import { PaperEmpty } from "./PaperEmpty";
 import { Splitter } from "./Splitter";
 import { TabStrip } from "./TabStrip";
-import { draggingTab, dropPane, dropSide } from "./tabDrag";
+import { draggingArticle, draggingTab, dropPane, dropSide } from "./tabDrag";
 
 /** 一栏的预览状态：开合、方向、尺寸、上限，两栏各算各的。 */
 function usePanePreview(pane: Pane, width: () => number, enabled?: boolean) {
@@ -203,7 +203,8 @@ export function Stage(props: { preview?: boolean }) {
   const width = useWidth(() => host);
 
   const split = () => splitOpen(ctx.id);
-  const side = () => (draggingTab() ? dropSide() : null);
+  // 标签和侧栏文章都会开出分屏，落点提示是同一块：手上有没有东西由两个信号共同决定
+  const side = () => (draggingTab() || draggingArticle() ? dropSide() : null);
 
   return (
     <div

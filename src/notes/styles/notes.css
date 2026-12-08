@@ -384,25 +384,8 @@
   opacity: 0;
 }
 
-/* 跟手的克隆：app.css 里的 .tab-drag-ghost 是给博客的 .tab 写的，
-   而 .ntab 晚加载会把 position 抢回 relative——这里按两个类名钉住。 */
-.ntab.tab-drag-ghost {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 999;
-  margin: 0;
-  padding: 0 5px 0 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--stroke));
-  border-radius: var(--r-md);
-  background: var(--bg-elevated);
-  color: var(--text-1);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
-  pointer-events: none;
-  transition:
-    scale var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
-}
+/* 跟手的克隆已经统一到 app.css 的 .drag-ghost：克隆时摘掉 .ntab，
+   所以这里不再需要"按两个类名钉住"那一段。 */
 
 /* 按住标签条空白处横向拖动 */
 .ntabs__list.is-panning {

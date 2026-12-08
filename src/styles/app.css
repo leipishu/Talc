@@ -263,19 +263,35 @@
 .tab.is-settling {
   opacity: 0;
 }
-/* 拿在手上的那块：真标签的克隆，抬起来跟着指针走。
-   位置只由 transform 决定；抬起感用独立的 scale 属性做，两者不打架。 */
-.tab-drag-ghost {
+/* 拿在手上的那一块：真标签的克隆，抬起来跟着指针走。
+   位置只由 transform 决定；抬起感用独立的 scale 属性做，两者不打架。
+
+   克隆里保留来源类（.tab / .ntab / .art-item）——关闭按钮的显隐、名字的省略号
+   都挂在这些类上，摘掉就成了空壳。但正因为保留了，notes.css 与 panels.css 在
+   主样式之后加载，单写 .drag-ghost 压不住它们写死的 position / margin /
+   border-radius，所以盒子这一段带上来源类提权重。底色不在这里定：
+   `.is-on` 的强调底色应该继续生效，那是"拿着的正是当前这一篇"的提示。 */
+.drag-ghost {
+  background: var(--bg-elevated);
+  font-size: 12px;
+}
+
+.tab.drag-ghost,
+.ntab.drag-ghost,
+.art-item.drag-ghost {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
+  padding: 0 5px 0 10px;
+  overflow: hidden;
   pointer-events: none;
   border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--stroke));
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 26%, var(--stroke));
-  border-radius: 7px;
-  background: var(--bg-elevated);
+  border-radius: var(--r-md);
   color: var(--text-1);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
   will-change: transform;
@@ -284,7 +300,8 @@
     scale var(--t-fast) var(--ease),
     box-shadow var(--t-fast) var(--ease);
 }
-.tab-drag-ghost.is-lifted {
+
+.drag-ghost.is-lifted {
   scale: 1.04;
   box-shadow: var(--shadow-2);
 }

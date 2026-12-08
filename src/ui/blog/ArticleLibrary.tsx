@@ -14,6 +14,7 @@ import { RenameInput } from "../RenameInput";
 import { useLibrary } from "./useLibrary";
 import { Button } from "../kit/core/Button";
 import { IconButton } from "../kit/core/IconButton";
+import { clickSuppressed, startArticleDrag } from "../shell/tabDrag";
 
 function join(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
@@ -105,7 +106,8 @@ function Group(props: {
   );
 }
 
-/** 一行文章：双击改名，右键出菜单。改名走和文件树同一套逻辑。 */
+/** 一行文章：双击改名，右键出菜单，拖到编辑区边缘开分屏。
+ *  改名走和文件树同一套逻辑。 */
 function ArticleRow(props: {
   article: Article;
   changed: boolean;
@@ -126,7 +128,13 @@ function ArticleRow(props: {
         <button
           class="art-item"
           classList={{ "is-on": props.active }}
-          onClick={props.onOpen}
+          onClick={() => {
+            // 拖完紧接着的那次 click 要吞掉，否则松手会顺手打开这一篇
+            if (!clickSuppressed()) props.onOpen();
+          }}
+          onPointerDown={(event) =>
+            startArticleDrag(event, props.article.path, props.article.title || stem())
+          }
           onDblClick={(event) => {
             event.preventDefault();
             setRenaming(props.article.path);

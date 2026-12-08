@@ -853,6 +853,8 @@
   padding: 6px 8px;
   border-radius: var(--r-sm);
   text-align: left;
+  /* 可以整行拖去分屏：拖动时不该顺手选中标题文字 */
+  user-select: none;
 }
 .art-item:hover {
   background: var(--bg-hover);

@@ -22,7 +22,9 @@ function place(x: number, y: number): void {
 /** 克隆真标签并挂到 body 上：文字、关闭按钮、宽度、选中态都和条上一模一样。 */
 export function liftTab(source: HTMLElement, rect: DOMRect): void {
   const node = source.cloneNode(true) as HTMLElement;
-  node.classList.add("tab-drag-ghost");
+  // 来源类必须留着：关闭按钮的显隐挂在 `.ntab.is-on .ntab__close` 上，
+  // 名字的省略号挂在 `.tab__name` 上——摘掉父类，手上这一块就成了空壳。
+  node.classList.add("drag-ghost");
   node.removeAttribute("data-tab-index");
   node.removeAttribute("data-tab-id");
   node.removeAttribute("role");

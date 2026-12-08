@@ -9,6 +9,7 @@ import {
   splitWith,
 } from "../../app/modes/store";
 import type { ModeId, Pane, SplitSide } from "../../app/modes/types";
+import { readIntoPane } from "../../app/document";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "./tabLift";
 
 /** 标签拖拽走指针事件，不用 HTML5 drag-and-drop：
@@ -24,6 +25,10 @@ export const [dropIndex, setDropIndex] = createSignal<{ group: Pane; index: numb
 /** 被拖标签的宽度与名字：落点轮廓要和它同形同尺寸 */
 export const [dragWidth, setDragWidth] = createSignal(0);
 export const [dragLabel, setDragLabel] = createSignal("");
+
+/** 正在从侧栏拖一篇还没打开的文章。与 draggingTab 分开：
+ *  它不参与条内排序（没有 dropIndex），只是把"有东西在手上"这件事告诉舞台。 */
+export const [draggingArticle, setDraggingArticle] = createSignal<string | null>(null);
 
 /** 指针移动超过这个距离才算拖拽，避免点标签变成拖标签。 */
 const THRESHOLD = 4;
@@ -213,6 +218,57 @@ export function startTabDrag(event: PointerEvent, tabId: string, label: string):
   followPointer({ mode, tabId, label, source, event });
 }
 
+/** 指针跟踪的骨架：阈值、捕获释放、Esc 取消、监听摘除。
+ *  两种拖拽（标签 / 侧栏文章）只在"抬起什么、怎么算落点、松手做什么"上不同。 */
+function trackPointer(ctx: {
+  source: HTMLElement;
+  event: PointerEvent;
+  onBegin: (rect: DOMRect) => void;
+  onMove: (event: PointerEvent, grabX: number, grabY: number) => void;
+  onFinish: (commit: boolean, event?: PointerEvent) => void;
+}): void {
+  // 尺寸必须在摘下来之前量：一旦把来源从布局里拿走，再量就是 0
+  const rect = ctx.source.getBoundingClientRect();
+  const grabX = ctx.event.clientX - rect.left;
+  const grabY = ctx.event.clientY - rect.top;
+  const origin = { x: ctx.event.clientX, y: ctx.event.clientY };
+  let active = false;
+
+  const up = (event: PointerEvent) => finish(true, event);
+  const cancel = () => finish(false);
+
+  const move = (event: PointerEvent) => {
+    if (!active) {
+      if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < THRESHOLD) return;
+      active = true;
+      ctx.onBegin(rect);
+    }
+    ctx.onMove(event, grabX, grabY);
+  };
+
+  function finish(commit: boolean, event?: PointerEvent): void {
+    detach();
+    if (!active) return;
+    suppressUntil = Date.now() + 250;
+    ctx.onFinish(commit, event);
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") finish(false);
+  };
+  function detach(): void {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("keydown", onKey, true);
+    releaseCapture(ctx.source, ctx.event.pointerId);
+  }
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
+  window.addEventListener("keydown", onKey, true);
+}
+
 /** 真正的跟踪循环：抬起、跟手、算落点、松手结算。 */
 function followPointer(ctx: {
   mode: ModeId;
@@ -221,60 +277,86 @@ function followPointer(ctx: {
   source: HTMLElement;
   event: PointerEvent;
 }): void {
-  const { mode, tabId, label, source, event } = ctx;
-  // 尺寸必须在摘下来之前量：setDraggingTab 一写，这一篇立刻从条上消失，之后量到的是 0
-  const rect = source.getBoundingClientRect();
-  const grabX = event.clientX - rect.left;
-  const grabY = event.clientY - rect.top;
-  const origin = { x: event.clientX, y: event.clientY };
-  let active = false;
+  const { mode, tabId, label, source } = ctx;
 
-  const begin = () => {
-    active = true;
-    liftTab(source, rect);
-    setDragWidth(rect.width);
-    setDragLabel(label);
-    setDraggingTab(tabId);
-    document.body.classList.add("is-tab-dragging");
-  };
+  trackPointer({
+    source,
+    event: ctx.event,
+    onBegin: (rect) => {
+      liftTab(source, rect);
+      setDragWidth(rect.width);
+      setDragLabel(label);
+      setDraggingTab(tabId);
+      document.body.classList.add("is-tab-dragging");
+    },
+    onMove: (event, grabX, grabY) => {
+      moveLifted(event.clientX - grabX, event.clientY - grabY);
+      updateDrop(mode, tabId, event.clientX, event.clientY);
+    },
+    onFinish: (commit, event) => {
+      const side = dropSide();
+      const at = dropIndex();
+      const hit = commit && event ? targetUnder(event.clientX, event.clientY) : null;
+      clearState();
+      if (!hit) return dissolveTab();
+      applyDrop(mode, tabId, hit, side, at?.index ?? null);
+      settleTab(tabId);
+    },
+  });
+}
 
-  const up = (e: PointerEvent) => finish(true, e);
-  const cancel = () => finish(false);
+/** 指针落在编辑区的哪里：靠边就开分屏，中间就放进这一栏。 */
+function articleTarget(x: number, y: number): { side: SplitSide | null; pane: Pane } | null {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const editor = el?.closest<HTMLElement>("[data-drop='editor']");
+  if (!editor) return null;
+  return { side: sideAt(x, y, editor.getBoundingClientRect()), pane: paneOf(el) };
+}
 
-  const move = (e: PointerEvent) => {
-    if (!active) {
-      if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < THRESHOLD) return;
-      begin();
-    }
-    moveLifted(e.clientX - grabX, e.clientY - grabY);
-    updateDrop(mode, tabId, e.clientX, e.clientY);
-  };
+function clearArticle(): void {
+  setDraggingArticle(null);
+  setDragWidth(0);
+  setDragLabel("");
+  setDropSide(null);
+  setDropPane(null);
+  document.body.classList.remove("is-tab-dragging");
+}
 
-  const finish = (commit: boolean, e?: PointerEvent) => {
-    detach();
-    if (!active) return;
-    suppressUntil = Date.now() + 250;
-    const side = dropSide();
-    const at = dropIndex();
-    const hit = commit && e ? targetUnder(e.clientX, e.clientY) : null;
-    clearState();
-    if (!hit) return dissolveTab();
-    applyDrop(mode, tabId, hit, side, at?.index ?? null);
-    settleTab(tabId);
-  };
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") finish(false);
-  };
-  function detach(): void {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
-    window.removeEventListener("pointercancel", cancel);
-    window.removeEventListener("keydown", onKey, true);
-    releaseCapture(source, event.pointerId);
+/** 从侧栏拖一篇还没打开的文章：落在编辑区边缘就开分屏，落在中间就正常打开。
+ *  它不参与标签排序，所以全程不写 dropIndex——标签条上不会冒出插入标记。 */
+export function startArticleDrag(event: PointerEvent, path: string, label: string): void {
+  if (event.button !== 0) return;
+  const target = event.target as Element | null;
+  const source = target?.closest<HTMLElement>(".art-item");
+  if (!source) return;
+  try {
+    source.setPointerCapture(event.pointerId);
+  } catch {
+    // 少数环境下不支持，退回普通的 window 监听
   }
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
-  window.addEventListener("pointercancel", cancel);
-  window.addEventListener("keydown", onKey, true);
+
+  trackPointer({
+    source,
+    event,
+    onBegin: (rect) => {
+      liftTab(source, rect);
+      setDragWidth(rect.width);
+      setDragLabel(label);
+      setDraggingArticle(path);
+      document.body.classList.add("is-tab-dragging");
+    },
+    onMove: (event, grabX, grabY) => {
+      moveLifted(event.clientX - grabX, event.clientY - grabY);
+      const hit = articleTarget(event.clientX, event.clientY);
+      setDropSide(hit?.side ?? null);
+      setDropPane(hit && !hit.side ? hit.pane : null);
+    },
+    onFinish: (commit, event) => {
+      const hit = commit && event ? articleTarget(event.clientX, event.clientY) : null;
+      clearArticle();
+      if (!hit) return dissolveTab();
+      void readIntoPane(path, hit.pane, hit.side);
+      dissolveTab();
+    },
+  });
 }

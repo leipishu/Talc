@@ -12,20 +12,13 @@ import {
   states,
   tabOf,
 } from "./state";
-import {
-  MODE_IDS,
-  type ModeId,
-  type Pane,
-  type SplitSide,
-  type TabState,
-  type ViewMode,
-} from "./types";
+import { MODE_IDS, type ModeId, type Pane, type TabState, type ViewMode } from "./types";
 
 /** 标签不是越多越好：持久化进 localStorage，留太多会把配额吃穿。 */
 const MAX_TABS = 12;
 
 /** 路径比较只看"是不是同一个文件"：Windows 上 `\` 与 `/` 都出现过。 */
-function samePath(a: string | null, b: string | null): boolean {
+export function samePath(a: string | null, b: string | null): boolean {
   if (!a || !b) return false;
   return a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
 }
@@ -45,7 +38,7 @@ function loadProjection(id: ModeId, tabId: string): void {
 
 /** 空窗格没有存在的意义：副栏空了就收起；主栏空了就把副栏整组提上来。
  *  顺便把两组各自的"选中项"修正到还存在的标签上。 */
-function rebalance(id: ModeId): void {
+export function rebalance(id: ModeId): void {
   const now = sessions[id];
   const main = now.tabs.filter((tab) => tab.group === "main");
   const split = now.tabs.filter((tab) => tab.group === "split");
@@ -104,7 +97,7 @@ export function activateTab(id: ModeId, tabId: string): void {
 }
 
 /** 超出上限时先丢最旧的、没有未保存修改的标签。 */
-function trim(id: ModeId, tabs: TabState[]): TabState[] {
+export function trim(id: ModeId, tabs: TabState[]): TabState[] {
   const next = [...tabs];
   while (next.length > MAX_TABS) {
     const victim = next.findIndex((item) => !item.dirty && item.id !== sessions[id].activeTab);
@@ -225,52 +218,6 @@ export function closeGroup(id: ModeId, pane: Pane): CloseResult {
     return "closed";
   }
   return tabs.length > 0 ? "closed" : "missing";
-}
-
-/** 拖到编辑区边缘：把标签搬进副栏那一组，形成分屏。
- *  已经在副栏里就只调整方向。 */
-export function splitWith(id: ModeId, tabId: string, side: SplitSide): void {
-  const now = sessions[id];
-  const tab = now.tabs.find((item) => item.id === tabId);
-  if (!tab) return;
-
-  if (tab.group === "split") {
-    setSessions(id, "splitSide", side);
-    persist();
-    return;
-  }
-
-  // 只有一篇时搬过去会把主栏搬空，rebalance 会再把它提回来，等于不动作
-  setSessions(
-    id,
-    "tabs",
-    now.tabs.map((item) => (item.id === tabId ? { ...item, group: "split" as const } : item)),
-  );
-  setSessions(id, { splitTab: tabId, splitOpen: true, splitSide: side, pane: "split" });
-
-  rebalance(id);
-  persist();
-}
-
-/** 切换分屏方向（拖副栏的标签到别的边缘时用）。 */
-export function setSplitSide(id: ModeId, side: SplitSide): void {
-  if (!sessions[id].splitOpen || sessions[id].splitSide === side) return;
-  setSessions(id, "splitSide", side);
-  persist();
-}
-
-/** 命令面板用：把当前这一篇分屏到指定方向。已经分屏就只换方向。
- *  只有一篇文章时做不到（另一栏会立刻因为"空窗格自动关闭"而消失），返回 false。 */
-export function openSplit(id: ModeId, side: SplitSide): boolean {
-  if (sessions[id].splitOpen) {
-    setSessions(id, "splitSide", side);
-    persist();
-    return true;
-  }
-  const focused = paneTab(id, "main");
-  if (!focused || groupTabs(id, "main").length < 2) return false;
-  splitWith(id, focused, side);
-  return true;
 }
 
 /** 拖动排序；拖到另一组就换组。index 是目标组内的插入位置。 */

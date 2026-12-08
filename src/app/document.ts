@@ -13,10 +13,12 @@ import {
   writeDocument,
   type FileStamp,
 } from "../ipc";
+import type { Pane, SplitSide } from "./modes/types";
 import {
   currentMode,
   focusPane,
   openDoc,
+  openInSplit,
   paneTab,
   patch,
   reloadDoc,
@@ -163,6 +165,25 @@ export async function readInto(input: string): Promise<void> {
   try {
     const content = await loadDocument(path);
     openDoc(path, content);
+  } catch (error) {
+    showToast(t("toast.openFailed", { reason: errorText(error) }));
+  }
+}
+
+/** 从侧栏拖进某一栏：靠边就开分屏，落在正文中间就正常打开。
+ *  读盘是异步的，但落点在松手那一刻就定了，慢一拍也不会落错地方。 */
+export async function readIntoPane(
+  input: string,
+  pane: Pane,
+  side: SplitSide | null,
+): Promise<void> {
+  const path = resolvePath(input);
+  try {
+    const content = await loadDocument(path);
+    const id = currentMode();
+    if (!id) return;
+    if (side) openInSplit(id, path, content, side);
+    else openDoc(path, content, pane);
   } catch (error) {
     showToast(t("toast.openFailed", { reason: errorText(error) }));
   }
