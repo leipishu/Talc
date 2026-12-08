@@ -15,6 +15,7 @@ import type { Comps } from "./modes";
 import { fenceClickGuard } from "../fenceClick";
 import { heightAudit } from "../heightAudit";
 import { markdownHighlight } from "../cmTheme";
+import { tickOnEdit } from "./tick";
 
 /** 建一份编辑器状态需要什么：视图模式、是否可编辑、三个插槽、变更回调。
  *  `extra` 是模式自带的扩展（博客是双链补全，笔记是斜杠菜单等）。 */
@@ -54,6 +55,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),
       markdownHighlight,
+      tickOnEdit,
       EditorView.lineWrapping,
       EditorView.editable.of(editable),
       comps.font.of(themeFor(mode)),

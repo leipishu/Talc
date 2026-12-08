@@ -49,6 +49,7 @@ export const EDITOR_COMMANDS: EditorCommand[][] = [
     { id: "codeblock", label: "fmt.codeblock", text: "```" },
     { id: "table", label: "fmt.table", icon: IconTable },
     { id: "link", label: "fmt.link", icon: IconLinks },
+    { id: "wiki", label: "fmt.wiki", text: "[[]]" },
     { id: "rule", label: "fmt.rule", icon: IconRule },
   ],
 ];

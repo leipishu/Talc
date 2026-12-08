@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 
 /** 选区覆盖到的行。选区正好停在行首时，不算下一行——
  *  否则"选中一段"会把下一段一起改掉。 */
-function lineRange(state: EditorState): { from: number; to: number } {
+export function lineRange(state: EditorState): { from: number; to: number } {
   const { from, to } = state.selection.main;
   const first = state.doc.lineAt(from).number;
   const last = to > from ? state.doc.lineAt(to - 1).number : first;
@@ -64,46 +64,82 @@ function wrap(view: EditorView, before: string, after: string, placeholder: stri
   view.focus();
 }
 
-/** 行首前缀的开关：全都有就去掉，否则统一补上。
- *  补之前先剥掉任何已有的列表前缀——`- 条目` 上加任务列表应该是
- *  `- [ ] 条目`，而不是 `- [ ] - 条目`。 */
-function prefixLines(
-  view: EditorView,
-  pattern: RegExp,
-  make: (index: number) => string,
-  strip: RegExp = pattern,
-): void {
-  const { state } = view;
-  const { from, to } = lineRange(state);
-  const lines = state.sliceDoc(from, to).split("\n");
-  const hasAll = lines.every((line) => pattern.test(line));
-  const next = lines.map((line, index) => {
-    const stripped = line.replace(strip, "");
-    return hasAll ? stripped : `${make(index)}${stripped}`;
-  });
-  view.dispatch({ changes: { from, to, insert: next.join("\n") } });
-  view.focus();
+const BULLET = /^[-*+]\s+(?!\[[ xX]\])/;
+const ORDERED = /^\d+\.\s+/;
+const TASK = /^[-*+]\s+\[[ xX]\]\s+/;
+const QUOTE = /^>\s?/;
+const HEADING = /^(#{1,6})\s+/;
+/** 任何一种列表前缀（任务 / 无序 / 有序）。 */
+const ANY_LIST = /^(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+\.\s+)/;
+const INDENT = /^\s*/;
+
+/** 缩进归缩进、前缀归前缀：嵌套列表的缩进要留着，不能被当成前缀吃掉。 */
+export function splitIndent(line: string): [string, string] {
+  const indent = INDENT.exec(line)?.[0] ?? "";
+  return [indent, line.slice(indent.length)];
 }
 
-const BULLET = /^\s*[-*+]\s+/;
-const ORDERED = /^\s*\d+\.\s+/;
-const TASK = /^\s*[-*+]\s+\[[ xX]\]\s+/;
-const QUOTE = /^\s*>\s?/;
-const HEADING = /^#{1,6}\s+/;
-/** 任何列表前缀（任务 / 无序 / 有序）。 */
-const ANY_LIST = /^\s*(?:[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+\.\s+)/;
+/** 块级前缀是一个家族：一段要么是标题，要么是引用，要么是列表。
+ *  换种类时先把别的剥干净，否则会写出 `# - 条目` 这种不成立的行。 */
+function stripBlock(body: string): string {
+  let out = body;
+  for (;;) {
+    const next = out.replace(HEADING, "").replace(QUOTE, "").replace(ANY_LIST, "");
+    if (next === out) return out;
+    out = next;
+  }
+}
 
-function heading(view: EditorView, level: number): void {
+/** 每种块级前缀的开关规则。缩进不参与匹配，`splitIndent` 先剥掉。 */
+const BLOCK_RULES: Partial<
+  Record<FormatAction, { pattern: RegExp; make: (index: number) => string }>
+> = {
+  h1: { pattern: /^#{1}\s+/, make: () => "# " },
+  h2: { pattern: /^#{2}\s+/, make: () => "## " },
+  h3: { pattern: /^#{3}\s+/, make: () => "### " },
+  quote: { pattern: QUOTE, make: () => "> " },
+  bullet: { pattern: BULLET, make: () => "- " },
+  ordered: { pattern: ORDERED, make: (index) => `${index + 1}. ` },
+  task: { pattern: TASK, make: () => "- [ ] " },
+};
+
+/** 行首前缀的开关（纯文本版，供单测与 `toggleBlock` 共用）。
+ *
+ *  所有行都带着这一种前缀 → 剥掉；否则统一换成这一种，并把家族里的其他前缀
+ *  先清干净——一段要么是标题、要么是引用、要么是列表，不能叠加。 */
+export function toggleKind(lines: string[], kind: FormatAction): string[] {
+  const rule = BLOCK_RULES[kind];
+  if (!rule) return lines;
+  const hasAll = lines.every((line) => rule.pattern.test(splitIndent(line)[1]));
+  return lines.map((line, index) => {
+    const [indent, body] = splitIndent(line);
+    return hasAll ? indent + stripBlock(body) : `${indent}${rule.make(index)}${stripBlock(body)}`;
+  });
+}
+
+/** 一行当前属于哪一种块级前缀（按互斥家族取第一个命中的）。
+ *  工具栏的选中态与 `toggleKind` 读同一组正则，亮着的时候点下去必然是剥离。 */
+export function blockKind(body: string): FormatAction | null {
+  const heading = HEADING.exec(body);
+  if (heading) {
+    const level = heading[1].length;
+    if (level === 1) return "h1";
+    if (level === 2) return "h2";
+    if (level === 3) return "h3";
+    return null;
+  }
+  if (TASK.test(body)) return "task";
+  if (ORDERED.test(body)) return "ordered";
+  if (BULLET.test(body)) return "bullet";
+  if (QUOTE.test(body)) return "quote";
+  return null;
+}
+
+function toggleBlock(view: EditorView, kind: FormatAction): void {
   const { state } = view;
   const { from, to } = lineRange(state);
   const lines = state.sliceDoc(from, to).split("\n");
-  const mark = "#".repeat(level);
-  const already = lines.every((line) => line.startsWith(`${mark} `));
-  const next = lines.map((line) => {
-    const stripped = line.replace(HEADING, "");
-    return already ? stripped : `${mark} ${stripped}`;
-  });
-  view.dispatch({ changes: { from, to, insert: next.join("\n") } });
+  view.dispatch({ changes: { from, to, insert: toggleKind(lines, kind).join("\n") } });
   view.focus();
 }
 
@@ -148,18 +184,19 @@ function table(view: EditorView): void {
 }
 
 const ACTIONS = {
-  h1: (view) => heading(view, 1),
-  h2: (view) => heading(view, 2),
-  h3: (view) => heading(view, 3),
+  h1: (view) => toggleBlock(view, "h1"),
+  h2: (view) => toggleBlock(view, "h2"),
+  h3: (view) => toggleBlock(view, "h3"),
   bold: (view) => wrap(view, "**", "**", "粗体"),
   italic: (view) => wrap(view, "*", "*", "斜体"),
   strike: (view) => wrap(view, "~~", "~~", "删除线"),
   code: (view) => wrap(view, "`", "`", "代码"),
   link: (view) => wrap(view, "[", "](https://)", "链接文字"),
-  quote: (view) => prefixLines(view, QUOTE, () => "> "),
-  bullet: (view) => prefixLines(view, BULLET, () => "- ", ANY_LIST),
-  ordered: (view) => prefixLines(view, ORDERED, (index) => `${index + 1}. `, ANY_LIST),
-  task: (view) => prefixLines(view, TASK, () => "- [ ] ", ANY_LIST),
+  wiki: (view) => wrap(view, "[[", "]]", "双链"),
+  quote: (view) => toggleBlock(view, "quote"),
+  bullet: (view) => toggleBlock(view, "bullet"),
+  ordered: (view) => toggleBlock(view, "ordered"),
+  task: (view) => toggleBlock(view, "task"),
   codeblock: codeBlock,
   table,
   rule: (view) => insertBlock(view, "\n---\n"),
