@@ -30,11 +30,21 @@ export function viewFor(pane: LeafId): EditorView | null {
 }
 
 /** 键盘动作（Ctrl+B、右键菜单、大纲跳转）跟着焦点栏走；
- *  属性条与格式栏各自用 viewFor(pane)，不经过这里。 */
+ *  属性条与格式栏各自用 viewFor(pane)，不经过这里。
+ *
+ *  笔记模式自带一套按叶子存的视图缓存（`notes/editor/cache.ts`），不写进上面那张表，
+ *  所以由它注册一个查询函数——否则笔记里 activeView() 恒为 null，Ctrl+B 与
+ *  右键菜单的格式动作全是空操作。 */
+const lookups = new Map<ModeId, () => EditorView | null>();
+
+export function registerViewLookup(id: ModeId, lookup: () => EditorView | null): void {
+  lookups.set(id, lookup);
+}
+
 export function activeView(): EditorView | null {
   const id = currentMode();
   if (!id) return null;
-  return views.get(viewKey(id, focusPane(id))) ?? null;
+  return views.get(viewKey(id, focusPane(id))) ?? lookups.get(id)?.() ?? null;
 }
 
 /** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。

@@ -1,5 +1,7 @@
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { focusPane } from "../../app/modes/state";
+import { registerViewLookup } from "../../app/modes/view";
 
 /** 笔记模式的编辑器缓存。
  *
@@ -46,3 +48,7 @@ export function clearViews(): void {
   views.clear();
   states.clear();
 }
+
+/** 让 `activeView()` 也能看到笔记的视图：笔记的缓存按叶子存，不进全局那张表。
+ *  注册一次即可，模块只在笔记模式挂载时加载。 */
+registerViewLookup("notes", () => views.get(focusPane("notes")) ?? null);
