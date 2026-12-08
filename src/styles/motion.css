@@ -34,16 +34,16 @@
   }
 }
 
-/* 居中定位的元素自己带 transform，动画必须把它一起写进关键帧，
-   否则入场那 180ms 会先跳到 left:50% 再弹回来——就是"左右闪一下"。 */
-@keyframes m-drop-center {
+/* 拿在手上的东西（拖拽幽灵）：进场时从略小抬到 1.02，落位后保持在抬起状态。
+   这是全应用唯一允许放大到 1 以上的地方——它是"被拿起来"的物理隐喻。 */
+@keyframes m-lift {
   from {
     opacity: 0;
-    transform: translate(-50%, -6px) scale(0.985);
+    transform: scale(0.96);
   }
   to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    opacity: 0.92;
+    transform: scale(1.02);
   }
 }
 
@@ -194,8 +194,6 @@
  * 按钮类（.ui-btn / .ui-icon-btn）的过渡与按下反馈已经在 kit.css 的
  * .ui-hit 里，这里只剩还没迁到组件层的行与菜单项。 */
 
-.side-row,
-.node,
 .crumb,
 .tab,
 .sb-act,

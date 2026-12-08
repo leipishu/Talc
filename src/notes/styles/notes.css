@@ -400,8 +400,8 @@
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
   pointer-events: none;
   transition:
-    scale 150ms var(--ease),
-    box-shadow 150ms var(--ease);
+    scale var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 
 /* 按住标签条空白处横向拖动 */
@@ -551,6 +551,7 @@
 }
 
 /* 行：绝对定位是为了虚拟滚动，视觉参数与博客 .node 完全一致 */
+/* 行：几何留在这里，悬停/按下/选中来自 kit.css 的 .ui-row（Row.tsx 挂 ui-row） */
 .nrow {
   position: absolute;
   left: 8px;
@@ -565,29 +566,16 @@
   font-size: var(--fs-ui);
   cursor: default;
   user-select: none;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.nrow:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-
-.nrow.is-active {
-  background: var(--accent-soft);
-  color: var(--text-1);
 }
 
 /* 多选：比"当前打开"更淡一层，两者叠在一起时仍然看得出哪篇是打开的 */
 .nrow.is-selected {
-  background: var(--bg-active);
+  background-color: var(--bg-active);
   color: var(--text-1);
 }
 
-.nrow.is-selected.is-active {
-  background: var(--accent-soft);
+.nrow.is-selected.is-on {
+  background-color: var(--accent-soft);
 }
 
 .nrow.is-cursor {
@@ -2244,14 +2232,16 @@
   position: fixed;
   z-index: 1;
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
   pointer-events: none;
+  /* 例外：聚光框要跟着目标元素改尺寸，只能过渡盒子本身。
+     它是 fixed + pointer-events: none，不影响周围排版，代价只有它自己重绘。 */
   transition:
-    left 0.16s var(--ease),
-    top 0.16s var(--ease),
-    width 0.16s var(--ease),
-    height 0.16s var(--ease);
+    left var(--t-mid) var(--ease),
+    top var(--t-mid) var(--ease),
+    width var(--t-mid) var(--ease),
+    height var(--t-mid) var(--ease);
 }
 
 .ntour__card {

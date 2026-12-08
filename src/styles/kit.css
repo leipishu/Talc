@@ -28,9 +28,14 @@
 
 /* 悬停：一条规则管全部，深浅由组件用 --hover-ink 覆盖。
    以前 .btn 用 --bg-hover、.nbtn 用 --bg-raise，机制不同，换主题就会分叉。 */
-.ui-hit:hover:not(:disabled):not([aria-disabled="true"]),
+.ui-hit:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--hover-ink, var(--bg-hover));
+}
+
+/* 行悬停时字色也抬一级：列表行的可点区域比按钮大，只变底色不够明显 */
 .ui-row:hover:not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--hover-ink, var(--bg-hover));
+  color: var(--text-1);
 }
 
 /* 按下：缩到 --press-scale，回弹用同一档时长，松手不拖沓 */
