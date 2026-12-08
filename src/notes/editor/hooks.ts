@@ -7,7 +7,6 @@ import { countWords } from "../../app/text";
 import { createEditorState } from "../../editor/kit/base";
 import { attachments } from "../../editor/kit/modules/attachments";
 import { completions } from "../../editor/kit/modules/completion";
-import { selectionBar } from "../../editor/kit/modules/selectionBar";
 import { COMPS } from "../../editor/kit/modes";
 import { EditorSession } from "../../editor/kit/session";
 import { useEditorSync } from "../../editor/kit/tabSync";
@@ -77,7 +76,6 @@ export function notesBuild(
           wiki: notesWikiSource(() => workspace.tabs[tabId()]?.path ?? ""),
         }),
         wikiLinks(() => workspace.tabs[tabId()]?.path ?? ""),
-        selectionBar,
         // 光标位置单独听 selection：状态栏的行列号不该等到下一次输入才更新
         EditorView.updateListener.of((update) => {
           if (!update.selectionSet && !update.docChanged) return;

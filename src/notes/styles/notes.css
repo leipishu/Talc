@@ -717,39 +717,6 @@
 
 /* ── 选区工具条 ─────────────────────────────────────────── */
 
-.nselbar {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding: 3px;
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-md);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-2);
-}
-
-.nselbar__btn {
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--fs-meta);
-  font-weight: 590;
-  cursor: default;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.nselbar__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-
 /* ── 回收站 ─────────────────────────────────────────────── */
 
 .ntrash {

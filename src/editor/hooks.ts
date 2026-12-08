@@ -33,7 +33,6 @@ import { saveAttachment } from "../ipc";
 import { createEditorState } from "./kit/base";
 import { attachments } from "./kit/modules/attachments";
 import { completions } from "./kit/modules/completion";
-import { selectionBar } from "./kit/modules/selectionBar";
 import { COMPS, guttersFor } from "./kit/modes";
 import { EditorSession } from "./kit/session";
 import type { SessionStore } from "./kit/session";
@@ -108,7 +107,6 @@ export function blogBuild(
       comps: COMPS,
       extra: [
         completions({ names: noteNames }),
-        selectionBar,
         // 状态栏的行列号跟着焦点栏走；另一栏的编辑不该改它
         EditorView.updateListener.of((update) => {
           if (!update.selectionSet && !update.docChanged) return;
