@@ -1,28 +1,22 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { EditorView } from "@codemirror/view";
 import { trashFile } from "../../app/document";
 import { setRenaming } from "../../app/fileOps";
-import { activeView } from "../../app/modes/store";
 import { openExternal } from "../../ipc";
-import { runFormat } from "../../editor/format";
+import { settings } from "../../app/settings";
 import { t } from "../../i18n";
 import { useDismiss } from "../dismiss";
+import { EditorMenu } from "./EditorMenu";
 import { closeCustomMenu, customMenu, type CustomMenu } from "./menu";
+import { copyText, Item, MenuShell } from "./menuParts";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 type MenuState =
   | { kind: "file"; x: number; y: number; path: string }
-  | { kind: "editor"; x: number; y: number }
+  | { kind: "editor"; x: number; y: number; view: EditorView | null }
   | { kind: "field"; x: number; y: number; field: Field }
   | { kind: "link"; x: number; y: number; href: string };
-
-async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    // 剪贴板不可用时静默失败，不打断写作
-  }
-}
 
 /** 把文本塞回输入框，并补发事件——setRangeText 不会自己触发 input/change。 */
 function writeField(field: Field, text: string): void {
@@ -31,14 +25,6 @@ function writeField(field: Field, text: string): void {
   field.setRangeText(text, start, end, "end");
   field.dispatchEvent(new Event("input", { bubbles: true }));
   field.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-function Item(props: { label: string; danger?: boolean; run: () => void }) {
-  return (
-    <button class="ctx__item" classList={{ "is-danger": props.danger }} onClick={() => props.run()}>
-      {props.label}
-    </button>
-  );
 }
 
 function FileMenu(props: { path: string; onDone: () => void }) {
@@ -70,58 +56,6 @@ function FileMenu(props: { path: string; onDone: () => void }) {
         )}
       </For>
     </>
-  );
-}
-
-function EditorMenu(props: { onDone: () => void }) {
-  const selected = () => {
-    const view = activeView();
-    const range = view?.state.selection.main;
-    return view && range ? view.state.sliceDoc(range.from, range.to) : "";
-  };
-
-  const items = [
-    {
-      label: t("ctx.cut"),
-      run: () => {
-        const view = activeView();
-        void copyText(selected());
-        view?.dispatch(view.state.replaceSelection(""));
-      },
-    },
-    { label: t("ctx.copy"), run: () => void copyText(selected()) },
-    {
-      label: t("ctx.paste"),
-      run: () => {
-        void navigator.clipboard.readText().then((text) => {
-          const view = activeView();
-          if (text && view) view.dispatch(view.state.replaceSelection(text));
-        });
-      },
-    },
-    {
-      label: t("ctx.selectAll"),
-      run: () => {
-        const view = activeView();
-        view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
-      },
-    },
-    { label: t("fmt.bold"), run: () => runFormat(activeView(), "bold") },
-    { label: t("fmt.code"), run: () => runFormat(activeView(), "code") },
-  ];
-
-  return (
-    <For each={items}>
-      {(item) => (
-        <Item
-          label={item.label}
-          run={() => {
-            item.run();
-            props.onDone();
-          }}
-        />
-      )}
-    </For>
   );
 }
 
@@ -188,6 +122,11 @@ function LinkMenu(props: { href: string; onDone: () => void }) {
   );
 }
 
+/** 全关掉就别弹空盒子（设置里能改回来）。 */
+function contextMenuWanted(): boolean {
+  return Object.values(settings().editor.formatItems).some(Boolean);
+}
+
 /** 按命中的元素决定弹哪一份菜单。 */
 function pickMenu(target: HTMLElement, point: { x: number; y: number }): MenuState | null {
   const file = target.closest<HTMLElement>('[data-menu="file"]');
@@ -199,29 +138,18 @@ function pickMenu(target: HTMLElement, point: { x: number; y: number }): MenuSta
   const field = target.closest<Field>("input, textarea");
   if (field) return { kind: "field", ...point, field };
 
-  if (target.closest(".cm-editor")) return { kind: "editor", ...point };
+  // 视图从命中的 DOM 反查：笔记模式的视图不进全局那张表，靠焦点状态拿不到
+  const editor = target.closest<HTMLElement>(".cm-editor");
+  if (editor && contextMenuWanted()) {
+    return { kind: "editor", ...point, view: EditorView.findFromDOM(editor) };
+  }
   return null;
-}
-
-function edgeFor(x: number, y: number): string {
-  const flipX = x > window.innerWidth - 210 ? "-100%" : "0";
-  const flipY = y > window.innerHeight - 200 ? "-100%" : "0";
-  return `translate(${flipX}, ${flipY})`;
 }
 
 /** 局部菜单：内容由调用方给，外壳与应用自己的右键菜单完全一致。 */
 function CustomMenuView(props: { menu: CustomMenu; attach: (el: HTMLDivElement) => void }) {
   return (
-    <div
-      ref={props.attach}
-      class="ctx"
-      style={{
-        left: `${props.menu.x}px`,
-        top: `${props.menu.y}px`,
-        transform: edgeFor(props.menu.x, props.menu.y),
-      }}
-      onClick={(event) => event.stopPropagation()}
-    >
+    <MenuShell x={props.menu.x} y={props.menu.y} attach={props.attach}>
       <Show when={props.menu.title}>{(title) => <div class="ctx__title">{title()}</div>}</Show>
       <For each={props.menu.items}>
         {(item) => (
@@ -235,7 +163,7 @@ function CustomMenuView(props: { menu: CustomMenu; attach: (el: HTMLDivElement) 
           />
         )}
       </For>
-    </div>
+    </MenuShell>
   );
 }
 
@@ -274,11 +202,6 @@ export function ContextMenu() {
     onCleanup(() => window.removeEventListener("contextmenu", open));
   });
 
-  const edge = () => {
-    const state = menu();
-    return state ? edgeFor(state.x, state.y) : "";
-  };
-
   return (
     <>
       <Show when={customMenu()}>
@@ -286,17 +209,15 @@ export function ContextMenu() {
       </Show>
       <Show when={menu()}>
         {(state) => (
-          <div
-            ref={(el) => (builtin = el)}
-            class="ctx"
-            style={{ left: `${state().x}px`, top: `${state().y}px`, transform: edge() }}
-            onClick={(event) => event.stopPropagation()}
-          >
+          <MenuShell x={state().x} y={state().y} attach={(el) => (builtin = el)}>
             <Show when={state().kind === "file"}>
               <FileMenu path={(state() as { path: string }).path} onDone={() => setMenu(null)} />
             </Show>
             <Show when={state().kind === "editor"}>
-              <EditorMenu onDone={() => setMenu(null)} />
+              <EditorMenu
+                view={(state() as { view: EditorView | null }).view}
+                onDone={() => setMenu(null)}
+              />
             </Show>
             <Show when={state().kind === "field"}>
               <FieldMenu field={(state() as { field: Field }).field} onDone={() => setMenu(null)} />
@@ -304,7 +225,7 @@ export function ContextMenu() {
             <Show when={state().kind === "link"}>
               <LinkMenu href={(state() as { href: string }).href} onDone={() => setMenu(null)} />
             </Show>
-          </div>
+          </MenuShell>
         )}
       </Show>
     </>

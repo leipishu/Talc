@@ -1,5 +1,13 @@
-import { settings, toggleImmersive, updateSettings, type DefaultView } from "../../../app/settings";
-import { t } from "../../../i18n";
+import {
+  settings,
+  toggleImmersive,
+  updateSettings,
+  type MenuItemId,
+  type DefaultView,
+} from "../../../app/settings";
+import { For } from "solid-js";
+import { t, type MessageKey } from "../../../i18n";
+import { BLOCK_ENTRIES, EDIT_ENTRIES, INLINE_ENTRIES } from "../../shell/menuCatalog";
 import { Row, Section } from "../controls";
 import { Segmented } from "../../kit/core/Segmented";
 import { Toggle } from "../../kit/core/Toggle";
@@ -83,6 +91,40 @@ function EditorBehavior() {
   );
 }
 
+function FormatRow(props: { id: MenuItemId; label: MessageKey }) {
+  return (
+    <Row label={t(props.label)}>
+      <Toggle
+        on={settings().editor.formatItems[props.id]}
+        onChange={(next) =>
+          updateSettings({
+            editor: { formatItems: { ...settings().editor.formatItems, [props.id]: next } },
+          })
+        }
+      />
+    </Row>
+  );
+}
+
+/** 工具栏与右键菜单显示哪些语法：逐项开关，按小标题分三组平铺。 */
+function FormatMenuSection() {
+  return (
+    <Section title={t("settings.formatMenu")}>
+      <Section title={t("ctx.section.edit")}>
+        <For each={EDIT_ENTRIES}>{(entry) => <FormatRow id={entry.id} label={entry.label} />}</For>
+      </Section>
+      <Section title={t("ctx.section.format")}>
+        <For each={INLINE_ENTRIES}>
+          {(entry) => <FormatRow id={entry.id} label={entry.label} />}
+        </For>
+      </Section>
+      <Section title={t("ctx.section.block")}>
+        <For each={BLOCK_ENTRIES}>{(entry) => <FormatRow id={entry.id} label={entry.label} />}</For>
+      </Section>
+    </Section>
+  );
+}
+
 function Writing() {
   return (
     <Section title={t("settings.writing")}>
@@ -100,6 +142,7 @@ export function EditorSettings() {
     <>
       <EditorBasics />
       <EditorBehavior />
+      <FormatMenuSection />
       <Writing />
     </>
   );

@@ -1,4 +1,5 @@
 import { createMemo, createSignal } from "solid-js";
+import type { FormatAction } from "../editor/format";
 import { resetExtensions } from "./extensions";
 
 export type AccentName = "talc" | "blue" | "amber" | "green" | "violet" | "rose";
@@ -14,6 +15,41 @@ export type Density = "compact" | "standard";
 export type Motion = "system" | "full" | "reduced";
 export type AutosaveDelay = 1000 | 2000 | 5000;
 export type TabSize = 2 | 4;
+
+/** 只有右键菜单才有的动作：工具栏上不存在剪切/复制这类按钮。 */
+export type ContextEditAction = "cut" | "copy" | "paste" | "selectAll";
+
+/** 可配置的一格：要么是 markdown 语法（工具栏与右键菜单共用），
+ *  要么是右键菜单专属的编辑动作。 */
+export type MenuItemId = FormatAction | ContextEditAction;
+
+/** 可配置的全部条目。顺序即设置页里的顺序。 */
+export const MENU_ITEMS: MenuItemId[] = [
+  "cut",
+  "copy",
+  "paste",
+  "selectAll",
+  "bold",
+  "italic",
+  "strike",
+  "code",
+  "link",
+  "wiki",
+  "h1",
+  "h2",
+  "h3",
+  "quote",
+  "bullet",
+  "ordered",
+  "task",
+  "codeblock",
+  "table",
+  "rule",
+];
+
+function allMenuItems(): Record<MenuItemId, boolean> {
+  return Object.fromEntries(MENU_ITEMS.map((id) => [id, true])) as Record<MenuItemId, boolean>;
+}
 
 export interface AppearanceSettings {
   theme: ThemeMode;
@@ -40,6 +76,8 @@ export interface EditorSettings {
   closeBrackets: boolean;
   /** 源码模式预览栏默认展开 */
   previewOpen: boolean;
+  /** 工具栏与右键菜单里显示哪些语法，逐项开关；缺省全开 */
+  formatItems: Record<MenuItemId, boolean>;
 }
 
 export interface AppSettings {
@@ -104,6 +142,7 @@ const DEFAULTS: AppSettings = {
     tabSize: 2,
     closeBrackets: true,
     previewOpen: true,
+    formatItems: allMenuItems(),
   },
   advanced: { profiling: false },
 };
@@ -126,6 +165,14 @@ function numberOneOf<T extends number>(value: unknown, allowed: readonly T[], fa
 
 function object(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+/** 逐项收敛：认识的项按布尔收，没写过的项保持默认（开）。 */
+function sanitizeFormatItems(raw: unknown): Record<MenuItemId, boolean> {
+  const source = object(raw);
+  const out = allMenuItems();
+  for (const id of MENU_ITEMS) out[id] = bool(source[id], true);
+  return out;
 }
 
 /** 逐字段收敛：坏字段回默认，不因为一处坏值丢掉整份设置。 */
@@ -160,6 +207,8 @@ export function sanitize(raw: unknown): AppSettings {
       tabSize: numberOneOf(editor.tabSize, TAB_IDS, DEFAULTS.editor.tabSize),
       closeBrackets: bool(editor.closeBrackets, DEFAULTS.editor.closeBrackets),
       previewOpen: bool(editor.previewOpen, DEFAULTS.editor.previewOpen),
+      // 旧键名（contextItems）读一次就够，之后只认 formatItems
+      formatItems: sanitizeFormatItems(editor.formatItems ?? editor.contextItems),
     },
     advanced: { profiling: bool(advanced.profiling, DEFAULTS.advanced.profiling) },
   };

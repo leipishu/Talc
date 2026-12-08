@@ -1930,7 +1930,13 @@ body.is-dragging * {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-.toolbar__btn[title="代码块"] .toolbar__label {
+/* 选中：与文件树里"当前打开"那一行同一套——只铺一层 accent-soft，不描边 */
+.toolbar__btn.is-on {
+  border-color: transparent;
+  --hover-ink: var(--accent-soft);
+}
+/* 代码块按钮的字形是 ```，用等宽字体才对得上 */
+.toolbar__btn.is-mono .toolbar__label {
   font-family: var(--font-mono);
   font-weight: 400;
 }
@@ -2084,6 +2090,10 @@ body.is-dragging * {
 .ctx__item:hover {
   background: var(--bg-hover);
   color: var(--text-1);
+}
+/* 选区已经带着这个格式：菜单项染强调色，点下去就是剥离 */
+.ctx__item.is-on {
+  color: var(--accent);
 }
 .ctx__item:disabled {
   color: var(--text-3);
