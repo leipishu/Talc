@@ -33,6 +33,12 @@ export function liftTab(source: HTMLElement, rect: DOMRect): void {
   node.removeAttribute("data-tip");
   node.style.width = `${rect.width}px`;
   node.style.height = `${rect.height}px`;
+  // 来源可能自带定位（文件树的 .nrow 是 absolute + 内联 top/left）：不清掉的话
+  // 幽灵会先被摆到原位置、再叠加跟手位移，看起来"不在鼠标下面"。
+  node.style.top = "0px";
+  node.style.left = "0px";
+  node.style.right = "auto";
+  node.style.bottom = "auto";
   document.body.append(node);
 
   held = node;

@@ -278,7 +278,8 @@
 
 .tab.drag-ghost,
 .ntab.drag-ghost,
-.art-item.drag-ghost {
+.art-item.drag-ghost,
+.nrow.drag-ghost {
   position: fixed;
   left: 0;
   top: 0;
