@@ -95,6 +95,15 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 14. **快照是安全网，不是版本库。** 笔记的保存走 `notes_save`（覆盖前留一份），
     回滚只把文本放回缓冲区、由保存落盘；不要让新的写盘路径绕开快照，也不要
     放宽"20 份 / 7 天 / 15 秒最小间隔"而不改 RFC-0007 §4.9。
+15. **运行时注入的样式必须能过 CSP。** `index.html` 里有内联 `<style>`（启动帧），
+    Tauri 会给它注入 nonce 并把 `'nonce-…'` 加进 `style-src`；按 CSP 规范，源列表里
+    一旦出现 nonce/hash，`'unsafe-inline'` 就整条失效。CodeMirror 的主题、Mermaid 的
+    图样式、MathLive 的字体都是在运行时 `document.createElement("style")` 注入的，
+    它们拿不到那个 nonce，于是只在打包产物里被静默拦掉——表现是"编辑器掉样式、
+    字号设置不起作用"，而 `pnpm dev`（浏览器、无 CSP）一切正常。因此
+    `tauri.conf.json` 必须保留 `"dangerousDisableAssetCspModification": ["style-src"]`，
+    让 `style-src` 停在 `'self' 'unsafe-inline'`；`script-src` 的 hash 加固照旧。
+    别再往 `index.html` 里加内联脚本，也不要为了"更严格"把这一项删掉。
 
 ## 编码规范（工具强制）
 
