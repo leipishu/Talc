@@ -1,10 +1,12 @@
 mod commands;
 mod index_host;
+mod open_files;
 
 use std::time::Duration;
 use tauri::Manager;
 
 use index_host::IndexHost;
+use open_files::OpenQueue;
 
 /// 前端画完第一帧后调用：到这时窗口才露面，用户看到的第一眼就是排好版的界面，
 /// 不会经历「白底 → 界面」的闪烁。
@@ -16,10 +18,27 @@ fn app_ready(window: tauri::WebviewWindow) -> Result<(), String> {
 }
 
 pub fn run() {
-    let result = tauri::Builder::default()
+    let builder = tauri::Builder::default()
+        // 单实例插件必须第一个注册：第二次启动时它拦下新进程，把命令行交给
+        // 已经在跑的那个窗口，双击第二篇 `.md` 才不会开出第二个 Talc。
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let paths = open_files::markdown_paths(argv.into_iter().skip(1));
+            if !paths.is_empty() {
+                open_files::deliver(app, paths);
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(IndexHost::new())
+        .manage(OpenQueue::default())
         .setup(|app| {
+            // 冷启动时命令行里带的文件：只排队不推事件，等前端画完第一帧来取
+            let queue = app.state::<OpenQueue>().inner().clone();
+            queue.push(open_files::markdown_paths(std::env::args().skip(1)));
+
             // 窗口默认是隐藏的（见 tauri.conf.json），由前端画完再叫醒。
             // 但前端也可能加载失败：脚本异常、资源缺失都会让它永远不叫。
             // 所以留一个兜底：2.5 秒后无论如何都显示窗口，让用户看到界面或报错，
@@ -104,11 +123,36 @@ pub fn run() {
             commands::notes::notes_graph,
             commands::notes::notes_rename,
             commands::notes::notes_resolve,
-        ])
-        .run(tauri::generate_context!());
+            commands::assoc::file_assoc_status,
+            commands::assoc::file_assoc_apply,
+            commands::assoc::file_assoc_open_settings,
+            commands::assoc::take_open_files,
+        ]);
 
-    if let Err(error) = result {
-        eprintln!("talc: failed to start: {error}");
-        std::process::exit(1);
-    }
+    // 用 build + run 而不是 run()：macOS 的“用 Talc 打开”走的是系统事件
+    // （`Opened`），不在命令行里，只有拿到事件回调才收得到。
+    let app = match builder.build(tauri::generate_context!()) {
+        Ok(app) => app,
+        Err(error) => {
+            eprintln!("talc: failed to start: {error}");
+            std::process::exit(1);
+        }
+    };
+
+    app.run(|handle, event| {
+        // `Opened` 只在 macOS 上存在：Windows / Linux 的双击走命令行参数，
+        // 已经在跑的那个进程由单实例插件转交。这里用 cfg 分开，别把
+        // 平台常量带进主路径。
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = event {
+            let paths: Vec<String> = urls
+                .iter()
+                .filter_map(|url| url.to_file_path().ok())
+                .filter_map(|path| path.to_str().map(str::to_string))
+                .collect();
+            open_files::deliver(handle, open_files::markdown_paths(paths));
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (handle, event);
+    });
 }

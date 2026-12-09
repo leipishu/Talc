@@ -13,27 +13,29 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 ## 目录职责（以代码为准）
 
-| 路径                                   | 职责                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| `src/app/`                             | 应用装配、全局状态、快捷键、文档打开文件流程                              |
-| `src/app/modes/`                       | 模式注册表与会话：blog / notes / simple 三套独立状态                      |
-| `src/layout/`                          | 窗格布局树（纯函数）与分隔条；博客与笔记共用                              |
-| `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览                             |
-| `src/preview/`                         | Markdown 渲染与预览容器                                                   |
-| `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件                     |
-| `src/notes/index/`                     | 笔记索引的前端层：状态、查询门面、本地链接解析                            |
-| `src/notes/graph/`                     | 图谱：Worker 力导向、Canvas 绘制、过滤与位置缓存                          |
-| `src/notes/daily/`                     | 日记路径、模板变量替换；纯字符串处理，不读写磁盘                          |
-| `src/notes/snapshots/`                 | 历史版本：列表、预览、回滚（回滚不直接写盘）                              |
-| `src/ext/`                             | 扩展块：公式 / Mermaid / 白板的渲染、开关读取与补渲染                     |
-| `src/ui/ext/`                          | 扩展块的可视化编辑器（公式 / 图表 / 白板三个面板）                        |
-| `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方                    |
-| `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                                          |
-| `src-tauri/src/commands/`              | Tauri 命令层：`vault` / `git` / `site` / `notes` 四组，只做参数校验与转发 |
-| `src-tauri/crates/`                    | 全部业务逻辑；可独立编译、可单测                                          |
-| `src-tauri/crates/talc-index`          | 笔记索引：解析、链接解析、查询、替换、改名联动、图谱                      |
-| `src-tauri/crates/talc-vault`          | 文件树、读写、回收站、附件、快照（`.talc/snapshots`）                     |
-| `src-tauri/crates/talc-watch`          | 库级文件监听与 300ms 防抖，不认识索引                                     |
+| 路径                                   | 职责                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `src/app/`                             | 应用装配、全局状态、快捷键、文档打开文件流程                                        |
+| `src/app/modes/`                       | 模式注册表与会话：blog / notes / simple 三套独立状态                                |
+| `src/layout/`                          | 窗格布局树（纯函数）与分隔条；博客与笔记共用                                        |
+| `src/editor/`                          | CodeMirror 6 集成、装饰层、三种视图、实时预览                                       |
+| `src/preview/`                         | Markdown 渲染与预览容器                                                             |
+| `src/ui/`                              | 外壳、面板、模式工作区；`src/ui/git/` 为 Git 专用组件                               |
+| `src/notes/index/`                     | 笔记索引的前端层：状态、查询门面、本地链接解析                                      |
+| `src/notes/graph/`                     | 图谱：Worker 力导向、Canvas 绘制、过滤与位置缓存                                    |
+| `src/notes/daily/`                     | 日记路径、模板变量替换；纯字符串处理，不读写磁盘                                    |
+| `src/notes/snapshots/`                 | 历史版本：列表、预览、回滚（回滚不直接写盘）                                        |
+| `src/ext/`                             | 扩展块：公式 / Mermaid / 白板的渲染、开关读取与补渲染                               |
+| `src/ui/ext/`                          | 扩展块的可视化编辑器（公式 / 图表 / 白板三个面板）                                  |
+| `src/ipc/`                             | 与 Rust 的类型化边界，**唯一**允许调用 `invoke` 的地方                              |
+| `src/doc/`、`src/i18n/`、`src/styles/` | front-matter、双语文典、设计令牌                                                    |
+| `src-tauri/src/commands/`              | Tauri 命令层：`vault` / `git` / `site` / `notes` / `assoc` 五组，只做参数校验与转发 |
+| `src-tauri/crates/`                    | 全部业务逻辑；可独立编译、可单测                                                    |
+| `src-tauri/crates/talc-index`          | 笔记索引：解析、链接解析、查询、替换、改名联动、图谱                                |
+| `src-tauri/crates/talc-vault`          | 文件树、读写、回收站、附件、快照（`.talc/snapshots`）                               |
+| `src-tauri/crates/talc-watch`          | 库级文件监听与 300ms 防抖，不认识索引                                               |
+| `src-tauri/crates/talc-assoc`          | `.md` 文件关联：注册表读写与状态查询；只有 Windows 有实现                           |
+| `src-tauri/windows/`                   | NSIS 安装器钩子：文件关联复选框与它的注册表写入 / 清理                              |
 
 ## 不可绕过的架构约束
 
@@ -126,6 +128,9 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
 
 - 新增 IPC 命令：类型化封装 + `requireDesktop()` + Rust 命令 + handler 注册 + i18n 文案。
   笔记索引类命令还要在 `src-tauri/src/index_host.rs` 里接上状态与事件（`notes://index`）。
+  从资源管理器打开文件走 `open_files` 队列与 `talc://open-files` 事件，前端在
+  `src/app/externalOpen.ts` 接；文件关联的注册表布局有两份实现（Rust 与 NSIS 钩子），
+  改 ProgID 或键路径必须两边一起改。
 - 新增依赖：许可限 MIT / Apache-2.0 / BSD / ISC，PR 中说明用途，更新锁文件与 `NOTICE.md`。
 - 调整布局或状态：确认三种模式各自恢复、各叶分组互不串扰、会话持久化字段兼容
   （旧的两栏会话由 `src/app/modes/restore.ts` 折成布局树）。

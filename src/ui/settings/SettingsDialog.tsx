@@ -10,13 +10,22 @@ import { BlogSection } from "./sections/Blog";
 import { CapabilitiesSection } from "./sections/Capabilities";
 import { EditorSettings } from "./sections/Editor";
 import { ExtensionsSection } from "./sections/Extensions";
+import { IntegrationSection } from "./sections/Integration";
 import { NotesSection } from "./sections/Notes";
 import { IconButton } from "../kit/core/IconButton";
 import { Dialog } from "../kit/overlay/Dialog";
 import "./settings.css";
 
 type SectionId =
-  "appearance" | "editor" | "extensions" | "blog" | "notes" | "capabilities" | "advanced" | "about";
+  | "appearance"
+  | "editor"
+  | "extensions"
+  | "blog"
+  | "notes"
+  | "capabilities"
+  | "integration"
+  | "advanced"
+  | "about";
 
 const SECTIONS: { id: SectionId; label: MessageKey }[] = [
   { id: "appearance", label: "settings.nav.appearance" },
@@ -25,6 +34,7 @@ const SECTIONS: { id: SectionId; label: MessageKey }[] = [
   { id: "blog", label: "settings.nav.blog" },
   { id: "notes", label: "settings.nav.notes" },
   { id: "capabilities", label: "settings.nav.capabilities" },
+  { id: "integration", label: "settings.nav.integration" },
   { id: "advanced", label: "settings.nav.advanced" },
   { id: "about", label: "settings.nav.about" },
 ];
@@ -74,6 +84,9 @@ function SettingsPane(props: { active: SectionId }) {
       </Show>
       <Show when={props.active === "capabilities"}>
         <CapabilitiesSection />
+      </Show>
+      <Show when={props.active === "integration"}>
+        <IntegrationSection />
       </Show>
       <Show when={props.active === "advanced"}>
         <AdvancedSection />

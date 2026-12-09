@@ -1,0 +1,18 @@
+[package]
+name = "talc-assoc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Register Talc as a handler for Markdown files"
+
+[dependencies]
+talc-core = { path = "../talc-core" }
+serde.workspace = true
+ts-rs.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[lints]
+workspace = true

@@ -9,6 +9,8 @@ Talc 本身采用 MIT / Apache-2.0 双许可。本项目依赖的组件均采用
 | 组件                                          | 版本 | 许可                           |
 | --------------------------------------------- | ---- | ------------------------------ |
 | `tauri`、`tauri-build`、`tauri-plugin-dialog` | 2.x  | MIT OR Apache-2.0              |
+| `tauri-plugin-single-instance`                | 2.x  | MIT OR Apache-2.0              |
+| `winreg`                                      | 0.55 | MIT                            |
 | `git2`                                        | 0.20 | MIT OR Apache-2.0              |
 | `libgit2-sys`（绑定 crate）                   | 0.18 | MIT OR Apache-2.0              |
 | `libgit2`（上述 crate 链接的原生库）          | 1.9  | LGPL-2.1，带 linking exception |

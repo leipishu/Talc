@@ -22,6 +22,8 @@ macro_rules! error_codes {
 
 error_codes! {
     ARTICLE_UNWRITABLE => "article.unwritable",
+    ASSOC_FAILED => "assoc.failed",
+    ASSOC_UNSUPPORTED => "assoc.unsupported",
     FILE_BAD_BASE64 => "file.bad_base64",
     FILE_EMPTY => "file.empty",
     FILE_ENCODING_UNKNOWN => "file.encoding_unknown",

@@ -5,6 +5,8 @@
 
 export const ERROR_CODES = [
   "article.unwritable",
+  "assoc.failed",
+  "assoc.unsupported",
   "file.bad_base64",
   "file.empty",
   "file.encoding_unknown",

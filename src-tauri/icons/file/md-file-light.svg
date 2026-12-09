@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Markdown 文件（浅色）</title>
+  <defs>
+    <clipPath id="talc-page">
+      <path d="M222 60H583.4A40 40 0 0 1 611.7 71.7L738.3 198.3A40 40 0 0 1 750 226.6V728A52 52 0 0 1 698 780H222A52 52 0 0 1 170 728V112A52 52 0 0 1 222 60Z"/>
+    </clipPath>
+  </defs>
+  <path d="M222 60H583.4A40 40 0 0 1 611.7 71.7L738.3 198.3A40 40 0 0 1 750 226.6V728A52 52 0 0 1 698 780H222A52 52 0 0 1 170 728V112A52 52 0 0 1 222 60Z" fill="#F7FAF4"/>
+  <g clip-path="url(#talc-page)">
+    <path d="M600 60V170A40 40 0 0 0 640 210H750Z" fill="#DCE8D7"/>
+  </g>
+  <path d="M222 60H583.4A40 40 0 0 1 611.7 71.7L738.3 198.3A40 40 0 0 1 750 226.6V728A52 52 0 0 1 698 780H222A52 52 0 0 1 170 728V112A52 52 0 0 1 222 60Z" fill="none" stroke="#CFDDC9" stroke-width="10"/>
+  <g transform="translate(278 339) scale(0.95)" fill="#3F5C49">
+    <path d="M0 170V0H60L115 100L170 0H230V170H178V70L138 140H92L52 70V170Z"/>
+    <path d="M300 0H350V88H382L325 170L268 88H300Z"/>
+  </g>
+  <g transform="translate(716 742)">
+    <rect x="-136" y="-136" width="272" height="272" rx="80" fill="#1B1B1D" stroke="#CFDDC9" stroke-width="12"/>
+    <g transform="scale(6.6) translate(-12.1 -11.9)">
+      <path d="M3.2 12 6.8 5.2 14.2 2.8 13 10.4Z" fill="#F2F8EF"/>
+      <path d="M14.2 2.8 20.2 5.6 21 13 13 10.4Z" fill="#C3D7C2"/>
+      <path d="M3.2 12 13 10.4 21 13 16.8 20 9.2 21 4 17.2Z" fill="#8BA48F"/>
+    </g>
+  </g>
+</svg>

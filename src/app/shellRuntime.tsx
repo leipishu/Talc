@@ -1,5 +1,7 @@
+import { onMount } from "solid-js";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
+import { watchExternalOpen } from "./externalOpen";
 import { useLifecycle } from "./lifecycle";
 import { useGlobalKeys } from "./useGlobalKeys";
 
@@ -14,6 +16,8 @@ import { useGlobalKeys } from "./useGlobalKeys";
 export function ShellRuntime() {
   useGlobalKeys();
   useLifecycle();
+  // 从资源管理器双击进来的 `.md`：挂载后才有标签与路由可切，不能更早
+  onMount(watchExternalOpen);
 
   return (
     <>

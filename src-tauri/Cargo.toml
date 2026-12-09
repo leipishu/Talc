@@ -17,9 +17,12 @@ tauri-build.workspace = true
 # protocol-asset：直观编辑器要用 asset 协议加载正文里的本地图片
 tauri = { workspace = true, features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
+# 单实例：双击第二个 .md 时把路径交给已经开着的窗口，而不是再开一个进程
+tauri-plugin-single-instance = "2"
 serde.workspace = true
 serde_json.workspace = true
 talc-core = { path = "crates/talc-core" }
+talc-assoc = { path = "crates/talc-assoc" }
 talc-md = { path = "crates/talc-md" }
 talc-vault = { path = "crates/talc-vault" }
 talc-site = { path = "crates/talc-site" }

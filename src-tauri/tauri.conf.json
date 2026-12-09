@@ -43,6 +43,17 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "icons/md-file-light.ico": "md-file-light.ico",
+      "icons/md-file-dark.ico": "md-file-dark.ico"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./windows/installer-hooks.nsh",
+        "languages": ["SimpChinese", "English"]
+      }
+    }
   }
 }

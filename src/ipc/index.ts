@@ -10,6 +10,7 @@ import type { ArticleSearch } from "./bindings/ArticleSearch";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
+export * from "./assoc";
 export * from "./git";
 
 export type { Node as VaultNode } from "./bindings/Node";
