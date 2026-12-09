@@ -162,10 +162,18 @@ export function coveredSpan(
   return left.trim() === "" && right.trim() === "" ? span : null;
 }
 
-/** 取消只作用于选中段：在选区两端断开标记，两侧各留一半。
- *  选区已经贴住标记内侧的那一边就不用再插一个。 */
+/** 取消只作用于选中段：把这一段的标记断开，两侧各留各自的格式。
+ *
+ *  两侧的处理不对称，容易写错：
+ *  - 那侧**还有正文** → 在选区边界补一个标记（左补收尾、右补开头）；
+ *  - 那侧**没有正文**（选区贴住了内容的一端）→ 原来那个标记要**删掉**，
+ *    否则它会落单：`**标识动效**` 只取消"动效"时若只补一个 `**`，
+ *    得到 `**标识**动效**`，最后那对星号既不开也不收，直接显示成正文——
+ *    截图里那两个多余的星号就是这么来的。
+ *
+ *  两侧都没有正文 = 整段取消，交给 `unwrapExact`，这里返回 null。 */
 export interface MarkSplit {
-  changes: { from: number; insert: string }[];
+  changes: { from: number; to?: number; insert: string }[];
   anchor: number;
   head: number;
 }
@@ -176,11 +184,25 @@ export function splitMark(
   span: Enclosing,
   mark: MarkSpan,
 ): MarkSplit | null {
-  const changes: { from: number; insert: string }[] = [];
-  const shift = from > span.contentFrom ? mark.before.length : 0;
-  if (shift) changes.push({ from, insert: mark.before });
-  if (to < span.contentTo) changes.push({ from: to, insert: mark.after });
-  if (changes.length === 0) return null;
+  const leftEmpty = from <= span.contentFrom;
+  const rightEmpty = to >= span.contentTo;
+  if (leftEmpty && rightEmpty) return null;
+
+  const changes: MarkSplit["changes"] = [];
+  if (leftEmpty) {
+    const start = span.contentFrom - mark.before.length;
+    changes.push({ from: start, to: span.contentFrom, insert: "" });
+  } else {
+    changes.push({ from, insert: mark.after });
+  }
+  if (rightEmpty) {
+    changes.push({ from: span.contentTo, to: span.contentTo + mark.after.length, insert: "" });
+  } else {
+    changes.push({ from: to, insert: mark.before });
+  }
+
+  // 左边删了标记时整段文字左移；左边只插标记时右移。右侧的增删都在选区之后，不影响。
+  const shift = leftEmpty ? -mark.before.length : mark.after.length;
   return { changes, anchor: from + shift, head: to + shift };
 }
 

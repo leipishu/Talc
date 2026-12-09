@@ -129,12 +129,19 @@ describe("splitMark", () => {
     expect(split?.head).toBe(8);
   });
 
-  it("贴住内容开头：只在结尾断一次", () => {
-    expect(splitMark(2, 4, spanOf(2, 4), bold)?.changes).toEqual([{ from: 4, insert: "**" }]);
+  it("贴住内容开头：删掉原来的开标记，右边补一个", () => {
+    // 只补一个 `**` 会留下 `**标识**动效**`，最后那对星号落单、显示成正文
+    expect(splitMark(2, 4, spanOf(2, 4), bold)?.changes).toEqual([
+      { from: 0, to: 2, insert: "" },
+      { from: 4, insert: "**" },
+    ]);
   });
 
-  it("贴住内容结尾：只在开头断一次", () => {
-    expect(splitMark(6, 8, spanOf(6, 8), bold)?.changes).toEqual([{ from: 6, insert: "**" }]);
+  it("贴住内容结尾：左边补一个，删掉原来的收标记", () => {
+    expect(splitMark(6, 8, spanOf(6, 8), bold)?.changes).toEqual([
+      { from: 6, insert: "**" },
+      { from: 8, to: 10, insert: "" },
+    ]);
   });
 
   it("正好是整段内容：不拆（交给整段剥离那条路）", () => {
