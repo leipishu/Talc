@@ -2055,6 +2055,40 @@ body.is-dragging * {
   transform: translate(-50%, 0);
 }
 
+/* ── 链接地址编辑浮层 ───────────────────────────────────────
+   直观模式不显示 `[]()`，点链接弹这个输入框改指向（组件在 editor/linkEdit.ts）。 */
+
+.linkpop {
+  position: fixed;
+  z-index: var(--z-ctx);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+.linkpop__label {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.linkpop__input {
+  width: 220px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--bg-inset);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+}
+.linkpop__input:focus {
+  border-color: var(--accent);
+}
+
 .ctx {
   position: fixed;
   z-index: 95;

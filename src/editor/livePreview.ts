@@ -7,17 +7,9 @@ import { handleInline, INLINE, isWikiMark } from "./inline";
 import { silentJump } from "./silent";
 import type { FeatureMode } from "../app/features";
 import { extBlockClick } from "./extClick";
+import { linkEditor } from "./linkEdit";
 import { blockField, handleBlock, pushTableLines } from "./blocks";
-import {
-  inside,
-  openLineField,
-  pendingTest,
-  revealField,
-  typingTest,
-  type Clip,
-  type PreviewLevel,
-  type Sink,
-} from "./marks";
+import { inside, openLineField, type Clip, type PreviewLevel, type Sink } from "./marks";
 import {
   Decoration,
   EditorView,
@@ -64,8 +56,6 @@ function collect(
   const sink: Sink = { state, out, clip };
   const hideMarks = level === "wysiwyg";
   const front = frontMatterRange(state);
-  const typing = typingTest(state);
-  const pending = pendingTest(state);
 
   // 混合模式保留源码，只有直观模式才把图片整段换掉
   const embeds = hideMarks ? scanEmbeds(state, clip) : [];
@@ -84,7 +74,7 @@ function collect(
       // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
       if (front && node.from >= front.from && node.to <= front.to) return;
       if (embeds.length > 0 && inEmbed(node.from, node.to)) return;
-      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, pending, hidden })) return;
+      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden })) return;
 
       if (name === "TaskMarker") {
         pushTask(sink, hideMarks, node.from, node.to);
@@ -98,7 +88,7 @@ function collect(
         out.push(markOf(inline).range(node.from, node.to));
         return;
       }
-      handleInline(name, node.from, node.to, { state, out, hideMarks, typing, hidden });
+      handleInline(name, node.from, node.to, { state, out, hideMarks, hidden });
     },
   });
 }
@@ -266,11 +256,12 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
   const blocks = blockField(level, mode);
   return [
     frontMatterField,
-    revealField,
     openLineField,
     blocks,
     plugin,
     extBlockClick,
+    // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
+    level === "wysiwyg" ? linkEditor() : [],
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

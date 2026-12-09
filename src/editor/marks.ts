@@ -6,26 +6,11 @@ import { silentJump } from "./silent";
 /** 两种"实时预览"：hybrid 保留标记只改样式，wysiwyg 把标记藏起来。 */
 export type PreviewLevel = "hybrid" | "wysiwyg";
 
-/** 程序化跳转之后进入"抑制显示"状态，直到用户真的开始输入或用鼠标点选。
- *  没有这一层，大纲跳到 `## 标题` 会立刻把 `##` 露出来。 */
-export const revealField = StateField.define<boolean>({
-  // 新文档从"完全隐藏"起步：打开文件不该先把 `#` 或 `**` 摆在眼前
-  create: () => true,
-  update(suppressed, tr) {
-    if (tr.annotation(silentJump)) return true;
-    if (tr.isUserEvent("input") || tr.isUserEvent("select") || tr.isUserEvent("delete")) {
-      return false;
-    }
-    return suppressed;
-  },
-});
-
-function marksVisible(state: EditorState): boolean {
-  return state.field(revealField, false) !== true;
-}
-
 /** 用户正在敲、还没按回车的那一行。`---` 与 ``` 在这一行上先保持源码形态，
- *  回车或把光标移走之后才算"落定"，这时才变成分割线 / 代码块。 */
+ *  回车或把光标移走之后才算"落定"，这时才变成分割线 / 代码块。
+ *
+ *  这是**唯一**还会露出源码的地方，而且只限块级触发符：不露出就没法输入。
+ *  行内标记（`**`、`[]()`、`#`）一律不露——见 `typingTest` 的注释。 */
 export const openLineField = StateField.define<number>({
   create: () => -1,
   update(value, tr) {
@@ -93,24 +78,16 @@ export function pushLineDecorations(sink: Sink, from: number, to: number, cls: s
   pushLines(sink, first, last, cls);
 }
 
-/** 只有空光标、且光标停在标记本身或紧贴标记末尾时才算"正在输入"。
- *  打完 `##` 光标停在标记末尾 → 露出；再敲一个空格光标就落到标记外面 → 收起并套用样式。
- *  ``` 这类块级标记同理：回车换行后光标离开，围栏才收起来。
- *  程序化跳转后一律不露出：用户还没动手，露出来只会打断阅读。 */
-export function typingTest(state: EditorState): (from: number, to: number) => boolean {
-  if (!marksVisible(state)) return () => false;
-  const main = state.selection.main;
-  if (!main.empty) return () => false;
-  const pos = main.head;
-  return (from, to) => pos >= from && pos <= to;
-}
-
-/** 比 typingTest 更严：光标必须已经进到标记里面（打在第一个字符之后）。
- *  用来判断"样式要不要先等一等"——点在行首（还没开始打）不算。 */
-export function pendingTest(state: EditorState): (from: number, to: number) => boolean {
-  if (!marksVisible(state)) return () => false;
-  const main = state.selection.main;
-  if (!main.empty) return () => false;
-  const pos = main.head;
-  return (from, to) => pos > from && pos <= to;
-}
+/** 行内标记在直观模式下**永不露出**，无论光标停在哪。
+ *
+ *  以前光标贴着标记就把它原样显示（"正在输入"），结果是：点一下加粗文字的
+ *  开头或结尾，`**` 就冒出来；点进链接，`[]()` 也冒出来。用户要的是
+ *  "看不到 markdown"，那就一条路走到黑——半露半藏比全露更让人迷惑。
+ *
+ *  代价是标记不能直接手改，所以补了两条替代路径：
+ *  1. 标记没写完时它还不是语法树里的 EmphasisMark（`**bo` 只是普通文本），
+ *     照样看得见，打完收尾的 `**` 才一次性收起来；
+ *  2. 链接的地址改成点击链接弹输入框来改（见 `linkEdit.ts`），不靠源码。
+ *
+ *  因此这里不再有 `typingTest` / `pendingTest`：装饰层不需要问"光标在不在标记里"。
+ */

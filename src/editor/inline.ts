@@ -51,24 +51,26 @@ export interface InlineCtx {
   state: EditorState;
   out: Range<Decoration>[];
   hideMarks: boolean;
-  /** 光标正贴着这段标记（也就是"正在打这几个字符"），该把它原样露出来 */
-  typing: (from: number, to: number) => boolean;
   /** 已经被块级逻辑整段收起的起点（围栏）：这里不能再盖一层 */
   hidden: Set<number>;
 }
 
-/** 行内标记的处理：混合模式压暗，所见即所得隐藏（正在输入的标记例外）。 */
+/** 行首前缀的标记连同后面那个空格一起收掉（`### ` 里的空格不该留在正文里）。
+ *  行内标记不能这么干：`**粗体** 后面` 的收尾星号后面也有空格，
+ *  一起吃掉会把"粗体"和"后面"粘成一串。 */
+const BLOCK_PREFIX = new Set(["HeaderMark", "ListMark", "QuoteMark"]);
+
+/** 行内标记的处理：混合模式压暗，所见即所得整段收起。
+ *  直观模式没有"正在输入就露出"的例外——见 `marks.ts` 里那段说明。 */
 export function handleInline(name: string, from: number, to: number, ctx: InlineCtx): boolean {
   if (ctx.hidden.has(from)) return true;
 
-  // 标记后面那个空格属于标记本身："### " 里的空格不该留在正文里
-  const end = ctx.state.doc.sliceString(to, to + 1) === " " ? to + 1 : to;
+  const next = ctx.state.doc.sliceString(to, to + 1);
+  const end = BLOCK_PREFIX.has(name) && next === " " ? to + 1 : to;
 
   if (name === "ListMark" && ctx.hideMarks) {
     const source = ctx.state.doc.sliceString(from, to);
-    if (ctx.typing(from, to)) {
-      ctx.out.push(markOf("cm-mark-live").range(from, end));
-    } else if (/^[-*+]$/.test(source)) {
+    if (/^[-*+]$/.test(source)) {
       // 任务列表的方框自己就是条目符号，再画一个圆点就成了两个
       const rest = ctx.state.doc.sliceString(end, Math.min(end + 4, ctx.state.doc.length));
       ctx.out.push(
@@ -88,8 +90,6 @@ export function handleInline(name: string, from: number, to: number, ctx: Inline
     return true;
   }
 
-  // 正在打这几个字符就先原样显示，等触发符（空格 / 回车）把光标推走再收起
-  if (ctx.typing(from, to)) ctx.out.push(markOf("cm-mark-live").range(from, end));
-  else ctx.out.push(HIDE.range(from, end));
+  ctx.out.push(HIDE.range(from, end));
   return true;
 }

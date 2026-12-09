@@ -402,6 +402,14 @@
 }
 .cm-link {
   color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* 直观模式里链接是唯一的"可点开去改"的行内对象，hover 给一点回应 */
+.cm-link:hover {
+  text-decoration-color: var(--accent);
 }
 .cm-inline-code {
   font-family: var(--font-mono);
@@ -412,12 +420,6 @@
 }
 .cm-mark-dim {
   color: var(--text-3);
-}
-
-/* 正在输入的标记：先让用户看见自己打的 `##`、`>`、```，触发后再收起。
-   颜色比压暗态亮一档，否则刚敲的东西看着像已经生效了。 */
-.cm-mark-live {
-  color: var(--text-2);
 }
 
 /* ── 源码模式：按语法分色 ─────────────────────────────────

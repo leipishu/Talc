@@ -214,17 +214,12 @@ function calloutBadge(sink: Sink, from: number, kind: string): void {
 /** 块级节点：标题、引用、代码块、分割线、表格。返回 true 表示已处理。 */
 interface BlockCtx extends Sink {
   hideMarks: boolean;
-  /** 光标正停在标记里（正在打这几个字符），块级样式先别套上去 */
-  pending: (from: number, to: number) => boolean;
   /** 已经被块级逻辑整段收起的起点：行内那套别再处理一遍 */
   hidden: Set<number>;
 }
 
 function handleHeading(name: string, from: number, ctx: BlockCtx): boolean {
   const level = name.slice(-1);
-  const mark = Number(level);
-  // `##` 打完还没敲空格：字号先别顶上去，等空格把光标推出标记再套标题样式
-  if (ctx.pending(from, from + mark)) return true;
   const line = ctx.state.doc.lineAt(from);
   if (inside(line.from, ctx.clip)) ctx.out.push(lineOf(`cm-h${level}`).range(line.from));
   return true;
