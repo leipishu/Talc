@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Text } from "@codemirror/state";
-import { movePlan, orderedBlock, renumberBlock } from "./listDrag";
+import { movePlan, orderedBlock, renumberBlock } from "./listOrder";
 
 /** 拖拽排序的落点计算：搬 [from, to) 到 at。位置都是原文档坐标。 */
 describe("movePlan", () => {

@@ -1233,19 +1233,40 @@
   font-weight: 700;
   cursor: grab;
 }
+/* 标记与正文之间松一点：圆点是替身，靠内边距补；编号后面本来就有一个空格 */
 .cm-line .cm-bullet {
-  padding-right: 4px;
+  padding-right: 8px;
 }
-/* 拖拽排序：被抬起的条目压暗，落点画一条强调色的线 */
-.cm-line.is-list-dragged {
-  opacity: 0.4;
+.cm-line .cm-list-mark {
+  padding-right: 3px;
 }
-.cm-list-drop {
-  position: absolute;
-  height: 2px;
-  border-radius: 1px;
-  background-color: var(--accent);
+/* 条目之间留一点空：每条一行时，1.78 的行高会把几条挤成一整块 */
+.cm-line.cm-list-line {
+  padding-top: 4px;
+}
+/* 拖拽排序：被拎起来的那一块跟着指针走（内容是从编辑器里复制的行） */
+.cm-list-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-pop);
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--stroke));
+  border-radius: var(--r-md);
+  background-color: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
   pointer-events: none;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: 1.78;
+  will-change: transform;
+}
+/* 落点的洞：高度等于被拎走的那一块，其它条目按它让位 */
+.cm-list-gap {
+  box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--r-sm);
+  background-color: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .is-list-dragging {
   cursor: grabbing;

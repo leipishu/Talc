@@ -82,6 +82,12 @@ function collect(
         return;
       }
 
+      // 列表条目挂个行类：条目之间的间距与"抓取区"都靠它，装饰本身不改内容
+      if (name === "ListItem") {
+        const line = state.doc.lineAt(node.from);
+        if (inside(line.from, clip)) out.push(lineOf("cm-list-line").range(line.from));
+      }
+
       const inline = INLINE[name];
       if (inline) {
         // 双链不是 markdown 链接：整段交给笔记自己的装饰，别套 cm-link
