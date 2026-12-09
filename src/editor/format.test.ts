@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
+import { markdown } from "@codemirror/lang-markdown";
 import { toggleKind } from "./format";
 import { activeFormats } from "./kit/activeFormats";
-import { enclosing, splitMark } from "./kit/markState";
+import { enclosing, coveredSpan, linkSpan, splitMark, stripMarks } from "./kit/markState";
 
 describe("toggleKind", () => {
   it("已经全部带这种前缀时剥离", () => {
@@ -92,6 +93,16 @@ describe("activeFormats", () => {
   it("两段粗体之间的普通文字不算粗体", () => {
     expect(activeFormats(stateOf("**甲** 中间 **乙**", 7, 9)).has("bold")).toBe(false);
   });
+
+  it("选中整段（含两侧星号）也算加粗，点下去是取消", () => {
+    const doc = "**加粗文字** 普通";
+    expect(activeFormats(stateOf(doc, 0, 8)).has("bold")).toBe(true);
+  });
+
+  it("只与一段部分重叠不算加粗（点下去是整体加粗，不是取消）", () => {
+    const doc = "**加粗文字** 普通";
+    expect(activeFormats(stateOf(doc, 4, 9)).has("bold")).toBe(false);
+  });
 });
 
 describe("splitMark", () => {
@@ -128,5 +139,61 @@ describe("splitMark", () => {
 
   it("正好是整段内容：不拆（交给整段剥离那条路）", () => {
     expect(splitMark(2, 8, spanOf(2, 8), bold)).toBeNull();
+  });
+});
+
+describe("linkSpan", () => {
+  /** 链接要靠语法树认，所以这份状态得挂 markdown 解析器。 */
+  function mdState(doc: string, from: number, to = from) {
+    return EditorState.create({
+      doc,
+      selection: { anchor: from, head: to },
+      extensions: [markdown()],
+    });
+  }
+
+  it("markdown 链接：节点、文字、URL 三段各自归位", () => {
+    const doc = "看 [雷劈树](https://example.com) 结尾";
+    const span = linkSpan(mdState(doc, 4, 6), 4, 6);
+    expect(span?.kind).toBe("md");
+    expect(doc.slice(span?.labelFrom, span?.labelTo)).toBe("雷劈树");
+    expect(doc.slice(span?.targetFrom, span?.targetTo)).toBe("https://example.com");
+    expect(doc.slice(span?.from, span?.to)).toBe("[雷劈树](https://example.com)");
+  });
+
+  it("双链：别名取显示的那一半，目标取 `|` 之前", () => {
+    const doc = "参考 [[项目/设计|设计稿]] 结尾";
+    const span = linkSpan(mdState(doc, 5), 5, 5);
+    expect(span?.kind).toBe("wiki");
+    expect(doc.slice(span?.labelFrom, span?.labelTo)).toBe("设计稿");
+    expect(doc.slice(span?.targetFrom, span?.targetTo)).toBe("项目/设计");
+  });
+
+  it("光标不在链接里时返回 null", () => {
+    expect(linkSpan(mdState("看 [文字](https://x) 结尾", 1), 1, 1)).toBeNull();
+  });
+});
+
+describe("coveredSpan / stripMarks", () => {
+  const bold = { before: "**", after: "**" };
+  const doc = "**加粗文字** 普通";
+
+  it("选区盖住整段（含星号）时能找到它", () => {
+    expect(coveredSpan(stateOf(doc, 0, 8), 0, 8, bold)).toEqual({
+      from: 0,
+      to: 8,
+      contentFrom: 2,
+      contentTo: 6,
+    });
+  });
+
+  it("只盖住一半不算盖住整段", () => {
+    expect(coveredSpan(stateOf(doc, 2, 8), 2, 8, bold)).toBeNull();
+    expect(coveredSpan(stateOf(doc, 4, 9), 4, 9, bold)).toBeNull();
+  });
+
+  it("去掉同类标记只留文字，转义的星号保留", () => {
+    expect(stripMarks("**加粗**文字", bold)).toBe("加粗文字");
+    expect(stripMarks("**加\\*粗**", bold)).toBe("加\\*粗");
   });
 });

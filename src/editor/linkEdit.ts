@@ -1,7 +1,6 @@
-import { syntaxTree } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import type { EditorState, Extension } from "@codemirror/state";
-import type { SyntaxNode } from "@lezer/common";
+import { linkSpan } from "./kit/markState";
 
 /** 直观模式不显示 `[]()`，所以地址不能靠改源码来改。
  *
@@ -18,37 +17,15 @@ export interface LinkTarget {
   target: string;
 }
 
-const WIKI = /\[\[([^\]\n]+)\]\]/g;
-
-/** `[[目标#小节|别名]]` 里真正要改的是 `目标#小节` 这一段。 */
-function wikiAt(state: EditorState, pos: number): LinkTarget | null {
-  const line = state.doc.lineAt(pos);
-  WIKI.lastIndex = 0;
-  for (;;) {
-    const match = WIKI.exec(line.text);
-    if (!match) return null;
-    const start = line.from + match.index;
-    const end = start + match[0].length;
-    if (pos < start || pos > end) continue;
-    const inner = match[1];
-    const bar = inner.indexOf("|");
-    const target = bar < 0 ? inner : inner.slice(0, bar);
-    const from = start + 2;
-    return { kind: "wiki", from, to: from + target.length, target };
-  }
-}
-
-/** markdown 链接：向上找到 `Link` 节点，再取它里面的 `URL`。 */
-function markdownAt(state: EditorState, pos: number): LinkTarget | null {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
-  while (node && node.name !== "Link") node = node.parent;
-  const url = node?.getChild("URL");
-  if (!url) return null;
-  return { kind: "md", from: url.from, to: url.to, target: state.sliceDoc(url.from, url.to) };
-}
-
 export function linkAt(state: EditorState, pos: number): LinkTarget | null {
-  return wikiAt(state, pos) ?? markdownAt(state, pos);
+  const span = linkSpan(state, pos, pos);
+  if (!span || span.targetFrom < 0) return null;
+  return {
+    kind: span.kind,
+    from: span.targetFrom,
+    to: span.targetTo,
+    target: state.sliceDoc(span.targetFrom, span.targetTo),
+  };
 }
 
 /** 输入框：fixed 定位的浮层，回车保存、Esc 取消、点到别处取消。 */
