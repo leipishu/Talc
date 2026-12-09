@@ -8,6 +8,7 @@ import { silentJump } from "./silent";
 import type { FeatureMode } from "../app/features";
 import { extBlockClick } from "./extClick";
 import { linkEditor } from "./linkEdit";
+import { listDrag } from "./listDrag";
 import { blockField, handleBlock, pushTableLines } from "./blocks";
 import { inside, openLineField, type Clip, type PreviewLevel, type Sink } from "./marks";
 import {
@@ -260,6 +261,8 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     blocks,
     plugin,
     extBlockClick,
+    // 拖拽排序只在"看得见排版"的两档里给：源码模式是纯文本编辑，行号与语法色才是主角
+    listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
     level === "wysiwyg" ? linkEditor() : [],
     EditorView.atomicRanges.of((view) =>

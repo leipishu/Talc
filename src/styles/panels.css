@@ -1221,9 +1221,34 @@
 .cm-table-line {
   background: var(--bg-inset);
 }
-.cm-bullet {
-  color: var(--text-3);
+/* 列表标记：强调色 + 加粗，条目正文保持正常字色（`t.list` 那档灰已去掉）。
+ *  标记同时是拖拽排序的抓手，所以给 grab 光标。
+ *
+ *  `*` 那一层是必须的：混合模式里语法高亮会把标记再包一层（`processingInstruction`
+ *  染成灰），内层的颜色盖过外层，只写 `.cm-list-mark` 看不到效果。 */
+.cm-line .cm-bullet,
+.cm-line .cm-list-mark,
+.cm-line .cm-list-mark * {
+  color: var(--accent);
+  font-weight: 700;
+  cursor: grab;
+}
+.cm-line .cm-bullet {
   padding-right: 4px;
+}
+/* 拖拽排序：被抬起的条目压暗，落点画一条强调色的线 */
+.cm-line.is-list-dragged {
+  opacity: 0.4;
+}
+.cm-list-drop {
+  position: absolute;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--accent);
+  pointer-events: none;
+}
+.is-list-dragging {
+  cursor: grabbing;
 }
 
 .pv .table-wrap {

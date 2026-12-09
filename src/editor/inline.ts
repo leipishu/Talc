@@ -68,9 +68,9 @@ export function handleInline(name: string, from: number, to: number, ctx: Inline
   const next = ctx.state.doc.sliceString(to, to + 1);
   const end = BLOCK_PREFIX.has(name) && next === " " ? to + 1 : to;
 
-  if (name === "ListMark" && ctx.hideMarks) {
+  if (name === "ListMark") {
     const source = ctx.state.doc.sliceString(from, to);
-    if (/^[-*+]$/.test(source)) {
+    if (ctx.hideMarks && /^[-*+]$/.test(source)) {
       // 任务列表的方框自己就是条目符号，再画一个圆点就成了两个
       const rest = ctx.state.doc.sliceString(end, Math.min(end + 4, ctx.state.doc.length));
       ctx.out.push(
@@ -78,7 +78,10 @@ export function handleInline(name: string, from: number, to: number, ctx: Inline
           ? HIDE.range(from, end)
           : Decoration.replace({ widget: new BulletWidget() }).range(from, end),
       );
+      return true;
     }
+    // 有序编号（以及混合模式下的圆点）保留原文，只换颜色：改内容会让行宽跳动
+    ctx.out.push(markOf("cm-list-mark").range(from, to));
     return true;
   }
 

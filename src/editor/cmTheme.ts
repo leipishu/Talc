@@ -96,7 +96,8 @@ export const markdownHighlight = syntaxHighlighting(
     { tag: t.url, color: "var(--text-3)" },
     { tag: [t.processingInstruction, t.contentSeparator], color: "var(--text-3)" },
     { tag: t.quote, color: "var(--text-2)", fontStyle: "italic" },
-    { tag: t.list, color: "var(--text-2)" },
+    // 列表正文不再压暗：条目是一段正常内容，灰一档只会让人以为它不可编辑。
+    // 标记（圆点 / 编号）的颜色由 `.cm-list-mark` / `.cm-bullet` 单独给。
     { tag: t.meta, color: "var(--text-3)" },
     { tag: t.escape, color: "var(--text-3)" },
 
