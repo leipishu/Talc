@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { toggleKind } from "./format";
 import { activeFormats } from "./kit/activeFormats";
+import { enclosing, splitMark } from "./kit/markState";
 
 describe("toggleKind", () => {
   it("已经全部带这种前缀时剥离", () => {
@@ -77,5 +78,55 @@ describe("activeFormats", () => {
 
   it("空选区不判定行内标记", () => {
     expect(activeFormats(stateOf("**粗体**", 2)).has("bold")).toBe(false);
+  });
+
+  it("只选中加粗段的一部分也算加粗（工具栏不能灭）", () => {
+    // "**加粗文字很多**"：内容在 2..8，选中间一段
+    expect(activeFormats(stateOf("**加粗文字很多**", 4, 6)).has("bold")).toBe(true);
+    // 贴住内容开头选一半
+    expect(activeFormats(stateOf("**加粗文字很多**", 2, 4)).has("bold")).toBe(true);
+    // 贴住内容结尾选一半
+    expect(activeFormats(stateOf("**加粗文字很多**", 6, 8)).has("bold")).toBe(true);
+  });
+
+  it("两段粗体之间的普通文字不算粗体", () => {
+    expect(activeFormats(stateOf("**甲** 中间 **乙**", 7, 9)).has("bold")).toBe(false);
+  });
+});
+
+describe("splitMark", () => {
+  const bold = { before: "**", after: "**" };
+  const doc = "**加粗文字很多**";
+
+  /** 取选区所在的标记区间；取不到直接让测试失败，省掉一堆非空断言。 */
+  function spanOf(from: number, to: number) {
+    const span = enclosing(stateOf(doc, from, to), from, to, bold);
+    if (!span) throw new Error("选区不在标记里");
+    return span;
+  }
+
+  it("选中段两边都有正文：两端各断一次", () => {
+    const span = spanOf(4, 6);
+    expect(span).toEqual({ contentFrom: 2, contentTo: 8 });
+    const split = splitMark(4, 6, span, bold);
+    expect(split?.changes).toEqual([
+      { from: 4, insert: "**" },
+      { from: 6, insert: "**" },
+    ]);
+    // 断完之后：**加粗****文字很多**，选中的"文字"仍在选区里
+    expect(split?.anchor).toBe(6);
+    expect(split?.head).toBe(8);
+  });
+
+  it("贴住内容开头：只在结尾断一次", () => {
+    expect(splitMark(2, 4, spanOf(2, 4), bold)?.changes).toEqual([{ from: 4, insert: "**" }]);
+  });
+
+  it("贴住内容结尾：只在开头断一次", () => {
+    expect(splitMark(6, 8, spanOf(6, 8), bold)?.changes).toEqual([{ from: 6, insert: "**" }]);
+  });
+
+  it("正好是整段内容：不拆（交给整段剥离那条路）", () => {
+    expect(splitMark(2, 8, spanOf(2, 8), bold)).toBeNull();
   });
 });

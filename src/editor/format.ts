@@ -1,5 +1,6 @@
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
+import { enclosing, splitMark } from "./kit/markState";
 
 /** 选区覆盖到的行。选区正好停在行首时，不算下一行——
  *  否则"选中一段"会把下一段一起改掉。 */
@@ -55,12 +56,27 @@ function wrap(view: EditorView, before: string, after: string, placeholder: stri
       ],
       selection: { anchor: from - before.length, head: to - before.length },
     });
-  } else {
-    view.dispatch({
-      changes: { from, to, insert: `${before}${text}${after}` },
-      selection: { anchor: from + before.length, head: from + before.length + text.length },
-    });
+    view.focus();
+    return;
   }
+
+  // 选中的只是某个标记段的一部分（`**加粗文字**` 里只选"体文"）：
+  // 在选区两端把标记断开，两侧保留各自的格式——取消只作用于选中的这一段。
+  const span = flanked ? null : enclosing(state, from, to, { before, after });
+  const split = span ? splitMark(from, to, span, { before, after }) : null;
+  if (split) {
+    view.dispatch({
+      changes: split.changes,
+      selection: { anchor: split.anchor, head: split.head },
+    });
+    view.focus();
+    return;
+  }
+
+  view.dispatch({
+    changes: { from, to, insert: `${before}${text}${after}` },
+    selection: { anchor: from + before.length, head: from + before.length + text.length },
+  });
   view.focus();
 }
 
