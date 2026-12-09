@@ -142,16 +142,24 @@ export function enclosing(
   return span ? { contentFrom: span.contentFrom, contentTo: span.contentTo } : null;
 }
 
-/** 选区把整段标记（含两侧符号）都盖住了：`**加粗文字**` 全选。 */
+/** 选区就是这一整段（含两侧符号，两侧最多再带点空白）。
+ *
+ *  要求"两侧只剩空白"，是为了把「选中了这一段」和「选区里顺带包含了一段」
+ *  分开：整段话里有一个加粗词，B 不该亮——亮了点下去只会取消那个词，
+ *  跟按钮说的"整段是粗体"对不上。顺带包含的情况走 `spansTouching` 归一化。 */
 export function coveredSpan(
   state: EditorState,
   from: number,
   to: number,
   mark: MarkSpan,
 ): MarkRange | null {
-  return (
-    spansTouching(state, from, to, mark).find((item) => item.from >= from && item.to <= to) ?? null
+  const span = spansTouching(state, from, to, mark).find(
+    (item) => item.from >= from && item.to <= to,
   );
+  if (!span) return null;
+  const left = state.sliceDoc(from, span.from);
+  const right = state.sliceDoc(span.to, to);
+  return left.trim() === "" && right.trim() === "" ? span : null;
 }
 
 /** 取消只作用于选中段：在选区两端断开标记，两侧各留一半。

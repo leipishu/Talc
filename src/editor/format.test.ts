@@ -192,6 +192,16 @@ describe("coveredSpan / stripMarks", () => {
     expect(coveredSpan(stateOf(doc, 4, 9), 4, 9, bold)).toBeNull();
   });
 
+  it("选区里顺带包含一段加粗不算「选中了这一段」", () => {
+    // 整段话里有一个加粗词：B 不该亮，点下去应该是整段加粗
+    const line = "前 **加粗** 后";
+    expect(coveredSpan(stateOf(line, 0, line.length), 0, line.length, bold)).toBeNull();
+  });
+
+  it("整段后面带个空格仍算选中了这一段", () => {
+    expect(coveredSpan(stateOf(doc, 0, 9), 0, 9, bold)).not.toBeNull();
+  });
+
   it("去掉同类标记只留文字，转义的星号保留", () => {
     expect(stripMarks("**加粗**文字", bold)).toBe("加粗文字");
     expect(stripMarks("**加\\*粗**", bold)).toBe("加\\*粗");
