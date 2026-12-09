@@ -1,6 +1,7 @@
 import { normalizeEol } from "../doc/eol";
 import { t } from "../i18n";
 import { fileStamp, isDesktop, readDocument, type FileStamp } from "../ipc";
+import { judgeDisk } from "./diskChange";
 import { currentMode, patch, reloadDoc, sessions } from "./modes/store";
 import type { ModeId } from "./modes/types";
 import { bumpFs, showToast } from "./store";
@@ -60,12 +61,18 @@ function applyDiskChange(id: ModeId, path: string, disk: string): void {
   const now = sessions[id];
   if (now.docPath !== path) return;
 
-  if (disk === now.text) {
+  // 判据与笔记模式共用一份：`disk === saved` 说明这是自动保存自己的写盘，
+  // 缓冲比磁盘新不代表有人在外面改过文件，不该弹冲突条。
+  const verdict = judgeDisk({ disk, text: now.text, saved: now.saved, dirty: now.dirty });
+  if (verdict === "same") {
     patch(id, { saved: disk, dirty: false, external: false });
     return;
   }
-
-  if (now.dirty) {
+  if (verdict === "self") {
+    if (now.external) patch(id, { external: false });
+    return;
+  }
+  if (verdict === "conflict") {
     patch(id, { external: true });
     showToast(t("toast.external"));
     return;

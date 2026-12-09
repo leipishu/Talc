@@ -68,7 +68,7 @@ export interface EditorSettings {
   defaultView: DefaultView;
   /** 源码模式显示行号 */
   lineNumbers: boolean;
-  /** 博客模式的自动保存 */
+  /** 博客模式的自动保存：默认开，与笔记模式对齐；不想要可以在设置里关掉 */
   blogAutosave: boolean;
   autosaveDelayMs: AutosaveDelay;
   spellcheck: boolean;
@@ -81,7 +81,7 @@ export interface EditorSettings {
 }
 
 export interface AppSettings {
-  version: 2;
+  version: 3;
   appearance: AppearanceSettings;
   editor: EditorSettings;
   advanced: { profiling: boolean };
@@ -123,7 +123,7 @@ function urlTheme(): ThemeMode {
 }
 
 const DEFAULTS: AppSettings = {
-  version: 2,
+  version: 3,
   appearance: {
     theme: urlTheme(),
     accent: "talc",
@@ -136,7 +136,7 @@ const DEFAULTS: AppSettings = {
   editor: {
     defaultView: "wysiwyg",
     lineNumbers: true,
-    blogAutosave: false,
+    blogAutosave: true,
     autosaveDelayMs: 2000,
     spellcheck: true,
     tabSize: 2,
@@ -184,7 +184,7 @@ export function sanitize(raw: unknown): AppSettings {
   const fallback = DEFAULTS.appearance.theme;
 
   return {
-    version: 2,
+    version: 3,
     appearance: {
       theme: isOneOf(appearance.theme, THEME_IDS, fallback),
       accent: isOneOf(appearance.accent, ACCENT_IDS, DEFAULTS.appearance.accent),
@@ -230,7 +230,7 @@ function persist(next: AppSettings): void {
 function migrateLegacy(raw: unknown): AppSettings {
   const item = object(raw);
   return sanitize({
-    version: 2,
+    version: 3,
     appearance: {
       accent: item.accent,
       size: item.size,
@@ -249,7 +249,15 @@ function load(): AppSettings {
   const stored = window.localStorage.getItem(KEY);
   if (stored) {
     try {
-      return sanitize(JSON.parse(stored));
+      const raw = object(JSON.parse(stored));
+      const next = sanitize(raw);
+      // v2 时代博客自动保存默认关，存下来的 false 分不清是"默认值"还是
+      // "用户主动关掉"。补齐这条功能时统一打开一次，之后的选择照常尊重。
+      if (raw.version !== 3) {
+        next.editor.blogAutosave = true;
+        persist(next);
+      }
+      return next;
     } catch {
       // 坏载荷继续尝试 v1，最后回默认
     }
@@ -294,7 +302,7 @@ export function applySettings(next: AppSettings): void {
 export function updateSettings(patch: SettingsPatch): void {
   const current = settings();
   const merged: AppSettings = {
-    version: 2,
+    version: 3,
     appearance: { ...current.appearance, ...patch.appearance },
     editor: { ...current.editor, ...patch.editor },
     advanced: { ...current.advanced, ...patch.advanced },

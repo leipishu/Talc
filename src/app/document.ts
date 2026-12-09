@@ -13,7 +13,7 @@ import {
   writeDocument,
   type FileStamp,
 } from "../ipc";
-import type { LeafId, SplitSide } from "./modes/types";
+import type { LeafId, ModeId, SplitSide, TabState } from "./modes/types";
 import {
   currentMode,
   focusPane,
@@ -80,38 +80,57 @@ export async function openFile(): Promise<void> {
   }
 }
 
-export async function saveFile(): Promise<void> {
-  const id = currentMode();
-  if (!id) return;
-  if (!isDesktop) {
-    showToast(t("toast.noFs"));
-    return;
-  }
+/** 保存的两种调用方式：显式保存（Ctrl+S / 存盘按钮）与自动保存。
+ *
+ *  自动保存多三条约束：不弹提示、不写 `lastmod`、没有路径就直接放弃。
+ *  按 `modeId` + `tabId` 指定存哪一篇——自动保存的定时器挂在标签上，等它
+ *  触发时焦点可能已经换到另一栏，甚至已经切到别的模式了。 */
+export interface SaveOptions {
+  auto?: boolean;
+  modeId?: ModeId;
+  tabId?: string;
+}
 
-  // 保存跟着焦点栏：在主栏写就存主栏那一篇，在副栏写就存副栏那一篇
-  const pane = focusPane(id);
-  const tabId = paneTab(id, pane);
-  // 恢复出来的标签可能还没补读完正文：先读回来，否则会把空文档写进磁盘
-  if (tabId) await loadTabText(id, tabId);
-  const tab = tabId ? sessions[id].tabs.find((item) => item.id === tabId) : null;
-  if (!tab) return;
-  // 补读失败（文件被删、被独占）：宁可这次不存，也不能拿空串覆盖
+/** 这一篇现在能不能存。
+ *
+ *  补读失败（文件被删、被独占）一律不存：宁可这一次不写，也不能拿空串覆盖。
+ *  自动保存另有两条：没有路径不弹「另存为」，改动已被撤销回去就白写一次。 */
+function canSave(tab: TabState, auto: boolean): boolean {
   if (tab.stale === true) {
-    showToast(t("toast.openFailed", { reason: t("toast.stale") }));
-    return;
+    if (!auto) showToast(t("toast.openFailed", { reason: t("toast.stale") }));
+    return false;
   }
+  if (!auto) return true;
+  return Boolean(tab.path) && tab.dirty;
+}
 
-  let target = tab.path;
-  if (!target) {
-    const picked = await save({ filters: [MARKDOWN], defaultPath: "未命名.md" });
-    if (!picked) return;
-    target = picked;
-  }
+/** 未命名文档的第一次保存：让用户挑位置。取消返回 null。 */
+async function pickTarget(): Promise<string | null> {
+  const picked = await save({ filters: [MARKDOWN], defaultPath: "未命名.md" });
+  return picked ?? null;
+}
 
-  const current = tab.text;
-  const previous = snapshotOf(target) ?? current;
-  const next = current === previous ? current : touchLastmod(current);
+/** 取要存的那一篇。补读链路先跑完，否则恢复出来的空标签会被当成正文写回去。 */
+async function tabToSave(id: ModeId, tabId: string): Promise<TabState | null> {
+  if (!tabId) return null;
+  await loadTabText(id, tabId);
+  return sessions[id].tabs.find((item) => item.id === tabId) ?? null;
+}
 
+interface SavePlan {
+  id: ModeId;
+  tabId: string;
+  pane: LeafId;
+  target: string;
+  current: string;
+  previous: string;
+  next: string;
+}
+
+/** 写盘 + 回填：标签、快照、外部改动监视器、git 变更一起更新。
+ *  显式保存与自动保存共用这一段，差别只在提示与历史记录。 */
+async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
+  const { id, tabId, pane, target, current, previous, next } = plan;
   try {
     await writeDocument(target, restoreEol(target, next));
     rememberSnapshot(target, next);
@@ -119,10 +138,12 @@ export async function saveFile(): Promise<void> {
     setTabSaved(id, tabId, { path: target, text: next });
     markSaved(target);
     // 另存为会换路径：历史里「上次停在哪一篇」跟着更新
-    recordWorkspace(id, sessions[id].root, {
-      lastDoc: target,
-      tabs: sessions[id].tabs.length,
-    });
+    if (!auto) {
+      recordWorkspace(id, sessions[id].root, {
+        lastDoc: target,
+        tabs: sessions[id].tabs.length,
+      });
+    }
     void fileStamp(target)
       .then((stamp) => noteStamp(target, stamp))
       .catch(() => undefined);
@@ -130,10 +151,37 @@ export async function saveFile(): Promise<void> {
     // 存盘会改 git 变更列表，也会让「未保存」标记消失
     refreshGit();
     bumpFs();
-    showToast(t("toast.saved"));
+    if (!auto) showToast(t("toast.saved"));
   } catch (error) {
     showToast(t("toast.saveFailed", { reason: errorText(error) }));
   }
+}
+
+export async function saveFile(options: SaveOptions = {}): Promise<void> {
+  const id = options.modeId ?? currentMode();
+  if (!id) return;
+  const auto = options.auto === true;
+  if (!isDesktop) {
+    if (!auto) showToast(t("toast.noFs"));
+    return;
+  }
+
+  // 保存跟着焦点栏：在主栏写就存主栏那一篇，在副栏写就存副栏那一篇
+  const tabId = options.tabId ?? paneTab(id, focusPane(id));
+  const tab = await tabToSave(id, tabId);
+  if (!tab || !canSave(tab, auto)) return;
+
+  // 自动保存走到这里一定有路径：`canSave` 已经拦掉了未命名文档
+  const target = tab.path ?? (await pickTarget());
+  if (!target) return;
+
+  const current = tab.text;
+  const previous = snapshotOf(target) ?? current;
+  // `lastmod` 是发布元数据，只在显式保存时更新：自动保存每两秒改一次
+  // front-matter，既往撤销栈里塞一步，也让「没动过」的文档凭空产生差异。
+  const next = auto || current === previous ? current : touchLastmod(current);
+
+  await writeBack({ id, tabId, pane: tab.group, target, current, previous, next }, auto);
 }
 
 export async function openFolder(): Promise<void> {

@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { extensions } from "../app/extensions";
-import { saveFile } from "../app/document";
+import { scheduleAutosave } from "../app/autosave";
 import { hydrateRest, whenLoaded } from "../app/hydrate";
 import type { ModeContextValue } from "../app/modes/context";
 import {
@@ -66,30 +66,28 @@ export function useBlogStore(ctx: ModeContextValue, pane: () => LeafId): Session
 /** 博客的变更处理：字数、脏标记、自动保存；非焦点栏只回写标签，不动会话投影。 */
 export function useBlogChange(ctx: ModeContextValue, pane: () => LeafId) {
   const textAfter = createMirror();
-  let autosave: number | undefined;
 
   const onUpdate = (update: ViewUpdate): void => {
     const { text, edit } = textAfter(update);
     // 先把字数算掉（只重数改动那一段），页脚与属性条随后读同一个字符串就直接命中
     countWords(text, edit);
 
+    const tabId = paneTab(ctx.id, pane());
     if (focusPane(ctx.id) !== pane()) {
-      const tabId = paneTab(ctx.id, pane());
       if (tabId) setTabText(ctx.id, tabId, text);
       return;
     }
 
-    ctx.patch({
-      text,
-      // 长度不同一定 dirty，长度相同才值得逐字符比
-      dirty: text.length !== ctx.session.saved.length || text !== ctx.session.saved,
-    });
-    if (!settings().editor.blogAutosave) return;
-    window.clearTimeout(autosave);
-    autosave = window.setTimeout(() => void saveFile(), settings().editor.autosaveDelayMs);
+    // 长度不同一定 dirty，长度相同才值得逐字符比
+    const dirty = text.length !== ctx.session.saved.length || text !== ctx.session.saved;
+    ctx.patch({ text, dirty });
+    // 自动保存按标签登记：定时器触发时焦点可能已经换到另一栏，
+    // 甚至已经切到别的模式——所以存的是"这一篇"，不是"当前这一栏"。
+    // 未命名文档没有路径，存盘会弹"另存为"，先攒着等用户显式保存。
+    if (!dirty || !ctx.session.docPath || !settings().editor.blogAutosave) return;
+    if (tabId) scheduleAutosave(ctx.id, tabId, settings().editor.autosaveDelayMs);
   };
 
-  onCleanup(() => window.clearTimeout(autosave));
   return onUpdate;
 }
 

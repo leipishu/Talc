@@ -1,3 +1,4 @@
+import { judgeDisk } from "../../app/diskChange";
 import { showToast } from "../../app/store";
 import { normalizeEol } from "../../doc/eol";
 import { t } from "../../i18n";
@@ -49,11 +50,18 @@ async function checkTab(root: string, tab: OpenTab, stamp: FileStamp): Promise<v
     return;
   }
 
-  if (disk === now.text) {
+  const verdict = judgeDisk({ disk, text: now.text, saved: now.saved, dirty: now.dirty });
+  if (verdict === "same") {
     setWorkspace("tabs", tab.id, { saved: disk, dirty: false, external: false });
     return;
   }
-  if (now.dirty) {
+  // 磁盘上就是我们上次写下的那一版：自动保存刚写完自己的盘，不是外部改动。
+  // 只把误报的提示收掉，脏标记按用户的真实状态保留——写完盘之后可能又改了几笔。
+  if (verdict === "self") {
+    if (now.external) setWorkspace("tabs", tab.id, { external: false });
+    return;
+  }
+  if (verdict === "conflict") {
     // 两边都改过：交给用户选，别自作主张覆盖
     setWorkspace("tabs", tab.id, { external: true });
     return;
