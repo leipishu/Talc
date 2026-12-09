@@ -57,8 +57,6 @@ export interface AppearanceSettings {
   size: SizeName;
   /** 正文栏宽 */
   width: WidthName;
-  /** 类纸张背景 */
-  paper: boolean;
   density: Density;
   motion: Motion;
 }
@@ -129,7 +127,6 @@ const DEFAULTS: AppSettings = {
     accent: "talc",
     size: "m",
     width: "normal",
-    paper: false,
     density: "standard",
     motion: "system",
   },
@@ -190,7 +187,6 @@ export function sanitize(raw: unknown): AppSettings {
       accent: isOneOf(appearance.accent, ACCENT_IDS, DEFAULTS.appearance.accent),
       size: isOneOf(appearance.size, SIZE_IDS, DEFAULTS.appearance.size),
       width: isOneOf(appearance.width, WIDTH_IDS, DEFAULTS.appearance.width),
-      paper: bool(appearance.paper, DEFAULTS.appearance.paper),
       density: isOneOf(appearance.density, DENSITY_IDS, DEFAULTS.appearance.density),
       motion: isOneOf(appearance.motion, MOTION_IDS, DEFAULTS.appearance.motion),
     },
@@ -235,7 +231,6 @@ function migrateLegacy(raw: unknown): AppSettings {
       accent: item.accent,
       size: item.size,
       width: item.width,
-      paper: item.paper,
     },
     editor: {
       defaultView: item.defaultView,
@@ -294,7 +289,6 @@ export function applySettings(next: AppSettings): void {
   setData("size", next.appearance.size);
   setData("accent", next.appearance.accent);
   setData("width", next.appearance.width);
-  setData("paper", next.appearance.paper ? "on" : "off");
   setData("density", next.appearance.density);
   setData("motion", next.appearance.motion);
 }

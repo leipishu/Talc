@@ -1990,25 +1990,6 @@ body.is-dragging * {
     0 0 0 4px var(--dot);
 }
 
-/* ── 类纸张背景 ─────────────────────────────────────────── */
-
-:root[data-paper="on"] .paper {
-  margin: 10px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
-}
-/* 纸张模式下，工具条属于这张纸，不该另起底色 */
-:root[data-paper="on"] .toolbar {
-  background: transparent;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-}
-:root[data-paper="on"] .app.is-immersive .paper {
-  margin: 16px auto;
-  max-width: calc(var(--measure) + 120px);
-}
-
 /* ── 自绘 tooltip 与右键菜单 ────────────────────────────── */
 
 .tip {

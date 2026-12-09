@@ -144,8 +144,6 @@
   "settings.accentRose": "绯红",
   "settings.size": "正文字号",
   "settings.width": "正文宽度",
-  "settings.paper": "纸张背景",
-  "settings.paperHint": "把编辑区做成一张有边界的纸",
   "settings.defaultView": "默认模式",
   "settings.defaultViewHint": "新打开文档时使用",
   "settings.lineNumbers": "源码行号",

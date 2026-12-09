@@ -14,7 +14,6 @@ import {
 import { locale, setLocale, t, type Locale, type MessageKey } from "../../../i18n";
 import { Row, Section } from "../controls";
 import { Segmented } from "../../kit/core/Segmented";
-import { Toggle } from "../../kit/core/Toggle";
 
 function LanguageRow() {
   return (
@@ -95,12 +94,6 @@ export function Appearance() {
             { id: "wide" as const, label: t("settings.widthWide") },
           ]}
           onPick={(id) => updateSettings({ appearance: { width: id as WidthName } })}
-        />
-      </Row>
-      <Row label={t("settings.paper")} hint={t("settings.paperHint")}>
-        <Toggle
-          on={settings().appearance.paper}
-          onChange={(next) => updateSettings({ appearance: { paper: next } })}
         />
       </Row>
       <Row label={t("settings.density")}>

@@ -144,8 +144,6 @@
   "settings.accentRose": "Rose",
   "settings.size": "Text size",
   "settings.width": "Text width",
-  "settings.paper": "Paper background",
-  "settings.paperHint": "Render the editor as a bounded sheet",
   "settings.defaultView": "Default mode",
   "settings.defaultViewHint": "Used when a document opens",
   "settings.lineNumbers": "Source line numbers",
