@@ -132,6 +132,15 @@ function insideExt(state: EditorState, line: number): boolean {
   return open;
 }
 
+/** 语法树刚被后台解析推进了一截。
+ *
+ *  大文件首帧只解析前一部分（解析器有时间预算），块级装饰是在首帧按当时的树建的：
+ *  文末的分割线与表格根本没进树，装饰自然是空的。后台解析每推进一段会派发一个
+ *  空事务，靠这一条把块级装饰补上——否则要等用户敲一次回车。 */
+function treeGrew(tr: Transaction): boolean {
+  return syntaxTree(tr.state) !== syntaxTree(tr.startState);
+}
+
 /** 光标离开的那一行 / 刚进入的那一行有没有块级装饰。 */
 function blockAtCursor(
   value: DecorationSet,
@@ -159,6 +168,7 @@ export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<D
       const after = tr.state.field(openLineField, false) ?? -1;
 
       if (!tr.docChanged) {
+        if (treeGrew(tr)) return buildBlocks(tr.state, level, mode);
         if (before === after) return value;
         // 只有"刚离开的那一行 / 刚进入的那一行"本身带着块级装饰时才需要重扫，
         // 否则光标在正文里走来走去不会改变任何块。

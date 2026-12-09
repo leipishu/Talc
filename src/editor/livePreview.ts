@@ -199,7 +199,9 @@ function pluginFor(level: PreviewLevel) {
       update(update: ViewUpdate): void {
         // 程序化跳转即使没移动光标也要重算：它把"抑制露出"打开了。
         const jumped = update.transactions.some((tr) => tr.annotation(silentJump) !== undefined);
-        if (jumped || update.viewportChanged) {
+        // 后台解析推进也算：大文件首帧只解析了一部分，行内装饰要跟着补上
+        const grew = syntaxTree(update.state) !== syntaxTree(update.startState);
+        if (jumped || update.viewportChanged || grew) {
           this.decorations = buildDecorations(update.view, level);
           this.head = update.state.selection.main.head;
           return;
