@@ -241,6 +241,19 @@ export function setTabView(id: ModeId, tabId: string, view: ViewMode): void {
   persist();
 }
 
+/** 顶栏的视图切换：一次改**所有**窗格。
+ *
+ *  分屏之后"当前这一栏"不再是用户心里那件事——顶栏改全部、栏内那组改自己，
+ *  两条路径各自明确。没显示在窗格里的标签也一起改：它们迟早会被切出来，
+ *  留着旧的一档会让"全部切到源码"变成半句话。
+ *
+ *  会话上的 `view` 同时更新，作为下一篇新标签的起点。 */
+export function setViewAll(id: ModeId, view: ViewMode): void {
+  setSessions(id, "view", view);
+  setSessions(id, "tabs", (tabs: TabState[]) => tabs.map((tab) => ({ ...tab, view })));
+  persist();
+}
+
 /** 光标按标签记：切回来落在原处，应用重启后也能恢复。 */
 export function setTabCursor(id: ModeId, tabId: string, anchor: number, head: number): void {
   const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);

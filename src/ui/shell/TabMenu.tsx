@@ -5,6 +5,8 @@ export interface TabMenuItem {
   label: string;
   danger?: boolean;
   disabled?: boolean;
+  /** 当前取值（视图档位这类"三选一"菜单用）：染强调色，说明点别的会换掉它 */
+  on?: boolean;
   run: () => void;
 }
 
@@ -43,7 +45,7 @@ export function TabMenu(props: {
         {(item) => (
           <button
             class="ctx__item"
-            classList={{ "is-danger": item.danger }}
+            classList={{ "is-danger": item.danger, "is-on": item.on }}
             disabled={item.disabled}
             onClick={() => {
               item.run();

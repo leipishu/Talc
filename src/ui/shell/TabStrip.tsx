@@ -13,6 +13,7 @@ import {
   setFocusPane,
   tabName,
 } from "../../app/modes/store";
+import { PaneView } from "./PaneView";
 import type { LeafId, ModeId, TabState } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
@@ -294,6 +295,12 @@ export function TabStrip(props: { leafId: LeafId }) {
     "tab is-on",
   );
 
+  // 分屏时每栏各带一个视图开关；单栏时顶栏那组就是它，这里不重复摆
+  const split = () => {
+    const mode = id();
+    return mode ? leafIds(mode).length > 1 : false;
+  };
+
   return (
     <div class="tabstrip" data-leaf-id={props.leafId}>
       <div
@@ -311,10 +318,10 @@ export function TabStrip(props: { leafId: LeafId }) {
           onMenu={(event, tab) => setMenu({ x: event.clientX, y: event.clientY, tab })}
         />
       </div>
-      <GroupActions
-        leafId={props.leafId}
-        single={id() ? leafIds(id() as ModeId).length <= 1 : true}
-      />
+      <Show when={split()}>
+        <PaneView mode={id() as ModeId} leafId={props.leafId} />
+      </Show>
+      <GroupActions leafId={props.leafId} single={!split()} />
       <StripMenu menu={menu()} onDone={() => setMenu(null)} />
     </div>
   );

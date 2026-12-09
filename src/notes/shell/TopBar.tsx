@@ -1,7 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Show } from "solid-js";
+import { Show, createMemo } from "solid-js";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
+import { commonView } from "../../app/modes/types";
+import type { ViewMode } from "../../app/modes/types";
 import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
 import { TalcMark, TalcWordmark } from "../../ui/brand";
@@ -10,9 +12,10 @@ import { Segmented } from "../../ui/kit/core/Segmented";
 import { ModeMenu } from "../../ui/shell/ModeMenu";
 import { WindowControls } from "../../ui/shell/WindowControls";
 import { pickVault } from "../io";
-import { activeTab, setTabMode } from "../store/tabs";
+import { NOTES_VIEWS, setModeAll } from "../store/tabs";
 import { vaultName, workspace } from "../store/workspace";
 import { IconButton } from "../../ui/kit/core/IconButton";
+import { collectLeaves } from "../../layout/layoutTree";
 
 /** 顶栏整条可拖，但按钮与输入框除外。与共享 TitleBar 同一套做法。 */
 function startDrag(event: PointerEvent): void {
@@ -24,27 +27,25 @@ function startDrag(event: PointerEvent): void {
 
 /** 与博客完全一致的三种视图：源码 / 混合 / 直观。
  *  控件也是博客那套 <Segmented>，文案共用 `mode.*`，两边不再各叫各的。 */
-const VIEWS = [
-  { id: "wysiwyg", label: "mode.wysiwyg" },
-  { id: "hybrid", label: "mode.hybrid" },
-  { id: "source", label: "mode.source" },
-] as const;
-
 function ViewSwitch() {
-  const tab = () => activeTab();
-  const current = () => tab()?.mode ?? "wysiwyg";
+  // 每栏各算一档：空窗格没有"正在看的这一篇"，不参与比较
+  const modes = createMemo<ViewMode[]>(() =>
+    collectLeaves(workspace.layout)
+      .map((leaf) => (leaf.active ? workspace.tabs[leaf.active]?.mode : null))
+      .filter((mode): mode is ViewMode => Boolean(mode)),
+  );
+  const shared = () => commonView(modes());
+  const mixed = () => modes().length > 1 && shared() === null;
 
   return (
-    <Show when={tab()}>
+    <Show when={modes().length > 0}>
       <Segmented
         role="tablist"
-        label={t("view.label")}
-        value={current()}
-        options={VIEWS.map((view) => ({ id: view.id, label: t(view.label) }))}
-        onPick={(mode) => {
-          const target = tab();
-          if (target) setTabMode(target.id, mode);
-        }}
+        label={mixed() ? t("view.mixed") : t("view.all")}
+        title={mixed() ? t("view.mixed") : t("view.all")}
+        value={shared()}
+        options={NOTES_VIEWS.map((view) => ({ id: view.id, label: t(view.label) }))}
+        onPick={(mode) => setModeAll(mode)}
       />
     </Show>
   );

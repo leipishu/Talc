@@ -305,6 +305,13 @@
   --hover-ink: var(--bg-raise);
 }
 
+/* 各处取值不一致（分屏时两栏各是一档）：一个都不点亮会像"状态丢了"，
+   虚线一圈说明这是"不确定"，不是没选中。 */
+.ui-seg[data-mixed] {
+  outline: 1px dashed color-mix(in srgb, var(--text-3) 55%, transparent);
+  outline-offset: -1px;
+}
+
 /* ── 开关 ───────────────────────────────────────────────── */
 
 /* 开关不挂 .ui-hit：它的背景就是"轨道颜色"，被通用悬停规则改写会露出底色。 */

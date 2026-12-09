@@ -288,6 +288,26 @@ export const IconTask = (p: Props) =>
 export const IconCode = (p: Props) =>
   svg(p, <path d="M5.6 4.4L2.4 8l3.2 3.6M10.4 4.4L13.6 8l-3.2 3.6" />);
 
+/** 混合模式：方块一半填实——排版生效，但标记还留在正文里。 */
+export const IconHalf = (p: Props) =>
+  svg(
+    p,
+    <>
+      <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="2" />
+      <path d="M2.6 13.4h10.8L2.6 2.6z" fill="currentColor" stroke="none" opacity="0.55" />
+    </>,
+  );
+
+/** 直观模式：只看见排版结果，看不见标记。 */
+export const IconEye = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M1.9 8s2.3-4.2 6.1-4.2S14.1 8 14.1 8s-2.3 4.2-6.1 4.2S1.9 8 1.9 8z" />
+      <circle cx="8" cy="8" r="1.9" />
+    </>,
+  );
+
 export const IconTable = (p: Props) =>
   svg(
     p,

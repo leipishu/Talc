@@ -16,6 +16,7 @@ import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
 import { pushRecent } from "./bookmarks";
 import { applyDiskText } from "../editor/reload";
+import type { MessageKey } from "../../i18n";
 import type { NotesTab } from "./types";
 import {
   dropTabs,
@@ -269,4 +270,23 @@ export function toggleTabMode(tabId: string): void {
   if (!tab) return;
   const at = MODE_CYCLE.indexOf(tab.mode);
   setTabMode(tabId, MODE_CYCLE[(at + 1) % MODE_CYCLE.length] ?? "wysiwyg");
+}
+
+/** 三档视图的固定顺序与文案：顶栏那组与栏内那组共用一份，两边不再各写一套。 */
+export const NOTES_VIEWS: readonly { id: NotesTab["mode"]; label: MessageKey }[] = [
+  { id: "wysiwyg", label: "mode.wysiwyg" },
+  { id: "hybrid", label: "mode.hybrid" },
+  { id: "source", label: "mode.source" },
+];
+
+/** 顶栏的视图切换：一次改**所有**窗格。
+ *
+ *  分屏之后顶栏不再代表"当前这一栏"，所以它改全部；单栏的开关在各栏标签条上。
+ *  没显示在窗格里的笔记也一起改——它们迟早会被切出来，留着旧的一档会让
+ *  "全部切到源码"变成半句话。 */
+export function setModeAll(mode: NotesTab["mode"]): void {
+  for (const tab of Object.values(workspace.tabs)) {
+    if (tab.mode !== mode) setWorkspace("tabs", tab.id, "mode", mode);
+  }
+  schedulePersist();
 }

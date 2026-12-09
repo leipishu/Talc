@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Show } from "solid-js";
-import { currentMode, focusPane, paneTab, paneView, patch, setTabView } from "../../app/modes";
+import { Show, createMemo } from "solid-js";
+import { currentMode, leafIds, paneView, setViewAll } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
-import type { ModeId } from "../../app/modes/types";
+import { commonView } from "../../app/modes/types";
+import type { ModeId, ViewMode } from "../../app/modes/types";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
 import { t } from "../../i18n";
@@ -15,24 +16,26 @@ import { RootSwitch } from "./RootSwitch";
 import { WindowControls } from "./WindowControls";
 import { IconButton } from "../kit/core/IconButton";
 
-/** 视图切换跟着焦点栏走：切的是"这一栏正在看的这一篇"，与笔记的顶栏一致。
- *  两栏各带一档，改一边不会把另一边也改掉。 */
+/** 顶栏的视图切换改的是**全部窗格**：分屏之后"当前这一栏"不再等于用户想要的范围，
+ *  顶栏是整块编辑区的开关，栏内那组（`TabStrip` 里的）才是单栏的开关。
+ *
+ *  各栏已经各是一档时不点亮任何一项，悬停文案说明原因——随手点亮一栏就是在撒谎。
+ *  单栏时这里与栏内那组等价，所以栏内那组只在分屏时出现。 */
 function ViewSwitch(props: { id: ModeId }) {
-  const pane = () => focusPane(props.id);
-  const current = () => paneView(props.id, pane());
+  const views = createMemo<ViewMode[]>(() =>
+    leafIds(props.id).map((leaf) => paneView(props.id, leaf)),
+  );
+  const shared = createMemo<ViewMode | null>(() => commonView(views()));
+  const mixed = () => views().length > 1 && shared() === null;
 
   return (
     <Segmented
       role="tablist"
-      label={t("view.label")}
-      value={current()}
+      label={mixed() ? t("view.mixed") : t("view.all")}
+      title={mixed() ? t("view.mixed") : t("view.all")}
+      value={shared()}
       options={MODES[props.id].views.map((view) => ({ id: view, label: t(`mode.${view}`) }))}
-      onPick={(view) => {
-        const tabId = paneTab(props.id, pane());
-        // 还没开文件时只改会话默认值：下一篇打开就是这一档
-        if (tabId) setTabView(props.id, tabId, view);
-        else patch(props.id, { view });
-      }}
+      onPick={(view) => setViewAll(props.id, view)}
     />
   );
 }

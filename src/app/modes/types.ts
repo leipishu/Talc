@@ -11,6 +11,16 @@ export type Route = "home" | ModeId;
  */
 export type ViewMode = "source" | "hybrid" | "wysiwyg";
 
+/** 几栏共用的那一档：全都一样才算"同一档"，否则 null。
+ *
+ *  分屏时顶栏那组控件改的是所有窗格，各栏已经不同的时候只能一个都不点亮——
+ *  随手挑一栏点亮就是在撒谎。判定放在这里而不是组件里，博客与笔记共用同一条规则。 */
+export function commonView(views: readonly ViewMode[]): ViewMode | null {
+  const first = views[0];
+  if (!first) return null;
+  return views.every((view) => view === first) ? first : null;
+}
+
 export const MODE_IDS: ModeId[] = ["blog", "notes", "simple"];
 
 /** 窗格标识：布局树里的叶子 id。老会话里的 "main" / "split" 迁移后仍是合法 id，

@@ -12,11 +12,19 @@ import { pickNote } from "../io";
 import { openNewNote } from "../templates/store";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
 import { closeLeaf, focusLeaf } from "../store/pane";
-import { activateTab, closeOthers, closeRight, closeTab } from "../store/tabs";
+import {
+  activateTab,
+  closeOthers,
+  closeRight,
+  closeTab,
+  NOTES_VIEWS,
+  setTabMode,
+} from "../store/tabs";
 import { workspace } from "../store/workspace";
 import { tabName } from "../tabs/name";
 import { Button } from "../../ui/kit/core/Button";
 import { IconButton } from "../../ui/kit/core/IconButton";
+import { ViewPicker } from "../../ui/shell/ViewPicker";
 import { clickSuppressed, dragLabel, dragWidth, draggingTab, startTabDrag } from "../tabs/drag";
 import { dropTarget } from "../../ui/shell/dropTarget";
 
@@ -195,10 +203,29 @@ function Strip(props: {
   );
 }
 
-/** 标签条右端：在这一栏新建笔记，或整栏关掉（只剩一栏时不显示）。 */
+/** 标签条右端：这一栏自己的视图开关（只在分屏时出现）、新建笔记、整栏关掉。
+ *
+ *  视图开关与顶栏那组是同一套控件、同一份选项，区别只有作用范围：顶栏改所有窗格，
+ *  这里只改这一栏。单栏时顶栏那组就是它，不再重复摆一个。 */
 function Actions(props: { leafId: string; single: boolean }) {
+  const tab = () => {
+    const leaf = findLeaf(workspace.layout, props.leafId);
+    return leaf?.active ? (workspace.tabs[leaf.active] ?? null) : null;
+  };
+
   return (
     <div class="ntabs__actions">
+      <Show when={!props.single && tab()}>
+        <ViewPicker
+          class="ui-hit ui-icon-btn"
+          value={tab()?.mode ?? "wysiwyg"}
+          options={NOTES_VIEWS}
+          onPick={(mode) => {
+            const target = tab();
+            if (target) setTabMode(target.id, mode);
+          }}
+        />
+      </Show>
       <IconButton
         label={t("notes.tab.open")}
         onClick={() => {
