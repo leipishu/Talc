@@ -8,6 +8,7 @@ import {
   neighborOf,
   normalize,
   removeLeaf,
+  removeTabFromLeaf,
   setRatio,
   splitLeaf,
   splitTabInTree,
@@ -222,5 +223,42 @@ describe("拖拽分屏：在目标叶子一侧开出新栏", () => {
     }
     expect(collectLeaves(root)).toHaveLength(MAX_LEAVES);
     expect(splitTabInTree(root, "t1", "a", "left", "overflow")).toBeNull();
+  });
+});
+
+describe("摘标签：只收失去最后一个标签的那一叶", () => {
+  it("同一叶里还有别的标签：只把选中项换到邻居", () => {
+    const next = removeTabFromLeaf(tabs("a", ["t1", "t2"]), "a", "t1") as LayoutNode;
+    const [only] = collectLeaves(next);
+    expect(only.tabs).toEqual(["t2"]);
+    expect(only.active).toBe("t2");
+  });
+
+  it("这一叶空了就收掉，兄弟栏连同标签原样保留", () => {
+    const root = split(tabs("a", ["t1"]), tabs("b", ["t2"]));
+    const next = removeTabFromLeaf(root, "a", "t1") as LayoutNode;
+    const leaves = collectLeaves(next);
+    expect(leaves).toHaveLength(1);
+    expect(leaves[0].id).toBe("b");
+    expect(leaves[0].tabs).toEqual(["t2"]);
+  });
+
+  it("另一栏的空窗格不受影响：分屏出来的窗格不会因为别处关标签而消失", () => {
+    // 用户点了分屏（右栏空着），然后在左栏关掉一个标签
+    const root = split(tabs("a", ["t1", "t2"]), leaf("empty"));
+    const next = removeTabFromLeaf(root, "a", "t1") as LayoutNode;
+    const leaves = collectLeaves(next);
+    expect(leaves.map((item) => item.id)).toEqual(["a", "empty"]);
+    expect(leaves[0].tabs).toEqual(["t2"]);
+  });
+
+  it("只剩这一叶时保留空纸，由调用方补位", () => {
+    const next = removeTabFromLeaf(tabs("a", ["t1"]), "a", "t1") as LayoutNode;
+    expect(next.kind).toBe("leaf");
+    expect(collectLeaves(next)[0].tabs).toEqual([]);
+  });
+
+  it("叶子不存在时返回 null，调用方不动布局", () => {
+    expect(removeTabFromLeaf(tabs("a", ["t1"]), "ghost", "t1")).toBeNull();
   });
 });

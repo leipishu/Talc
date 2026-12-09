@@ -4,12 +4,12 @@ import {
   findLeaf,
   normalize,
   removeLeaf,
+  removeTabFromLeaf,
   setRatio,
   splitLeaf,
   updateLeaf,
 } from "../../layout/layoutTree";
 import type { LayoutNode, SplitSide } from "../../layout/layoutTree";
-import { pruneEmptyLeaves } from "./migrate";
 import { dropView } from "./view";
 import { projectLeaf, schedulePersist, sessions, setSessions } from "./state";
 import type { LeafId, ModeId } from "./types";
@@ -82,17 +82,13 @@ export function addTab(id: ModeId, leafId: LeafId, tabId: string): void {
   setLayout(id, layout);
 }
 
-/** 从某一叶摘掉一个标签，选中项落到邻居上；空叶子（多于一个时）顺手收掉。 */
+/** 从某一叶摘掉一个标签，选中项落到邻居上；这一叶空了（且还有别的叶子）就收掉。
+ *
+ *  收的范围只有这一叶。分屏出来的空窗格是用户刚开的，不能因为**另一栏**
+ *  关了一个标签就跟着消失——那正是"关主窗格把分屏一起关掉"的来路。 */
 export function dropTab(id: ModeId, leafId: LeafId, tabId: string): void {
-  const leaf = findLeaf(sessions[id].layout, leafId);
-  if (!leaf) return;
-  const at = leaf.tabs.indexOf(tabId);
-  const layout = updateLeaf(sessions[id].layout, leafId, (item) => {
-    const tabs = item.tabs.filter((tab) => tab !== tabId);
-    const next = tabs[Math.min(Math.max(at, 0), tabs.length - 1)] ?? null;
-    return { ...item, tabs, active: item.active === tabId ? next : item.active };
-  });
-  const next = pruneEmptyLeaves(layout);
+  const next = removeTabFromLeaf(sessions[id].layout, leafId, tabId);
+  if (!next) return;
   setLayout(id, next);
   // 这一叶被收掉了：顺手把它的编辑器实例从缓存里摘掉
   if (!findLeaf(next, leafId)) dropView(id, leafId);

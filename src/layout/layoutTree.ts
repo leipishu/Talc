@@ -178,6 +178,31 @@ export function splitTabInTree(
   return moveTabInTree(split, tabId, newLeafId, 0);
 }
 
+/** 从某一叶摘掉一个标签，选中项落到同组的邻居上。
+ *
+ *  只收"刚刚失去最后一个标签"的那一叶：分屏出来的空窗格是用户自己开的，
+ *  不能因为**另一栏**关了标签就跟着消失（"关主窗格把分屏一起关掉"就是这么来的）。
+ *  叶子不存在返回 null；只剩这一叶时保留空纸，由调用方补位。 */
+export function removeTabFromLeaf(
+  root: LayoutNode,
+  leafId: string,
+  tabId: string,
+): LayoutNode | null {
+  const leaf = findLeaf(root, leafId);
+  if (!leaf) return null;
+
+  const at = leaf.tabs.indexOf(tabId);
+  const updated = updateLeaf(root, leafId, (item) => {
+    const tabs = item.tabs.filter((tab) => tab !== tabId);
+    const next = tabs[Math.min(Math.max(at, 0), tabs.length - 1)] ?? null;
+    return { ...item, tabs, active: item.active === tabId ? next : item.active };
+  });
+
+  const rest = findLeaf(updated, leafId);
+  if (!rest || rest.tabs.length > 0) return updated;
+  return normalize(removeLeaf(updated, leafId)) ?? updated;
+}
+
 /** 移除一个叶子；整棵树只剩它时返回 null，由调用方补一个空叶子。 */ export function removeLeaf(
   node: LayoutNode,
   id: string,

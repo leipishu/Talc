@@ -261,7 +261,10 @@ function StripMenu(props: { menu: StripMenuState | null; onDone: () => void }) {
 }
 
 /** 一栏的标签条：只列这一组自己的标签，加号也开在这一组里。
- *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。 */
+ *  拖动时被拖的那一篇从条上摘下，落点位置放一个同形的半透明替身，其它标签滑过去。
+ *
+ *  结构上与笔记的 `.ntabs` 一致：标签列表单独滚动，右侧按钮固定在条尾。
+ *  少了这层分层，按钮会跟着标签一起滚，标签少的时候还贴在标签后面而不是最右边。 */
 export function TabStrip(props: { leafId: LeafId }) {
   const id = () => currentMode();
   const [menu, setMenu] = createSignal<StripMenuState | null>(null);
@@ -292,21 +295,22 @@ export function TabStrip(props: { leafId: LeafId }) {
   );
 
   return (
-    <div
-      class="tabstrip"
-      ref={(el) => {
-        strip = el;
-        attachStrip(el);
-      }}
-      role="tablist"
-      aria-label={t("tab.list")}
-      data-leaf-id={props.leafId}
-    >
-      <TabList
-        tabs={list()}
-        insert={insert()}
-        onMenu={(event, tab) => setMenu({ x: event.clientX, y: event.clientY, tab })}
-      />
+    <div class="tabstrip" data-leaf-id={props.leafId}>
+      <div
+        class="tabstrip__list"
+        ref={(el) => {
+          strip = el;
+          attachStrip(el);
+        }}
+        role="tablist"
+        aria-label={t("tab.list")}
+      >
+        <TabList
+          tabs={list()}
+          insert={insert()}
+          onMenu={(event, tab) => setMenu({ x: event.clientX, y: event.clientY, tab })}
+        />
+      </div>
       <GroupActions
         leafId={props.leafId}
         single={id() ? leafIds(id() as ModeId).length <= 1 : true}

@@ -27,7 +27,6 @@
      这里再留 app-region 会让两套机制同时抢 mousedown */
 }
 
-.tb-left,
 .tb-right {
   display: flex;
   align-items: center;
@@ -38,9 +37,6 @@
 .tb-right {
   justify-content: flex-end;
   gap: 2px;
-}
-.tb-center {
-  flex: none;
 }
 
 /* 品牌：滑石 + 描线字样 */
@@ -197,16 +193,25 @@
   padding: 0 8px;
   background: var(--bg-bar);
   border-bottom: 1px solid var(--stroke);
+  overflow: hidden;
+  user-select: none;
+}
+/* 标签列表自己滚，右侧按钮留在条尾不跟着滚——与笔记的 .ntabs 同一套结构 */
+.tabstrip__list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  user-select: none;
 }
-.tabstrip::-webkit-scrollbar {
+.tabstrip__list::-webkit-scrollbar {
   display: none;
 }
 /* 按住空白处拖动时的抓手 */
-.tabstrip.is-panning {
+.tabstrip__list.is-panning {
   cursor: grabbing;
 }
 
@@ -363,12 +368,6 @@ body.is-tab-dragging .tip {
 .tabstrip__add:hover {
   background: var(--bg-hover);
   color: var(--text-1);
-}
-
-/* 兼容旧引用 */
-.tb-slash,
-.tb-root {
-  display: none;
 }
 
 /* ── 分段控件 ─────────────────────────────────────────────
@@ -1848,23 +1847,6 @@ body.is-dragging * {
 }
 .propsbar__spacer {
   flex: 1 1 auto;
-}
-.propsbar__close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  border-radius: 4px;
-  color: var(--text-3);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.propsbar__close:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
 }
 .propsbar__hint {
   flex: none;
