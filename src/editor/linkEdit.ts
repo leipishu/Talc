@@ -1,6 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import type { EditorState, Extension } from "@codemirror/state";
-import { linkSpan } from "./kit/markState";
+import { linkSpan } from "./kit/linkSpan";
 
 /** 直观模式不显示 `[]()`，所以地址不能靠改源码来改。
  *

@@ -3,7 +3,8 @@ import { EditorState } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
 import { toggleKind } from "./format";
 import { activeFormats } from "./kit/activeFormats";
-import { enclosing, coveredSpan, linkSpan, splitMark, stripMarks } from "./kit/markState";
+import { linkSpan } from "./kit/linkSpan";
+import { markStats, planRewrite } from "./kit/inlineMark";
 
 describe("toggleKind", () => {
   it("已经全部带这种前缀时剥离", () => {
@@ -42,8 +43,13 @@ describe("toggleKind", () => {
   });
 });
 
+/** 行内格式要靠语法树认节点，所以测试状态得挂 markdown 解析器。 */
 function stateOf(doc: string, from: number, to = from) {
-  return EditorState.create({ doc, selection: { anchor: from, head: to } });
+  return EditorState.create({
+    doc,
+    selection: { anchor: from, head: to },
+    extensions: [markdown()],
+  });
 }
 
 describe("activeFormats", () => {
@@ -82,86 +88,89 @@ describe("activeFormats", () => {
   });
 
   it("只选中加粗段的一部分也算加粗（工具栏不能灭）", () => {
-    // "**加粗文字很多**"：内容在 2..8，选中间一段
     expect(activeFormats(stateOf("**加粗文字很多**", 4, 6)).has("bold")).toBe(true);
-    // 贴住内容开头选一半
     expect(activeFormats(stateOf("**加粗文字很多**", 2, 4)).has("bold")).toBe(true);
-    // 贴住内容结尾选一半
     expect(activeFormats(stateOf("**加粗文字很多**", 6, 8)).has("bold")).toBe(true);
   });
 
-  it("两段粗体之间的普通文字不算粗体", () => {
-    expect(activeFormats(stateOf("**甲** 中间 **乙**", 7, 9)).has("bold")).toBe(false);
-  });
-
   it("选中整段（含两侧星号）也算加粗，点下去是取消", () => {
-    const doc = "**加粗文字** 普通";
-    expect(activeFormats(stateOf(doc, 0, 8)).has("bold")).toBe(true);
+    expect(activeFormats(stateOf("**加粗文字** 普通", 0, 8)).has("bold")).toBe(true);
   });
 
-  it("只与一段部分重叠不算加粗（点下去是整体加粗，不是取消）", () => {
-    const doc = "**加粗文字** 普通";
-    expect(activeFormats(stateOf(doc, 4, 9)).has("bold")).toBe(false);
+  it("只有一部分带格式时不亮（点下去是整体加上）", () => {
+    expect(activeFormats(stateOf("**加粗文字** 普通", 4, 9)).has("bold")).toBe(false);
+    expect(activeFormats(stateOf("前 **加粗** 后", 0, 9)).has("bold")).toBe(false);
   });
 });
 
-describe("splitMark", () => {
-  const bold = { before: "**", after: "**" };
-  const doc = "**加粗文字很多**";
+describe("markStats", () => {
+  const doc = "**加粗文字** 普通";
 
-  /** 取选区所在的标记区间；取不到直接让测试失败，省掉一堆非空断言。 */
-  function spanOf(from: number, to: number) {
-    const span = enclosing(stateOf(doc, from, to), from, to, bold);
-    if (!span) throw new Error("选区不在标记里");
-    return span;
+  it("全带 / 部分带 / 都不带", () => {
+    expect(markStats(stateOf(doc, 2, 6), 2, 6, "bold")).toBe("all");
+    expect(markStats(stateOf(doc, 4, 9), 4, 9, "bold")).toBe("some");
+    expect(markStats(stateOf(doc, 9, 11), 9, 11, "bold")).toBe("none");
+  });
+
+  it("只选中标记符号时没有可判定的字符", () => {
+    expect(markStats(stateOf(doc, 0, 2), 0, 2, "bold")).toBe("none");
+  });
+
+  it("空选区不算", () => {
+    expect(markStats(stateOf(doc, 3), 3, 3, "bold")).toBe("none");
+  });
+});
+
+describe("planRewrite", () => {
+  /** 整行重写的计划：取第一条变更的插入文本，就是重写后的那一行。 */
+  function rewritten(doc: string, from: number, to: number, target: boolean): string | null {
+    const plan = planRewrite(stateOf(doc, from, to), from, to, "bold", target);
+    return plan ? (plan.changes[0]?.insert ?? null) : null;
   }
 
-  it("选中段两边都有正文：两端各断一次", () => {
-    const span = spanOf(4, 6);
-    expect(span).toEqual({ contentFrom: 2, contentTo: 8 });
-    const split = splitMark(4, 6, span, bold);
-    expect(split?.changes).toEqual([
-      { from: 4, insert: "**" },
-      { from: 6, insert: "**" },
-    ]);
-    // 断完之后：**加粗****文字很多**，选中的"文字"仍在选区里
-    expect(split?.anchor).toBe(6);
-    expect(split?.head).toBe(8);
+  it("取消尾部：左侧保留加粗，右侧还原成正文", () => {
+    expect(rewritten("**标识动效** 后文", 4, 6, false)).toBe("**标识**动效 后文");
   });
 
-  it("贴住内容开头：删掉原来的开标记，右边补一个", () => {
-    // 只补一个 `**` 会留下 `**标识**动效**`，最后那对星号落单、显示成正文
-    expect(splitMark(2, 4, spanOf(2, 4), bold)?.changes).toEqual([
-      { from: 0, to: 2, insert: "" },
-      { from: 4, insert: "**" },
-    ]);
+  it("取消头部：右侧保留加粗，开标记跟着挪", () => {
+    expect(rewritten("**标识动效** 后文", 2, 4, false)).toBe("标识**动效** 后文");
   });
 
-  it("贴住内容结尾：左边补一个，删掉原来的收标记", () => {
-    expect(splitMark(6, 8, spanOf(6, 8), bold)?.changes).toEqual([
-      { from: 6, insert: "**" },
-      { from: 8, to: 10, insert: "" },
-    ]);
+  it("取消中间：两侧各留一段，标记成对不落单", () => {
+    expect(rewritten("**标识动效** 后文", 3, 5, false)).toBe("**标**识动**效** 后文");
   });
 
-  it("正好是整段内容：不拆（交给整段剥离那条路）", () => {
-    expect(splitMark(2, 8, spanOf(2, 8), bold)).toBeNull();
+  it("取消整段（含两侧符号）：只留文字", () => {
+    expect(rewritten("**标识动效** 后文", 0, 8, false)).toBe("标识动效 后文");
+  });
+
+  it("部分带格式时整体加上：与已有那段合并成一段", () => {
+    expect(rewritten("**标识动效** 后文", 4, 9, true)).toBe("**标识动效 **后文");
+  });
+
+  it("本来就是目标状态时不产生变更", () => {
+    expect(rewritten("**标识动效** 后文", 2, 6, true)).toBeNull();
+    expect(rewritten("普通文字", 0, 4, false)).toBeNull();
+  });
+
+  it("跨行选区逐行重写", () => {
+    const doc = "**甲**\n**乙**";
+    const plan = planRewrite(stateOf(doc, 0, doc.length), 0, doc.length, "bold", false);
+    expect(plan?.changes.map((item) => item.insert)).toEqual(["甲", "乙"]);
+  });
+
+  it("重写后的选区仍盖住同一段文字", () => {
+    const doc = "**标识动效** 后文";
+    const plan = planRewrite(stateOf(doc, 4, 6), 4, 6, "bold", false);
+    const text = plan?.changes[0]?.insert ?? "";
+    expect(text.slice(plan?.selection.anchor, plan?.selection.head)).toBe("动效");
   });
 });
 
 describe("linkSpan", () => {
-  /** 链接要靠语法树认，所以这份状态得挂 markdown 解析器。 */
-  function mdState(doc: string, from: number, to = from) {
-    return EditorState.create({
-      doc,
-      selection: { anchor: from, head: to },
-      extensions: [markdown()],
-    });
-  }
-
   it("markdown 链接：节点、文字、URL 三段各自归位", () => {
     const doc = "看 [雷劈树](https://example.com) 结尾";
-    const span = linkSpan(mdState(doc, 4, 6), 4, 6);
+    const span = linkSpan(stateOf(doc, 4, 6), 4, 6);
     expect(span?.kind).toBe("md");
     expect(doc.slice(span?.labelFrom, span?.labelTo)).toBe("雷劈树");
     expect(doc.slice(span?.targetFrom, span?.targetTo)).toBe("https://example.com");
@@ -170,47 +179,13 @@ describe("linkSpan", () => {
 
   it("双链：别名取显示的那一半，目标取 `|` 之前", () => {
     const doc = "参考 [[项目/设计|设计稿]] 结尾";
-    const span = linkSpan(mdState(doc, 5), 5, 5);
+    const span = linkSpan(stateOf(doc, 5), 5, 5);
     expect(span?.kind).toBe("wiki");
     expect(doc.slice(span?.labelFrom, span?.labelTo)).toBe("设计稿");
     expect(doc.slice(span?.targetFrom, span?.targetTo)).toBe("项目/设计");
   });
 
   it("光标不在链接里时返回 null", () => {
-    expect(linkSpan(mdState("看 [文字](https://x) 结尾", 1), 1, 1)).toBeNull();
-  });
-});
-
-describe("coveredSpan / stripMarks", () => {
-  const bold = { before: "**", after: "**" };
-  const doc = "**加粗文字** 普通";
-
-  it("选区盖住整段（含星号）时能找到它", () => {
-    expect(coveredSpan(stateOf(doc, 0, 8), 0, 8, bold)).toEqual({
-      from: 0,
-      to: 8,
-      contentFrom: 2,
-      contentTo: 6,
-    });
-  });
-
-  it("只盖住一半不算盖住整段", () => {
-    expect(coveredSpan(stateOf(doc, 2, 8), 2, 8, bold)).toBeNull();
-    expect(coveredSpan(stateOf(doc, 4, 9), 4, 9, bold)).toBeNull();
-  });
-
-  it("选区里顺带包含一段加粗不算「选中了这一段」", () => {
-    // 整段话里有一个加粗词：B 不该亮，点下去应该是整段加粗
-    const line = "前 **加粗** 后";
-    expect(coveredSpan(stateOf(line, 0, line.length), 0, line.length, bold)).toBeNull();
-  });
-
-  it("整段后面带个空格仍算选中了这一段", () => {
-    expect(coveredSpan(stateOf(doc, 0, 9), 0, 9, bold)).not.toBeNull();
-  });
-
-  it("去掉同类标记只留文字，转义的星号保留", () => {
-    expect(stripMarks("**加粗**文字", bold)).toBe("加粗文字");
-    expect(stripMarks("**加\\*粗**", bold)).toBe("加\\*粗");
+    expect(linkSpan(stateOf("看 [文字](https://x) 结尾", 1), 1, 1)).toBeNull();
   });
 });

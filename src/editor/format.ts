@@ -1,15 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
-import {
-  coveredSpan,
-  enclosing,
-  linkSpan,
-  spansTouching,
-  splitMark,
-  stripMarks,
-  type MarkRange,
-  type MarkSpan,
-} from "./kit/markState";
+import { MARKS, markStats, planRewrite, type MarkId } from "./kit/inlineMark";
+import { linkSpan } from "./kit/linkSpan";
 
 /** 选区覆盖到的行。选区正好停在行首时，不算下一行——
  *  否则"选中一段"会把下一段一起改掉。 */
@@ -20,170 +12,70 @@ export function lineRange(state: EditorState): { from: number; to: number } {
   return { from: state.doc.line(first).from, to: state.doc.line(last).to };
 }
 
-/** 选区外侧是否贴着同一个符号：`**粗**` 上点斜体时看到的是 left/right 各一个 `*`，
- *  照直拆会把粗体的星号啃掉一个。
+/** 行内格式：把选中的字符统一变成"开"或"关"，然后整行重新输出。
  *
- *  必须先确认标记真的在那儿，再看它外侧还贴着不贴着同一个字符——
- *  否则选区左边是普通文字时，会拿"标记本该在的位置"往前多算一格，
- *  把 `**标识动效**` 里 `**` 的第二个星号当成"紧贴标记"（部分重叠因此走错分支）。 */
-function flankedAt(state: EditorState, from: number, to: number, mark: MarkSpan): boolean {
-  const { before, after } = mark;
-  const marker = before.charAt(0);
-
-  const leftFrom = Math.max(0, from - before.length);
-  const leftOk =
-    state.sliceDoc(leftFrom, from) === before &&
-    state.sliceDoc(Math.max(0, leftFrom - 1), leftFrom) === marker;
-
-  const rightTo = Math.min(state.doc.length, to + after.length);
-  const rightOk =
-    state.sliceDoc(to, rightTo) === after &&
-    state.sliceDoc(rightTo, Math.min(state.doc.length, rightTo + 1)) === marker;
-
-  return leftOk || rightOk;
-}
-
-/** 正好被标记包住：只删两侧标记，正文一个字都不动。 */
-function unwrapExact(view: EditorView, from: number, to: number, mark: MarkSpan): boolean {
-  const { state } = view;
-  if (flankedAt(state, from, to, mark)) return false;
-  const left = state.sliceDoc(Math.max(0, from - mark.before.length), from);
-  const right = state.sliceDoc(to, Math.min(state.doc.length, to + mark.after.length));
-  if (left !== mark.before || right !== mark.after) return false;
-
-  view.dispatch({
-    changes: [
-      { from: from - mark.before.length, to: from, insert: "" },
-      { from: to, to: to + mark.after.length, insert: "" },
-    ],
-    selection: { anchor: from - mark.before.length, head: to - mark.before.length },
-  });
-  view.focus();
-  return true;
-}
-
-/** 选区与已有标记有交情：落在里面只拆选中段，盖住整段就整段剥，
- *  部分重叠则并集归一化。返回 false 表示附近没有同类标记。 */
-function reformat(view: EditorView, from: number, to: number, mark: MarkSpan): boolean {
-  const { state } = view;
-  if (flankedAt(state, from, to, mark)) return false;
-
-  const inside = enclosing(state, from, to, mark);
-  const split = inside ? splitMark(from, to, inside, mark) : null;
-  if (split) {
-    view.dispatch({
-      changes: split.changes,
-      selection: { anchor: split.anchor, head: split.head },
-    });
-    view.focus();
-    return true;
-  }
-
-  const covered = coveredSpan(state, from, to, mark);
-  if (covered) {
-    unwrapSpan(view, covered, mark);
-    return true;
-  }
-
-  const touching = spansTouching(state, from, to, mark);
-  if (touching.length === 0) return false;
-  normalizeWrap(view, from, to, touching, mark);
-  return true;
-}
-
-/** 行内标记：选中什么就只包什么；已经包着就拆掉。
- *  空选区插入占位符并选中它，接着打字就是内容。
- *
- *  选区与已有标记的五种关系见 `kit/markState.ts` 顶部那张表。
- *  关键是**绝不叠标记**：与已有段重叠时先归一化再包，
- *  否则会写出 `****加粗文字****` 这种谁都不认识的东西。 */
-function wrap(view: EditorView, before: string, after: string, placeholder: string): void {
+ *  这是模型化的做法（见 `kit/inlineMark.ts`）：不在原文本上补/删标记，
+ *  所以不存在叠层、落单、贴住一端要特殊处理这些情况。
+ *  空选区插入占位符并选中它，接着打字就是内容。 */
+function applyMark(view: EditorView, id: MarkId): void {
   const { state } = view;
   const { from, to } = state.selection.main;
-  const text = state.sliceDoc(from, to);
+  const spec = MARKS[id];
 
-  if (!text) {
-    const insert = `${before}${placeholder}${after}`;
+  if (from === to) {
+    const insert = `${spec.before}${spec.placeholder}${spec.after}`;
     view.dispatch({
-      changes: { from, to, insert },
+      changes: { from, insert },
       selection: {
-        anchor: from + before.length,
-        head: from + before.length + placeholder.length,
+        anchor: from + spec.before.length,
+        head: from + spec.before.length + spec.placeholder.length,
       },
     });
     view.focus();
     return;
   }
 
-  // 链接与双链不是对称标记：整段换成文字，或者先把整段选起来
-  if ((before === "[" || before === "[[") && toggleLink(view, before === "[" ? "md" : "wiki")) {
-    return;
-  }
-
-  const mark = { before, after };
-  if (unwrapExact(view, from, to, mark) || reformat(view, from, to, mark)) return;
-
-  view.dispatch({
-    changes: { from, to, insert: `${before}${text}${after}` },
-    selection: { anchor: from + before.length, head: from + before.length + text.length },
-  });
+  // 整段都带着 → 取消；部分带或都不带 → 统一加上（部分带时按钮本来就是灭的）
+  const target = markStats(state, from, to, id) !== "all";
+  const plan = planRewrite(state, from, to, id, target);
+  if (!plan) return;
+  view.dispatch({ changes: plan.changes, selection: plan.selection });
   view.focus();
 }
 
-/** 整段剥掉标记，只留文字。 */
-function unwrapSpan(view: EditorView, span: MarkRange, mark: MarkSpan): void {
-  const content = stripMarks(view.state.sliceDoc(span.contentFrom, span.contentTo), mark);
-  view.dispatch({
-    changes: { from: span.from, to: span.to, insert: content },
-    selection: { anchor: span.from, head: span.from + content.length },
-  });
-  view.focus();
-}
-
-/** 选区与已有标记部分重叠：把并集里的同类标记全部剥掉，再整体包一次。
- *  这样无论选区从哪儿切进来，结果都只有一对标记。 */
-function normalizeWrap(
-  view: EditorView,
-  from: number,
-  to: number,
-  spans: MarkRange[],
-  mark: MarkSpan,
-): void {
-  const start = Math.min(from, ...spans.map((item) => item.from));
-  const end = Math.max(to, ...spans.map((item) => item.to));
-  const inner = stripMarks(view.state.sliceDoc(start, end), mark);
-  view.dispatch({
-    changes: { from: start, to: end, insert: `${mark.before}${inner}${mark.after}` },
-    selection: {
-      anchor: start + mark.before.length,
-      head: start + mark.before.length + inner.length,
-    },
-  });
-  view.focus();
-}
-
-/** 链接按钮：选中了文字就整段换成文字（取消链接），只选中一部分就先把整段选起来。
- *  返回 false 表示选区附近没有链接，交给普通包裹。 */
-function toggleLink(view: EditorView, kind: "md" | "wiki"): boolean {
+/** 链接：`[文字](url)` 与 `[[双链]]` 不是对称标记，取消时要整段换成文字。
+ *
+ *  选区落在链接里但只盖住一部分时，先把整段选起来——绝不在链接里套链接。 */
+function applyLink(view: EditorView, kind: "md" | "wiki"): void {
   const { state } = view;
   const { from, to } = state.selection.main;
   const span = linkSpan(state, from, to);
-  if (!span) return false;
 
-  // 种类不对（在 md 链接上点了双链）或者只选中一段：先选整段，别在里面套
-  if (span.kind !== kind || from > span.labelFrom || to < span.labelTo) {
+  if (span) {
+    if (span.kind === kind && from <= span.labelFrom && to >= span.labelTo) {
+      const label = state.sliceDoc(span.labelFrom, span.labelTo);
+      view.dispatch({
+        changes: { from: span.from, to: span.to, insert: label },
+        selection: { anchor: span.from, head: span.from + label.length },
+      });
+      view.focus();
+      return;
+    }
     view.dispatch({ selection: { anchor: span.from, head: span.to } });
     view.focus();
-    return true;
+    return;
   }
 
-  const label = state.sliceDoc(span.labelFrom, span.labelTo);
+  const spec =
+    kind === "md"
+      ? { before: "[", after: "](https://)", placeholder: "链接文字" }
+      : { before: "[[", after: "]]", placeholder: "双链" };
+  const text = state.sliceDoc(from, to) || spec.placeholder;
   view.dispatch({
-    changes: { from: span.from, to: span.to, insert: label },
-    selection: { anchor: span.from, head: span.from + label.length },
+    changes: { from, to, insert: `${spec.before}${text}${spec.after}` },
+    selection: { anchor: from + spec.before.length, head: from + spec.before.length + text.length },
   });
   view.focus();
-  return true;
 }
 
 const BULLET = /^[-*+]\s+(?!\[[ xX]\])/;
@@ -309,12 +201,12 @@ const ACTIONS = {
   h1: (view) => toggleBlock(view, "h1"),
   h2: (view) => toggleBlock(view, "h2"),
   h3: (view) => toggleBlock(view, "h3"),
-  bold: (view) => wrap(view, "**", "**", "粗体"),
-  italic: (view) => wrap(view, "*", "*", "斜体"),
-  strike: (view) => wrap(view, "~~", "~~", "删除线"),
-  code: (view) => wrap(view, "`", "`", "代码"),
-  link: (view) => wrap(view, "[", "](https://)", "链接文字"),
-  wiki: (view) => wrap(view, "[[", "]]", "双链"),
+  bold: (view) => applyMark(view, "bold"),
+  italic: (view) => applyMark(view, "italic"),
+  strike: (view) => applyMark(view, "strike"),
+  code: (view) => applyMark(view, "code"),
+  link: (view) => applyLink(view, "md"),
+  wiki: (view) => applyLink(view, "wiki"),
   quote: (view) => toggleBlock(view, "quote"),
   bullet: (view) => toggleBlock(view, "bullet"),
   ordered: (view) => toggleBlock(view, "ordered"),
