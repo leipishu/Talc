@@ -42,12 +42,19 @@ fn only_page_loads_count_as_navigation() {
     let asset = "GET /a.css HTTP/1.1\r\nAccept: text/css\r\n";
     let legacy = "GET /posts/a HTTP/1.1\r\nAccept: text/html\r\n";
     let post = "POST /posts/a HTTP/1.1\r\nSec-Fetch-Mode: navigate\r\n";
+    // PJAX：地址栏变了，但一个文档请求都没有
+    let pjax = "GET /archives/ HTTP/1.1\r\nX-PJAX: true\r\nX-Requested-With: XMLHttpRequest\r\n";
+    let pjax_bare = "GET /archives/ HTTP/1.1\r\nX-PJAX: true\r\n";
+    let xhr_json = "GET /search.xml HTTP/1.1\r\nX-Requested-With: XMLHttpRequest\r\nAccept: application/xml\r\n";
 
     assert!(is_navigation("GET", navigate));
     assert!(!is_navigation("GET", fetch));
     assert!(!is_navigation("GET", asset));
     assert!(is_navigation("GET", legacy));
     assert!(!is_navigation("POST", post));
+    assert!(is_navigation("GET", pjax));
+    assert!(is_navigation("GET", pjax_bare));
+    assert!(!is_navigation("GET", xhr_json));
 }
 
 #[test]

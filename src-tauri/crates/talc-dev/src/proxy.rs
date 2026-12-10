@@ -232,13 +232,27 @@ fn request_line(head: &str) -> (&str, &str) {
 }
 
 /// 只有「点开一个页面」才算导航：图片、脚本、预取都会带 `text/html`，
-/// 但它们不代表用户在哪一页。`sec-fetch-mode` 是现代浏览器给的最准信号。
+/// 但它们不代表用户在哪一页。
+///
+/// 三种信号：
+/// 1. `Sec-Fetch-Mode: navigate`——现代浏览器的文档导航，最准。
+/// 2. `X-PJAX`——PJAX 路由（Hexo 的 anzhiyu / butterfly 主题默认开着）：
+///    地址栏变了，但走的是 XHR，一个文档请求都没有。
+/// 3. 老浏览器没有 `sec-fetch-*`：退回只看 `Accept: text/html`。
 fn is_navigation(method: &str, head: &str) -> bool {
     if method != "GET" {
         return false;
     }
     let lower = head.to_ascii_lowercase();
     if lower.contains("\r\nsec-fetch-mode: navigate") {
+        return true;
+    }
+    if lower.contains("\r\nx-pjax:") {
+        return true;
+    }
+    if lower.contains("\r\nx-requested-with: xmlhttprequest")
+        && lower.contains("\r\naccept: text/html")
+    {
         return true;
     }
     !lower.contains("\r\nsec-fetch-mode:") && lower.contains("\r\naccept: text/html")
