@@ -12,7 +12,6 @@
 mod tests;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
@@ -240,7 +239,7 @@ pub fn update_theme(root: &Path, name: &str) -> Result<InstallResult> {
         return Ok(InstallResult::refused("not_git"));
     }
 
-    let updated = Command::new("git")
+    let updated = talc_core::process::command("git")
         .arg("-C")
         .arg(&dir)
         .args(["pull", "--ff-only"])

@@ -9,7 +9,6 @@
 mod tests;
 
 use std::path::Path;
-use std::process::Command;
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -64,7 +63,7 @@ pub fn safe_target(target: &str) -> bool {
 
 /// 机器上有没有 git。没有的话安装按钮不该假装能用。
 pub fn git_available() -> bool {
-    Command::new("git")
+    talc_core::process::command("git")
         .arg("--version")
         .output()
         .map(|out| out.status.success())

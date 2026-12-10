@@ -9,7 +9,7 @@ use talc_core::{codes, AppError, Result};
 
 /// Run git with the flags that keep it quiet and out of the index lock path.
 pub(super) fn command(root: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new("git");
+    let mut command = talc_core::process::command("git");
     command
         .arg("-C")
         .arg(root)
@@ -24,13 +24,6 @@ pub(super) fn command(root: &Path, args: &[&str]) -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("LC_ALL", "C.UTF-8");
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
 
     command
 }

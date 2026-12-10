@@ -228,11 +228,8 @@ pub fn open_external(url: String) -> Result<()> {
 
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        std::process::Command::new("cmd")
+        talc_core::process::command("cmd")
             .args(["/C", "start", "", trimmed])
-            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|err| AppError::io(codes::LINK_FAILED, &err))?;
     }

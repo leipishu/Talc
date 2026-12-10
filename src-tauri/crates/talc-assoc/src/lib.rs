@@ -216,7 +216,7 @@ mod windows {
     /// 让资源管理器重读图标缓存。没有它，注册表已经改了、图标却还是旧的。
     /// 只起一个系统自带的刷新进程，不碰任何会触发 unsafe 的 Shell API。
     fn refresh_shell() {
-        let _ = std::process::Command::new("ie4uinit.exe")
+        let _ = talc_core::process::command("ie4uinit.exe")
             .arg("-show")
             .spawn();
     }
@@ -224,7 +224,7 @@ mod windows {
     pub fn open_default_apps() -> talc_core::Result<()> {
         // `start` 是唯一能打开 `ms-settings:` 的入口；`open_external` 的白名单
         // 只放 http/https/mailto，不要为了这一件事去放宽它。
-        std::process::Command::new("cmd")
+        talc_core::process::command("cmd")
             .args(["/C", "start", "", "ms-settings:defaultapps"])
             .spawn()
             .map_err(|error| fail(error, "open default apps"))?;
