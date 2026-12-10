@@ -1,6 +1,11 @@
+import { onCleanup } from "solid-js";
 import type { Rect } from "./layoutTree";
+import { beginPointerDrag } from "./pointerDrag";
 
 const BAR = 5;
+/** 一栏最窄占到这个比例就停手：拖到 0 会让分隔条贴着边，再也抓不回来。 */
+const MIN_RATIO = 0.15;
+const MAX_RATIO = 0.85;
 
 const percent = (value: number): string => `${(value * 100).toFixed(4)}%`;
 
@@ -28,8 +33,11 @@ function place(dir: "row" | "col", rect: Rect, ratio: number): Record<string, st
  *  笔记与博客共用这一份：几何、夹紧、指针捕获都一样，只有样式类与
  *  "比例写回哪棵布局树"不同，由 `class` 与 `onResize` 传进来。
  *
- *  用位移算比例而不是读 `event.currentTarget`：Solid 把 pointerdown 委托到
- *  document 上，处理函数里 `currentTarget` 是 document，拿不到自己的父元素。 */
+ *  **用指针捕获，不在 window 上听。** 之前用 window 的 pointermove/up：
+ *  鼠标移到窗口外再松开，up 收不到，监听就永远挂着——表现是「手松了它还在走」，
+ *  下一次按下又多挂一份，两份同时改比例，就成了「拖不动、过一会儿突然跳」。
+ *  捕获之后事件一定回到这根条子上，`pointercancel` / `lostpointercapture`
+ *  也会送到，切窗口、系统接管触摸都能收尾。 */
 export function PaneSplitter(props: {
   splitId: string;
   dir: "row" | "col";
@@ -40,44 +48,53 @@ export function PaneSplitter(props: {
 }) {
   let bar: HTMLDivElement | undefined;
   let frame = 0;
+  // 当前这次拖拽的收尾函数；组件卸载时也要能收
+  let stopDrag: (() => void) | null = null;
 
   const onDown = (event: PointerEvent): void => {
-    const grid = bar?.parentElement;
-    if (!grid) return;
+    if (event.button !== 0) return;
+    const handle = bar;
+    const grid = handle?.parentElement;
+    if (!handle || !grid) return;
 
     const box = grid.getBoundingClientRect();
     const span = props.dir === "row" ? box.width * props.rect.w : box.height * props.rect.h;
     if (span <= 0) return;
 
+    // 上一次没收到 up：先收干净，别让两个 move 同时改比例
+    stopDrag?.();
+
     event.preventDefault();
     const vertical = props.dir === "row";
     const origin = vertical ? event.clientX : event.clientY;
-    const start = props.ratio;
+    const startRatio = props.ratio;
+    let latest = startRatio;
     document.body.classList.add(vertical ? "is-resizing" : "is-resizing-row");
 
-    const move = (next: PointerEvent): void => {
-      const delta = (vertical ? next.clientX : next.clientY) - origin;
-      const ratio = start + delta / span;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        props.onResize(props.splitId, ratio);
-      });
+    const flush = (): void => {
+      frame = 0;
+      props.onResize(props.splitId, latest);
     };
 
-    const stop = (): void => {
-      document.body.classList.remove("is-resizing", "is-resizing-row");
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
+    const move = (next: PointerEvent): void => {
+      if (next.pointerId !== event.pointerId) return;
+      const delta = (vertical ? next.clientX : next.clientY) - origin;
+      const raw = startRatio + delta / span;
+      latest = Math.min(Math.max(raw, MIN_RATIO), MAX_RATIO);
+      // 一帧只提交一次，但用最新值：丢中间帧，不丢最后那个位置
+      if (frame) return;
+      frame = requestAnimationFrame(flush);
+    };
+
+    stopDrag = beginPointerDrag(handle, event.pointerId, move, () => {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-    };
-
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
+      document.body.classList.remove("is-resizing", "is-resizing-row");
+      stopDrag = null;
+    });
   };
+
+  onCleanup(() => stopDrag?.());
 
   return (
     <div
