@@ -62,7 +62,8 @@ pub fn safe_target(target: &str) -> bool {
     !name.contains('/') && safe_segment(name)
 }
 
-fn git_available() -> bool {
+/// 机器上有没有 git。没有的话安装按钮不该假装能用。
+pub fn git_available() -> bool {
     Command::new("git")
         .arg("--version")
         .output()

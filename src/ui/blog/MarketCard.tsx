@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { showToast } from "../../app/store";
@@ -15,6 +15,32 @@ import {
 } from "./cardStyles";
 import type { MarketTheme } from "./marketSource";
 
+/** 安装被拒的原因 → 文案。 */
+function reasonText(reason: string | null): MessageKey {
+  if (reason === "no_git") return "theme.noGit";
+  if (reason === "exists") return "theme.exists";
+  return "theme.installFailed";
+}
+
+/** 没有真实百分比时，让条子自己缓慢爬（渐近 40%）。
+ *
+ *  连 GitHub 时慢的往往是握手与协商，那段时间 git 一个字节的进度都不给；
+ *  条子一动不动会被当成卡死。爬到 40% 就停，永远不假装完成。 */
+function useCreep(job: () => number | null) {
+  const [creep, setCreep] = createSignal(0);
+  createEffect(() => {
+    if (job() === null) {
+      setCreep(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setCreep((prev) => (prev >= 40 ? prev : prev + (40 - prev) * 0.06));
+    }, 200);
+    onCleanup(() => clearInterval(timer));
+  });
+  return creep;
+}
+
 /** 安装：起后台任务、跟着事件走。克隆可能要几十秒，不能同步等。 */
 function useInstall(props: {
   root: string;
@@ -23,21 +49,18 @@ function useInstall(props: {
   onInstalled: () => void;
 }) {
   const [job, setJob] = createSignal<number | null>(null);
+  // 起跑时间：小主题几百 KB，克隆可能在第一帧之前就结束了
+  let startedAt = 0;
 
   const install = async () => {
+    startedAt = Date.now();
     try {
       const result = await siteThemeInstall(props.root, props.theme.repo, props.theme.target);
       if (result.job) {
         setJob(result.job);
         return;
       }
-      const reason: MessageKey =
-        result.reason === "no_git"
-          ? "theme.noGit"
-          : result.reason === "exists"
-            ? "theme.exists"
-            : "theme.installFailed";
-      showToast(t(reason));
+      showToast(t(reasonText(result.reason)));
     } catch {
       showToast(t("theme.installFailed"));
     }
@@ -54,15 +77,21 @@ function useInstall(props: {
     const id = job();
     if (!event || !id || event.id !== id || event.state === "running") return;
 
-    setJob(null);
-    if (event.state === "done") {
-      showToast(t("theme.installDone"));
-      props.onInstalled();
-    } else if (event.state === "cancelled") {
-      showToast(t("theme.cancelled"));
-    } else {
-      showToast(t("theme.installFailed"));
-    }
+    // 小主题几百 KB，克隆可能在第一帧之前就结束，留够 700ms 让条子走完
+    const elapsed = Date.now() - startedAt;
+    const wait = event.state === "done" ? Math.max(0, 700 - elapsed) : 0;
+
+    setTimeout(() => {
+      setJob(null);
+      if (event.state === "done") {
+        showToast(t("theme.installDone"));
+        props.onInstalled();
+      } else if (event.state === "cancelled") {
+        showToast(t("theme.cancelled"));
+      } else {
+        showToast(t("theme.installFailed"));
+      }
+    }, wait);
   });
 
   const percent = () => {
@@ -75,7 +104,11 @@ function useInstall(props: {
     return event && event.id === job() ? event.detail : null;
   };
 
-  return { job, install, cancel, percent, detail };
+  // 真实值优先，但只增不减：爬行值与真实值取大的那个
+  const creep = useCreep(job);
+  const shown = () => Math.max(creep(), percent() ?? 0);
+
+  return { job, install, cancel, shown, detail };
 }
 
 /** 安装槽：平时是「安装」，跑起来换成「取消」——进度看卡片底边那条线。 */
@@ -83,6 +116,7 @@ function InstallSlot(props: {
   installed: boolean;
   job: () => number | null;
   detail: () => string | null;
+  gitOk: boolean;
   onInstall: () => void;
   onCancel: () => void;
 }) {
@@ -90,7 +124,12 @@ function InstallSlot(props: {
     <Show
       when={props.job()}
       fallback={
-        <Button size="sm" disabled={props.installed} onClick={props.onInstall}>
+        <Button
+          size="sm"
+          disabled={props.installed || !props.gitOk}
+          title={props.gitOk ? undefined : t("theme.needGit")}
+          onClick={props.onInstall}
+        >
           {props.installed ? t("theme.installed") : t("theme.install")}
         </Button>
       }
@@ -109,6 +148,7 @@ function CardFooter(props: {
   installed: boolean;
   job: () => number | null;
   detail: () => string | null;
+  gitOk: boolean;
   onInstall: () => void;
   onCancel: () => void;
 }) {
@@ -118,6 +158,7 @@ function CardFooter(props: {
         installed={props.installed}
         job={props.job}
         detail={props.detail}
+        gitOk={props.gitOk}
         onInstall={props.onInstall}
         onCancel={props.onCancel}
       />
@@ -148,7 +189,7 @@ function ProgressLine(props: { percent: number }) {
   return (
     <div
       role="progressbar"
-      aria-valuenow={props.percent}
+      aria-valuenow={Math.round(props.percent)}
       aria-valuemin={0}
       aria-valuemax={100}
       style={{
@@ -156,10 +197,10 @@ function ProgressLine(props: { percent: number }) {
         left: 0,
         bottom: 0,
         height: "2px",
-        width: `${Math.max(props.percent, 3)}%`,
+        width: `${Math.max(props.percent, 2)}%`,
         background: "var(--accent)",
         "border-radius": "0 var(--r-sm) var(--r-sm) 0",
-        transition: "width 200ms ease",
+        transition: "width 240ms ease-out",
       }}
     />
   );
@@ -170,6 +211,7 @@ export function MarketCard(props: {
   root: string;
   theme: MarketTheme;
   installed: boolean;
+  gitOk: boolean;
   event: () => JobEvent | null;
   onInstalled: () => void;
 }) {
@@ -181,7 +223,7 @@ export function MarketCard(props: {
   return (
     <div style={running() ? { ...CARD, position: "relative", overflow: "hidden" } : CARD}>
       <Show when={running()}>
-        <ProgressLine percent={action.percent() ?? 0} />
+        <ProgressLine percent={action.shown()} />
       </Show>
       <Show when={props.theme.preview && !noShot()}>
         <img
@@ -207,6 +249,7 @@ export function MarketCard(props: {
         installed={props.installed}
         job={action.job}
         detail={action.detail}
+        gitOk={props.gitOk}
         onInstall={() => void action.install()}
         onCancel={action.cancel}
       />

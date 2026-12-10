@@ -1,7 +1,17 @@
-import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createResource,
+  createSignal,
+  onCleanup,
+  onMount,
+  untrack,
+} from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
 import { vault } from "../../app/vault";
+import { openExternal, siteGitAvailable } from "../../ipc";
 import type { JobEvent } from "../../ipc";
 import { Button } from "../kit/core/Button";
 import { Input } from "../kit/core/Input";
@@ -160,6 +170,7 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
   const { term, search } = useDebouncedTerm();
   const market = useMarket(topic, term, source);
   const event = useInstallFeed();
+  const [gitOk] = createResource(() => siteGitAvailable());
   const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
 
   return (
@@ -174,6 +185,18 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
         total={market.total()}
         failed={market.failed()}
       />
+      <Show when={gitOk() === false}>
+        <div class="art-new">
+          <span class="art-hint">{t("theme.gitMissing")}</span>
+          <Button
+            size="sm"
+            appearance="bare"
+            onClick={() => void openExternal("https://git-scm.com/downloads")}
+          >
+            {t("theme.gitGet")}
+          </Button>
+        </div>
+      </Show>
       <Show when={market.items().length === 0 && !market.busy() && !market.failed()}>
         <p class="art-hint">{t("theme.noMatch")}</p>
       </Show>
@@ -184,6 +207,7 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
               root={props.root}
               theme={theme}
               installed={isInstalled(theme)}
+              gitOk={gitOk() !== false}
               event={event}
               onInstalled={props.onInstalled}
             />

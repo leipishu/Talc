@@ -179,6 +179,12 @@ pub fn site_theme_install(
     })
 }
 
+/// 机器上有没有 git：没有就别让安装按钮假装能用。
+#[tauri::command]
+pub fn site_git_available() -> Result<bool> {
+    Ok(talc_site::git_available())
+}
+
 /// 取消正在跑的安装 / 更新。
 #[tauri::command]
 pub fn site_theme_cancel(job: u32) -> Result<bool> {

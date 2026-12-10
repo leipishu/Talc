@@ -281,6 +281,12 @@ export type { JobEvent } from "./bindings/JobEvent";
 
 export type { JobState } from "./bindings/JobState";
 
+/** 机器上有没有 git。没有就别让安装按钮假装能用。 */
+export async function siteGitAvailable(): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("site_git_available");
+}
+
 /** 取消正在跑的安装 / 更新任务。 */
 export async function siteThemeCancel(job: number): Promise<boolean> {
   requireDesktop();
