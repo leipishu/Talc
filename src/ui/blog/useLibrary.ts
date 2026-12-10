@@ -1,7 +1,7 @@
 import { createMemo, createResource } from "solid-js";
 import { gitStatusOf, refreshGitStatus } from "../../app/gitState";
 import { fsRev } from "../../app/store";
-import { isDesktop, listArticles } from "../../ipc";
+import { isDesktop, listArticles, listSections } from "../../ipc";
 
 /** 文章库的数据源：文章列表 + Git 变更，两者都跟着仓库根目录走。
  *
@@ -23,6 +23,19 @@ export function useLibrary(root: () => string | null) {
     },
   );
 
+  // 分节与文章同源：同一份 fsRev 触发，目录标题改了也会跟着刷新。
+  const [sections] = createResource(
+    () => [root(), fsRev()] as const,
+    async ([path]) => {
+      if (!isDesktop || !path) return [];
+      try {
+        return await listSections(path);
+      } catch {
+        return [];
+      }
+    },
+  );
+
   const status = () => gitStatusOf();
 
   const changed = createMemo(() => new Set((status()?.changes ?? []).map((change) => change.path)));
@@ -38,6 +51,7 @@ export function useLibrary(root: () => string | null) {
 
   return {
     articles,
+    sections,
     refetch,
     refetchStatus: refreshGitStatus,
     changed,

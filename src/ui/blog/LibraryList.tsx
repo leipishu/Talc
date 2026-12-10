@@ -21,12 +21,14 @@ function stemOf(path: string): string {
 
 /** 一行文章：双击改名，右键出菜单，拖到编辑区边缘开分屏。
  *  改名走和文件树同一套逻辑。 */
-function ArticleRow(props: {
+export function ArticleRow(props: {
   article: Article;
   changed: boolean;
   active: boolean;
   cursor: boolean;
   onOpen: () => void;
+  /** 按目录视图里按层级缩进；按状态视图不传 */
+  indent?: number;
 }) {
   const editing = () => renaming() === props.article.path;
 
@@ -37,6 +39,7 @@ function ArticleRow(props: {
         <button
           class="art-item"
           classList={{ "is-on": props.active, "is-cursor": props.cursor }}
+          style={{ "padding-left": `${8 + (props.indent ?? 0) * 12}px` }}
           onClick={() => {
             // 拖完紧接着的那次 click 要吞掉，否则松手会顺手打开这一篇
             if (!clickSuppressed()) props.onOpen();

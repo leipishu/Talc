@@ -269,6 +269,7 @@ fn walk(
     depth: usize,
     out: &mut Vec<Article>,
     seen: &mut HashSet<PathBuf>,
+    skip: &[String],
 ) {
     if depth > MAX_DEPTH || out.len() >= MAX_ARTICLES {
         return;
@@ -295,7 +296,10 @@ fn walk(
             if name.starts_with('.') || name == "node_modules" {
                 continue;
             }
-            walk(root, &path, depth + 1, out, seen);
+            walk(root, &path, depth + 1, out, seen, skip);
+            continue;
+        }
+        if skip.iter().any(|item| item == &name) {
             continue;
         }
         if name.ends_with(".md") || name.ends_with(".mdx") {
@@ -310,16 +314,37 @@ fn walk(
 
 /// Every markdown file under the detected content roots, newest first.
 pub fn list_articles(root: &Path) -> Vec<Article> {
-    let roots = detect(root)
-        .map(|profile| profile.content_roots)
+    let profile = detect(root);
+    let roots = profile
+        .as_ref()
+        .map(|item| {
+            item.roots
+                .iter()
+                .map(|root| root.path.clone())
+                .collect::<Vec<String>>()
+        })
         .unwrap_or_else(|| vec![".".to_string()]);
+
+    // 目录描述符不是文章：Hugo 的 `_index.md` 渲染的是分节列表页，本身没有正文。
+    // 只跳过 `_` 开头的，避免把 VitePress / VuePress 的 `index.md` 一起吃掉。
+    let skip: Vec<String> = profile
+        .as_ref()
+        .map(|item| {
+            item.sections
+                .descriptor_names
+                .iter()
+                .filter(|name| name.starts_with('_'))
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
 
     let mut out = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
     for entry in roots {
         let dir = root.join(&entry);
         if dir.is_dir() {
-            walk(root, &dir, 0, &mut out, &mut seen);
+            walk(root, &dir, 0, &mut out, &mut seen, &skip);
         }
     }
 

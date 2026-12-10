@@ -7,9 +7,10 @@ import type { ModeContextValue } from "../../app/modes/context";
 import { showToast } from "../../app/store";
 import { nowStamp } from "../../doc/frontmatter";
 import { newArticle, type Article } from "../../ipc";
-import { blogConfig } from "../../app/blogConfig";
+import { blogConfig, updateBlogConfig } from "../../app/blogConfig";
 import { IconPlus } from "../icons";
 import { LibraryList } from "./LibraryList";
+import { SectionList } from "./SectionList";
 import { useLibrary } from "./useLibrary";
 import { Button } from "../kit/core/Button";
 import { IconButton } from "../kit/core/IconButton";
@@ -82,6 +83,13 @@ export function ArticleLibrary() {
   const ctx = useMode();
   const lib = useLibrary(() => ctx.session.root);
   const { open, create } = makeActions(ctx, lib);
+  // 视图是仓库级偏好：同一个人的两个站点，习惯通常一致
+  const view = () => blogConfig().view;
+  const toggleView = () => updateBlogConfig({ view: view() === "dir" ? "status" : "dir" });
+  const openSource = (relative: string) => {
+    const root = ctx.session.root;
+    if (root) void readInto(join(root, relative));
+  };
   // 打开态跟着焦点栏：分屏时在哪一栏写作，列表里就强调哪一篇
   const current = () => {
     const tab = sessions[ctx.id].tabs.find(
@@ -103,7 +111,23 @@ export function ArticleLibrary() {
       }
     >
       <NewArticleRow onCreate={(title) => void create(title)} />
-      <LibraryList lib={lib} current={current()} onOpen={open} />
+      <div class="art-new">
+        <Button
+          size="sm"
+          appearance="ghost"
+          on={view() === "dir"}
+          title={t("article.viewHint")}
+          onClick={toggleView}
+        >
+          {view() === "dir" ? t("article.byDir") : t("article.byStatus")}
+        </Button>
+      </div>
+      <Show
+        when={view() === "dir"}
+        fallback={<LibraryList lib={lib} current={current()} onOpen={open} />}
+      >
+        <SectionList lib={lib} current={current()} onOpen={open} onSource={openSource} />
+      </Show>
     </Show>
   );
 }

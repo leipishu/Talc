@@ -17,3 +17,6 @@ src-tauri/gen/
 # 工作区记忆，设计文件与本地数据
 .workbuddy-ai/
 design/
+
+# 本地测试用的站点仓库（各框架 fixture），不入库
+/test/

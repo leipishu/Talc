@@ -1,12 +1,38 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, Issue};
+use talc_site::{Article, ConfigEntry, DataFile, Issue, PatchResult, Section, SiteIssue};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
     let target = normalize(&path)?;
     Ok(talc_site::list_articles(&target))
+}
+
+/// 目录分节：标题与顺序来自各框架自己的描述符（`_index.md`、`_category_.yml`）。
+#[tauri::command]
+pub fn site_sections(path: String) -> Result<Vec<Section>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::list_sections(&target))
+}
+
+/// 配置字典 + 真实取值。只读：写回是另一条路径，带备份与行级补丁。
+#[tauri::command]
+pub fn site_config(path: String) -> Result<Vec<ConfigEntry>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::site_config(&target))
+}
+
+/// 改一个标量：只替换命中的那一行，写前备份。拒绝时返回 `applied = false`。
+#[tauri::command]
+pub fn site_patch_config(
+    path: String,
+    file: String,
+    key: String,
+    value: String,
+) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::patch_config(&root, &file, &key, &value)
 }
 
 /// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，
@@ -35,6 +61,33 @@ pub fn new_article(
 ) -> Result<String> {
     let root = normalize(&path)?;
     talc_site::create_article(&root, &title, &date, dir.as_deref(), draft.unwrap_or(true))
+}
+
+/// 数据文件：`tags.yml` / `authors.yml` / `data/*.yaml`，按「条目 → 字段」读出来。
+#[tauri::command]
+pub fn site_data(path: String) -> Result<Vec<DataFile>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::list_data(&root))
+}
+
+/// 改数据表里的一个字段。列表形式（`- name: x`）只读。
+#[tauri::command]
+pub fn site_patch_data(
+    path: String,
+    file: String,
+    entry: String,
+    field: String,
+    value: String,
+) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::patch_entry(&root, &file, &entry, &field, &value)
+}
+
+/// 站点级检查：描述符冲突、引用未定义。与单文档检查互补。
+#[tauri::command]
+pub fn site_check(path: String) -> Result<Vec<SiteIssue>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::check_site(&root))
 }
 
 #[tauri::command]

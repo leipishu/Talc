@@ -7,6 +7,11 @@ import type { SiteProfile } from "./bindings/SiteProfile";
 import type { Article } from "./bindings/Article";
 import type { Issue } from "./bindings/Issue";
 import type { ArticleSearch } from "./bindings/ArticleSearch";
+import type { Section } from "./bindings/Section";
+import type { ConfigEntry } from "./bindings/ConfigEntry";
+import type { PatchResult } from "./bindings/PatchResult";
+import type { SiteIssue } from "./bindings/SiteIssue";
+import type { DataFile } from "./bindings/DataFile";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -16,6 +21,25 @@ export * from "./git";
 export type { Node as VaultNode } from "./bindings/Node";
 
 export type { SiteProfile } from "./bindings/SiteProfile";
+
+/** 站点画像的组成部分：内容根、配置文件清单、目录描述符规则、分类法。 */
+export type { ContentRoot } from "./bindings/ContentRoot";
+
+export type { RootKind } from "./bindings/RootKind";
+
+export type { ConfigFile } from "./bindings/ConfigFile";
+
+export type { ConfigFormat } from "./bindings/ConfigFormat";
+
+export type { ConfigRole } from "./bindings/ConfigRole";
+
+export type { ParseMode } from "./bindings/ParseMode";
+
+export type { SectionRules } from "./bindings/SectionRules";
+
+export type { BundleRule } from "./bindings/BundleRule";
+
+export type { Taxonomy } from "./bindings/Taxonomy";
 
 export type { ArticleKind } from "./bindings/ArticleKind";
 
@@ -138,6 +162,42 @@ export async function listArticles(path: string): Promise<Article[]> {
   return invoke<Article[]>("list_articles", { path });
 }
 
+/** 目录分节：标题与顺序来自 `_index.md` / `_category_.yml` / `index.md`。
+ *  树序返回（父在子前），同层按 `order`。 */
+export type { Section } from "./bindings/Section";
+
+export async function listSections(path: string): Promise<Section[]> {
+  requireDesktop();
+  return invoke<Section[]>("site_sections", { path });
+}
+
+/** 配置字典 + 仓库里的真实取值。只读；写回走另一条带备份的路径。 */
+export type { ConfigEntry } from "./bindings/ConfigEntry";
+
+export type { ConfigFieldView } from "./bindings/ConfigFieldView";
+
+export type { ConfigKind } from "./bindings/ConfigKind";
+
+export type { Risk } from "./bindings/Risk";
+
+export async function siteConfig(path: string): Promise<ConfigEntry[]> {
+  requireDesktop();
+  return invoke<ConfigEntry[]>("site_config", { path });
+}
+
+/** 改一个标量：后端只替换命中的那一行，写前备份到 `.talc/backup`。 */
+export type { PatchResult } from "./bindings/PatchResult";
+
+export async function sitePatchConfig(
+  path: string,
+  file: string,
+  key: string,
+  value: string,
+): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_patch_config", { path, file, key, value });
+}
+
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */
 export type { ArticleHit } from "./bindings/ArticleHit";
 
@@ -163,6 +223,38 @@ export async function newArticle(
 ): Promise<string> {
   requireDesktop();
   return invoke<string>("new_article", { path, title, date, dir, draft });
+}
+
+export type { DataFile } from "./bindings/DataFile";
+
+export type { DataEntry } from "./bindings/DataEntry";
+
+export type { DataField } from "./bindings/DataField";
+
+/** 数据表：`tags.yml` / `authors.yml` / `data/*.yaml`，按「条目 → 字段」读。 */
+export async function siteData(path: string): Promise<DataFile[]> {
+  requireDesktop();
+  return invoke<DataFile[]>("site_data", { path });
+}
+
+/** 改数据表里的一个字段。列表形式（`- name: x`）会返回 `read_only`。 */
+export async function sitePatchData(
+  path: string,
+  file: string,
+  entry: string,
+  field: string,
+  value: string,
+): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_patch_data", { path, file, entry, field, value });
+}
+
+export type { SiteIssue } from "./bindings/SiteIssue";
+
+/** 站点级检查：描述符冲突、引用未定义。单文档检查见 `checkDocument`。 */
+export async function siteCheck(path: string): Promise<SiteIssue[]> {
+  requireDesktop();
+  return invoke<SiteIssue[]>("site_check", { path });
 }
 
 export async function checkDocument(path: string | null, source: string): Promise<Issue[]> {
