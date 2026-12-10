@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use talc_site::{detect, list_articles, list_sections, site_config};
+use talc_site::{check_site, detect, list_articles, list_sections, site_config};
 
 fn main() {
     let Some(input) = std::env::args().nth(1) else {
@@ -63,6 +63,18 @@ fn main() {
             }
             Err(err) => println!("  失败: {}", err.code),
         }
+    }
+
+    println!("\n检查:");
+    let issues = check_site(root);
+    if issues.is_empty() {
+        println!("  无");
+    }
+    for issue in issues {
+        println!(
+            "  [{}] {} {} — {}",
+            issue.level, issue.code, issue.path, issue.detail
+        );
     }
 
     println!("\n配置:");

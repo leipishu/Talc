@@ -7,6 +7,7 @@ import type { RootKind, SiteProfile } from "../../ipc";
 import { vault } from "../../app/vault";
 import { Button } from "../kit/core/Button";
 import { ConfigList } from "./ConfigList";
+import { CheckList } from "./CheckList";
 import { Segmented } from "../kit/core/Segmented";
 
 function Row(props: { label: string; value: string; title?: string }) {
@@ -71,7 +72,7 @@ function ProfileRows(props: { profile: SiteProfile }) {
 export function SitePanel() {
   const ctx = useMode();
   const site = () => vault()?.site ?? null;
-  const [tab, setTab] = createSignal<"overview" | "config">("overview");
+  const [tab, setTab] = createSignal<"overview" | "config" | "check">("overview");
 
   return (
     <Show
@@ -96,13 +97,21 @@ export function SitePanel() {
                 options={[
                   { id: "overview", label: t("site.tabOverview") },
                   { id: "config", label: t("site.tabConfig") },
+                  { id: "check", label: t("site.tabCheck") },
                 ]}
                 onPick={setTab}
               />
             </div>
             <Show
               when={tab() === "overview"}
-              fallback={<ConfigList root={ctx.session.root ?? ""} />}
+              fallback={
+                <Show
+                  when={tab() === "config"}
+                  fallback={<CheckList root={ctx.session.root ?? ""} />}
+                >
+                  <ConfigList root={ctx.session.root ?? ""} />
+                </Show>
+              }
             >
               <div class="site">
                 <Row label={t("site.repo")} value={ctx.session.root ?? ""} />

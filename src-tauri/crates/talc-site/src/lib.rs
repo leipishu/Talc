@@ -4,6 +4,7 @@
 //! 决定行为、目录标题从哪来、内容模板长什么样。两者都只读，不碰用户文件。
 
 mod articles;
+mod audit;
 mod check;
 mod config;
 mod dict;
@@ -14,6 +15,7 @@ mod search;
 mod sections;
 
 pub use articles::{list_articles, Article};
+pub use audit::{check_site, SiteIssue};
 pub use check::{check, Issue};
 pub use config::{site_config, ConfigEntry};
 pub use dict::{ConfigFieldView, ConfigKind, Risk};

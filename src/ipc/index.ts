@@ -10,6 +10,7 @@ import type { ArticleSearch } from "./bindings/ArticleSearch";
 import type { Section } from "./bindings/Section";
 import type { ConfigEntry } from "./bindings/ConfigEntry";
 import type { PatchResult } from "./bindings/PatchResult";
+import type { SiteIssue } from "./bindings/SiteIssue";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -221,6 +222,14 @@ export async function newArticle(
 ): Promise<string> {
   requireDesktop();
   return invoke<string>("new_article", { path, title, date, dir, draft });
+}
+
+export type { SiteIssue } from "./bindings/SiteIssue";
+
+/** 站点级检查：描述符冲突、引用未定义。单文档检查见 `checkDocument`。 */
+export async function siteCheck(path: string): Promise<SiteIssue[]> {
+  requireDesktop();
+  return invoke<SiteIssue[]>("site_check", { path });
 }
 
 export async function checkDocument(path: string | null, source: string): Promise<Issue[]> {

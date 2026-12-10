@@ -1,7 +1,7 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, ConfigEntry, Issue, PatchResult, Section};
+use talc_site::{Article, ConfigEntry, Issue, PatchResult, Section, SiteIssue};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
@@ -61,6 +61,13 @@ pub fn new_article(
 ) -> Result<String> {
     let root = normalize(&path)?;
     talc_site::create_article(&root, &title, &date, dir.as_deref(), draft.unwrap_or(true))
+}
+
+/// 站点级检查：描述符冲突、引用未定义。与单文档检查互补。
+#[tauri::command]
+pub fn site_check(path: String) -> Result<Vec<SiteIssue>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::check_site(&root))
 }
 
 #[tauri::command]

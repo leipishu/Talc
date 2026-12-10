@@ -137,8 +137,7 @@ fn format_value(kind: ConfigKind, value: &str, original: &str) -> String {
         }
         _ => {
             // 原行带引号就继续带；空值与含冒号的值必须带，否则 YAML 解析不出来
-            let quoted =
-                original.starts_with('"') || trimmed.is_empty() || trimmed.contains(':');
+            let quoted = original.starts_with('"') || trimmed.is_empty() || trimmed.contains(':');
             if quoted {
                 format!("\"{}\"", trimmed.trim_matches('"'))
             } else {
