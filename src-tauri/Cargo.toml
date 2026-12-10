@@ -29,6 +29,8 @@ talc-site = { path = "crates/talc-site" }
 talc-git = { path = "crates/talc-git" }
 talc-index = { path = "crates/talc-index" }
 talc-watch = { path = "crates/talc-watch" }
+talc-dev = { path = "crates/talc-dev" }
+talc-job = { path = "crates/talc-job" }
 
 [lints]
 workspace = true

@@ -230,7 +230,7 @@ pub(super) fn files_in(root: &Path, dir: &str, exts: &[&str]) -> Vec<String> {
 }
 
 /// 直接子目录名，按名称排序。
-pub(super) fn dirs_in(root: &Path, dir: &str) -> Vec<String> {
+pub(crate) fn dirs_in(root: &Path, dir: &str) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
         return Vec::new();
     };

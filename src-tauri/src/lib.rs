@@ -113,6 +113,21 @@ pub fn run() {
             commands::site::site_check,
             commands::site::site_data,
             commands::site::site_patch_data,
+            commands::site::site_themes,
+            commands::site::site_theme_switch,
+            commands::site::site_theme_remove,
+            commands::site::site_theme_install,
+            commands::site::site_theme_cancel,
+            commands::site::site_git_available,
+            commands::site::site_theme_update,
+            commands::site::dev_command,
+            commands::site::dev_start,
+            commands::site::dev_stop,
+            commands::site::dev_status,
+            commands::site::dev_log,
+            commands::site::dev_frame_blocked,
+            commands::site::preview_proxy,
+            commands::site::preview_path,
             commands::site::search_articles,
             commands::site::new_article,
             commands::site::check_document,
@@ -146,11 +161,18 @@ pub fn run() {
     };
 
     app.run(|handle, event| {
+        // 退出前收掉后台进程：git clone 与开发服务器都不该在应用关了之后继续跑，
+        // 否则下次启动时它们还占着文件，删主题会「文件写不进去」。
+        if matches!(event, tauri::RunEvent::Exit) {
+            talc_job::cancel_all();
+            talc_dev::shutdown();
+        }
+
         // `Opened` 只在 macOS 上存在：Windows / Linux 的双击走命令行参数，
         // 已经在跑的那个进程由单实例插件转交。这里用 cfg 分开，别把
         // 平台常量带进主路径。
         #[cfg(target_os = "macos")]
-        if let tauri::RunEvent::Opened { urls } = event {
+        if let tauri::RunEvent::Opened { urls } = &event {
             let paths: Vec<String> = urls
                 .iter()
                 .filter_map(|url| url.to_file_path().ok())

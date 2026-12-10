@@ -24,6 +24,8 @@ error_codes! {
     ARTICLE_UNWRITABLE => "article.unwritable",
     ASSOC_FAILED => "assoc.failed",
     ASSOC_UNSUPPORTED => "assoc.unsupported",
+    DEV_PROXY_FAILED => "dev.proxy_failed",
+    DEV_SPAWN_FAILED => "dev.spawn_failed",
     FILE_BAD_BASE64 => "file.bad_base64",
     FILE_EMPTY => "file.empty",
     FILE_ENCODING_UNKNOWN => "file.encoding_unknown",

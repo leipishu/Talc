@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Match, Show, Switch } from "solid-js";
 import { useMode } from "../../app/modes/context";
 import { focusPane, paneView, tabVirtual } from "../../app/modes/store";
 import { reloadFromDisk } from "../../app/document";
@@ -24,6 +24,11 @@ const Console = Async<{ root: string }>("chunk:console", chunk.siteConsole, () =
   <div class="editor-host" />
 ));
 
+/** 预览也是虚拟标签：一个 iframe，指向开发服务器。 */
+const Preview = Async<{ root: string }>("chunk:preview", chunk.devPreview, () => (
+  <div class="editor-host" />
+));
+
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
 export function EditorSurface(props: { leafId?: LeafId }) {
@@ -31,12 +36,23 @@ export function EditorSurface(props: { leafId?: LeafId }) {
   const pane = () => props.leafId ?? focusPane(ctx.id);
 
   // 虚拟标签没有磁盘正文：属性条、格式栏、冲突提示都不适用
-  const virtual = () => tabVirtual(ctx.id, pane());
+  const kind = () => tabVirtual(ctx.id, pane())?.kind ?? null;
+  const root = () => ctx.session.root ?? "";
 
+  /* 按种类各占一个 Match，不要写成一个 `Show` + 三元。
+   * `Show` 的 children 只在"真值翻转"时重跑：控制台与预览都是虚拟标签，
+   * 两者同在一栏时真值一直是 true，三元里选中的那一支会被冻住——从控制台
+   * 切到预览，画出来的还是控制台（反过来也一样）。Match 的 `when` 是布尔，
+   * 两种内容各自独立地挂载与卸载。 */
   return (
-    <Show when={virtual()} fallback={<EditorPane leafId={pane()} />}>
-      <Console root={ctx.session.root ?? ""} />
-    </Show>
+    <Switch fallback={<EditorPane leafId={pane()} />}>
+      <Match when={kind() === "console"}>
+        <Console root={root()} />
+      </Match>
+      <Match when={kind() === "preview"}>
+        <Preview root={root()} />
+      </Match>
+    </Switch>
   );
 }
 

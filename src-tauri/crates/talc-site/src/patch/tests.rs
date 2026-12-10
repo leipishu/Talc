@@ -143,3 +143,20 @@ fn refuses_typescript_configs() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn patches_a_three_level_key() {
+    let dir = sandbox("deep");
+    write(
+        &dir,
+        "hugo.toml",
+        "[markup]\n  [markup.goldmark]\n    [markup.goldmark.renderer]\n      unsafe = false\n",
+    );
+
+    let result =
+        patch_config(&dir, "hugo.toml", "markup.goldmark.renderer.unsafe", "true").unwrap();
+    assert!(result.applied);
+    assert!(read(&dir, "hugo.toml").contains("unsafe = true"));
+
+    let _ = fs::remove_dir_all(&dir);
+}

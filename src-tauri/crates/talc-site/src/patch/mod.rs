@@ -18,6 +18,7 @@ use serde::Serialize;
 use talc_core::{codes, AppError, Result};
 use ts_rs::TS;
 
+use crate::config::{indent_of, is_block_header};
 use crate::dict::ConfigKind;
 use crate::profile::{detect, ConfigFormat, ConfigRole, ParseMode};
 
@@ -87,36 +88,33 @@ fn value_span(line: &str, key: &str) -> Option<(usize, usize)> {
     (end > cursor).then_some((cursor, end))
 }
 
-/// 找到键所在的行与值的区间。嵌套只走一层：`params.author`。
-fn locate(lines: &[&str], key: &str) -> Option<(usize, (usize, usize))> {
-    let (head, rest) = key.split_once('.').unwrap_or((key, ""));
+/// 找到键所在的行与值的区间。层数不限，`offset` 把局部行号换回全局行号。
+fn locate_in(lines: &[&str], parts: &[&str], offset: usize) -> Option<(usize, (usize, usize))> {
+    let (head, rest) = parts.split_first()?;
 
     if rest.is_empty() {
         return lines
             .iter()
             .enumerate()
-            .find_map(|(index, line)| value_span(line, head).map(|span| (index, span)));
+            .find_map(|(index, line)| value_span(line, head).map(|span| (offset + index, span)));
     }
 
-    let start = lines.iter().position(|line| {
-        let trimmed = line.trim();
-        trimmed == format!("{head}:") || trimmed == format!("[{head}]")
-    })?;
-    let base = lines[start].len() - lines[start].trim_start().len();
+    let start = lines
+        .iter()
+        .position(|line| is_block_header(line.trim(), head))?;
+    let base = indent_of(lines[start]);
+    let end = lines[start + 1..]
+        .iter()
+        .position(|line| !line.trim().is_empty() && indent_of(line) <= base)
+        .map(|index| start + 1 + index)
+        .unwrap_or(lines.len());
 
-    for (index, line) in lines.iter().enumerate().skip(start + 1) {
-        let trimmed = line.trim_start();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if line.len() - trimmed.len() <= base {
-            break;
-        }
-        if let Some(span) = value_span(line, rest) {
-            return Some((index, span));
-        }
-    }
-    None
+    locate_in(&lines[start + 1..end], rest, offset + start + 1)
+}
+
+fn locate(lines: &[&str], key: &str) -> Option<(usize, (usize, usize))> {
+    let parts: Vec<&str> = key.split('.').collect();
+    locate_in(lines, &parts, 0)
 }
 
 /// 写回时的值格式：数字与布尔不加引号，文本按原行的引号风格来。

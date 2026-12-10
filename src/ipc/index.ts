@@ -12,6 +12,10 @@ import type { ConfigEntry } from "./bindings/ConfigEntry";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SiteIssue } from "./bindings/SiteIssue";
 import type { DataFile } from "./bindings/DataFile";
+import type { InstallResult } from "./bindings/InstallResult";
+import type { DevCommand } from "./bindings/DevCommand";
+import type { DevStatus } from "./bindings/DevStatus";
+import type { ThemeInfo } from "./bindings/ThemeInfo";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -247,6 +251,117 @@ export async function sitePatchData(
 ): Promise<PatchResult> {
   requireDesktop();
   return invoke<PatchResult>("site_patch_data", { path, file, entry, field, value });
+}
+
+export type { ThemeInfo } from "./bindings/ThemeInfo";
+
+export type { ThemeSource } from "./bindings/ThemeSource";
+
+/** 已装主题：目录型可删，npm 型只能换，代码型只提示。 */
+export async function siteThemes(path: string): Promise<ThemeInfo[]> {
+  requireDesktop();
+  return invoke<ThemeInfo[]>("site_themes", { path });
+}
+
+/** 换主题：只改配置里的一行。 */
+export async function siteThemeSwitch(path: string, name: string): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_theme_switch", { path, name });
+}
+
+/** 删主题：移进回收站，返回它在回收站里的相对路径。 */
+export async function siteThemeRemove(path: string, name: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("site_theme_remove", { path, name });
+}
+
+export type { InstallResult } from "./bindings/InstallResult";
+
+export type { JobEvent } from "./bindings/JobEvent";
+
+export type { JobState } from "./bindings/JobState";
+
+/** 机器上有没有 git。没有就别让安装按钮假装能用。 */
+export async function siteGitAvailable(): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("site_git_available");
+}
+
+/** 取消正在跑的安装 / 更新任务。 */
+export async function siteThemeCancel(job: number): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("site_theme_cancel", { job });
+}
+
+/** 装主题：git 克隆到 `themes/<name>`，成功后写 `theme:`。 */
+export async function siteThemeInstall(
+  path: string,
+  repo: string,
+  target: string,
+): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("site_theme_install", { path, repo, target });
+}
+
+/** 更新主题：`git pull --ff-only`，本地改过就失败。 */
+export async function siteThemeUpdate(path: string, name: string): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("site_theme_update", { path, name });
+}
+
+export type { DevStatus } from "./bindings/DevStatus";
+
+export type { DevState } from "./bindings/DevState";
+
+export type { DevCommand } from "./bindings/DevCommand";
+
+/** 站点该跑的开发命令；识别不出框架或没有脚本时给 null。 */
+export async function devCommand(path: string): Promise<DevCommand | null> {
+  requireDesktop();
+  return invoke<DevCommand | null>("dev_command", { path });
+}
+
+/** 启动开发服务器。状态变化走 `dev://status` 事件，别用返回值轮询。 */
+export async function devStart(path: string): Promise<DevStatus> {
+  requireDesktop();
+  return invoke<DevStatus>("dev_start", { path });
+}
+
+export async function devStop(path: string): Promise<DevStatus> {
+  requireDesktop();
+  return invoke<DevStatus>("dev_stop", { path });
+}
+
+export async function devStatus(path: string): Promise<DevStatus> {
+  requireDesktop();
+  return invoke<DevStatus>("dev_status", { path });
+}
+
+/** 这个地址允不允许被 iframe 框。禁止时改用系统浏览器。 */
+export async function devFrameBlocked(url: string): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("dev_frame_blocked", { url });
+}
+
+/** 预览的转发地址：iframe 指向它，站点本身不用改。
+ *
+ *  为什么要转发：iframe 与站点跨源，`location.href` / `reload()` 都会被拦掉，
+ *  应用不知道用户点进了哪一页；转发之后路径在代理那一层看得见。 */
+export async function previewProxy(url: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("preview_proxy", { url });
+}
+
+/** 代理记住的最后一个页面路径（含查询串）。「重新加载」用它回到原处。 */
+export async function previewPath(): Promise<string> {
+  requireDesktop();
+  return invoke<string>("preview_path");
+}
+
+/** 最近 500 行输出。 */
+export async function devLog(path: string): Promise<string[]> {
+  requireDesktop();
+  return invoke<string[]>("dev_log", { path });
 }
 
 export type { SiteIssue } from "./bindings/SiteIssue";

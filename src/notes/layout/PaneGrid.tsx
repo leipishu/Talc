@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { boundsOf, collectLeaves, splitLines } from "../../layout/layoutTree";
-import type { Rect } from "../../layout/layoutTree";
+import type { Rect, SplitLine } from "../../layout/layoutTree";
 import { Leaf } from "./Leaf";
 import { PaneSplitter } from "../../layout/PaneSplitter";
 import { resizeSplit } from "../store/pane";
@@ -29,7 +29,14 @@ function boxOf(rect: Rect | undefined): Record<string, string> {
 export function PaneGrid() {
   const ids = createMemo(() => collectLeaves(workspace.layout).map((leaf) => leaf.id));
   const rects = createMemo(() => boundsOf(workspace.layout));
-  const lines = createMemo(() => splitLines(workspace.layout));
+  // 分隔条按 id 渲染、几何现取：`splitLines` 每次都产出新对象，按引用进 For
+  // 会在每次改比例时销毁重建，拖拽跟着被 onCleanup 收掉（见 PaneSplitter）。
+  const lines = createMemo(() => {
+    const map = new Map<string, SplitLine>();
+    for (const line of splitLines(workspace.layout)) map.set(line.id, line);
+    return map;
+  });
+  const splitIds = createMemo(() => [...lines().keys()]);
 
   return (
     <div class="ngrid">
@@ -42,13 +49,11 @@ export function PaneGrid() {
         )}
       </For>
 
-      <For each={lines()}>
-        {(line) => (
+      <For each={splitIds()}>
+        {(splitId) => (
           <PaneSplitter
-            splitId={line.id}
-            dir={line.dir}
-            rect={line.rect}
-            ratio={line.ratio}
+            splitId={splitId}
+            line={() => lines().get(splitId)}
             class="ngrid__bar"
             onResize={resizeSplit}
           />

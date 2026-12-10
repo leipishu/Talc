@@ -137,3 +137,22 @@ fn typescript_configs_are_reported_as_read_only() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn resolves_three_levels_deep() {
+    let text =
+        "[markup]\n  [markup.goldmark]\n    [markup.goldmark.renderer]\n      unsafe = true\n";
+    assert_eq!(
+        value_at(text, "markup.goldmark.renderer.unsafe").as_deref(),
+        Some("true")
+    );
+}
+
+#[test]
+fn pretty_prints_lists_and_keeps_empty_ones_visible() {
+    assert_eq!(
+        value_at("tags: [a, \"b\", c]\n", "tags").as_deref(),
+        Some("a、b、c")
+    );
+    assert_eq!(value_at("tags: []\n", "tags").as_deref(), Some("[]"));
+}

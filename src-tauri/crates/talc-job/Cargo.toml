@@ -1,0 +1,14 @@
+[package]
+name = "talc-job"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ts-rs.workspace = true
+talc-core = { path = "../talc-core" }
+serde.workspace = true

@@ -21,7 +21,19 @@ pub const DEBOUNCE: Duration = Duration::from_millis(300);
 /// 事件一直不停时的兜底：最多攒这么久就先发一批，别让界面一直等。
 const MAX_WAIT: Duration = Duration::from_secs(2);
 
-const SKIP: [&str; 4] = [".talc", ".git", "node_modules", "dist"];
+/// 不进索引的目录。后五个是静态站点的**构建产物**：开发服务器一直在写它们，
+/// 不排除的话每存一次盘文章列表就抖一次。
+const SKIP: [&str; 9] = [
+    ".talc",
+    ".git",
+    "node_modules",
+    "dist",
+    "public",
+    "_site",
+    ".docusaurus",
+    "resources",
+    "target",
+];
 
 #[derive(Debug, Clone, Default)]
 pub struct Batch {
@@ -38,7 +50,11 @@ fn ignored(path: &Path) -> bool {
         .file_name()
         .map(|name| {
             let name = name.to_string_lossy();
-            name.ends_with('~') || name.ends_with(".tmp") || name.ends_with(".talc-tmp")
+            name.ends_with('~')
+                || name.ends_with(".tmp")
+                || name.ends_with(".talc-tmp")
+                // Hugo 的构建锁：开发服务器启动/退出时各写一次
+                || name == ".hugo_build.lock"
         })
         .unwrap_or(false)
 }
@@ -162,6 +178,17 @@ mod tests {
         assert!(ignored(Path::new("/v/笔记.md~")));
         assert!(ignored(Path::new("/v/笔记.talc-tmp")));
         assert!(!ignored(Path::new("/v/日记/2026-12-04.md")));
+    }
+
+    /// 开发服务器会持续写构建产物，这些目录必须排除，
+    /// 否则每存一次盘文章列表就重建一次。
+    #[test]
+    fn ignores_build_output() {
+        assert!(ignored(Path::new("/v/public/index.html")));
+        assert!(ignored(Path::new("/v/_site/a/index.html")));
+        assert!(ignored(Path::new("/v/.docusaurus/routes.js")));
+        assert!(ignored(Path::new("/v/resources/_gen/x.css")));
+        assert!(ignored(Path::new("/v/.hugo_build.lock")));
     }
 
     #[test]

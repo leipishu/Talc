@@ -3782,8 +3782,10 @@ dependencies = [
  "serde_json",
  "talc-assoc",
  "talc-core",
+ "talc-dev",
  "talc-git",
  "talc-index",
+ "talc-job",
  "talc-md",
  "talc-site",
  "talc-vault",
@@ -3812,6 +3814,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "talc-dev"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "talc-core",
+ "ts-rs",
+]
+
+[[package]]
 name = "talc-git"
 version = "0.0.0"
 dependencies = [
@@ -3835,6 +3846,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "talc-job"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "talc-core",
+ "ts-rs",
+]
+
+[[package]]
 name = "talc-md"
 version = "0.0.0"
 dependencies = [
@@ -3847,6 +3867,7 @@ name = "talc-site"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "talc-core",
  "talc-md",
  "ts-rs",

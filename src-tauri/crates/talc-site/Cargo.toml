@@ -13,3 +13,4 @@ ts-rs.workspace = true
 talc-core = { path = "../talc-core" }
 talc-md = { path = "../talc-md" }
 serde.workspace = true
+serde_json.workspace = true
