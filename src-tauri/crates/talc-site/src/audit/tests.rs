@@ -89,3 +89,77 @@ fn ignores_known_references() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn flags_taxonomies_that_were_never_declared() {
+    let dir = sandbox("taxonomy");
+    write(
+        &dir,
+        "hugo.toml",
+        "[taxonomies]\n  tag = \"tags\"\n  category = \"categories\"\n",
+    );
+    write(
+        &dir,
+        "content/posts/a.md",
+        "---\ntitle: A\ntags: [x]\nseries: [s]\n---\n",
+    );
+
+    let issues = check_site(&dir);
+    let series = issues
+        .iter()
+        .find(|item| item.code == "taxonomy_undeclared")
+        .unwrap();
+    assert_eq!(series.detail, "series");
+    assert_eq!(series.path, "content/posts/a.md");
+    // tags 声明过了，不该报
+    assert!(!issues.iter().any(|item| item.detail == "tags"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn flags_fields_outside_the_astro_schema() {
+    let dir = sandbox("schema");
+    write(&dir, "astro.config.mjs", "");
+    write(
+        &dir,
+        "src/content.config.ts",
+        "const blog = defineCollection({\n  schema: z.object({\n    title: z.string(),\n    pubDate: z.coerce.date(),\n  }),\n});\n",
+    );
+    write(
+        &dir,
+        "src/content/blog/a.md",
+        "---\ntitle: A\npubDate: 2026-01-01\ncover: /x.png\n---\n",
+    );
+
+    let issues = check_site(&dir);
+    let unknown = issues
+        .iter()
+        .find(|item| item.code == "schema_field_unknown")
+        .unwrap();
+    assert_eq!(unknown.detail, "cover");
+    assert!(!issues.iter().any(|item| item.detail == "title"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn flags_sidebar_links_that_point_nowhere() {
+    let dir = sandbox("sidebar");
+    write(
+        &dir,
+        "docs/.vitepress/config.ts",
+        "export default {\n  themeConfig: {\n    sidebar: [{ text: \"指南\", link: \"/guide/one\" }, { text: \"缺失\", link: \"/guide/missing\" }],\n  },\n};\n",
+    );
+    write(&dir, "docs/guide/one.md", "---\ntitle: 开始\n---\n");
+
+    let issues = check_site(&dir);
+    let missing: Vec<&str> = issues
+        .iter()
+        .filter(|item| item.code == "sidebar_link_missing")
+        .map(|item| item.detail.as_str())
+        .collect();
+    assert_eq!(missing, vec!["/guide/missing"]);
+
+    let _ = fs::remove_dir_all(&dir);
+}
