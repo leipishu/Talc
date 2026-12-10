@@ -8,6 +8,7 @@ import type { Article } from "./bindings/Article";
 import type { Issue } from "./bindings/Issue";
 import type { ArticleSearch } from "./bindings/ArticleSearch";
 import type { Section } from "./bindings/Section";
+import type { ConfigEntry } from "./bindings/ConfigEntry";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -165,6 +166,20 @@ export type { Section } from "./bindings/Section";
 export async function listSections(path: string): Promise<Section[]> {
   requireDesktop();
   return invoke<Section[]>("site_sections", { path });
+}
+
+/** 配置字典 + 仓库里的真实取值。只读；写回走另一条带备份的路径。 */
+export type { ConfigEntry } from "./bindings/ConfigEntry";
+
+export type { ConfigFieldView } from "./bindings/ConfigFieldView";
+
+export type { ConfigKind } from "./bindings/ConfigKind";
+
+export type { Risk } from "./bindings/Risk";
+
+export async function siteConfig(path: string): Promise<ConfigEntry[]> {
+  requireDesktop();
+  return invoke<ConfigEntry[]>("site_config", { path });
 }
 
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */

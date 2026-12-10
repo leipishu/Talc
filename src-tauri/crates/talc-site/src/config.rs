@@ -1,0 +1,265 @@
+//! 读站点配置：把字典里的键映射到仓库里真实存在的值。
+//!
+//! 只读，不写。值读取是「逐行找键」，不是完整解析：顶层键、以及一层嵌套
+//! （`params.author`、`themeConfig.sidebar`）能读出来，更深的留给写回那一期。
+//! 对 TS/JS 配置同样有效，只是 `writable = false`，界面必须如实标注。
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests;
+
+use std::path::Path;
+
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::dict::{self, ConfigFieldView};
+use crate::profile::{detect, ConfigRole};
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct ConfigEntry {
+    pub field: ConfigFieldView,
+    /// 没找到就是 `None`，界面显示「未设置」而不是空字符串。
+    pub value: Option<String>,
+    /// 值来自哪个文件。多文件覆盖时（`hugo.toml` + `config/_default/params.yaml`）
+    /// 这是真正生效的那一个。
+    pub file: Option<String>,
+    pub writable: bool,
+}
+
+/// `key: value` / `key = value` / `"key": "value"` 三种写法都认。
+fn scalar_line(line: &str, key: &str) -> Option<String> {
+    let rest = line.strip_prefix('"').unwrap_or(line);
+    let rest = rest.strip_prefix(key)?;
+    let rest = rest.strip_prefix('"').unwrap_or(rest);
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix(':').or_else(|| rest.strip_prefix('='))?;
+
+    let value = rest.trim();
+    // YAML 行尾注释：`title: x # 说明`
+    let value = value.split(" #").next().unwrap_or(value).trim();
+    let value = value.trim_end_matches(',').trim();
+    let value = value.trim_matches('"').trim_matches('\'').trim();
+
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_string())
+    }
+}
+
+/// `params:` / `[params]` / `"params": {` 都算块头。
+fn is_block_header(line: &str, key: &str) -> bool {
+    let trimmed = line.trim();
+
+    if let Some(head) = trimmed.strip_suffix(':') {
+        if head.trim() == key {
+            return true;
+        }
+    }
+    if let Some(head) = trimmed.strip_suffix('{') {
+        if head.trim().trim_end_matches(':').trim().trim_matches('"') == key {
+            return true;
+        }
+    }
+    trimmed.len() == key.len() + 2
+        && trimmed.starts_with('[')
+        && trimmed.ends_with(']')
+        && &trimmed[1..trimmed.len() - 1] == key
+}
+
+/// 同一个键可能在多处出现（`themeConfig.navbar.title` 与站点 `title`）。
+/// 取缩进最浅的那一处：TS 配置整体缩进两格，嵌套的键一定更深。
+fn shallowest<'a>(lines: impl Iterator<Item = &'a str>, key: &str) -> Option<String> {
+    let mut best: Option<(usize, String)> = None;
+    for line in lines {
+        let trimmed = line.trim_start();
+        let indent = line.len() - trimmed.len();
+        let Some(value) = scalar_line(trimmed, key) else {
+            continue;
+        };
+        if best.as_ref().map(|(at, _)| indent < *at).unwrap_or(true) {
+            best = Some((indent, value));
+        }
+    }
+    best.map(|(_, value)| value)
+}
+
+/// 块的位置：块头下一行开始，块头的缩进作为边界。
+fn block_at(lines: &[&str], head: &str) -> Option<(usize, usize)> {
+    lines.iter().enumerate().find_map(|(index, line)| {
+        let trimmed = line.trim_start();
+        is_block_header(trimmed, head).then(|| (index + 1, line.len() - trimmed.len()))
+    })
+}
+
+/// 一行里的键名：`author: x` → `author`，`"label": "x"` → `label`。
+fn key_name(line: &str) -> Option<String> {
+    let name = line
+        .split([':', '='])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_matches('"')
+        .to_string();
+    (!name.is_empty()).then_some(name)
+}
+
+/// 整个文件就是一个块（`config/_default/menus.yaml`）：只看顶层键。
+fn file_summary(lines: &[&str]) -> Option<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for line in lines {
+        let trimmed = line.trim_start();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if line.len() - trimmed.len() > 0 {
+            continue;
+        }
+        if let Some(name) = key_name(trimmed) {
+            if !keys.contains(&name) {
+                keys.push(name);
+            }
+        }
+        if keys.len() >= 4 {
+            break;
+        }
+    }
+    if keys.is_empty() {
+        None
+    } else {
+        Some(format!("{{ {} }}", keys.join(", ")))
+    }
+}
+
+/// 块没有标量值，就给一个子键摘要：`{ tag, category }`。
+/// 比显示「未设置」诚实——用户看得出来这里确实有东西。
+fn block_summary(lines: &[&str], base: usize) -> Option<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for line in lines {
+        let trimmed = line.trim_start();
+        if trimmed.is_empty() {
+            continue;
+        }
+        // 缩进回到父层，说明这个块已经结束
+        if line.len() - trimmed.len() <= base {
+            break;
+        }
+        if let Some(name) = key_name(trimmed) {
+            if !keys.contains(&name) {
+                keys.push(name);
+            }
+        }
+        if keys.len() >= 4 {
+            break;
+        }
+    }
+    if keys.is_empty() {
+        None
+    } else {
+        Some(format!("{{ {} }}", keys.join(", ")))
+    }
+}
+
+/// 一个键的取值：先找标量，找不到再当块处理。
+///
+/// `sidebar: {` 这种把块头写在同一行的，标量值只有一个 `{`，
+/// 此时应该展开成子键摘要，而不是把 `{` 原样显示出来。
+fn resolve(lines: &[&str], key: &str) -> Option<String> {
+    if let Some(value) = shallowest(lines.iter().copied(), key) {
+        if value == "{" || value == "[" {
+            if let Some((start, base)) = block_at(lines, key) {
+                return block_summary(&lines[start..], base);
+            }
+        }
+        return Some(value);
+    }
+    let (start, base) = block_at(lines, key)?;
+    block_summary(&lines[start..], base)
+}
+
+fn value_at(text: &str, key: &str) -> Option<String> {
+    let (head, rest) = key.split_once('.').unwrap_or((key, ""));
+    let lines: Vec<&str> = text.lines().collect();
+
+    if rest.is_empty() {
+        return resolve(&lines, head);
+    }
+
+    let (start, base) = block_at(&lines, head)?;
+    let child = rest.split('.').next().unwrap_or(rest);
+    let body: Vec<&str> = lines[start..]
+        .iter()
+        .take_while(|line| line.trim().is_empty() || line.len() - line.trim_start().len() > base)
+        .copied()
+        .collect();
+
+    resolve(&body, child)
+}
+
+/// 拆分文件自带命名空间：`config/_default/params.yaml` 里没有 `params:` 头，
+/// 它的顶层键就等同于 `params.*`。
+fn file_prefix(path: &str) -> Option<&str> {
+    let name = path.strip_prefix("config/_default/")?;
+    name.split('.').next()
+}
+
+/// 一个站点的全部配置项：字典顺序，值来自真实文件。
+pub fn site_config(root: &Path) -> Vec<ConfigEntry> {
+    let Some(profile) = detect(root) else {
+        return Vec::new();
+    };
+
+    // 只读一次：一份配置要匹配几十个键，重复读盘没有意义。
+    let files: Vec<(String, String, bool)> = profile
+        .configs
+        .iter()
+        .filter(|item| matches!(item.role, ConfigRole::Site | ConfigRole::Theme))
+        .filter_map(|item| {
+            let text = std::fs::read_to_string(root.join(&item.path)).ok()?;
+            Some((item.path.clone(), text, item.writable))
+        })
+        .collect();
+
+    dict::fields_for(profile.id)
+        .iter()
+        .map(|field| {
+            let hit = files.iter().find_map(|(path, text, writable)| {
+                let prefix = file_prefix(path);
+                let key = match prefix {
+                    Some(prefix) => field
+                        .key
+                        .strip_prefix(prefix)
+                        .and_then(|rest| rest.strip_prefix('.'))
+                        .unwrap_or(field.key),
+                    None => field.key,
+                };
+
+                let value = value_at(text, key).or_else(|| {
+                    // 文件本身就是这个块：`config/_default/menus.yaml` 的顶层键就是 menus.*
+                    if prefix == Some(field.key) {
+                        let lines: Vec<&str> = text.lines().collect();
+                        file_summary(&lines)
+                    } else {
+                        None
+                    }
+                })?;
+
+                Some((value, path.clone(), *writable))
+            });
+
+            let (value, file, writable) = match hit {
+                Some((value, path, writable)) => (Some(value), Some(path), writable),
+                None => (None, None, false),
+            };
+
+            ConfigEntry {
+                field: dict::view(field),
+                value,
+                file,
+                writable,
+            }
+        })
+        .collect()
+}

@@ -1,0 +1,139 @@
+use super::*;
+use std::fs;
+
+fn write(root: &Path, relative: &str, body: &str) {
+    let path = root.join(relative);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(path, body).unwrap();
+}
+
+fn sandbox(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("talc-config-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn reads_top_level_yaml_with_a_trailing_comment() {
+    let text = "title: 我的博客 # 站点名\nbaseURL: \"https://example.org/\"\n";
+    assert_eq!(value_at(text, "title").as_deref(), Some("我的博客"));
+    assert_eq!(
+        value_at(text, "baseURL").as_deref(),
+        Some("https://example.org/")
+    );
+    assert!(value_at(text, "missing").is_none());
+}
+
+#[test]
+fn reads_one_level_of_yaml_nesting() {
+    let text = "params:\n  author: 雷劈树\n  description: 记录写作\npermalink: /posts/:title/\n";
+    assert_eq!(value_at(text, "params.author").as_deref(), Some("雷劈树"));
+    assert_eq!(
+        value_at(text, "params.description").as_deref(),
+        Some("记录写作")
+    );
+}
+
+#[test]
+fn reads_toml_tables_and_assignments() {
+    let text = "baseURL = \"https://example.org/\"\n\n[pagination]\n  pagerSize = 10\n";
+    assert_eq!(
+        value_at(text, "baseURL").as_deref(),
+        Some("https://example.org/")
+    );
+    assert_eq!(
+        value_at(text, "pagination.pagerSize").as_deref(),
+        Some("10")
+    );
+}
+
+#[test]
+fn reads_json_and_typescript_objects() {
+    let json = "{\n  \"title\": \"我的站点\",\n  \"i18n\": {\n    \"defaultLocale\": \"zh-Hans\"\n  }\n}\n";
+    assert_eq!(value_at(json, "title").as_deref(), Some("我的站点"));
+    assert_eq!(
+        value_at(json, "i18n.defaultLocale").as_deref(),
+        Some("zh-Hans")
+    );
+
+    let ts = "export default {\n  title: \"写作手册\",\n  themeConfig: {\n    sidebar: { \"/guide/\": [] },\n  },\n};\n";
+    assert_eq!(value_at(ts, "title").as_deref(), Some("写作手册"));
+    assert_eq!(
+        value_at(ts, "themeConfig.sidebar").as_deref(),
+        Some("{ \"/guide/\": [] }")
+    );
+}
+
+/// 同一个键在顶层与嵌套里都出现时，取缩进最浅的那个：
+/// `themeConfig.navbar.title` 不能盖掉站点的 `title`。
+#[test]
+fn shallowest_match_wins() {
+    let ts = "export default {\n  title: \"站点名\",\n  themeConfig: {\n    navbar: {\n      title: \"导航名\",\n    },\n  },\n};\n";
+    assert_eq!(value_at(ts, "title").as_deref(), Some("站点名"));
+}
+
+#[test]
+fn site_config_maps_the_dictionary_onto_real_files() {
+    let dir = sandbox("hugo");
+    write(
+        &dir,
+        "hugo.toml",
+        "baseURL = \"https://example.org/\"\ntitle = \"我的博客\"\n",
+    );
+    write(&dir, "content/posts/a.md", "");
+    write(
+        &dir,
+        "config/_default/params.yaml",
+        "author: 雷劈树\ndescription: 记录写作\n",
+    );
+
+    let entries = site_config(&dir);
+    let base = entries
+        .iter()
+        .find(|item| item.field.key == "baseURL")
+        .unwrap();
+    assert_eq!(base.value.as_deref(), Some("https://example.org/"));
+    assert_eq!(base.file.as_deref(), Some("hugo.toml"));
+    assert!(base.writable);
+
+    // 拆分文件里的键：值来自 params.yaml，不是主配置
+    let author = entries
+        .iter()
+        .find(|item| item.field.key == "params.author")
+        .unwrap();
+    assert_eq!(author.value.as_deref(), Some("雷劈树"));
+    assert_eq!(author.file.as_deref(), Some("config/_default/params.yaml"));
+
+    // 没设置的键给 None，而不是空字符串
+    let drafts = entries
+        .iter()
+        .find(|item| item.field.key == "buildDrafts")
+        .unwrap();
+    assert!(drafts.value.is_none());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn typescript_configs_are_reported_as_read_only() {
+    let dir = sandbox("vitepress");
+    write(
+        &dir,
+        "docs/.vitepress/config.ts",
+        "export default {\n  title: \"写作手册\",\n  base: \"/\",\n};\n",
+    );
+    write(&dir, "docs/index.md", "");
+
+    let entries = site_config(&dir);
+    let title = entries
+        .iter()
+        .find(|item| item.field.key == "title")
+        .unwrap();
+    assert_eq!(title.value.as_deref(), Some("写作手册"));
+    assert!(!title.writable);
+
+    let _ = fs::remove_dir_all(&dir);
+}

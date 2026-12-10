@@ -1,7 +1,7 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, Issue, Section};
+use talc_site::{Article, ConfigEntry, Issue, Section};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
@@ -14,6 +14,13 @@ pub fn list_articles(path: String) -> Result<Vec<Article>> {
 pub fn site_sections(path: String) -> Result<Vec<Section>> {
     let target = normalize(&path)?;
     Ok(talc_site::list_sections(&target))
+}
+
+/// 配置字典 + 真实取值。只读：写回是另一条路径，带备份与行级补丁。
+#[tauri::command]
+pub fn site_config(path: String) -> Result<Vec<ConfigEntry>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::site_config(&target))
 }
 
 /// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，

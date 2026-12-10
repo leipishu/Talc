@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { openFolder } from "../../app/document";
 import { useMode } from "../../app/modes/context";
 import { t } from "../../i18n";
@@ -6,6 +6,7 @@ import type { MessageKey } from "../../i18n";
 import type { RootKind, SiteProfile } from "../../ipc";
 import { vault } from "../../app/vault";
 import { Button } from "../kit/core/Button";
+import { ConfigList } from "./ConfigList";
 
 function Row(props: { label: string; value: string; title?: string }) {
   return (
@@ -65,10 +66,11 @@ function ProfileRows(props: { profile: SiteProfile }) {
   );
 }
 
-/** 站点面板回答两件事：这个仓库被识别成了什么，以及它的配置散落在哪里。 */
+/** 站点面板：概览回答「这是什么仓库」，配置回答「哪些键能改、改错会怎样」。 */
 export function SitePanel() {
   const ctx = useMode();
   const site = () => vault()?.site ?? null;
+  const [tab, setTab] = createSignal<"overview" | "config">("overview");
 
   return (
     <Show
@@ -82,12 +84,39 @@ export function SitePanel() {
         </div>
       }
     >
-      <div class="site">
-        <Row label={t("site.repo")} value={ctx.session.root ?? ""} />
-        <Show when={site()} fallback={<p class="bl-empty">{t("site.unknown")}</p>}>
-          {(profile) => <ProfileRows profile={profile()} />}
-        </Show>
-      </div>
+      <Show when={site()} fallback={<p class="bl-empty">{t("site.unknown")}</p>}>
+        {(profile) => (
+          <>
+            <div class="art-new">
+              <Button
+                size="sm"
+                appearance="ghost"
+                on={tab() === "overview"}
+                onClick={() => setTab("overview")}
+              >
+                {t("site.tabOverview")}
+              </Button>
+              <Button
+                size="sm"
+                appearance="ghost"
+                on={tab() === "config"}
+                onClick={() => setTab("config")}
+              >
+                {t("site.tabConfig")}
+              </Button>
+            </div>
+            <Show
+              when={tab() === "overview"}
+              fallback={<ConfigList root={ctx.session.root ?? ""} />}
+            >
+              <div class="site">
+                <Row label={t("site.repo")} value={ctx.session.root ?? ""} />
+                <ProfileRows profile={profile()} />
+              </div>
+            </Show>
+          </>
+        )}
+      </Show>
     </Show>
   );
 }

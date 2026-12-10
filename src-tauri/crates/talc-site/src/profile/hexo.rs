@@ -20,7 +20,7 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
     // Hexo 5 起主题配置可以外置到站点根：`_config.next.yml`、`_config.butterfly.yml`。
     // 这是用户改得最多的文件，优先级高于 themes/<t>/_config.yml。
     for path in files_in(root, ".", &["yml", "yaml"]) {
-        if path.starts_with("_config.") {
+        if path.starts_with("_config.") && path != marker {
             configs.push(cfg(path, ConfigRole::Theme, ParseMode::Strict, true));
         }
     }
