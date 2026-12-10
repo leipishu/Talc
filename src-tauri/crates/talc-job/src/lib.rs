@@ -102,7 +102,16 @@ pub fn percent_of(line: &str) -> Option<u8> {
     u8::try_from(value.min(100)).ok()
 }
 
+/// 一行里可能夹着 `\r`（git 的进度是用回车刷新的），拆开逐段处理。
+pub fn segments(text: &str) -> impl Iterator<Item = &str> {
+    text.split(['\r', '\n'])
+        .filter(|part| !part.trim().is_empty())
+}
+
 /// 抽干一路输出。`track` 为真时顺便报进度（git 的进度在 stderr）。
+///
+/// **必须按 `\r` 切**：git 的进度是「回车刷新同一行」，不是一行一条。
+/// 用 `lines()` 会等到整段结束才吐出一整行，表现就是「进度从 0 直接跳到 100」。
 fn pump<R: Read + Send + 'static>(
     reader: R,
     id: u32,
@@ -111,27 +120,37 @@ fn pump<R: Read + Send + 'static>(
     track: bool,
 ) {
     std::thread::spawn(move || {
-        for line in BufReader::new(reader).lines().map_while(|item| item.ok()) {
-            let Ok(mut guard) = entry.lock() else {
-                return;
-            };
-            if !line.trim().is_empty() {
+        let mut reader = BufReader::new(reader);
+        let mut chunk = Vec::new();
+
+        loop {
+            chunk.clear();
+            match reader.read_until(b'\r', &mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+
+            let text = String::from_utf8_lossy(&chunk).to_string();
+            for line in segments(&text) {
+                let Ok(mut guard) = entry.lock() else {
+                    return;
+                };
                 guard.tail = Some(line.trim().to_string());
-            }
-            let next = track.then(|| percent_of(&line)).flatten();
-            let changed = match (next, guard.percent) {
-                (Some(value), Some(previous)) => {
-                    value >= previous.saturating_add(STEP) || value == 100
+                let next = track.then(|| percent_of(line)).flatten();
+                let changed = match (next, guard.percent) {
+                    (Some(value), Some(previous)) => {
+                        value >= previous.saturating_add(STEP) || value == 100
+                    }
+                    (Some(_), None) => true,
+                    _ => false,
+                };
+                if let Some(value) = next {
+                    guard.percent = Some(value.max(guard.percent.unwrap_or(0)));
                 }
-                (Some(_), None) => true,
-                _ => false,
-            };
-            if let Some(value) = next {
-                guard.percent = Some(value.max(guard.percent.unwrap_or(0)));
-            }
-            drop(guard);
-            if changed {
-                emit(&on_event, id, &entry);
+                drop(guard);
+                if changed {
+                    emit(&on_event, id, &entry);
+                }
             }
         }
     });
