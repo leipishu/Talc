@@ -277,6 +277,16 @@ export async function siteThemeRemove(path: string, name: string): Promise<strin
 
 export type { InstallResult } from "./bindings/InstallResult";
 
+export type { JobEvent } from "./bindings/JobEvent";
+
+export type { JobState } from "./bindings/JobState";
+
+/** 取消正在跑的安装 / 更新任务。 */
+export async function siteThemeCancel(job: number): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("site_theme_cancel", { job });
+}
+
 /** 装主题：git 克隆到 `themes/<name>`，成功后写 `theme:`。 */
 export async function siteThemeInstall(
   path: string,

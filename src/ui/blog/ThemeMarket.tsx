@@ -1,21 +1,13 @@
-import { For, Show, createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
-import type { MessageKey } from "../../i18n";
-import { showToast } from "../../app/store";
 import { vault } from "../../app/vault";
-import { openExternal, siteThemeInstall } from "../../ipc";
+import type { JobEvent } from "../../ipc";
 import { Button } from "../kit/core/Button";
 import { Input } from "../kit/core/Input";
-import {
-  CARD,
-  CARD_FOOT,
-  CARD_GRID,
-  CARD_HEAD,
-  CARD_NOTE,
-  CARD_RISK,
-  CARD_SHOT,
-  CARD_TITLE,
-} from "./cardStyles";
+import { Segmented } from "../kit/core/Segmented";
+import { CARD_GRID } from "./cardStyles";
+import { MarketCard } from "./MarketCard";
 import {
   MAX_PAGE,
   PAGE_SIZE,
@@ -28,96 +20,6 @@ import {
   type Source,
 } from "./marketSource";
 import { Pager } from "./Pager";
-import { Segmented } from "../kit/core/Segmented";
-
-/** 安装动作：一个异步调用 + 一个忙碌位，和渲染分开。 */
-function useInstall(root: string, theme: MarketTheme, onInstalled: () => void) {
-  const [busy, setBusy] = createSignal(false);
-
-  const install = async () => {
-    setBusy(true);
-    try {
-      const result = await siteThemeInstall(root, theme.repo, theme.target);
-      if (result.applied) {
-        showToast(t("theme.installDone"));
-        onInstalled();
-      } else {
-        const reason: MessageKey =
-          result.reason === "no_git"
-            ? "theme.noGit"
-            : result.reason === "exists"
-              ? "theme.exists"
-              : "theme.installFailed";
-        showToast(t(reason));
-      }
-    } catch {
-      showToast(t("theme.installFailed"));
-    }
-    setBusy(false);
-  };
-
-  return { busy, install };
-}
-
-/** 一张市场卡片：宣传图、名称、许可证、摘要、星数、安装。 */
-function MarketCard(props: {
-  root: string;
-  theme: MarketTheme;
-  installed: boolean;
-  onInstalled: () => void;
-}) {
-  const [noShot, setNoShot] = createSignal(false);
-  const action = useInstall(props.root, props.theme, props.onInstalled);
-
-  return (
-    <div style={CARD}>
-      <Show when={props.theme.preview && !noShot()}>
-        <img
-          src={props.theme.preview ?? ""}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          style={CARD_SHOT}
-          onError={() => setNoShot(true)}
-        />
-      </Show>
-      <div style={CARD_HEAD}>
-        <span style={CARD_TITLE} title={props.theme.repo}>
-          {props.theme.name}
-        </span>
-        <span style={CARD_RISK}>{props.theme.license}</span>
-      </div>
-      <Show when={props.theme.summary}>
-        <div style={CARD_NOTE}>{props.theme.summary}</div>
-      </Show>
-      <div style={CARD_FOOT}>
-        <Button
-          size="sm"
-          disabled={action.busy() || props.installed}
-          onClick={() => void action.install()}
-        >
-          {props.installed ? t("theme.installed") : t("theme.install")}
-        </Button>
-        <span>{`★ ${props.theme.stars}`}</span>
-        <Show when={props.theme.demo}>
-          {(demo) => (
-            <Button size="sm" appearance="bare" onClick={() => void openExternal(demo())}>
-              {t("theme.demo")}
-            </Button>
-          )}
-        </Show>
-        <Button
-          size="sm"
-          appearance="bare"
-          title={props.theme.repo}
-          onClick={() => void openExternal(props.theme.repo)}
-        >
-          {t("theme.github")}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /** 当前页的条目、总数、页码。翻页时整页替换，不做追加。
  *
@@ -161,7 +63,7 @@ function useMarket(topic: () => string, term: () => string, source: () => Source
     setBusy(false);
   };
 
-  // 首次进入、换仓库、换搜索词：都回第一页重取
+  // 首次进入、换仓库、换搜索词、换来源：都回第一页重取
   createEffect(() => {
     topic();
     term();
@@ -173,7 +75,32 @@ function useMarket(topic: () => string, term: () => string, source: () => Source
   return { items, total, page, pages, busy, failed, go };
 }
 
-/** 市场头部：标题、搜索、页码、刷新。 */
+/** 安装进度是一条全局事件流，卡片按任务 id 各取所需。 */
+function useInstallFeed() {
+  const [event, setEvent] = createSignal<JobEvent | null>(null);
+  onMount(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<JobEvent>("theme://install", (payload) => setEvent(payload.payload)).then((off) => {
+      unlisten = off;
+    });
+    onCleanup(() => unlisten?.());
+  });
+  return event;
+}
+
+/** 搜索框：每敲一个字就打一次接口会被限流，等 400ms。 */
+function useDebouncedTerm() {
+  const [term, setTerm] = createSignal("");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const search = (value: string) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => setTerm(value), 400);
+  };
+  onCleanup(() => clearTimeout(timer));
+  return { term, search };
+}
+
+/** 市场头部：标题、来源、搜索、页码、刷新。 */
 function MarketHeader(props: {
   onSearch: (value: string) => void;
   onRefresh: () => void;
@@ -228,26 +155,20 @@ function MarketHeader(props: {
 export function ThemeMarket(props: { root: string; installed: string[]; onInstalled: () => void }) {
   const framework = () => vault()?.site?.id ?? "";
   const topic = () => topicOf(framework());
-  const [term, setTerm] = createSignal("");
-  const [source, setSource] = createSignal<Source>("topic");
-  const market = useMarket(topic, term, source);
-  const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
 
-  // 每敲一个字就打一次接口会被限流，等 400ms
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const search = (value: string) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => setTerm(value), 400);
-  };
-  onCleanup(() => clearTimeout(timer));
+  const [source, setSource] = createSignal<Source>("topic");
+  const { term, search } = useDebouncedTerm();
+  const market = useMarket(topic, term, source);
+  const event = useInstallFeed();
+  const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
 
   return (
     <Show when={topic()}>
       <MarketHeader
         onSearch={search}
+        onRefresh={() => void market.go(market.page())}
         source={source()}
         onSource={setSource}
-        onRefresh={() => void market.go(market.page())}
         page={market.page()}
         pages={market.pages()}
         total={market.total()}
@@ -263,6 +184,7 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
               root={props.root}
               theme={theme}
               installed={isInstalled(theme)}
+              event={event}
               onInstalled={props.onInstalled}
             />
           )}

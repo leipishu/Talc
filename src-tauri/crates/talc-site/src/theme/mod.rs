@@ -227,5 +227,6 @@ pub fn update_theme(root: &Path, name: &str) -> Result<InstallResult> {
     Ok(InstallResult {
         applied: updated,
         reason: (!updated).then(|| "update_failed".to_string()),
+        job: None,
     })
 }

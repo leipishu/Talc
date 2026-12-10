@@ -20,9 +20,12 @@ use crate::profile::detect;
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct InstallResult {
+    /// 已开始（克隆在后台跑）或已完成。
     pub applied: bool,
-    /// 失败原因码：`exists` / `clone_failed` / `no_git` / `unknown`。
+    /// 失败原因码：`exists` / `no_git` / `unknown`。
     pub reason: Option<String>,
+    /// 后台任务 id；有它说明克隆正在进行，结果看 `theme://install` 事件。
+    pub job: Option<u32>,
 }
 
 impl InstallResult {
@@ -30,6 +33,7 @@ impl InstallResult {
         Self {
             applied: false,
             reason: Some(reason.to_string()),
+            job: None,
         }
     }
 }
@@ -66,41 +70,36 @@ fn git_available() -> bool {
         .unwrap_or(false)
 }
 
-/// 装一个主题：`git clone --depth 1`，成功后把配置里的 `theme:` 指过去。
-pub fn install_from(root: &Path, repo: &str, target: &str) -> InstallResult {
+/// 装之前的所有检查。`Some` 表示拒绝，克隆根本不该开始。
+///
+/// 与「跑 git」分开：命令层要先把任务丢到后台，再让 `talc-job` 去执行，
+/// 这一层只回答「能不能装、装到哪」。
+pub fn check_install(root: &Path, repo: &str, target: &str) -> Option<InstallResult> {
+    detect(root)?;
+    if !safe_repo(repo) || !safe_target(target) {
+        return Some(InstallResult::refused("unknown"));
+    }
+    if root.join(target).is_dir() {
+        return Some(InstallResult::refused("exists"));
+    }
+    if !git_available() {
+        return Some(InstallResult::refused("no_git"));
+    }
+
+    let dir = root.join(target);
+    if let Some(parent) = dir.parent() {
+        if std::fs::create_dir_all(parent).is_err() {
+            return Some(InstallResult::refused("unknown"));
+        }
+    }
+    None
+}
+
+/// 克隆成功之后：把配置里的 `theme:` 指过去。
+pub fn finish_install(root: &Path, target: &str) -> InstallResult {
     let Some(profile) = detect(root) else {
         return InstallResult::refused("unknown");
     };
-    if !safe_repo(repo) || !safe_target(target) {
-        return InstallResult::refused("unknown");
-    }
-    let target_path = root.join(target);
-    if target_path.is_dir() {
-        return InstallResult::refused("exists");
-    }
-    if !git_available() {
-        return InstallResult::refused("no_git");
-    }
-
-    if let Some(parent) = target_path.parent() {
-        if std::fs::create_dir_all(parent).is_err() {
-            return InstallResult::refused("clone_failed");
-        }
-    }
-
-    let cloned = Command::new("git")
-        .args(["clone", "--depth", "1", repo])
-        .arg(&target_path)
-        .output();
-    let ok = cloned.map(|out| out.status.success()).unwrap_or(false);
-    if !ok {
-        // 半成品不能留：下一次安装会撞「目录已存在」
-        let _ = std::fs::remove_dir_all(&target_path);
-        return InstallResult::refused("clone_failed");
-    }
-
-    // 目录名才是 `theme:` 要写的值：`themes/hugo-theme-stack` → `hugo-theme-stack`
-    let name = target.rsplit('/').next().unwrap_or(target).to_string();
     let Some(site) = profile
         .configs
         .iter()
@@ -109,9 +108,12 @@ pub fn install_from(root: &Path, repo: &str, target: &str) -> InstallResult {
         return InstallResult::refused("unknown");
     };
 
+    // 目录名才是 `theme:` 要写的值：`themes/hugo-theme-stack` → `hugo-theme-stack`
+    let name = target.rsplit('/').next().unwrap_or(target).to_string();
     let _ = patch_config(root, &site.path, "theme", &name);
     InstallResult {
         applied: true,
         reason: None,
+        job: None,
     }
 }

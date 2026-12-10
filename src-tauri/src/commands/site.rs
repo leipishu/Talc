@@ -112,20 +112,113 @@ pub fn site_theme_remove(path: String, name: String) -> Result<String> {
     talc_vault::trash_path(&root, &target)
 }
 
-/// 装主题：`git clone --depth 1`，成功后把 `theme:` 指过去。
+/// 装主题：检查通过后把 `git clone` 丢到后台，立刻返回任务 id。
 ///
-/// `repo` 与 `target` 可能来自在线索引，所以由 `talc-site` 先做形状校验。
+/// 以前是同步 `output()`，克隆一个主题要几十秒，界面直接「未响应」。
+/// 现在进度走 `theme://install` 事件，`site_theme_cancel` 能中止。
 #[tauri::command]
-pub fn site_theme_install(path: String, repo: String, target: String) -> Result<InstallResult> {
+pub fn site_theme_install(
+    app: AppHandle,
+    path: String,
+    repo: String,
+    target: String,
+) -> Result<InstallResult> {
     let root = normalize(&path)?;
-    Ok(talc_site::install_from(&root, &repo, &target))
+    if let Some(refused) = talc_site::check_install(&root, &repo, &target) {
+        return Ok(refused);
+    }
+
+    let dir = root.join(&target);
+    let spec = talc_job::Spec {
+        program: "git".to_string(),
+        args: vec![
+            "clone".to_string(),
+            "--depth".to_string(),
+            "1".to_string(),
+            repo.clone(),
+            dir.to_string_lossy().to_string(),
+        ],
+        cwd: root.clone(),
+    };
+
+    let handle = app.clone();
+    let root_done = root.clone();
+    let target_done = target.clone();
+    let on_event: talc_job::OnEvent = Arc::new(move |event| {
+        match event.state {
+            // 克隆成功才写 `theme:`；失败或取消都不动配置
+            talc_job::JobState::Done => {
+                let _ = talc_site::finish_install(&root_done, &target_done);
+            }
+            talc_job::JobState::Failed | talc_job::JobState::Cancelled => {
+                // 半成品不能留：下次安装会撞「目录已存在」
+                let _ = std::fs::remove_dir_all(root_done.join(&target_done));
+            }
+            talc_job::JobState::Running => {}
+        }
+        let _ = handle.emit("theme://install", &event);
+    });
+
+    let job = talc_job::start(spec, on_event)?;
+    Ok(InstallResult {
+        applied: true,
+        reason: None,
+        job: Some(job),
+    })
 }
 
-/// 更新主题：只 `git pull --ff-only`，本地改过就失败，不覆盖。
+/// 取消正在跑的安装 / 更新。
 #[tauri::command]
-pub fn site_theme_update(path: String, name: String) -> Result<InstallResult> {
+pub fn site_theme_cancel(job: u32) -> Result<bool> {
+    Ok(talc_job::cancel(job))
+}
+
+/// 更新主题：`git pull --ff-only` 同样走后台，本地改过就失败，不覆盖。
+#[tauri::command]
+pub fn site_theme_update(app: AppHandle, path: String, name: String) -> Result<InstallResult> {
     let root = normalize(&path)?;
-    talc_site::update_theme(&root, &name)
+    let Some(theme) = talc_site::list_themes(&root)
+        .into_iter()
+        .find(|item| item.name == name && item.source == talc_site::ThemeSource::Folder)
+    else {
+        return Ok(InstallResult {
+            applied: false,
+            reason: Some("unknown".to_string()),
+            job: None,
+        });
+    };
+
+    let dir = root.join(&theme.path);
+    if !dir.join(".git").exists() {
+        return Ok(InstallResult {
+            applied: false,
+            reason: Some("not_git".to_string()),
+            job: None,
+        });
+    }
+
+    let spec = talc_job::Spec {
+        program: "git".to_string(),
+        args: vec![
+            "-C".to_string(),
+            dir.to_string_lossy().to_string(),
+            "pull".to_string(),
+            "--ff-only".to_string(),
+        ],
+        cwd: root,
+    };
+
+    let handle = app.clone();
+    let on_event: talc_job::OnEvent = Arc::new(move |event| {
+        let _ = handle.emit("theme://install", &event);
+    });
+
+    let job = talc_job::start(spec, on_event)?;
+    Ok(InstallResult {
+        applied: true,
+        reason: None,
+        job: Some(job),
+    })
 }
 
 /// 站点级检查：描述符冲突、引用未定义。与单文档检查互补。

@@ -1,4 +1,5 @@
-import { For, Show, createResource, createSignal } from "solid-js";
+import { For, Show, createResource, createSignal, onCleanup, onMount } from "solid-js";
+import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { fsRev, showToast } from "../../app/store";
@@ -63,11 +64,16 @@ function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) 
     setBusy(true);
     try {
       const result = await siteThemeUpdate(root, theme.name);
-      showToast(
-        result.applied
-          ? t("theme.updated")
-          : t(result.reason === "not_git" ? "theme.notGit" : "theme.updateFailed"),
-      );
+      if (result.job) {
+        // `git pull` 也在后台跑，结果看事件
+        showToast(t("theme.updating"));
+      } else {
+        showToast(
+          result.applied
+            ? t("theme.updated")
+            : t(result.reason === "not_git" ? "theme.notGit" : "theme.updateFailed"),
+        );
+      }
     } catch {
       showToast(t("theme.updateFailed"));
     }
@@ -146,6 +152,17 @@ export function ThemePanel(props: { root: string }) {
   );
   const changed = () => void refetch();
   const installed = () => (themes() ?? []).map((item) => item.path);
+
+  // 后台任务结束时刷新列表：安装成功会多出一个主题，更新成功版本变了
+  onMount(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<{ state: string }>("theme://install", (event) => {
+      if (event.payload.state === "done") changed();
+    }).then((off) => {
+      unlisten = off;
+    });
+    onCleanup(() => unlisten?.());
+  });
 
   return (
     <>

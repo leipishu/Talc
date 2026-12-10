@@ -26,7 +26,7 @@ fn rejects_repos_and_targets_that_could_escape() {
 #[test]
 fn install_from_refuses_bad_shapes_before_touching_disk() {
     let dir = sandbox("shape");
-    let result = install_from(&dir, "https://github.com/a/../b", "themes/x");
+    let result = check_install(&dir, "https://github.com/a/../b", "themes/x").unwrap();
     assert_eq!(result.reason.as_deref(), Some("unknown"));
     assert!(!dir.join("themes/x").exists());
 
@@ -38,11 +38,12 @@ fn installing_an_existing_target_is_refused() {
     let dir = sandbox("exists");
     fs::create_dir_all(dir.join("themes/PaperMod")).unwrap();
 
-    let result = install_from(
+    let result = check_install(
         &dir,
         "https://github.com/adityatelange/hugo-PaperMod",
         "themes/PaperMod",
-    );
+    )
+    .unwrap();
     assert!(!result.applied);
     assert_eq!(result.reason.as_deref(), Some("exists"));
     // 已有目录不能被这次操作动过
@@ -54,7 +55,7 @@ fn installing_an_existing_target_is_refused() {
 #[test]
 fn unknown_targets_are_refused() {
     let dir = sandbox("unknown");
-    let result = install_from(&dir, "https://github.com/a/b", "public/x");
+    let result = check_install(&dir, "https://github.com/a/b", "public/x").unwrap();
     assert_eq!(result.reason.as_deref(), Some("unknown"));
     let _ = fs::remove_dir_all(&dir);
 }
