@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use talc_site::{check_site, detect, list_articles, list_sections, site_config};
+use talc_site::{check_site, detect, list_articles, list_data, list_sections, site_config};
 
 fn main() {
     let Some(input) = std::env::args().nth(1) else {
@@ -62,6 +62,24 @@ fn main() {
                 println!("{}", std::fs::read_to_string(&path).unwrap_or_default());
             }
             Err(err) => println!("  失败: {}", err.code),
+        }
+    }
+
+    println!("\n数据:");
+    for file in list_data(root) {
+        println!("  {}", file.path);
+        for entry in file.entries {
+            let fields: Vec<String> = entry
+                .fields
+                .iter()
+                .map(|field| format!("{}={}", field.name, field.value))
+                .collect();
+            println!(
+                "    {} [{}] {}",
+                entry.key,
+                if entry.writable { "rw" } else { "ro" },
+                fields.join(", ")
+            );
         }
     }
 

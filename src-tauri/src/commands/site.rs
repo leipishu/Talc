@@ -1,7 +1,7 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, ConfigEntry, Issue, PatchResult, Section, SiteIssue};
+use talc_site::{Article, ConfigEntry, DataFile, Issue, PatchResult, Section, SiteIssue};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
@@ -61,6 +61,26 @@ pub fn new_article(
 ) -> Result<String> {
     let root = normalize(&path)?;
     talc_site::create_article(&root, &title, &date, dir.as_deref(), draft.unwrap_or(true))
+}
+
+/// 数据文件：`tags.yml` / `authors.yml` / `data/*.yaml`，按「条目 → 字段」读出来。
+#[tauri::command]
+pub fn site_data(path: String) -> Result<Vec<DataFile>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::list_data(&root))
+}
+
+/// 改数据表里的一个字段。列表形式（`- name: x`）只读。
+#[tauri::command]
+pub fn site_patch_data(
+    path: String,
+    file: String,
+    entry: String,
+    field: String,
+    value: String,
+) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::patch_entry(&root, &file, &entry, &field, &value)
 }
 
 /// 站点级检查：描述符冲突、引用未定义。与单文档检查互补。

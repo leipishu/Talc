@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Match, Show, Switch, createSignal } from "solid-js";
 import { openFolder } from "../../app/document";
 import { useMode } from "../../app/modes/context";
 import { t } from "../../i18n";
@@ -8,6 +8,7 @@ import { vault } from "../../app/vault";
 import { Button } from "../kit/core/Button";
 import { ConfigList } from "./ConfigList";
 import { CheckList } from "./CheckList";
+import { DataList } from "./DataList";
 import { Segmented } from "../kit/core/Segmented";
 
 function Row(props: { label: string; value: string; title?: string }) {
@@ -72,7 +73,7 @@ function ProfileRows(props: { profile: SiteProfile }) {
 export function SitePanel() {
   const ctx = useMode();
   const site = () => vault()?.site ?? null;
-  const [tab, setTab] = createSignal<"overview" | "config" | "check">("overview");
+  const [tab, setTab] = createSignal<"overview" | "config" | "data" | "check">("overview");
 
   return (
     <Show
@@ -97,27 +98,29 @@ export function SitePanel() {
                 options={[
                   { id: "overview", label: t("site.tabOverview") },
                   { id: "config", label: t("site.tabConfig") },
+                  { id: "data", label: t("site.tabData") },
                   { id: "check", label: t("site.tabCheck") },
                 ]}
                 onPick={setTab}
               />
             </div>
-            <Show
-              when={tab() === "overview"}
-              fallback={
-                <Show
-                  when={tab() === "config"}
-                  fallback={<CheckList root={ctx.session.root ?? ""} />}
-                >
-                  <ConfigList root={ctx.session.root ?? ""} />
-                </Show>
-              }
-            >
-              <div class="site">
-                <Row label={t("site.repo")} value={ctx.session.root ?? ""} />
-                <ProfileRows profile={profile()} />
-              </div>
-            </Show>
+            <Switch>
+              <Match when={tab() === "overview"}>
+                <div class="site">
+                  <Row label={t("site.repo")} value={ctx.session.root ?? ""} />
+                  <ProfileRows profile={profile()} />
+                </div>
+              </Match>
+              <Match when={tab() === "config"}>
+                <ConfigList root={ctx.session.root ?? ""} />
+              </Match>
+              <Match when={tab() === "data"}>
+                <DataList root={ctx.session.root ?? ""} />
+              </Match>
+              <Match when={tab() === "check"}>
+                <CheckList root={ctx.session.root ?? ""} />
+              </Match>
+            </Switch>
           </>
         )}
       </Show>

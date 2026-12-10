@@ -11,6 +11,7 @@ import type { Section } from "./bindings/Section";
 import type { ConfigEntry } from "./bindings/ConfigEntry";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SiteIssue } from "./bindings/SiteIssue";
+import type { DataFile } from "./bindings/DataFile";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -222,6 +223,30 @@ export async function newArticle(
 ): Promise<string> {
   requireDesktop();
   return invoke<string>("new_article", { path, title, date, dir, draft });
+}
+
+export type { DataFile } from "./bindings/DataFile";
+
+export type { DataEntry } from "./bindings/DataEntry";
+
+export type { DataField } from "./bindings/DataField";
+
+/** 数据表：`tags.yml` / `authors.yml` / `data/*.yaml`，按「条目 → 字段」读。 */
+export async function siteData(path: string): Promise<DataFile[]> {
+  requireDesktop();
+  return invoke<DataFile[]>("site_data", { path });
+}
+
+/** 改数据表里的一个字段。列表形式（`- name: x`）会返回 `read_only`。 */
+export async function sitePatchData(
+  path: string,
+  file: string,
+  entry: string,
+  field: string,
+  value: string,
+): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_patch_data", { path, file, entry, field, value });
 }
 
 export type { SiteIssue } from "./bindings/SiteIssue";

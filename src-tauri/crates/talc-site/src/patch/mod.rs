@@ -32,7 +32,7 @@ pub struct PatchResult {
 }
 
 impl PatchResult {
-    fn ok(line: usize) -> Self {
+    pub(crate) fn ok(line: usize) -> Self {
         Self {
             applied: true,
             line: Some(line as u32 + 1),
@@ -40,7 +40,7 @@ impl PatchResult {
         }
     }
 
-    fn refused(reason: &str) -> Self {
+    pub(crate) fn refused(reason: &str) -> Self {
         Self {
             applied: false,
             line: None,
@@ -165,6 +165,35 @@ fn backup(root: &Path, relative: &str, text: &str) -> Result<()> {
     std::fs::write(&target, text).map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))
 }
 
+/// 把一段文本里的某个键替换掉，返回（新文本, 行号）。不做 IO。
+pub(crate) fn apply(
+    text: &str,
+    key: &str,
+    value: &str,
+    kind: ConfigKind,
+) -> Option<(String, usize)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let (index, (start, end)) = locate(&lines, key)?;
+
+    let line = lines[index];
+    let replacement = format_value(kind, value, &line[start..end]);
+    let mut out: Vec<String> = lines.iter().map(|item| item.to_string()).collect();
+    out[index] = format!("{}{}{}", &line[..start], replacement, &line[end..]);
+
+    let mut body = out.join("\n");
+    if text.ends_with('\n') {
+        body.push('\n');
+    }
+    Some((body, index))
+}
+
+/// 写前备份原始内容，再落盘新内容。
+pub(crate) fn write_patched(root: &Path, file: &str, original: &str, patched: &str) -> Result<()> {
+    backup(root, file, original)?;
+    std::fs::write(root.join(file), patched)
+        .map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))
+}
+
 /// 改一个标量。`file` 必须是画像里登记过、且 `writable` 的配置文件。
 pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<PatchResult> {
     let Some(profile) = detect(root) else {
@@ -185,12 +214,6 @@ pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<P
     let path = root.join(file);
     let text = std::fs::read_to_string(&path)
         .map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))?;
-    let lines: Vec<&str> = text.lines().collect();
-
-    let Some((index, (start, end))) = locate(&lines, key) else {
-        // 键在文件里是块，或压根没有：都不猜，交给用户
-        return Ok(PatchResult::refused("not_found"));
-    };
 
     let kind = crate::dict::fields_for(profile.id)
         .iter()
@@ -198,21 +221,12 @@ pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<P
         .map(|field| field.kind)
         .unwrap_or(ConfigKind::Text);
 
-    let line = lines[index];
-    let replacement = format_value(kind, value, &line[start..end]);
-    let patched = format!("{}{}{}", &line[..start], replacement, &line[end..]);
+    let Some((body, index)) = apply(&text, key, value, kind) else {
+        // 键在文件里是块，或压根没有：都不猜，交给用户
+        return Ok(PatchResult::refused("not_found"));
+    };
 
-    let mut out: Vec<String> = lines.iter().map(|item| item.to_string()).collect();
-    out[index] = patched;
-
-    let mut body = out.join("\n");
-    if text.ends_with('\n') {
-        body.push('\n');
-    }
-
-    backup(root, file, &text)?;
-    std::fs::write(&path, body).map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))?;
-
+    write_patched(root, file, &text, &body)?;
     Ok(PatchResult::ok(index))
 }
 
