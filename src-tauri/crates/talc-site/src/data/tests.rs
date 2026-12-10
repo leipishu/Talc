@@ -113,3 +113,39 @@ fn hexo_list_data_cannot_be_patched() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// 缩进列表：`list:` 下面再缩进的 `- name:` 曾经被读成一条记录、字段名带 `- `。
+#[test]
+fn indented_list_items_become_their_own_entries() {
+    let text = "
+class_name: 开启创造力
+list:
+  - name: Java
+    color: '#fff'
+    icon: https://x/java.jpg
+  - name: Photoshop
+    color: '#4082c3'
+";
+    let entries = parse(text);
+
+    let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_str()).collect();
+    assert_eq!(keys, vec!["class_name", "Java", "Photoshop"]);
+
+    let java = &entries[1];
+    assert_eq!(java.fields.len(), 3);
+    assert_eq!(java.fields[0].name, "name");
+    assert_eq!(java.fields[0].value, "Java");
+    assert_eq!(java.fields[1].name, "color");
+    assert!(!java.writable);
+}
+
+#[test]
+fn json_data_files_are_parsed_as_structure() {
+    let text = r#"{"tools": [{"name": "Java"}, {"name": "Vue"}]}"#;
+    let entries = parse(text);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].key, "tools");
+    assert_eq!(entries[0].fields[0].name, "tools");
+    assert!(entries[0].fields[0].value.contains("Java"));
+    assert!(entries[0].fields[0].value.contains("Vue"));
+}

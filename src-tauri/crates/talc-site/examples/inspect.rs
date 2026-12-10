@@ -8,8 +8,7 @@
 use std::path::Path;
 
 use talc_site::{
-    check_site, detect, list_articles, list_data, list_sections, list_themes, market_themes,
-    site_config,
+    check_site, detect, list_articles, list_data, list_sections, list_themes, site_config,
 };
 
 fn main() {
@@ -73,14 +72,6 @@ fn main() {
         println!(
             "  {:<28} {:?} current={} removable={} license={:?}",
             theme.name, theme.source, theme.current, theme.removable, theme.license
-        );
-    }
-
-    println!("\n市场:");
-    for item in market_themes(root) {
-        println!(
-            "  {:<22} {:<12} installed={} target={}",
-            item.name, item.license, item.installed, item.target
         );
     }
 

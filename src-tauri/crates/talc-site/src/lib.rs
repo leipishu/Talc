@@ -25,7 +25,7 @@ pub use config::{site_config, ConfigEntry};
 pub use data::{list_data, patch_entry, DataEntry, DataField, DataFile};
 pub use dev::{dev_command, DevCommand};
 pub use dict::{ConfigFieldView, ConfigKind, Risk};
-pub use market::{install_from, market_meta, market_themes, InstallResult, MarketTheme};
+pub use market::{install_from, InstallResult};
 pub use new_article::create_article;
 pub use patch::{patch_config, writable_configs, PatchResult};
 pub use profile::{

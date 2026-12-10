@@ -116,7 +116,6 @@ pub fn run() {
             commands::site::site_themes,
             commands::site::site_theme_switch,
             commands::site::site_theme_remove,
-            commands::site::site_market,
             commands::site::site_theme_install,
             commands::site::site_theme_update,
             commands::site::dev_command,

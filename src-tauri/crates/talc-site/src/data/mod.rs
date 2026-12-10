@@ -17,6 +17,7 @@ use serde::Serialize;
 use talc_core::{codes, AppError, Result};
 use ts_rs::TS;
 
+use crate::config::indent_of;
 use crate::dict::ConfigKind;
 use crate::patch::{apply, write_patched, PatchResult};
 use crate::profile::{detect, ConfigRole, ParseMode};
@@ -36,6 +37,10 @@ pub struct DataEntry {
     pub fields: Vec<DataField>,
     /// 列表形式（`- name: x`）没有稳定键，只能读。
     pub writable: bool,
+    /// 列表里的第几项（1 起）。映射形式为 0，用来在没有 name 时兜底成 `#3`。
+    #[serde(skip)]
+    #[ts(skip)]
+    pub ordinal: usize,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -46,7 +51,7 @@ pub struct DataFile {
 }
 
 fn split_field(line: &str) -> Option<(String, String)> {
-    let (name, value) = line.split_once(':')?;
+    let (name, value) = line.split_once(':').or_else(|| line.split_once('='))?;
     let name = name.trim().trim_matches('"').to_string();
     if name.is_empty() {
         return None;
@@ -63,26 +68,31 @@ fn split_field(line: &str) -> Option<(String, String)> {
     Some((name, value))
 }
 
-fn parse(text: &str) -> Vec<DataEntry> {
+/// 解析 YAML 子集：映射、列表、标量。
+///
+/// 关键只有一条：**任何缩进上的 `- ` 都开一条新记录**。
+/// 之前只认顶格的 `-`，所以 `list://n  - name: Java` 会把 `- name` 当成字段名，
+/// 整份数据塌成一条记录（键还是 `?`）。
+fn parse_yaml(text: &str) -> Vec<DataEntry> {
     let mut entries: Vec<DataEntry> = Vec::new();
+    let mut ordinal = 0usize;
 
     for line in text.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let indent = line.len() - line.trim_start().len();
+        let indent = indent_of(line);
 
-        // 列表形式：`- name: Talc`
-        if indent == 0 && trimmed.starts_with("- ") {
+        if let Some(item) = trimmed.strip_prefix("- ") {
+            ordinal += 1;
             entries.push(DataEntry {
                 key: String::new(),
                 fields: Vec::new(),
                 writable: false,
+                ordinal,
             });
-            if let (Some(entry), Some((name, value))) =
-                (entries.last_mut(), split_field(&trimmed[2..]))
-            {
+            if let (Some(entry), Some((name, value))) = (entries.last_mut(), split_field(item)) {
                 entry.fields.push(DataField { name, value });
             }
             continue;
@@ -96,6 +106,7 @@ fn parse(text: &str) -> Vec<DataEntry> {
                 key: name.clone(),
                 fields: Vec::new(),
                 writable: true,
+                ordinal: 0,
             });
             if !value.is_empty() {
                 if let Some(entry) = entries.last_mut() {
@@ -115,7 +126,126 @@ fn parse(text: &str) -> Vec<DataEntry> {
         }
     }
 
-    // 列表形式没有键，用 `name` 字段兜底，至少界面上认得出是哪一条
+    entries
+}
+
+/// JSON 数据文件走真正的解析器：结构就是结构，不该靠缩进猜。
+fn parse_json(text: &str) -> Vec<DataEntry> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Vec::new();
+    };
+    entries_of(&value)
+}
+
+fn entries_of(value: &serde_json::Value) -> Vec<DataEntry> {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .map(|(key, item)| {
+                let mut fields = fields_of(item);
+                // 值是数组/对象时只有一条摘要字段，名字用键本身更有意义
+                if let Some(only) = fields.first_mut() {
+                    if only.name == "value" {
+                        only.name = key.clone();
+                    }
+                }
+                DataEntry {
+                    key: key.clone(),
+                    fields,
+                    writable: false,
+                    ordinal: 0,
+                }
+            })
+            .collect(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let fields = fields_of(item);
+                let key = fields
+                    .iter()
+                    .find(|field| matches!(field.name.as_str(), "name" | "title" | "id"))
+                    .map(|field| field.value.clone())
+                    .unwrap_or_else(|| format!("#{}", index + 1));
+                DataEntry {
+                    key,
+                    fields,
+                    writable: false,
+                    ordinal: index + 1,
+                }
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// 一个值压成一行字：数组取各项的名字，对象给键名。
+fn scalar_of(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::String(text) => Some(text.clone()),
+        serde_json::Value::Number(number) => Some(number.to_string()),
+        serde_json::Value::Bool(flag) => Some(flag.to_string()),
+        serde_json::Value::Null => None,
+        serde_json::Value::Array(items) => {
+            let names: Vec<String> = items.iter().filter_map(label_of).collect();
+            if names.is_empty() {
+                return Some("[]".to_string());
+            }
+            Some(names.join("、"))
+        }
+        serde_json::Value::Object(map) => {
+            if map.is_empty() {
+                return Some("{}".to_string());
+            }
+            let keys: Vec<String> = map.keys().take(6).cloned().collect();
+            Some(keys.join("、"))
+        }
+    }
+}
+
+/// 数组里一项的“名字”：`name` / `title` / `id`，否则就是标量本身。
+fn label_of(value: &serde_json::Value) -> Option<String> {
+    if let serde_json::Value::Object(map) = value {
+        for key in ["name", "title", "id"] {
+            if let Some(item) = map.get(key).and_then(scalar_of) {
+                return Some(item);
+            }
+        }
+        return None;
+    }
+    scalar_of(value)
+}
+
+fn fields_of(value: &serde_json::Value) -> Vec<DataField> {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .filter_map(|(name, item)| {
+                scalar_of(item).map(|value| DataField {
+                    name: name.clone(),
+                    value,
+                })
+            })
+            .collect(),
+        other => scalar_of(other)
+            .map(|value| {
+                vec![DataField {
+                    name: "value".to_string(),
+                    value,
+                }]
+            })
+            .unwrap_or_default(),
+    }
+}
+
+fn parse(text: &str) -> Vec<DataEntry> {
+    let mut entries = if text.trim_start().starts_with(['{', '[']) {
+        parse_json(text)
+    } else {
+        parse_yaml(text)
+    };
+
+    // 列表项没有键，用 `name` 兜底；再没有就给序号，至少界面上认得出是哪一条
     for entry in &mut entries {
         if entry.key.is_empty() {
             entry.key = entry
@@ -123,7 +253,7 @@ fn parse(text: &str) -> Vec<DataEntry> {
                 .iter()
                 .find(|field| field.name == "name")
                 .map(|field| field.value.clone())
-                .unwrap_or_else(|| "?".to_string());
+                .unwrap_or_else(|| format!("#{}", entry.ordinal));
         }
     }
 
@@ -173,8 +303,13 @@ pub fn patch_entry(
     let text = std::fs::read_to_string(root.join(file))
         .map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))?;
 
-    // 条目 → 字段是两层，正好和 `params.author` 同形，直接复用行级补丁
-    let key = format!("{entry}.{field}");
+    // 条目 → 字段是两层，正好和 `params.author` 同形，直接复用行级补丁。
+    // 顶层标量（`class_name: x`）没有子字段，键就是条目本身。
+    let key = if field == "value" {
+        entry.to_string()
+    } else {
+        format!("{entry}.{field}")
+    };
     let Some((body, index)) = apply(&text, &key, value, ConfigKind::Text) else {
         return Ok(PatchResult::refused("not_found"));
     };

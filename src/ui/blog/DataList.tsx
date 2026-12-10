@@ -3,6 +3,7 @@ import { t } from "../../i18n";
 import { fsRev, showToast } from "../../app/store";
 import { siteData, sitePatchData, type DataEntry, type DataFile } from "../../ipc";
 import { Select } from "../Select";
+import { CARD, CARD_GRID, CARD_HEAD, CARD_NOTE, CARD_TITLE } from "./cardStyles";
 
 /** 就地编辑一个字段值：回车保存，Esc 取消。 */
 function FieldEditor(props: {
@@ -70,7 +71,7 @@ function FieldRow(props: {
           style={editable() ? { cursor: "pointer" } : undefined}
           onClick={() => editable() && setEditing(true)}
         >
-          <span>{props.name}</span>
+          <span>{props.name === "value" ? t("site.dataValue") : props.name}</span>
           <b title={props.value}>{props.value || "—"}</b>
         </div>
       }
@@ -90,14 +91,18 @@ function FieldRow(props: {
   );
 }
 
-/** 一个数据文件：条目做小标题，字段逐行。 */
-function EntryBlock(props: { root: string; file: string; entry: DataEntry; onSaved: () => void }) {
+/** 一条记录一张卡片：键做标题，字段逐行。 */
+function EntryCard(props: { root: string; file: string; entry: DataEntry; onSaved: () => void }) {
   return (
-    <>
-      <div class="art-group" title={props.entry.key}>
-        <span>▾</span>
-        <span class="art-title">{props.entry.key}</span>
+    <div style={CARD}>
+      <div style={CARD_HEAD}>
+        <span style={CARD_TITLE} title={props.entry.key}>
+          {props.entry.key}
+        </span>
       </div>
+      <Show when={!props.entry.writable}>
+        <div style={CARD_NOTE}>{t("site.dataReadOnly")}</div>
+      </Show>
       <For each={props.entry.fields}>
         {(field) => (
           <FieldRow
@@ -110,14 +115,14 @@ function EntryBlock(props: { root: string; file: string; entry: DataEntry; onSav
           />
         )}
       </For>
-    </>
+    </div>
   );
 }
 
 /** 数据页签：先选文件，再看表。
  *
- *  这些表是 front-matter 的引用源（`authors: [slorber]`），改错会在构建时炸；
- *  所以只允许改字段值，不提供「新增 / 删除条目」——那需要重排整个文件。 */
+ *  表里每一条记录是一张卡片——`class_name`、每个工具各一张，
+ *  不再把整份列表摊成一长串字段行。 */
 export function DataList(props: { root: string }) {
   const [files, { refetch }] = createResource(
     () => [props.root, fsRev()] as const,
@@ -132,7 +137,6 @@ export function DataList(props: { root: string }) {
     const list = files() ?? [];
     return list.find((file) => file.path === picked()) ?? list[0];
   });
-  const readOnly = createMemo(() => (current()?.entries ?? []).some((entry) => !entry.writable));
 
   return (
     <Show when={files()?.length} fallback={<p class="art-hint">{t("site.dataEmpty")}</p>}>
@@ -144,15 +148,12 @@ export function DataList(props: { root: string }) {
           onChange={setPicked}
         />
       </div>
-      <Show when={readOnly()}>
-        <p class="art-hint">{t("site.dataReadOnly")}</p>
-      </Show>
-      <div class="site">
-        <Show when={current()}>
-          {(file) => (
+      <Show when={current()}>
+        {(file) => (
+          <div style={CARD_GRID}>
             <For each={file().entries}>
               {(entry) => (
-                <EntryBlock
+                <EntryCard
                   root={props.root}
                   file={file().path}
                   entry={entry}
@@ -160,9 +161,9 @@ export function DataList(props: { root: string }) {
                 />
               )}
             </For>
-          )}
-        </Show>
-      </div>
+          </div>
+        )}
+      </Show>
     </Show>
   );
 }
