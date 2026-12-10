@@ -1115,6 +1115,7 @@
   "errors.file.outside_trash": "That item isn't in the trash",
   "errors.file.unreadable": "Couldn't read the file",
   "errors.file.unwritable": "Couldn't write the file",
+  "errors.dev.proxy_failed": "Preview proxy did not start; the preview falls back to the site directly (reload returns to the home page)",
   "errors.dev.spawn_failed": "Could not start the dev server; check the command and its dependencies",
   "errors.git.bad_side": "Which side of the conflict is unclear",
   "errors.git.empty_message": "The commit message can't be empty",

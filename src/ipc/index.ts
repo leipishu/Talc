@@ -343,6 +343,21 @@ export async function devFrameBlocked(url: string): Promise<boolean> {
   return invoke<boolean>("dev_frame_blocked", { url });
 }
 
+/** 预览的转发地址：iframe 指向它，站点本身不用改。
+ *
+ *  为什么要转发：iframe 与站点跨源，`location.href` / `reload()` 都会被拦掉，
+ *  应用不知道用户点进了哪一页；转发之后路径在代理那一层看得见。 */
+export async function previewProxy(url: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("preview_proxy", { url });
+}
+
+/** 代理记住的最后一个页面路径（含查询串）。「重新加载」用它回到原处。 */
+export async function previewPath(): Promise<string> {
+  requireDesktop();
+  return invoke<string>("preview_path");
+}
+
 /** 最近 500 行输出。 */
 export async function devLog(path: string): Promise<string[]> {
   requireDesktop();

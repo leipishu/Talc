@@ -1117,6 +1117,7 @@
   "errors.file.outside_trash": "这个条目不在回收站里",
   "errors.file.unreadable": "文件读不出来",
   "errors.file.unwritable": "文件写不进去",
+  "errors.dev.proxy_failed": "预览转发端口没起来，预览将直连站点（重新加载会回到首页）",
   "errors.dev.spawn_failed": "启动开发服务器失败，请检查命令与依赖是否装好",
   "errors.git.bad_side": "冲突的哪一边说不清楚",
   "errors.git.empty_message": "提交信息不能为空",

@@ -302,6 +302,22 @@ pub fn dev_frame_blocked(url: String) -> Result<bool> {
     Ok(talc_dev::frame_blocked(&url))
 }
 
+/// 预览转发端口：把站点接到本地一个端口上，返回 iframe 该用的地址。
+///
+/// 跨源 iframe 读不到自己的地址（`location.href` / `reload()` 都是 SecurityError），
+/// 「重新加载」只能回到应用唯一知道的根。走代理之后请求路径在代理这一层看得见，
+/// `preview_path` 就能把它交回前端，重载才停得住。
+#[tauri::command]
+pub fn preview_proxy(url: String) -> Result<String> {
+    talc_dev::proxy::ensure(&url)
+}
+
+/// 代理记住的最后一个页面路径（含查询串）。没导航过就是 `/`。
+#[tauri::command]
+pub fn preview_path() -> String {
+    talc_dev::proxy::last_path()
+}
+
 #[tauri::command]
 pub fn dev_log(path: String) -> Result<Vec<String>> {
     let root = normalize(&path)?;

@@ -10,6 +10,7 @@
 
 mod probe;
 mod process;
+pub mod proxy;
 
 pub use probe::{blocked_by_headers, frame_blocked, reachable, strip_ansi, url_in};
 
