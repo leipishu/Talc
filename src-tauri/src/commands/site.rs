@@ -1,6 +1,10 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
-use talc_core::{normalize, Result};
+use std::sync::Arc;
+
+use talc_core::{codes, normalize, AppError, Result};
+use tauri::{AppHandle, Emitter};
+
 use talc_site::{
     Article, ConfigEntry, DataFile, InstallResult, Issue, MarketTheme, PatchResult, Section,
     SiteIssue, ThemeInfo,
@@ -143,4 +147,50 @@ pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>
         _ => None,
     };
     Ok(talc_site::check(document.as_deref(), &source))
+}
+
+/// 站点该跑的开发命令。识别不出框架或没有可用脚本时给 `None`。
+#[tauri::command]
+pub fn dev_command(path: String) -> Result<Option<talc_site::DevCommand>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::dev_command(&root))
+}
+
+/// 启动开发服务器。状态变化通过 `dev://status` 事件推给前端。
+#[tauri::command]
+pub fn dev_start(app: AppHandle, path: String) -> Result<talc_dev::DevStatus> {
+    let root = normalize(&path)?;
+    let command = talc_site::dev_command(&root)
+        .ok_or_else(|| AppError::new(codes::DEV_SPAWN_FAILED, root.display().to_string()))?;
+
+    let handle = app.clone();
+    let on_change: talc_dev::OnChange = Arc::new(move |status| {
+        let _ = handle.emit("dev://status", &status);
+    });
+
+    talc_dev::start(
+        &root,
+        &command.program,
+        &command.args,
+        command.port,
+        on_change,
+    )
+}
+
+#[tauri::command]
+pub fn dev_stop(path: String) -> Result<talc_dev::DevStatus> {
+    let root = normalize(&path)?;
+    talc_dev::stop(&root)
+}
+
+#[tauri::command]
+pub fn dev_status(path: String) -> Result<talc_dev::DevStatus> {
+    let root = normalize(&path)?;
+    Ok(talc_dev::status(&root))
+}
+
+#[tauri::command]
+pub fn dev_log(path: String) -> Result<Vec<String>> {
+    let root = normalize(&path)?;
+    Ok(talc_dev::log(&root))
 }

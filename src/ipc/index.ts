@@ -14,6 +14,8 @@ import type { SiteIssue } from "./bindings/SiteIssue";
 import type { DataFile } from "./bindings/DataFile";
 import type { MarketTheme } from "./bindings/MarketTheme";
 import type { InstallResult } from "./bindings/InstallResult";
+import type { DevCommand } from "./bindings/DevCommand";
+import type { DevStatus } from "./bindings/DevStatus";
 import type { ThemeInfo } from "./bindings/ThemeInfo";
 import { requireDesktop } from "./desktop";
 
@@ -294,6 +296,40 @@ export async function siteThemeInstall(path: string, id: string): Promise<Instal
 export async function siteThemeUpdate(path: string, name: string): Promise<InstallResult> {
   requireDesktop();
   return invoke<InstallResult>("site_theme_update", { path, name });
+}
+
+export type { DevStatus } from "./bindings/DevStatus";
+
+export type { DevState } from "./bindings/DevState";
+
+export type { DevCommand } from "./bindings/DevCommand";
+
+/** 站点该跑的开发命令；识别不出框架或没有脚本时给 null。 */
+export async function devCommand(path: string): Promise<DevCommand | null> {
+  requireDesktop();
+  return invoke<DevCommand | null>("dev_command", { path });
+}
+
+/** 启动开发服务器。状态变化走 `dev://status` 事件，别用返回值轮询。 */
+export async function devStart(path: string): Promise<DevStatus> {
+  requireDesktop();
+  return invoke<DevStatus>("dev_start", { path });
+}
+
+export async function devStop(path: string): Promise<DevStatus> {
+  requireDesktop();
+  return invoke<DevStatus>("dev_stop", { path });
+}
+
+export async function devStatus(path: string): Promise<DevStatus> {
+  requireDesktop();
+  return invoke<DevStatus>("dev_status", { path });
+}
+
+/** 最近 500 行输出。 */
+export async function devLog(path: string): Promise<string[]> {
+  requireDesktop();
+  return invoke<string[]>("dev_log", { path });
 }
 
 export type { SiteIssue } from "./bindings/SiteIssue";
