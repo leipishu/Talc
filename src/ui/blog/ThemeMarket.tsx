@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { showToast } from "../../app/store";
@@ -117,8 +117,11 @@ function MarketCard(props: {
   );
 }
 
-/** 当前页的条目、总数、页码。翻页时整页替换，不做追加。 */
-function useMarket(topic: () => string) {
+/** 当前页的条目、总数、页码。翻页时整页替换，不做追加。
+ *
+ *  搜索走服务端：`term` 变了就回第一页重新问 GitHub，
+ *  所以「命中多少就多少页」，不会把没命中的页也翻一遍。 */
+function useMarket(topic: () => string, term: () => string) {
   const [items, setItems] = createSignal<MarketTheme[]>([]);
   const [total, setTotal] = createSignal(0);
   const [page, setPage] = createSignal(1);
@@ -130,7 +133,7 @@ function useMarket(topic: () => string) {
     setFailed(false);
 
     // 看过的页直接给缓存，翻回来不该再打接口
-    const cached = readCache(topic(), next);
+    const cached = readCache(topic(), next, term());
     if (cached && Date.now() - cached.at < TTL) {
       setItems(cached.items);
       setTotal(cached.total);
@@ -140,11 +143,11 @@ function useMarket(topic: () => string) {
 
     setBusy(true);
     try {
-      const result = await fetchPage(topic(), next);
+      const result = await fetchPage(topic(), next, term());
       setItems(result.items);
       setTotal(result.total);
       setPage(next);
-      writeCache(topic(), {
+      writeCache(topic(), term(), {
         at: Date.now(),
         items: result.items,
         total: result.total,
@@ -156,12 +159,11 @@ function useMarket(topic: () => string) {
     setBusy(false);
   };
 
-  onMount(() => void go(1));
-  // 换仓库（框架变了）就回第一页
-  createEffect((previous?: string) => {
-    const now = topic();
-    if (previous && previous !== now) void go(1);
-    return now;
+  // 首次进入、换仓库、换搜索词：都回第一页重取
+  createEffect(() => {
+    topic();
+    term();
+    untrack(() => void go(1));
   });
 
   const pages = () => Math.max(1, Math.min(Math.ceil(total() / PAGE_SIZE), MAX_PAGE));
@@ -188,7 +190,7 @@ function MarketHeader(props: {
         <Input
           size="sm"
           class="art-new__input"
-          placeholder={t("theme.searchLoaded")}
+          placeholder={t("theme.search")}
           onInput={props.onSearch}
         />
         <Button size="sm" appearance="bare" onClick={props.onRefresh}>
@@ -208,32 +210,33 @@ function MarketHeader(props: {
 export function ThemeMarket(props: { root: string; installed: string[]; onInstalled: () => void }) {
   const framework = () => vault()?.site?.id ?? "";
   const topic = () => topicOf(framework());
-  const market = useMarket(topic);
-  const [query, setQuery] = createSignal("");
-
-  const visible = createMemo(() => {
-    const needle = query().trim().toLowerCase();
-    if (!needle) return market.items();
-    return market
-      .items()
-      .filter((item) =>
-        [item.name, item.summary, item.repo].join(" ").toLowerCase().includes(needle),
-      );
-  });
+  const [term, setTerm] = createSignal("");
+  const market = useMarket(topic, term);
   const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
+
+  // 每敲一个字就打一次接口会被限流，等 400ms
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const search = (value: string) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => setTerm(value), 400);
+  };
+  onCleanup(() => clearTimeout(timer));
 
   return (
     <Show when={topic()}>
       <MarketHeader
-        onSearch={setQuery}
+        onSearch={search}
         onRefresh={() => void market.go(market.page())}
         page={market.page()}
         pages={market.pages()}
         total={market.total()}
         failed={market.failed()}
       />
+      <Show when={market.items().length === 0 && !market.busy() && !market.failed()}>
+        <p class="art-hint">{t("theme.noMatch")}</p>
+      </Show>
       <div style={CARD_GRID}>
-        <For each={visible()}>
+        <For each={market.items()}>
           {(theme) => (
             <MarketCard
               root={props.root}

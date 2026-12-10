@@ -58,13 +58,20 @@ export function topicOf(framework: string): string {
   return TOPICS[framework] ?? "";
 }
 
-function cacheKey(topic: string, page: number): string {
-  return `talc.market.v3.${topic}.${page}`;
+/** 搜索词进缓存键：同一个 topic 下，「next」和「fluid」是两份结果。 */
+function hash(text: string): string {
+  let value = 0;
+  for (const ch of text) value = (value * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(value).toString(36);
 }
 
-export function readCache(topic: string, page: number): Cache | null {
+function cacheKey(topic: string, page: number, term: string): string {
+  return `talc.market.v4.${topic}.${page}.${hash(term)}`;
+}
+
+export function readCache(topic: string, page: number, term: string): Cache | null {
   try {
-    const raw = localStorage.getItem(cacheKey(topic, page));
+    const raw = localStorage.getItem(cacheKey(topic, page, term));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Cache;
     return Array.isArray(parsed.items) ? parsed : null;
@@ -73,9 +80,9 @@ export function readCache(topic: string, page: number): Cache | null {
   }
 }
 
-export function writeCache(topic: string, cache: Cache): void {
+export function writeCache(topic: string, term: string, cache: Cache): void {
   try {
-    localStorage.setItem(cacheKey(topic, cache.page), JSON.stringify(cache));
+    localStorage.setItem(cacheKey(topic, cache.page, term), JSON.stringify(cache));
   } catch {
     // 存不下就算了，下次重新取
   }
@@ -97,9 +104,12 @@ function toTheme(repo: GhRepo): MarketTheme | null {
   };
 }
 
-export async function fetchPage(topic: string, page: number): Promise<MarketPage> {
+/// 搜索走 GitHub 本身，不是在已加载的那一页里过滤：
+/// `q=topic:hexo-theme next` 是服务端搜，命中多少就返回多少，页数按真实结果算。
+export async function fetchPage(topic: string, page: number, term: string): Promise<MarketPage> {
+  const query = term.trim() ? `topic:${topic} ${term.trim()}` : `topic:${topic}`;
   const url =
-    `https://api.github.com/search/repositories?q=topic:${topic}` +
+    `https://api.github.com/search/repositories?q=${encodeURIComponent(query)}` +
     `&sort=stars&order=desc&per_page=${PAGE_SIZE}&page=${page}`;
   const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
   if (!response.ok) throw new Error(response.status === 403 ? "rate_limited" : "http");
