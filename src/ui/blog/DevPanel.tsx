@@ -203,7 +203,7 @@ export function DevPanel(props: { root: string }) {
           root={props.root}
           status={status}
           onStatus={setStatus}
-          onPreview={() => openVirtual("preview", props.root)}
+          onPreview={() => openVirtual("preview", props.root, "right")}
         />
       </Show>
       <DevLog root={props.root} tick={tick()} />

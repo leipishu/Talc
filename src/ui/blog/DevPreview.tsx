@@ -10,6 +10,38 @@ import { Button } from "../kit/core/Button";
  *  服务器不在跑时不给空白页，而是一句话说明——空白页会被当成「坏了」。
  *  有些站点发 `X-Frame-Options`，那时 iframe 一定是空白，所以先用 HEAD 问一句，
  *  被禁止就换成「在浏览器打开」。 */
+/** 画面本体：一条工具条 + iframe。
+ *
+ *  iframe 里的链接可能把页面点走（跨域拦不住），所以留一个「重新加载」拉回来。 */
+function FrameView(props: { url: string }) {
+  let frame: HTMLIFrameElement | undefined;
+
+  const reload = () => {
+    if (!frame) return;
+    const current = frame.src;
+    frame.src = current;
+  };
+
+  return (
+    <>
+      <div class="art-new">
+        <Button size="sm" appearance="bare" onClick={reload}>
+          {t("preview.reload")}
+        </Button>
+        <Button size="sm" appearance="bare" onClick={() => void openExternal(props.url)}>
+          {t("dev.open")}
+        </Button>
+      </div>
+      <iframe
+        ref={(element) => (frame = element)}
+        src={props.url}
+        title={t("preview.title")}
+        style={{ flex: "1", width: "100%", border: "0", "min-height": "0" }}
+      />
+    </>
+  );
+}
+
 export function DevPreview(props: { root: string }) {
   const [status, setStatus] = createSignal<DevStatus | null>(null);
   const [blocked, setBlocked] = createSignal(false);
@@ -49,16 +81,7 @@ export function DevPreview(props: { root: string }) {
       }
     >
       {(url) => (
-        <Show
-          when={blocked()}
-          fallback={
-            <iframe
-              src={url()}
-              title={t("preview.title")}
-              style={{ flex: "1", width: "100%", border: "0", "min-height": "0" }}
-            />
-          }
-        >
+        <Show when={blocked()} fallback={<FrameView url={url()} />}>
           <div class="art-hint">
             <div>{t("preview.blocked")}</div>
             <Button size="sm" onClick={() => void openExternal(url())}>

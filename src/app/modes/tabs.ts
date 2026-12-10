@@ -1,7 +1,7 @@
 import { setPropsOpen, setSplitPropsOpen } from "../store";
 import { findLeaf, moveTabInTree, splitTabInTree, updateLeaf } from "../../layout/layoutTree";
 import type { SplitSide } from "../../layout/layoutTree";
-import { addTab, closePane, dropTab, setLayout } from "./layout";
+import { addTab, closePane, dropTab, setLayout, splitPane } from "./layout";
 import { newLeafId } from "./migrate";
 import {
   currentMode,
@@ -103,7 +103,7 @@ export function openDoc(path: string | null, content: string, leafId?: LeafId): 
  *  虚拟标签没有磁盘正文（`path` 为 null，`text` 恒空），正文由
  *  `EditorSurface` 按 `kind` 分派给专用组件。`key` 用仓库根：
  *  换一个仓库就是另一份控制台。 */
-export function openVirtual(kind: VirtualKind, key: string): void {
+export function openVirtual(kind: VirtualKind, key: string, side?: SplitSide): void {
   const id = currentMode();
   if (!id) return;
 
@@ -111,6 +111,16 @@ export function openVirtual(kind: VirtualKind, key: string): void {
     (tab) => tab.virtual?.kind === kind && tab.virtual.key === key,
   );
   if (existing) {
+    if (!findLeaf(sessions[id].layout, existing.group)) {
+      // 窗格被关过，但标签记录还在：直接切过去是「点了没反应」，先收回当前窗格
+      rehome(id, existing.id);
+      return;
+    }
+    // 要并排、而它正好和别的标签挤在同一栏：搬出去，别只在同一格里换标签
+    if (side && existing.group === focusPane(id)) {
+      splitTab(id, existing.id, existing.group, side);
+      return;
+    }
     activateTab(id, existing.id);
     return;
   }
@@ -118,11 +128,33 @@ export function openVirtual(kind: VirtualKind, key: string): void {
   setPropsOpen(false);
   setSplitPropsOpen(false);
 
-  const target = focusPane(id);
+  // 要并排看就新开一栏；分不出来（已经 4 叶）就退回当前窗格
+  const fresh = newLeafId();
+  const anchor = focusPane(id);
+  const target = side && splitPane(id, anchor, side, fresh) ? fresh : anchor;
+
   const tab = { ...tabOf(null, "", target, sessions[id].view), virtual: { kind, key } };
   setSessions(id, "tabs", trim(id, [...sessions[id].tabs, tab]));
   addTab(id, target, tab.id);
   setSessions(id, "activeLeaf", target);
+  projectLeaf(id, target);
+  persist();
+}
+
+/** 把标签收进当前焦点窗格。布局里已经没有它原来那一栏时用。 */
+function rehome(id: ModeId, tabId: string): void {
+  const target = focusPane(id);
+  setSessions(
+    id,
+    "tabs",
+    sessions[id].tabs.map((tab) => (tab.id === tabId ? { ...tab, group: target } : tab)),
+  );
+  addTab(id, target, tabId);
+  setSessions(id, "activeLeaf", target);
+  setLayout(
+    id,
+    updateLeaf(sessions[id].layout, target, (leaf) => ({ ...leaf, active: tabId })),
+  );
   projectLeaf(id, target);
   persist();
 }

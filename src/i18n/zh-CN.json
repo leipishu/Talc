@@ -443,6 +443,7 @@
   "dev.state": "状态",
   "preview.open": "应用内预览",
   "preview.notRunning": "开发服务器没在运行。先到「站点控制台 → 预览」里启动它。",
+  "preview.reload": "重新加载",
   "preview.blocked": "这个站点禁止被嵌入，请用系统浏览器打开。",
   "dev.command": "命令",
   "dev.url": "地址",
