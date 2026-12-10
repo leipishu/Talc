@@ -2,7 +2,8 @@
 
 use talc_core::{normalize, Result};
 use talc_site::{
-    Article, ConfigEntry, DataFile, Issue, PatchResult, Section, SiteIssue, ThemeInfo,
+    Article, ConfigEntry, DataFile, InstallResult, Issue, MarketTheme, PatchResult, Section,
+    SiteIssue, ThemeInfo,
 };
 
 #[tauri::command]
@@ -105,6 +106,27 @@ pub fn site_theme_remove(path: String, name: String) -> Result<String> {
     let root = normalize(&path)?;
     let target = talc_site::remove_target(&root, &name)?;
     talc_vault::trash_path(&root, &target)
+}
+
+/// 主题市场：随应用发布的索引，只列当前框架可用的。
+#[tauri::command]
+pub fn site_market(path: String) -> Result<Vec<MarketTheme>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::market_themes(&root))
+}
+
+/// 装主题：`git clone --depth 1`，成功后把 `theme:` 指过去。
+#[tauri::command]
+pub fn site_theme_install(path: String, id: String) -> Result<InstallResult> {
+    let root = normalize(&path)?;
+    Ok(talc_site::install_theme(&root, &id))
+}
+
+/// 更新主题：只 `git pull --ff-only`，本地改过就失败，不覆盖。
+#[tauri::command]
+pub fn site_theme_update(path: String, name: String) -> Result<InstallResult> {
+    let root = normalize(&path)?;
+    talc_site::update_theme(&root, &name)
 }
 
 /// 站点级检查：描述符冲突、引用未定义。与单文档检查互补。

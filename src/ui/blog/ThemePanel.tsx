@@ -6,10 +6,12 @@ import {
   revealPath,
   siteThemeRemove,
   siteThemeSwitch,
+  siteThemeUpdate,
   siteThemes,
   type ThemeInfo,
 } from "../../ipc";
 import { Button } from "../kit/core/Button";
+import { ThemeMarket } from "./ThemeMarket";
 
 /** 说明是 i18n 键，不是文案：Rust 侧只给键名。 */
 const tr = (key: string) => t(key as MessageKey);
@@ -48,7 +50,22 @@ function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) 
     setBusy(false);
   };
 
-  return { busy, use, remove };
+  const update = async () => {
+    setBusy(true);
+    try {
+      const result = await siteThemeUpdate(root, theme.name);
+      if (result.applied) {
+        showToast(t("theme.updated"));
+      } else {
+        showToast(t(result.reason === "not_git" ? "theme.notGit" : "theme.updateFailed"));
+      }
+    } catch {
+      showToast(t("theme.updateFailed"));
+    }
+    setBusy(false);
+  };
+
+  return { busy, use, remove, update };
 }
 
 /** 展开后的动作：启用 / 删除 / 打开目录，外加许可证与来源说明。 */
@@ -81,6 +98,14 @@ function ThemeActions(props: { root: string; theme: ThemeInfo; onChanged: () => 
         onClick={() => void actions.remove()}
       >
         {t("theme.remove")}
+      </Button>
+      <Button
+        size="sm"
+        appearance="bare"
+        disabled={actions.busy() || props.theme.source !== "folder"}
+        onClick={() => void actions.update()}
+      >
+        {t("theme.update")}
       </Button>
       <Button
         size="sm"
@@ -126,13 +151,18 @@ export function ThemePanel(props: { root: string }) {
     ([path]) => siteThemes(path),
   );
 
+  const changed = () => void refetch();
+
   return (
-    <Show when={themes()?.length} fallback={<p class="art-hint">{t("theme.empty")}</p>}>
-      <div class="site">
-        <For each={themes()}>
-          {(theme) => <ThemeRow root={props.root} theme={theme} onChanged={() => void refetch()} />}
-        </For>
-      </div>
-    </Show>
+    <>
+      <Show when={themes()?.length} fallback={<p class="art-hint">{t("theme.empty")}</p>}>
+        <div class="site">
+          <For each={themes()}>
+            {(theme) => <ThemeRow root={props.root} theme={theme} onChanged={changed} />}
+          </For>
+        </div>
+      </Show>
+      <ThemeMarket root={props.root} onInstalled={changed} />
+    </>
   );
 }

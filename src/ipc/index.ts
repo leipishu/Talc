@@ -12,6 +12,8 @@ import type { ConfigEntry } from "./bindings/ConfigEntry";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SiteIssue } from "./bindings/SiteIssue";
 import type { DataFile } from "./bindings/DataFile";
+import type { MarketTheme } from "./bindings/MarketTheme";
+import type { InstallResult } from "./bindings/InstallResult";
 import type { ThemeInfo } from "./bindings/ThemeInfo";
 import { requireDesktop } from "./desktop";
 
@@ -270,6 +272,28 @@ export async function siteThemeSwitch(path: string, name: string): Promise<Patch
 export async function siteThemeRemove(path: string, name: string): Promise<string> {
   requireDesktop();
   return invoke<string>("site_theme_remove", { path, name });
+}
+
+export type { MarketTheme } from "./bindings/MarketTheme";
+
+export type { InstallResult } from "./bindings/InstallResult";
+
+/** 主题市场：随应用发布的索引，只列当前框架可用的。 */
+export async function siteMarket(path: string): Promise<MarketTheme[]> {
+  requireDesktop();
+  return invoke<MarketTheme[]>("site_market", { path });
+}
+
+/** 装主题：git 克隆到 `themes/<name>`，成功后写 `theme:`。 */
+export async function siteThemeInstall(path: string, id: string): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("site_theme_install", { path, id });
+}
+
+/** 更新主题：`git pull --ff-only`，本地改过就失败。 */
+export async function siteThemeUpdate(path: string, name: string): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("site_theme_update", { path, name });
 }
 
 export type { SiteIssue } from "./bindings/SiteIssue";

@@ -9,6 +9,7 @@ mod check;
 mod config;
 mod data;
 mod dict;
+mod market;
 mod new_article;
 mod patch;
 mod profile;
@@ -22,6 +23,7 @@ pub use check::{check, Issue};
 pub use config::{site_config, ConfigEntry};
 pub use data::{list_data, patch_entry, DataEntry, DataField, DataFile};
 pub use dict::{ConfigFieldView, ConfigKind, Risk};
+pub use market::{install_theme, market_meta, market_themes, InstallResult, MarketTheme};
 pub use new_article::create_article;
 pub use patch::{patch_config, writable_configs, PatchResult};
 pub use profile::{
@@ -30,4 +32,4 @@ pub use profile::{
 };
 pub use search::{search_articles, ArticleHit, ArticleSearch};
 pub use sections::{list_sections, Section};
-pub use theme::{list_themes, remove_target, switch_theme, ThemeInfo, ThemeSource};
+pub use theme::{list_themes, remove_target, switch_theme, update_theme, ThemeInfo, ThemeSource};

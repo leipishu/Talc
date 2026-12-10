@@ -12,12 +12,14 @@
 mod tests;
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde::Serialize;
 use talc_core::{codes, AppError, Result};
 use ts_rs::TS;
 
 use crate::config::value_at;
+use crate::market::InstallResult;
 use crate::patch::{patch_config, PatchResult};
 use crate::profile::{detect, dirs_in, ConfigRole};
 
@@ -196,4 +198,34 @@ pub fn remove_target(root: &Path, name: &str) -> Result<PathBuf> {
         return Err(AppError::new(codes::FILE_NOT_FOUND, name.to_string()));
     };
     Ok(root.join(theme.path))
+}
+
+/// 更新一个 git 克隆来的主题。
+///
+/// 只做 `--ff-only`：本地改过（用户常直接改主题模板）就失败，不覆盖。
+pub fn update_theme(root: &Path, name: &str) -> Result<InstallResult> {
+    let Some(theme) = list_themes(root)
+        .into_iter()
+        .find(|item| item.name == name && item.source == ThemeSource::Folder)
+    else {
+        return Ok(InstallResult::refused("unknown"));
+    };
+
+    let dir = root.join(&theme.path);
+    if !dir.join(".git").exists() {
+        return Ok(InstallResult::refused("not_git"));
+    }
+
+    let updated = Command::new("git")
+        .arg("-C")
+        .arg(&dir)
+        .args(["pull", "--ff-only"])
+        .output()
+        .map(|out| out.status.success())
+        .unwrap_or(false);
+
+    Ok(InstallResult {
+        applied: updated,
+        reason: (!updated).then(|| "update_failed".to_string()),
+    })
 }

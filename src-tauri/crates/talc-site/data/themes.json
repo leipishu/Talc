@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "updated": "2026-12-10",
+  "themes": [
+    {
+      "id": "hugo-papermod",
+      "name": "PaperMod",
+      "framework": "hugo",
+      "repo": "https://github.com/adityatelange/hugo-PaperMod",
+      "demo": "https://adityatelange.github.io/hugo-PaperMod/",
+      "license": "MIT",
+      "summary": "简洁快速，支持暗色模式、搜索与多语言",
+      "summary_en": "Clean and fast, with dark mode, search and i18n",
+      "target": "themes/PaperMod"
+    },
+    {
+      "id": "hugo-stack",
+      "name": "Stack",
+      "framework": "hugo",
+      "repo": "https://github.com/CaiJimmy/hugo-theme-stack",
+      "demo": "https://demo.stack.jimmycai.com/",
+      "license": "MIT",
+      "summary": "卡片式布局，自带归档、标签与搜索",
+      "summary_en": "Card layout with archives, tags and search built in",
+      "target": "themes/hugo-theme-stack"
+    },
+    {
+      "id": "hugo-blowfish",
+      "name": "Blowfish",
+      "framework": "hugo",
+      "repo": "https://github.com/nunocoracao/blowfish",
+      "demo": "https://blowfish.page/",
+      "license": "MIT",
+      "summary": "Tailwind 打造，配色与首页区块高度可配",
+      "summary_en": "Tailwind based, with configurable colors and home sections",
+      "target": "themes/blowfish"
+    },
+    {
+      "id": "hugo-book",
+      "name": "Book",
+      "framework": "hugo",
+      "repo": "https://github.com/alex-shpak/hugo-book",
+      "demo": "https://hugo-book-demo.netlify.app/",
+      "license": "MIT",
+      "summary": "文档站风格，左侧多级目录，适合手册",
+      "summary_en": "Documentation layout with a multi-level sidebar",
+      "target": "themes/hugo-book"
+    },
+    {
+      "id": "hugo-ananke",
+      "name": "Ananke",
+      "framework": "hugo",
+      "repo": "https://github.com/theNewDynamic/gohugo-theme-ananke",
+      "demo": "https://gohugo-ananke-theme-demo.netlify.app/",
+      "license": "MIT",
+      "summary": "官方入门主题，结构清晰，适合改着用",
+      "summary_en": "The official starter theme: simple and easy to adapt",
+      "target": "themes/ananke"
+    },
+    {
+      "id": "hugo-coder",
+      "name": "Coder",
+      "framework": "hugo",
+      "repo": "https://github.com/luizdepra/hugo-coder",
+      "demo": "https://hugo-coder.netlify.app/",
+      "license": "MIT",
+      "summary": "极简程序员风格，单栏、等宽字体",
+      "summary_en": "Minimal developer blog, single column, monospace",
+      "target": "themes/hugo-coder"
+    },
+    {
+      "id": "hugo-terminal",
+      "name": "Terminal",
+      "framework": "hugo",
+      "repo": "https://github.com/panr/hugo-theme-terminal",
+      "demo": "https://hugo-terminal.netlify.app/",
+      "license": "MIT",
+      "summary": "终端配色，绿色主调，适合技术笔记",
+      "summary_en": "Terminal palette with a green accent",
+      "target": "themes/hugo-theme-terminal"
+    },
+    {
+      "id": "hugo-relearn",
+      "name": "Relearn",
+      "framework": "hugo",
+      "repo": "https://github.com/McShelby/hugo-theme-relearn",
+      "demo": "https://mcshelby.github.io/hugo-theme-relearn/",
+      "license": "MIT",
+      "summary": "文档与博客兼顾，内置搜索、多语言与版本切换",
+      "summary_en": "Docs and blog in one, with search, i18n and versioning",
+      "target": "themes/hugo-theme-relearn"
+    },
+    {
+      "id": "hexo-next",
+      "name": "NexT",
+      "framework": "hexo",
+      "repo": "https://github.com/next-theme/hexo-theme-next",
+      "demo": "https://theme-next.js.org/",
+      "license": "MIT",
+      "summary": "Hexo 最常用的主题，四种配色方案，插件生态大",
+      "summary_en": "The most used Hexo theme, four schemes, large plugin ecosystem",
+      "target": "themes/next"
+    },
+    {
+      "id": "hexo-fluid",
+      "name": "Fluid",
+      "framework": "hexo",
+      "repo": "https://github.com/fluid-dev/hexo-theme-fluid",
+      "demo": "https://hexo.fluid-dev.com/",
+      "license": "MIT",
+      "summary": "Material 风格，配置项齐全，中文文档完善",
+      "summary_en": "Material design with thorough options and Chinese docs",
+      "target": "themes/fluid"
+    },
+    {
+      "id": "hexo-butterfly",
+      "name": "Butterfly",
+      "framework": "hexo",
+      "repo": "https://github.com/jerryc127/hexo-theme-butterfly",
+      "demo": "https://butterfly.js.org/",
+      "license": "Apache-2.0",
+      "summary": "功能密集：说说、相册、音乐、字数统计一应俱全",
+      "summary_en": "Feature dense: moments, gallery, music player, word count",
+      "target": "themes/butterfly"
+    },
+    {
+      "id": "hexo-volantis",
+      "name": "Volantis",
+      "framework": "hexo",
+      "repo": "https://github.com/volantis-x/hexo-theme-volantis",
+      "demo": "https://volantis.js.org/",
+      "license": "MIT",
+      "summary": "模块化布局，可自由拼装侧栏与首页区块",
+      "summary_en": "Modular layout: compose the sidebar and home sections freely",
+      "target": "themes/volantis"
+    }
+  ]
+}
