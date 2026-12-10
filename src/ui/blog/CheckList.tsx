@@ -8,7 +8,7 @@ import { siteCheck, type SiteIssue } from "../../ipc";
 const tr = (key: string) => t(key as MessageKey);
 
 /** 一条问题：文案来自 `site.issue.<code>`，路径与具体键名原样显示。 */
-function IssueRow(props: { issue: SiteIssue }) {
+export function IssueRow(props: { issue: SiteIssue }) {
   return (
     <div class="site__row" title={props.issue.path}>
       <span>{tr(`site.issue.${props.issue.code}`)}</span>

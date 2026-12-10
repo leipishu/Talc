@@ -1,15 +1,14 @@
-import { For, Match, Show, Switch, createSignal } from "solid-js";
+import { For, Show, createResource } from "solid-js";
 import { openFolder } from "../../app/document";
 import { useMode } from "../../app/modes/context";
+import { openVirtual } from "../../app/modes/store";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
-import type { RootKind, SiteProfile } from "../../ipc";
+import { fsRev } from "../../app/store";
+import { siteCheck, type RootKind, type SiteProfile } from "../../ipc";
 import { vault } from "../../app/vault";
 import { Button } from "../kit/core/Button";
-import { ConfigList } from "./ConfigList";
-import { CheckList } from "./CheckList";
-import { DataList } from "./DataList";
-import { Segmented } from "../kit/core/Segmented";
+import { IssueRow } from "./CheckList";
 
 function Row(props: { label: string; value: string; title?: string }) {
   return (
@@ -69,11 +68,34 @@ function ProfileRows(props: { profile: SiteProfile }) {
   );
 }
 
-/** 站点面板：概览回答「这是什么仓库」，配置回答「哪些键能改、改错会怎样」。 */
+/** 检查摘要：只露前三条，明细在控制台里。 */
+function CheckSummary(props: { root: string }) {
+  const [issues] = createResource(
+    () => [props.root, fsRev()] as const,
+    ([path]) => siteCheck(path),
+  );
+  const total = () => issues()?.length ?? 0;
+
+  return (
+    <Show when={total() > 0} fallback={<p class="art-hint">{t("site.checkEmpty")}</p>}>
+      <div class="site">
+        <For each={issues()?.slice(0, 3)}>{(issue) => <IssueRow issue={issue} />}</For>
+        <Show when={total() > 3}>
+          <p class="art-hint">{t("site.checkCount", { count: String(total()) })}</p>
+        </Show>
+      </div>
+    </Show>
+  );
+}
+
+/** 站点面板只做导航：概览、检查摘要、打开控制台。
+ *
+ *  配置与数据的编辑在控制台标签页里——侧栏宽度放不下二十个键，
+ *  而且它应该能和文章并排。 */
 export function SitePanel() {
   const ctx = useMode();
   const site = () => vault()?.site ?? null;
-  const [tab, setTab] = createSignal<"overview" | "config" | "data" | "check">("overview");
+  const root = () => ctx.session.root ?? "";
 
   return (
     <Show
@@ -90,37 +112,16 @@ export function SitePanel() {
       <Show when={site()} fallback={<p class="bl-empty">{t("site.unknown")}</p>}>
         {(profile) => (
           <>
-            <div class="art-new">
-              <Segmented
-                size="sm"
-                value={tab()}
-                label={t("site.tabOverview")}
-                options={[
-                  { id: "overview", label: t("site.tabOverview") },
-                  { id: "config", label: t("site.tabConfig") },
-                  { id: "data", label: t("site.tabData") },
-                  { id: "check", label: t("site.tabCheck") },
-                ]}
-                onPick={setTab}
-              />
+            <div class="site">
+              <Row label={t("site.repo")} value={root()} />
+              <ProfileRows profile={profile()} />
             </div>
-            <Switch>
-              <Match when={tab() === "overview"}>
-                <div class="site">
-                  <Row label={t("site.repo")} value={ctx.session.root ?? ""} />
-                  <ProfileRows profile={profile()} />
-                </div>
-              </Match>
-              <Match when={tab() === "config"}>
-                <ConfigList root={ctx.session.root ?? ""} />
-              </Match>
-              <Match when={tab() === "data"}>
-                <DataList root={ctx.session.root ?? ""} />
-              </Match>
-              <Match when={tab() === "check"}>
-                <CheckList root={ctx.session.root ?? ""} />
-              </Match>
-            </Switch>
+            <div class="art-new">
+              <Button size="sm" onClick={() => openVirtual("console", root())}>
+                {t("console.open")}
+              </Button>
+            </div>
+            <CheckSummary root={root()} />
           </>
         )}
       </Show>

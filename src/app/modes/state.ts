@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { t } from "../../i18n";
 import { createStore } from "solid-js/store";
 import { recordWorkspace } from "../workspaces";
 import type { EditorState } from "@codemirror/state";
@@ -14,6 +15,7 @@ import {
   type Route,
   type TabState,
   type ViewMode,
+  type VirtualKind,
 } from "./types";
 
 export { blank, tabOf } from "./restore";
@@ -259,7 +261,23 @@ function rememberRoot(id: ModeId): void {
 
 /** 标签条上的文件名：只看路径最后一段，没有路径就当未命名。 */
 export function tabName(tab: TabState): string {
+  // 虚拟标签没有文件名，标题按种类走文案
+  if (tab.virtual) {
+    return t(tab.virtual.kind === "console" ? "console.title" : "preview.title");
+  }
   if (!tab.path) return "未命名.md";
   const parts = tab.path.split(/[\\/]/);
   return parts[parts.length - 1] || tab.path;
+}
+
+/** 某一栏当前标签是不是虚拟标签。保存、属性条、视图切换都要先问这一句。 */
+export function tabVirtual(id: ModeId, leafId: LeafId): { kind: VirtualKind; key: string } | null {
+  const tabId = paneTab(id, leafId);
+  const tab = sessions[id].tabs.find((item) => item.id === tabId);
+  return tab?.virtual ?? null;
+}
+
+/** 指定标签是不是虚拟的。 */
+export function isVirtualTab(id: ModeId, tabId: string): boolean {
+  return sessions[id].tabs.some((item) => item.id === tabId && item.virtual);
 }

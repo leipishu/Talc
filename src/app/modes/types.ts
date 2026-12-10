@@ -37,6 +37,11 @@ export interface PreviewState {
   height: number;
 }
 
+/** 虚拟标签：没有磁盘正文，由专用组件渲染。
+ *  - console 站点控制台（一个仓库一个）
+ *  - preview 开发服务器预览（一个仓库 + 端口一个） */
+export type VirtualKind = "console" | "preview";
+
 /** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。
  *  group 决定它挂在哪个叶子：每个叶子是独立的一组标签，各有自己的标签条。 */
 export interface TabState {
@@ -56,6 +61,9 @@ export interface TabState {
   /** 正文还没从磁盘读回来：会话只存了路径，干净标签不重复存一份全文。
    *  编辑器挂载前必须先补读，否则看到的是空文档。 */
   stale?: boolean;
+  /** 虚拟标签：`path` 为 null，正文由 `SiteConsole` / `DevPreview` 渲染。
+   *  同一个 `(kind, key)` 只允许一个实例，`openVirtual` 负责查重。 */
+  virtual?: { kind: VirtualKind; key: string };
 }
 
 /** 一个模式的全部可变状态。模式之间互不共享，切走再切回原样恢复。 */

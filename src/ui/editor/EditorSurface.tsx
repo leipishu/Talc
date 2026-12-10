@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { focusPane, paneView } from "../../app/modes/store";
+import { focusPane, paneView, tabVirtual } from "../../app/modes/store";
 import { reloadFromDisk } from "../../app/document";
 import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
@@ -18,11 +18,32 @@ import { Button } from "../kit/core/Button";
  *  （连同外面的外壳）都会被拆掉重画。 */
 const Editor = Async("chunk:editor", chunk.editor, () => <div class="editor-host" />);
 
+/** 站点控制台单独成块：它把配置 / 数据 / 检查三份界面一起拉进来，
+ *  不该跟着启动包走。占位与编辑面同高，切换时不跳。 */
+const Console = Async<{ root: string }>("chunk:console", chunk.siteConsole, () => (
+  <div class="editor-host" />
+));
+
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
 export function EditorSurface(props: { leafId?: LeafId }) {
   const ctx = useMode();
   const pane = () => props.leafId ?? focusPane(ctx.id);
+
+  // 虚拟标签没有磁盘正文：属性条、格式栏、冲突提示都不适用
+  const virtual = () => tabVirtual(ctx.id, pane());
+
+  return (
+    <Show when={virtual()} fallback={<EditorPane leafId={pane()} />}>
+      <Console root={ctx.session.root ?? ""} />
+    </Show>
+  );
+}
+
+/** 普通文档的编辑面。拆出来是为了让虚拟标签的分支只有一行。 */
+function EditorPane(props: { leafId: LeafId }) {
+  const ctx = useMode();
+  const pane = () => props.leafId;
 
   const reload = () => {
     const path = ctx.session.docPath;

@@ -14,6 +14,7 @@ export const chunk = {
   outline: () => import("../ui/Outline").then((module) => module.Outline),
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
   sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),
+  siteConsole: () => import("../ui/blog/SiteConsole").then((module) => module.SiteConsole),
   checkPanel: () => import("../ui/CheckPanel").then((module) => module.CheckPanel),
   settings: () => import("../ui/settings/SettingsDialog").then((module) => module.SettingsDialog),
   extEditor: () => import("../ui/ext/ExtEditorHost").then((module) => module.ExtEditorHost),

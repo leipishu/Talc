@@ -17,6 +17,7 @@ import type { LeafId, ModeId, SplitSide, TabState } from "./modes/types";
 import {
   currentMode,
   focusPane,
+  isVirtualTab,
   openDoc,
   openInSplit,
   paneTab,
@@ -168,6 +169,8 @@ export async function saveFile(options: SaveOptions = {}): Promise<void> {
 
   // 保存跟着焦点栏：在主栏写就存主栏那一篇，在副栏写就存副栏那一篇
   const tabId = options.tabId ?? paneTab(id, focusPane(id));
+  // 虚拟标签没有磁盘正文：Ctrl+S 在这里是空操作，不弹「已保存」的假提示
+  if (isVirtualTab(id, tabId)) return;
   const tab = await tabToSave(id, tabId);
   if (!tab || !canSave(tab, auto)) return;
 

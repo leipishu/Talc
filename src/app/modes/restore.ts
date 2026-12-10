@@ -106,6 +106,13 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
         ? raw.view
         : undefined,
     cursor: raw.cursor ?? null,
+    // 虚拟标签：只认这两种 kind，其余（旧数据 / 手工改坏）当普通标签处理
+    virtual:
+      raw.virtual &&
+      (raw.virtual.kind === "console" || raw.virtual.kind === "preview") &&
+      typeof raw.virtual.key === "string"
+        ? { kind: raw.virtual.kind, key: raw.virtual.key }
+        : undefined,
     // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
     stale: raw.stale ?? (path !== null && text === ""),
   };

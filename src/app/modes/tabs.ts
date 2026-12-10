@@ -18,7 +18,14 @@ import {
   states,
   tabOf,
 } from "./state";
-import { MODE_IDS, type LeafId, type ModeId, type TabState, type ViewMode } from "./types";
+import {
+  MODE_IDS,
+  type LeafId,
+  type ModeId,
+  type TabState,
+  type ViewMode,
+  type VirtualKind,
+} from "./types";
 
 /** 标签不是越多越好：持久化进 localStorage，留太多会把配额吃穿。 */
 const MAX_TABS = 12;
@@ -84,6 +91,35 @@ export function openDoc(path: string | null, content: string, leafId?: LeafId): 
   const target = asked ?? focusPane(id);
   // 新标签继承会话上最近一次选的视图：换视图是"这一篇的偏好"，也是下一篇的起点
   const tab = tabOf(path, content, target, sessions[id].view);
+  setSessions(id, "tabs", trim(id, [...sessions[id].tabs, tab]));
+  addTab(id, target, tab.id);
+  setSessions(id, "activeLeaf", target);
+  projectLeaf(id, target);
+  persist();
+}
+
+/** 打开虚拟标签：同一个 `(kind, key)` 只开一个，已存在就切过去。
+ *
+ *  虚拟标签没有磁盘正文（`path` 为 null，`text` 恒空），正文由
+ *  `EditorSurface` 按 `kind` 分派给专用组件。`key` 用仓库根：
+ *  换一个仓库就是另一份控制台。 */
+export function openVirtual(kind: VirtualKind, key: string): void {
+  const id = currentMode();
+  if (!id) return;
+
+  const existing = sessions[id].tabs.find(
+    (tab) => tab.virtual?.kind === kind && tab.virtual.key === key,
+  );
+  if (existing) {
+    activateTab(id, existing.id);
+    return;
+  }
+
+  setPropsOpen(false);
+  setSplitPropsOpen(false);
+
+  const target = focusPane(id);
+  const tab = { ...tabOf(null, "", target, sessions[id].view), virtual: { kind, key } };
   setSessions(id, "tabs", trim(id, [...sessions[id].tabs, tab]));
   addTab(id, target, tab.id);
   setSessions(id, "activeLeaf", target);

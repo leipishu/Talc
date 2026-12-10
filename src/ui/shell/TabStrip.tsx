@@ -62,7 +62,7 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
       classList={{ "is-on": active() }}
       role="tab"
       aria-selected={active()}
-      title={props.tab.path ?? t("app.untitled")}
+      title={props.tab.virtual ? tabName(props.tab) : (props.tab.path ?? t("app.untitled"))}
       data-tab-index={props.index}
       data-tab-id={props.tab.id}
       onPointerDown={(event) => startTabDrag(event, props.tab.id, tabName(props.tab))}
