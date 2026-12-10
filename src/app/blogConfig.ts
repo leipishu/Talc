@@ -9,6 +9,10 @@ export interface BlogConfig {
   articleDir: string;
   /** 新文章默认 draft: true */
   draft: boolean;
+  /** 文章库的视图：按草稿状态分组，或按目录分节 */
+  view: "status" | "dir";
+  /** 按目录视图里收起的目录（相对路径），跨会话记住 */
+  closedSections: string[];
 }
 
 const KEY = "talc.blog.config.v1";
@@ -17,6 +21,8 @@ const DEFAULTS: BlogConfig = {
   version: 1,
   articleDir: "",
   draft: true,
+  view: "status",
+  closedSections: [],
 };
 
 type ConfigMap = Record<string, BlogConfig>;
@@ -31,6 +37,10 @@ function read(): ConfigMap {
         version: 1,
         articleDir: typeof item.articleDir === "string" ? item.articleDir : "",
         draft: item.draft !== false,
+        view: item.view === "dir" ? "dir" : "status",
+        closedSections: Array.isArray(item.closedSections)
+          ? item.closedSections.filter((value) => typeof value === "string")
+          : [],
       };
     }
     return out;

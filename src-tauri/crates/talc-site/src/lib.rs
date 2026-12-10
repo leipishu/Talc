@@ -8,6 +8,7 @@ mod check;
 mod new_article;
 mod profile;
 mod search;
+mod sections;
 
 pub use articles::{list_articles, Article};
 pub use check::{check, Issue};
@@ -17,3 +18,4 @@ pub use profile::{
     SectionRules, SiteProfile, Taxonomy,
 };
 pub use search::{search_articles, ArticleHit, ArticleSearch};
+pub use sections::{list_sections, Section};

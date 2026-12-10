@@ -7,6 +7,7 @@ import type { SiteProfile } from "./bindings/SiteProfile";
 import type { Article } from "./bindings/Article";
 import type { Issue } from "./bindings/Issue";
 import type { ArticleSearch } from "./bindings/ArticleSearch";
+import type { Section } from "./bindings/Section";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -155,6 +156,15 @@ export async function detectSite(path: string): Promise<SiteProfile | null> {
 export async function listArticles(path: string): Promise<Article[]> {
   requireDesktop();
   return invoke<Article[]>("list_articles", { path });
+}
+
+/** 目录分节：标题与顺序来自 `_index.md` / `_category_.yml` / `index.md`。
+ *  树序返回（父在子前），同层按 `order`。 */
+export type { Section } from "./bindings/Section";
+
+export async function listSections(path: string): Promise<Section[]> {
+  requireDesktop();
+  return invoke<Section[]>("site_sections", { path });
 }
 
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */

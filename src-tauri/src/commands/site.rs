@@ -1,12 +1,19 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, Issue};
+use talc_site::{Article, Issue, Section};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
     let target = normalize(&path)?;
     Ok(talc_site::list_articles(&target))
+}
+
+/// 目录分节：标题与顺序来自各框架自己的描述符（`_index.md`、`_category_.yml`）。
+#[tauri::command]
+pub fn site_sections(path: String) -> Result<Vec<Section>> {
+    let target = normalize(&path)?;
+    Ok(talc_site::list_sections(&target))
 }
 
 /// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，
