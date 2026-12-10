@@ -181,7 +181,7 @@ fn resolve(lines: &[&str], key: &str) -> Option<String> {
     block_summary(&lines[start..], base)
 }
 
-fn value_at(text: &str, key: &str) -> Option<String> {
+pub(crate) fn value_at(text: &str, key: &str) -> Option<String> {
     let (head, rest) = key.split_once('.').unwrap_or((key, ""));
     let lines: Vec<&str> = text.lines().collect();
 

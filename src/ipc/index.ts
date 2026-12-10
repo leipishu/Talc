@@ -12,6 +12,7 @@ import type { ConfigEntry } from "./bindings/ConfigEntry";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SiteIssue } from "./bindings/SiteIssue";
 import type { DataFile } from "./bindings/DataFile";
+import type { ThemeInfo } from "./bindings/ThemeInfo";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -247,6 +248,28 @@ export async function sitePatchData(
 ): Promise<PatchResult> {
   requireDesktop();
   return invoke<PatchResult>("site_patch_data", { path, file, entry, field, value });
+}
+
+export type { ThemeInfo } from "./bindings/ThemeInfo";
+
+export type { ThemeSource } from "./bindings/ThemeSource";
+
+/** 已装主题：目录型可删，npm 型只能换，代码型只提示。 */
+export async function siteThemes(path: string): Promise<ThemeInfo[]> {
+  requireDesktop();
+  return invoke<ThemeInfo[]>("site_themes", { path });
+}
+
+/** 换主题：只改配置里的一行。 */
+export async function siteThemeSwitch(path: string, name: string): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_theme_switch", { path, name });
+}
+
+/** 删主题：移进回收站，返回它在回收站里的相对路径。 */
+export async function siteThemeRemove(path: string, name: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("site_theme_remove", { path, name });
 }
 
 export type { SiteIssue } from "./bindings/SiteIssue";

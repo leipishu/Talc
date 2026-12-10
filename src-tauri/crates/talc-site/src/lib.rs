@@ -14,6 +14,7 @@ mod patch;
 mod profile;
 mod search;
 mod sections;
+mod theme;
 
 pub use articles::{list_articles, Article};
 pub use audit::{check_site, SiteIssue};
@@ -29,3 +30,4 @@ pub use profile::{
 };
 pub use search::{search_articles, ArticleHit, ArticleSearch};
 pub use sections::{list_sections, Section};
+pub use theme::{list_themes, remove_target, switch_theme, ThemeInfo, ThemeSource};

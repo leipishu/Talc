@@ -7,7 +7,9 @@
 
 use std::path::Path;
 
-use talc_site::{check_site, detect, list_articles, list_data, list_sections, site_config};
+use talc_site::{
+    check_site, detect, list_articles, list_data, list_sections, list_themes, site_config,
+};
 
 fn main() {
     let Some(input) = std::env::args().nth(1) else {
@@ -63,6 +65,14 @@ fn main() {
             }
             Err(err) => println!("  失败: {}", err.code),
         }
+    }
+
+    println!("\n主题:");
+    for theme in list_themes(root) {
+        println!(
+            "  {:<28} {:?} current={} removable={} license={:?}",
+            theme.name, theme.source, theme.current, theme.removable, theme.license
+        );
     }
 
     println!("\n数据:");

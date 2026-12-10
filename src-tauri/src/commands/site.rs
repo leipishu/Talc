@@ -1,7 +1,9 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, ConfigEntry, DataFile, Issue, PatchResult, Section, SiteIssue};
+use talc_site::{
+    Article, ConfigEntry, DataFile, Issue, PatchResult, Section, SiteIssue, ThemeInfo,
+};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
@@ -81,6 +83,28 @@ pub fn site_patch_data(
 ) -> Result<PatchResult> {
     let root = normalize(&path)?;
     talc_site::patch_entry(&root, &file, &entry, &field, &value)
+}
+
+/// 已装主题：目录型可删，npm 型只能换，代码型只提示。
+#[tauri::command]
+pub fn site_themes(path: String) -> Result<Vec<ThemeInfo>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::list_themes(&root))
+}
+
+/// 换主题：只改配置里的一行。
+#[tauri::command]
+pub fn site_theme_switch(path: String, name: String) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::switch_theme(&root, &name)
+}
+
+/// 删主题：移进回收站（复用 vault 那一套，含 original 索引），不是真删。
+#[tauri::command]
+pub fn site_theme_remove(path: String, name: String) -> Result<String> {
+    let root = normalize(&path)?;
+    let target = talc_site::remove_target(&root, &name)?;
+    talc_vault::trash_path(&root, &target)
 }
 
 /// 站点级检查：描述符冲突、引用未定义。与单文档检查互补。
