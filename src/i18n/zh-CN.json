@@ -459,6 +459,7 @@
   "site.tabData": "数据",
   "site.tabTheme": "主题",
   "theme.current": "使用中",
+  "theme.incomplete": "未完成",
   "theme.use": "启用",
   "theme.remove": "删除",
   "theme.reveal": "打开目录",

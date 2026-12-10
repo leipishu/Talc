@@ -36,7 +36,9 @@ fn install_from_refuses_bad_shapes_before_touching_disk() {
 #[test]
 fn installing_an_existing_target_is_refused() {
     let dir = sandbox("exists");
+    // 完整主题：有 theme.toml，不能被覆盖
     fs::create_dir_all(dir.join("themes/PaperMod")).unwrap();
+    fs::write(dir.join("themes/PaperMod/theme.toml"), "").unwrap();
 
     let result = check_install(
         &dir,
@@ -48,6 +50,23 @@ fn installing_an_existing_target_is_refused() {
     assert_eq!(result.reason.as_deref(), Some("exists"));
     // 已有目录不能被这次操作动过
     assert!(dir.join("themes/PaperMod").is_dir());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 装到一半的目录（关应用、断网）要能清掉重来，否则用户会卡在「目录已存在」。
+#[test]
+fn incomplete_directories_are_cleaned_up() {
+    let dir = sandbox("partial");
+    fs::create_dir_all(dir.join("themes/PaperMod/.git")).unwrap();
+
+    let result = check_install(
+        &dir,
+        "https://github.com/adityatelange/hugo-PaperMod",
+        "themes/PaperMod",
+    );
+    assert!(result.is_none());
+    assert!(!dir.join("themes/PaperMod").exists());
 
     let _ = fs::remove_dir_all(&dir);
 }

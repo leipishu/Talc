@@ -204,3 +204,17 @@ pub fn cancel(id: u32) -> bool {
     }
     true
 }
+
+/// 退出前把所有任务收掉。
+///
+/// 不做这一步，`git clone` 会变成孤儿进程继续往仓库里写：下次启动时它可能还占着
+/// 文件句柄，删主题就会「文件写不进去」，装了一半的目录也删不掉。
+pub fn cancel_all() {
+    let ids: Vec<u32> = registry()
+        .lock()
+        .map(|guard| guard.keys().copied().collect())
+        .unwrap_or_default();
+    for id in ids {
+        cancel(id);
+    }
+}

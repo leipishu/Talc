@@ -259,6 +259,20 @@ pub fn start(
     Ok(status_of(&guard))
 }
 
+/// 退出前收掉开发服务器，不管它属于哪个仓库。
+pub fn shutdown() {
+    let Some(inner) = snapshot() else {
+        return;
+    };
+    let Ok(mut guard) = inner.lock() else {
+        return;
+    };
+    guard.stopping = true;
+    if let Some(pid) = guard.pid.take() {
+        process::kill_tree(pid);
+    }
+}
+
 /// 停止：杀进程树，状态回到 `Stopped`。
 pub fn stop(root: &Path) -> Result<DevStatus> {
     let Some(inner) = snapshot() else {

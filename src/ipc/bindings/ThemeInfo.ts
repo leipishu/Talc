@@ -11,6 +11,11 @@ name: string,
  */
 path: string, source: ThemeSource, current: boolean, license: string | null, removable: boolean, 
 /**
+ * 目录看着像个完整的主题。装到一半被中断（关掉应用、断网）时为 false：
+ * 这种目录不该显示成「已安装」，也不该能启用。
+ */
+ready: boolean, 
+/**
  * 额外说明的 i18n 键：`theme.noteCode` 之类。没有就是 `None`。
  */
 note: string | null, };

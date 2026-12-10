@@ -459,6 +459,7 @@
   "site.tabData": "Data",
   "site.tabTheme": "Themes",
   "theme.current": "In use",
+  "theme.incomplete": "Incomplete",
   "theme.use": "Use",
   "theme.remove": "Remove",
   "theme.reveal": "Reveal",

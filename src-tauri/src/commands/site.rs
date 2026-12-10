@@ -145,6 +145,8 @@ pub fn site_theme_install(
             "clone".to_string(),
             "--depth".to_string(),
             "1".to_string(),
+            // 不加这个，git 认为 stderr 不是终端，一行进度都不打
+            "--progress".to_string(),
             repo.clone(),
             dir.to_string_lossy().to_string(),
         ],
@@ -214,6 +216,7 @@ pub fn site_theme_update(app: AppHandle, path: String, name: String) -> Result<I
             dir.to_string_lossy().to_string(),
             "pull".to_string(),
             "--ff-only".to_string(),
+            "--progress".to_string(),
         ],
         cwd: root,
     };

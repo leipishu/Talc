@@ -80,7 +80,15 @@ pub fn check_install(root: &Path, repo: &str, target: &str) -> Option<InstallRes
         return Some(InstallResult::refused("unknown"));
     }
     if root.join(target).is_dir() {
-        return Some(InstallResult::refused("exists"));
+        // 完整主题不覆盖；装到一半的（关应用、断网）清掉重来，
+        // 否则用户会卡在「目录已存在」又删不掉。
+        let complete = crate::theme::list_themes(root)
+            .iter()
+            .any(|item| item.path == target && item.ready);
+        if complete {
+            return Some(InstallResult::refused("exists"));
+        }
+        let _ = std::fs::remove_dir_all(root.join(target));
     }
     if !git_available() {
         return Some(InstallResult::refused("no_git"));

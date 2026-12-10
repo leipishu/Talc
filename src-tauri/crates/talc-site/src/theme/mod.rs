@@ -46,6 +46,9 @@ pub struct ThemeInfo {
     pub current: bool,
     pub license: Option<String>,
     pub removable: bool,
+    /// 目录看着像个完整的主题。装到一半被中断（关掉应用、断网）时为 false：
+    /// 这种目录不该显示成「已安装」，也不该能启用。
+    pub ready: bool,
     /// 额外说明的 i18n 键：`theme.noteCode` 之类。没有就是 `None`。
     pub note: Option<String>,
 }
@@ -59,6 +62,24 @@ fn license_of(root: &Path, dir: &str) -> Option<String> {
     ["theme.toml", "package.json"].iter().find_map(|name| {
         read(root, &format!("{dir}/{name}")).and_then(|text| value_at(&text, "license"))
     })
+}
+
+/// 目录里有没有主题该有的东西。
+///
+/// 判据取各框架的入口文件，外加 `layouts/`：Hugo 主题可以没有 `theme.toml`，
+/// 但一定有 `layouts`；Hexo 主题一定有 `_config.yml`。
+fn ready_theme(root: &Path, dir: &str) -> bool {
+    let base = root.join(dir);
+    [
+        "theme.toml",
+        "hugo.toml",
+        "package.json",
+        "_config.yml",
+        "config.yml",
+    ]
+    .iter()
+    .any(|name| base.join(name).is_file())
+        || base.join("layouts").is_dir()
 }
 
 /// 配置里当前启用的主题名。
@@ -115,6 +136,7 @@ pub fn list_themes(root: &Path) -> Vec<ThemeInfo> {
             ThemeInfo {
                 current: current.as_deref() == Some(name.as_str()),
                 license: license_of(root, &path),
+                ready: ready_theme(root, &path),
                 path,
                 source: ThemeSource::Folder,
                 removable: true,
@@ -136,6 +158,7 @@ pub fn list_themes(root: &Path) -> Vec<ThemeInfo> {
             path: format!("node_modules/{name}"),
             source: ThemeSource::Npm,
             removable: false,
+            ready: true,
             note: Some("theme.noteNpm".to_string()),
             name,
         });
@@ -161,6 +184,7 @@ pub fn list_themes(root: &Path) -> Vec<ThemeInfo> {
                 current: true,
                 license: None,
                 removable: false,
+                ready: true,
                 note: Some("theme.noteCode".to_string()),
             });
         }

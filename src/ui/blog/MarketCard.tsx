@@ -73,11 +73,10 @@ function useInstall(props: {
   return { job, install, cancel, percent };
 }
 
-/** 安装槽：平时是「安装」，跑起来就换成进度 + 取消。 */
+/** 安装槽：平时是「安装」，跑起来换成「取消」——进度看卡片底边那条线。 */
 function InstallSlot(props: {
   installed: boolean;
   job: () => number | null;
-  percent: () => number | null;
   onInstall: () => void;
   onCancel: () => void;
 }) {
@@ -90,11 +89,70 @@ function InstallSlot(props: {
         </Button>
       }
     >
-      <span>{t("theme.installing", { percent: String(props.percent() ?? 0) })}</span>
       <Button size="sm" appearance="bare" onClick={props.onCancel}>
         {t("theme.cancel")}
       </Button>
     </Show>
+  );
+}
+
+/** 卡片页脚：安装槽、星数、演示、GitHub。 */
+function CardFooter(props: {
+  theme: MarketTheme;
+  installed: boolean;
+  job: () => number | null;
+  onInstall: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div style={CARD_FOOT}>
+      <InstallSlot
+        installed={props.installed}
+        job={props.job}
+        onInstall={props.onInstall}
+        onCancel={props.onCancel}
+      />
+      <span>{`★ ${props.theme.stars}`}</span>
+      <Show when={props.theme.demo}>
+        {(demo) => (
+          <Button size="sm" appearance="bare" onClick={() => void openExternal(demo())}>
+            {t("theme.demo")}
+          </Button>
+        )}
+      </Show>
+      <Button
+        size="sm"
+        appearance="bare"
+        title={props.theme.repo}
+        onClick={() => void openExternal(props.theme.repo)}
+      >
+        {t("theme.github")}
+      </Button>
+    </div>
+  );
+}
+
+/** 卡片底边的进度线：2px，贴着下沿，宽度就是百分比。
+ *
+ *  比在按钮上写「克隆中 42%」安静得多：卡片布局不动，扫一眼就知道在走。 */
+function ProgressLine(props: { percent: number }) {
+  return (
+    <div
+      role="progressbar"
+      aria-valuenow={props.percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      style={{
+        position: "absolute",
+        left: 0,
+        bottom: 0,
+        height: "2px",
+        width: `${Math.max(props.percent, 3)}%`,
+        background: "var(--accent)",
+        "border-radius": "0 var(--r-sm) var(--r-sm) 0",
+        transition: "width 200ms ease",
+      }}
+    />
   );
 }
 
@@ -109,8 +167,13 @@ export function MarketCard(props: {
   const [noShot, setNoShot] = createSignal(false);
   const action = useInstall(props);
 
+  const running = () => action.job() !== null;
+
   return (
-    <div style={CARD}>
+    <div style={running() ? { ...CARD, position: "relative", overflow: "hidden" } : CARD}>
+      <Show when={running()}>
+        <ProgressLine percent={action.percent() ?? 0} />
+      </Show>
       <Show when={props.theme.preview && !noShot()}>
         <img
           src={props.theme.preview ?? ""}
@@ -130,31 +193,13 @@ export function MarketCard(props: {
       <Show when={props.theme.summary}>
         <div style={CARD_NOTE}>{props.theme.summary}</div>
       </Show>
-      <div style={CARD_FOOT}>
-        <InstallSlot
-          installed={props.installed}
-          job={action.job}
-          percent={action.percent}
-          onInstall={() => void action.install()}
-          onCancel={action.cancel}
-        />
-        <span>{`★ ${props.theme.stars}`}</span>
-        <Show when={props.theme.demo}>
-          {(demo) => (
-            <Button size="sm" appearance="bare" onClick={() => void openExternal(demo())}>
-              {t("theme.demo")}
-            </Button>
-          )}
-        </Show>
-        <Button
-          size="sm"
-          appearance="bare"
-          title={props.theme.repo}
-          onClick={() => void openExternal(props.theme.repo)}
-        >
-          {t("theme.github")}
-        </Button>
-      </div>
+      <CardFooter
+        theme={props.theme}
+        installed={props.installed}
+        job={action.job}
+        onInstall={() => void action.install()}
+        onCancel={action.cancel}
+      />
     </div>
   );
 }

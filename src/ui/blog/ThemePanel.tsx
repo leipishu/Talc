@@ -85,6 +85,52 @@ function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) 
   return { busy, use, remove, update };
 }
 
+/** 卡片底部的四个动作。 */
+function CardButtons(props: {
+  root: string;
+  theme: ThemeInfo;
+  actions: ReturnType<typeof useThemeActions>;
+}) {
+  const busy = () => props.actions.busy();
+  return (
+    <div style={CARD_FOOT}>
+      <Button
+        size="sm"
+        disabled={
+          busy() || props.theme.current || props.theme.source === "code" || !props.theme.ready
+        }
+        onClick={() => void props.actions.use()}
+      >
+        {t("theme.use")}
+      </Button>
+      <Button
+        size="sm"
+        appearance="bare"
+        disabled={busy() || props.theme.source !== "folder"}
+        onClick={() => void props.actions.update()}
+      >
+        {t("theme.update")}
+      </Button>
+      <Button
+        size="sm"
+        appearance="bare"
+        tone="danger"
+        disabled={busy() || !props.theme.removable}
+        onClick={() => void props.actions.remove()}
+      >
+        {t("theme.remove")}
+      </Button>
+      <Button
+        size="sm"
+        appearance="bare"
+        onClick={() => void revealPath(join(props.root, props.theme.path))}
+      >
+        {t("theme.reveal")}
+      </Button>
+    </div>
+  );
+}
+
 /** 一张已装主题的卡片：名字、状态、许可证、动作。 */
 function ThemeCard(props: { root: string; theme: ThemeInfo; onChanged: () => void }) {
   const actions = useThemeActions(props.root, props.theme, props.onChanged);
@@ -98,6 +144,9 @@ function ThemeCard(props: { root: string; theme: ThemeInfo; onChanged: () => voi
         <Show when={props.theme.current}>
           <span style={CARD_RISK}>{t("theme.current")}</span>
         </Show>
+        <Show when={!props.theme.ready}>
+          <span style={CARD_RISK}>{t("theme.incomplete")}</span>
+        </Show>
       </div>
       <Show when={props.theme.note}>{(note) => <div style={CARD_NOTE}>{tr(note())}</div>}</Show>
       <Show when={props.theme.license}>
@@ -107,39 +156,7 @@ function ThemeCard(props: { root: string; theme: ThemeInfo; onChanged: () => voi
           </div>
         )}
       </Show>
-      <div style={CARD_FOOT}>
-        <Button
-          size="sm"
-          disabled={actions.busy() || props.theme.current || props.theme.source === "code"}
-          onClick={() => void actions.use()}
-        >
-          {t("theme.use")}
-        </Button>
-        <Button
-          size="sm"
-          appearance="bare"
-          disabled={actions.busy() || props.theme.source !== "folder"}
-          onClick={() => void actions.update()}
-        >
-          {t("theme.update")}
-        </Button>
-        <Button
-          size="sm"
-          appearance="bare"
-          tone="danger"
-          disabled={actions.busy() || !props.theme.removable}
-          onClick={() => void actions.remove()}
-        >
-          {t("theme.remove")}
-        </Button>
-        <Button
-          size="sm"
-          appearance="bare"
-          onClick={() => void revealPath(join(props.root, props.theme.path))}
-        >
-          {t("theme.reveal")}
-        </Button>
-      </div>
+      <CardButtons root={props.root} theme={props.theme} actions={actions} />
     </div>
   );
 }
@@ -153,7 +170,8 @@ export function ThemePanel(props: { root: string }) {
     ([path]) => siteThemes(path),
   );
   const changed = () => void refetch();
-  const installed = () => (themes() ?? []).map((item) => item.path);
+  // 装到一半的目录不算「已安装」：市场里仍然给「安装」，点了会清掉重来
+  const installed = () => (themes() ?? []).filter((item) => item.ready).map((item) => item.path);
 
   // 后台任务结束时刷新列表：安装成功会多出一个主题，更新成功版本变了
   onMount(() => {
