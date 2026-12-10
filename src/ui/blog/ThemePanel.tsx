@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { fsRev, showToast } from "../../app/store";
+import { errorText } from "../../notes/errors";
 import {
   revealPath,
   siteThemeRemove,
@@ -54,8 +55,9 @@ function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) 
       await siteThemeRemove(root, theme.name);
       showToast(t("theme.removed"));
       onChanged();
-    } catch {
-      showToast(t("site.patchRefused"));
+    } catch (error) {
+      // 别把删除失败说成「这个键不能改」：把真实原因带出来
+      showToast(t("theme.removeFailed", { reason: errorText(error) }));
     }
     setBusy(false);
   };

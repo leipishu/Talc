@@ -43,6 +43,13 @@ function invalidValue(kind: string, value: string): string {
   return "";
 }
 
+/** 写回被拒时，说清楚是哪一种：分组、找不到、还是只读。 */
+function refusalText(reason: string | null): MessageKey {
+  if (reason === "nested") return "site.patchNested";
+  if (reason === "not_found") return "site.patchMissing";
+  return "site.patchRefused";
+}
+
 /** 值控件：能写就是输入框，不能写就是一段文字。改一个值只要「点、敲、回车」。 */
 function ConfigControl(props: { entry: ConfigEntry; root: string; onSaved: () => void }) {
   const [draft, setDraft] = createSignal(props.entry.value ?? "");
@@ -63,7 +70,7 @@ function ConfigControl(props: { entry: ConfigEntry; root: string; onSaved: () =>
     try {
       const result = await sitePatchConfig(props.root, file, field().key, value);
       if (!result.applied) {
-        showToast(t("site.patchRefused"));
+        showToast(t(refusalText(result.reason)));
         return;
       }
       saved = value;

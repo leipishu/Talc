@@ -105,11 +105,21 @@ pub fn site_theme_switch(path: String, name: String) -> Result<PatchResult> {
 }
 
 /// 删主题：移进回收站（复用 vault 那一套，含 original 索引），不是真删。
+///
+/// Windows 上目录被别的程序占着时 `rename` 会失败，稍等再试一次——
+/// 开发服务器、编辑器、资源管理器预览都可能短暂持有句柄。
 #[tauri::command]
 pub fn site_theme_remove(path: String, name: String) -> Result<String> {
     let root = normalize(&path)?;
     let target = talc_site::remove_target(&root, &name)?;
-    talc_vault::trash_path(&root, &target)
+
+    match talc_vault::trash_path(&root, &target) {
+        Ok(done) => Ok(done),
+        Err(first) => {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            talc_vault::trash_path(&root, &target).map_err(|_| first)
+        }
+    }
 }
 
 /// 装主题：检查通过后把 `git clone` 丢到后台，立刻返回任务 id。
@@ -287,4 +297,32 @@ pub fn dev_frame_blocked(url: String) -> Result<bool> {
 pub fn dev_log(path: String) -> Result<Vec<String>> {
     let root = normalize(&path)?;
     Ok(talc_dev::log(&root))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn fixture(tag: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("talc-cmd-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("content/posts")).unwrap();
+        std::fs::create_dir_all(root.join("themes/paper/.git")).unwrap();
+        std::fs::write(root.join("hugo.toml"), "theme = \"paper\"\n").unwrap();
+        std::fs::write(root.join("themes/paper/theme.toml"), "name = \"paper\"\n").unwrap();
+        root
+    }
+
+    #[test]
+    fn removes_a_folder_theme_into_trash() {
+        let root = fixture("remove");
+        let done = site_theme_remove(root.display().to_string(), "paper".to_string());
+        println!("remove result: {:?}", done.as_ref().map_err(|err| err.code));
+
+        assert!(done.is_ok());
+        assert!(!root.join("themes/paper").exists());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

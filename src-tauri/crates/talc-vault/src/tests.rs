@@ -245,3 +245,23 @@ fn keeps_a_conflict_copy() {
     assert_eq!(read_text(&dir.join(&rel)).unwrap(), "磁盘上的版本\n");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn trashes_a_git_cloned_directory() {
+    let root = std::env::temp_dir().join(format!("talc-trash-probe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("themes/paper/.git/objects/pack")).unwrap();
+    std::fs::write(
+        root.join("themes/paper/.git/HEAD"),
+        "ref: refs/heads/main\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("themes/paper/theme.toml"), "name = \"paper\"\n").unwrap();
+
+    let result = trash_path(&root, &root.join("themes/paper"));
+    println!("trash result: {:?}", result);
+    assert!(result.is_ok());
+    assert!(!root.join("themes/paper").exists());
+
+    let _ = std::fs::remove_dir_all(&root);
+}

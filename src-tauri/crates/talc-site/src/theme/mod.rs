@@ -193,7 +193,7 @@ pub fn switch_theme(root: &Path, name: &str) -> Result<PatchResult> {
 pub fn remove_target(root: &Path, name: &str) -> Result<PathBuf> {
     let Some(theme) = list_themes(root)
         .into_iter()
-        .find(|item| item.name == name && item.removable)
+        .find(|item| item.removable && item.name.eq_ignore_ascii_case(name))
     else {
         return Err(AppError::new(codes::FILE_NOT_FOUND, name.to_string()));
     };
