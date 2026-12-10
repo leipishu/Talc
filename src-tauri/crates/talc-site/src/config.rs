@@ -51,8 +51,12 @@ fn scalar_line(line: &str, key: &str) -> Option<String> {
     }
 }
 
+pub(crate) fn indent_of(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
 /// `params:` / `[params]` / `"params": {` 都算块头。
-fn is_block_header(line: &str, key: &str) -> bool {
+pub(crate) fn is_block_header(line: &str, key: &str) -> bool {
     let trimmed = line.trim();
 
     if let Some(head) = trimmed.strip_suffix(':') {
@@ -65,10 +69,16 @@ fn is_block_header(line: &str, key: &str) -> bool {
             return true;
         }
     }
-    trimmed.len() == key.len() + 2
-        && trimmed.starts_with('[')
-        && trimmed.ends_with(']')
-        && &trimmed[1..trimmed.len() - 1] == key
+    // TOML 的表头可以带点：`[markup.goldmark]` 这一段叫 goldmark
+    if trimmed.starts_with('[') && trimmed.ends_with(']') {
+        let inner = &trimmed[1..trimmed.len() - 1];
+        return inner
+            .split('.')
+            .next_back()
+            .map(|last| last.trim() == key)
+            .unwrap_or(false);
+    }
+    false
 }
 
 /// 同一个键可能在多处出现（`themeConfig.navbar.title` 与站点 `title`）。
@@ -116,7 +126,7 @@ fn file_summary(lines: &[&str]) -> Option<String> {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        if line.len() - trimmed.len() > 0 {
+        if indent_of(line) > 0 {
             continue;
         }
         if let Some(name) = key_name(trimmed) {
@@ -145,7 +155,7 @@ fn block_summary(lines: &[&str], base: usize) -> Option<String> {
             continue;
         }
         // 缩进回到父层，说明这个块已经结束
-        if line.len() - trimmed.len() <= base {
+        if indent_of(line) <= base {
             break;
         }
         if let Some(name) = key_name(trimmed) {
@@ -164,40 +174,61 @@ fn block_summary(lines: &[&str], base: usize) -> Option<String> {
     }
 }
 
-/// 一个键的取值：先找标量，找不到再当块处理。
+/// 显示用的值：列表拆成 `a、b`，其余原样。
 ///
-/// `sidebar: {` 这种把块头写在同一行的，标量值只有一个 `{`，
-/// 此时应该展开成子键摘要，而不是把 `{` 原样显示出来。
-fn resolve(lines: &[&str], key: &str) -> Option<String> {
-    if let Some(value) = shallowest(lines.iter().copied(), key) {
-        if value == "{" || value == "[" {
-            if let Some((start, base)) = block_at(lines, key) {
-                return block_summary(&lines[start..], base);
-            }
-        }
-        return Some(value);
+/// 之前把 `["a","b"]` 原样显示出来，卡片里挤成一行看不出是什么。
+fn pretty(value: &str) -> String {
+    let trimmed = value.trim();
+    if !(trimmed.starts_with('[') && trimmed.ends_with(']')) {
+        return trimmed.to_string();
     }
-    let (start, base) = block_at(lines, key)?;
-    block_summary(&lines[start..], base)
+
+    let inner = trimmed.trim_start_matches('[').trim_end_matches(']').trim();
+    if inner.is_empty() {
+        return trimmed.to_string();
+    }
+    inner
+        .split(',')
+        .map(|item| item.trim().trim_matches('"').trim_matches('\''))
+        .filter(|item| !item.is_empty())
+        .collect::<Vec<&str>>()
+        .join("、")
 }
 
-pub(crate) fn value_at(text: &str, key: &str) -> Option<String> {
-    let (head, rest) = key.split_once('.').unwrap_or((key, ""));
-    let lines: Vec<&str> = text.lines().collect();
+/// 按点分路径逐层往下找。层数不限：`markup.goldmark.renderer.unsafe` 也能读到。
+///
+/// 每一层都先看有没有标量（`title: x`），再看是不是块头（`params:` / `[params]` /
+/// `"params": {`）。块内只保留缩进更深的行，下一层在缩小后的窗口里继续找。
+fn resolve(lines: &[&str], parts: &[&str]) -> Option<String> {
+    let (head, rest) = parts.split_first()?;
 
-    if rest.is_empty() {
-        return resolve(&lines, head);
+    if let Some(value) = shallowest(lines.iter().copied(), head) {
+        if rest.is_empty() {
+            return Some(pretty(&value));
+        }
+        // 值是 `{` / `[` 说明块头写在同一行，还要继续往下
+        if value != "{" && value != "[" {
+            return None;
+        }
     }
 
-    let (start, base) = block_at(&lines, head)?;
-    let child = rest.split('.').next().unwrap_or(rest);
+    let (start, base) = block_at(lines, head)?;
     let body: Vec<&str> = lines[start..]
         .iter()
-        .take_while(|line| line.trim().is_empty() || line.len() - line.trim_start().len() > base)
+        .take_while(|line| line.trim().is_empty() || indent_of(line) > base)
         .copied()
         .collect();
 
-    resolve(&body, child)
+    if rest.is_empty() {
+        return block_summary(&body, base);
+    }
+    resolve(&body, rest)
+}
+
+pub(crate) fn value_at(text: &str, key: &str) -> Option<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let parts: Vec<&str> = key.split('.').collect();
+    resolve(&lines, &parts)
 }
 
 /// 拆分文件自带命名空间：`config/_default/params.yaml` 里没有 `params:` 头，

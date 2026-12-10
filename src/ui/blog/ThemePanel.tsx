@@ -11,6 +11,15 @@ import {
   type ThemeInfo,
 } from "../../ipc";
 import { Button } from "../kit/core/Button";
+import {
+  CARD,
+  CARD_FOOT,
+  CARD_GRID,
+  CARD_HEAD,
+  CARD_NOTE,
+  CARD_RISK,
+  CARD_TITLE,
+} from "./cardStyles";
 import { ThemeMarket } from "./ThemeMarket";
 
 /** 说明是 i18n 键，不是文案：Rust 侧只给键名。 */
@@ -21,7 +30,7 @@ function join(root: string, relative: string): string {
   return `${root}${separator}${relative}`;
 }
 
-/** 换与删的动作：两个异步调用、一个忙碌位，和渲染分开。 */
+/** 换、删、更新：三个异步动作与一个忙碌位。 */
 function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) {
   const [busy, setBusy] = createSignal(false);
 
@@ -54,11 +63,11 @@ function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) 
     setBusy(true);
     try {
       const result = await siteThemeUpdate(root, theme.name);
-      if (result.applied) {
-        showToast(t("theme.updated"));
-      } else {
-        showToast(t(result.reason === "not_git" ? "theme.notGit" : "theme.updateFailed"));
-      }
+      showToast(
+        result.applied
+          ? t("theme.updated")
+          : t(result.reason === "not_git" ? "theme.notGit" : "theme.updateFailed"),
+      );
     } catch {
       showToast(t("theme.updateFailed"));
     }
@@ -68,101 +77,86 @@ function useThemeActions(root: string, theme: ThemeInfo, onChanged: () => void) 
   return { busy, use, remove, update };
 }
 
-/** 展开后的动作：启用 / 删除 / 打开目录，外加许可证与来源说明。 */
-function ThemeActions(props: { root: string; theme: ThemeInfo; onChanged: () => void }) {
+/** 一张已装主题的卡片：名字、状态、许可证、动作。 */
+function ThemeCard(props: { root: string; theme: ThemeInfo; onChanged: () => void }) {
   const actions = useThemeActions(props.root, props.theme, props.onChanged);
 
   return (
-    <div class="art-hint">
+    <div style={CARD}>
+      <div style={CARD_HEAD}>
+        <span style={CARD_TITLE} title={props.theme.path}>
+          {props.theme.name}
+        </span>
+        <Show when={props.theme.current}>
+          <span style={CARD_RISK}>{t("theme.current")}</span>
+        </Show>
+      </div>
+      <Show when={props.theme.note}>{(note) => <div style={CARD_NOTE}>{tr(note())}</div>}</Show>
       <Show when={props.theme.license}>
         {(license) => (
-          <div>
+          <div style={CARD_NOTE}>
             {t("theme.license")}：{license()}
           </div>
         )}
       </Show>
-      <Show when={props.theme.note}>{(note) => <div>{tr(note())}</div>}</Show>
-      <Button
-        size="sm"
-        appearance="bare"
-        disabled={actions.busy() || props.theme.current || props.theme.source === "code"}
-        onClick={() => void actions.use()}
-      >
-        {t("theme.use")}
-      </Button>
-      <Button
-        size="sm"
-        appearance="bare"
-        tone="danger"
-        disabled={actions.busy() || !props.theme.removable}
-        onClick={() => void actions.remove()}
-      >
-        {t("theme.remove")}
-      </Button>
-      <Button
-        size="sm"
-        appearance="bare"
-        disabled={actions.busy() || props.theme.source !== "folder"}
-        onClick={() => void actions.update()}
-      >
-        {t("theme.update")}
-      </Button>
-      <Button
-        size="sm"
-        appearance="bare"
-        onClick={() => void revealPath(join(props.root, props.theme.path))}
-      >
-        {t("theme.reveal")}
-      </Button>
-    </div>
-  );
-}
-
-/** 一条主题：点开才给动作，默认只显示名字与状态。 */
-function ThemeRow(props: { root: string; theme: ThemeInfo; onChanged: () => void }) {
-  const [open, setOpen] = createSignal(false);
-
-  return (
-    <div>
-      <div
-        class="site__row"
-        role="button"
-        tabIndex={0}
-        aria-expanded={open()}
-        style={{ cursor: "pointer" }}
-        onClick={() => setOpen(!open())}
-      >
-        <span title={props.theme.name}>{props.theme.name}</span>
-        <b>{props.theme.current ? t("theme.current") : ""}</b>
+      <div style={CARD_FOOT}>
+        <Button
+          size="sm"
+          disabled={actions.busy() || props.theme.current || props.theme.source === "code"}
+          onClick={() => void actions.use()}
+        >
+          {t("theme.use")}
+        </Button>
+        <Button
+          size="sm"
+          appearance="bare"
+          disabled={actions.busy() || props.theme.source !== "folder"}
+          onClick={() => void actions.update()}
+        >
+          {t("theme.update")}
+        </Button>
+        <Button
+          size="sm"
+          appearance="bare"
+          tone="danger"
+          disabled={actions.busy() || !props.theme.removable}
+          onClick={() => void actions.remove()}
+        >
+          {t("theme.remove")}
+        </Button>
+        <Button
+          size="sm"
+          appearance="bare"
+          onClick={() => void revealPath(join(props.root, props.theme.path))}
+        >
+          {t("theme.reveal")}
+        </Button>
       </div>
-      <Show when={open()}>
-        <ThemeActions root={props.root} theme={props.theme} onChanged={props.onChanged} />
-      </Show>
     </div>
   );
 }
 
-/** 主题页签：已装的主题、当前用的是哪个、换与删。
+/** 主题页签：已装的主题在上，市场在下。
  *
- *  市场（装新主题）在 M2：它需要索引与依赖探测，和「管理已有」不是一件事。 */
+ *  「已装」与「可装」是两件事，分成两段而不是混在一个列表里。 */
 export function ThemePanel(props: { root: string }) {
   const [themes, { refetch }] = createResource(
     () => [props.root, fsRev()] as const,
     ([path]) => siteThemes(path),
   );
-
   const changed = () => void refetch();
+  const installed = () => (themes() ?? []).map((item) => item.path);
 
   return (
     <>
       <Show when={themes()?.length} fallback={<p class="art-hint">{t("theme.empty")}</p>}>
-        <div class="site">
+        <div style={CARD_GRID}>
           <For each={themes()}>
-            {(theme) => <ThemeRow root={props.root} theme={theme} onChanged={changed} />}
+            {(theme) => <ThemeCard root={props.root} theme={theme} onChanged={changed} />}
           </For>
         </div>
       </Show>
-      <ThemeMarket root={props.root} onInstalled={changed} />
+      <ThemeMarket root={props.root} installed={installed()} onInstalled={changed} />
     </>
   );
 }

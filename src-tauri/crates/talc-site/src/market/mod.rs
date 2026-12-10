@@ -55,6 +55,8 @@ pub struct MarketTheme {
     pub summary_en: String,
     /// 克隆到哪个目录，相对仓库根。
     pub target: String,
+    /// 卡片顶部的宣传图：GitHub 的仓库预览图，不需要猜分支和文件名。
+    pub preview: Option<String>,
     /// 这个目录已经存在（装过或手动放进去的）。
     pub installed: bool,
 }
@@ -105,6 +107,7 @@ pub fn market_themes(root: &Path) -> Vec<MarketTheme> {
         .filter(|item| item.framework == profile.id)
         .map(|item| MarketTheme {
             installed: root.join(&item.target).is_dir(),
+            preview: preview_of(&item.repo),
             id: item.id,
             name: item.name,
             framework: item.framework,
@@ -118,6 +121,45 @@ pub fn market_themes(root: &Path) -> Vec<MarketTheme> {
         .collect()
 }
 
+/// GitHub 仓库的 OpenGraph 预览图。仓库改分支、换截图都不影响它。
+fn preview_of(repo: &str) -> Option<String> {
+    let rest = repo.strip_prefix("https://github.com/")?;
+    let mut parts = rest.split('/');
+    let owner = parts.next()?;
+    let name = parts.next()?;
+    if owner.is_empty() || name.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "https://opengraph.githubassets.com/1/{owner}/{name}"
+    ))
+}
+
+fn safe_segment(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
+}
+
+/// 只接受 `https://github.com/<owner>/<repo>`：市场条目来自网络，
+/// 不能让一条坏数据把克隆目标指到别处。
+fn safe_repo(repo: &str) -> bool {
+    let Some(rest) = repo.strip_prefix("https://github.com/") else {
+        return false;
+    };
+    let parts: Vec<&str> = rest.split('/').collect();
+    parts.len() == 2 && parts.iter().all(|part| safe_segment(part))
+}
+
+/// 只接受 `themes/<name>`：一层目录、不含 `..`，不会跑出仓库。
+fn safe_target(target: &str) -> bool {
+    let Some(name) = target.strip_prefix("themes/") else {
+        return false;
+    };
+    !name.contains('/') && safe_segment(name)
+}
+
 fn git_available() -> bool {
     Command::new("git")
         .arg("--version")
@@ -128,47 +170,42 @@ fn git_available() -> bool {
 
 /// 装一个主题：`git clone --depth 1`，成功后把配置里的 `theme:` 指过去。
 ///
-/// 失败分两种：目录已存在（不动它）、克隆失败（删掉半成品）。
-pub fn install_theme(root: &Path, id: &str) -> InstallResult {
+/// `repo` 与 `target` 由前端给（可能来自在线索引），所以先做形状校验：
+/// 只接受 github.com 的两段路径与 `themes/<name>` 的目标目录。
+pub fn install_from(root: &Path, repo: &str, target: &str) -> InstallResult {
     let Some(profile) = detect(root) else {
         return InstallResult::refused("unknown");
     };
-    let Some(entry) = market_themes(root).into_iter().find(|item| item.id == id) else {
+    if !safe_repo(repo) || !safe_target(target) {
         return InstallResult::refused("unknown");
-    };
-    if entry.installed {
+    }
+    let target_path = root.join(target);
+    if target_path.is_dir() {
         return InstallResult::refused("exists");
     }
     if !git_available() {
         return InstallResult::refused("no_git");
     }
 
-    let target = root.join(&entry.target);
-    if let Some(parent) = target.parent() {
+    if let Some(parent) = target_path.parent() {
         if std::fs::create_dir_all(parent).is_err() {
             return InstallResult::refused("clone_failed");
         }
     }
 
     let cloned = Command::new("git")
-        .args(["clone", "--depth", "1", &entry.repo])
-        .arg(&target)
+        .args(["clone", "--depth", "1", repo])
+        .arg(&target_path)
         .output();
-
     let ok = cloned.map(|out| out.status.success()).unwrap_or(false);
     if !ok {
         // 半成品不能留：下一次安装会撞「目录已存在」
-        let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_dir_all(&target_path);
         return InstallResult::refused("clone_failed");
     }
 
     // 目录名才是 `theme:` 要写的值：`themes/hugo-theme-stack` → `hugo-theme-stack`
-    let name = entry
-        .target
-        .rsplit('/')
-        .next()
-        .unwrap_or(entry.target.as_str())
-        .to_string();
+    let name = target.rsplit('/').next().unwrap_or(target).to_string();
     let Some(site) = profile
         .configs
         .iter()

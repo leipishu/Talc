@@ -10,6 +10,10 @@ summary: string, summary_en: string,
  */
 target: string, 
 /**
+ * 卡片顶部的宣传图：GitHub 的仓库预览图，不需要猜分支和文件名。
+ */
+preview: string | null, 
+/**
  * 这个目录已经存在（装过或手动放进去的）。
  */
 installed: boolean, };

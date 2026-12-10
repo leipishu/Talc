@@ -120,10 +120,12 @@ pub fn site_market(path: String) -> Result<Vec<MarketTheme>> {
 }
 
 /// 装主题：`git clone --depth 1`，成功后把 `theme:` 指过去。
+///
+/// `repo` 与 `target` 可能来自在线索引，所以由 `talc-site` 先做形状校验。
 #[tauri::command]
-pub fn site_theme_install(path: String, id: String) -> Result<InstallResult> {
+pub fn site_theme_install(path: String, repo: String, target: String) -> Result<InstallResult> {
     let root = normalize(&path)?;
-    Ok(talc_site::install_theme(&root, &id))
+    Ok(talc_site::install_from(&root, &repo, &target))
 }
 
 /// 更新主题：只 `git pull --ff-only`，本地改过就失败，不覆盖。

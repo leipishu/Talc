@@ -287,9 +287,13 @@ export async function siteMarket(path: string): Promise<MarketTheme[]> {
 }
 
 /** 装主题：git 克隆到 `themes/<name>`，成功后写 `theme:`。 */
-export async function siteThemeInstall(path: string, id: string): Promise<InstallResult> {
+export async function siteThemeInstall(
+  path: string,
+  repo: string,
+  target: string,
+): Promise<InstallResult> {
   requireDesktop();
-  return invoke<InstallResult>("site_theme_install", { path, id });
+  return invoke<InstallResult>("site_theme_install", { path, repo, target });
 }
 
 /** 更新主题：`git pull --ff-only`，本地改过就失败。 */

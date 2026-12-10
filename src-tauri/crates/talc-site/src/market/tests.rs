@@ -66,7 +66,11 @@ fn installing_an_existing_target_is_refused() {
     let dir = sandbox("exists");
     fs::create_dir_all(dir.join("themes/PaperMod")).unwrap();
 
-    let result = install_theme(&dir, "hugo-papermod");
+    let result = install_from(
+        &dir,
+        "https://github.com/adityatelange/hugo-PaperMod",
+        "themes/PaperMod",
+    );
     assert!(!result.applied);
     assert_eq!(result.reason.as_deref(), Some("exists"));
 
@@ -77,9 +81,42 @@ fn installing_an_existing_target_is_refused() {
 }
 
 #[test]
-fn unknown_ids_are_refused() {
+fn unknown_targets_are_refused() {
     let dir = sandbox("unknown");
-    let result = install_theme(&dir, "nope");
+    let result = install_from(&dir, "https://github.com/a/b", "public/x");
     assert_eq!(result.reason.as_deref(), Some("unknown"));
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rejects_repos_and_targets_that_could_escape() {
+    assert!(safe_repo("https://github.com/adityatelange/hugo-PaperMod"));
+    assert!(!safe_repo("https://gitlab.com/a/b"));
+    assert!(!safe_repo("https://github.com/a"));
+    assert!(!safe_repo("https://github.com/a/b/../../etc"));
+    assert!(!safe_repo("git@github.com:a/b.git"));
+
+    assert!(safe_target("themes/PaperMod"));
+    assert!(!safe_target("themes/../outside"));
+    assert!(!safe_target("themes/a/b"));
+    assert!(!safe_target("public/x"));
+}
+
+#[test]
+fn install_from_refuses_bad_shapes_before_touching_disk() {
+    let dir = sandbox("shape");
+    let result = install_from(&dir, "https://github.com/a/../b", "themes/x");
+    assert_eq!(result.reason.as_deref(), Some("unknown"));
+    assert!(!dir.join("themes/x").exists());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn preview_images_come_from_github() {
+    assert_eq!(
+        preview_of("https://github.com/adityatelange/hugo-PaperMod").as_deref(),
+        Some("https://opengraph.githubassets.com/1/adityatelange/hugo-PaperMod")
+    );
+    assert_eq!(preview_of("https://example.com/x"), None);
 }
