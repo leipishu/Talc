@@ -109,6 +109,7 @@ pub fn run() {
             commands::site::list_articles,
             commands::site::site_sections,
             commands::site::site_config,
+            commands::site::site_patch_config,
             commands::site::search_articles,
             commands::site::new_article,
             commands::site::check_document,

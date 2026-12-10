@@ -1,7 +1,7 @@
 //! 站点命令：文章库、搜索、新建文章、发布前检查。
 
 use talc_core::{normalize, Result};
-use talc_site::{Article, ConfigEntry, Issue, Section};
+use talc_site::{Article, ConfigEntry, Issue, PatchResult, Section};
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {
@@ -21,6 +21,18 @@ pub fn site_sections(path: String) -> Result<Vec<Section>> {
 pub fn site_config(path: String) -> Result<Vec<ConfigEntry>> {
     let target = normalize(&path)?;
     Ok(talc_site::site_config(&target))
+}
+
+/// 改一个标量：只替换命中的那一行，写前备份。拒绝时返回 `applied = false`。
+#[tauri::command]
+pub fn site_patch_config(
+    path: String,
+    file: String,
+    key: String,
+    value: String,
+) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::patch_config(&root, &file, &key, &value)
 }
 
 /// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，

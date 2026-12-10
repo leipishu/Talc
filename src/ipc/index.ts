@@ -9,6 +9,7 @@ import type { Issue } from "./bindings/Issue";
 import type { ArticleSearch } from "./bindings/ArticleSearch";
 import type { Section } from "./bindings/Section";
 import type { ConfigEntry } from "./bindings/ConfigEntry";
+import type { PatchResult } from "./bindings/PatchResult";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -180,6 +181,19 @@ export type { Risk } from "./bindings/Risk";
 export async function siteConfig(path: string): Promise<ConfigEntry[]> {
   requireDesktop();
   return invoke<ConfigEntry[]>("site_config", { path });
+}
+
+/** 改一个标量：后端只替换命中的那一行，写前备份到 `.talc/backup`。 */
+export type { PatchResult } from "./bindings/PatchResult";
+
+export async function sitePatchConfig(
+  path: string,
+  file: string,
+  key: string,
+  value: string,
+): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_patch_config", { path, file, key, value });
 }
 
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */

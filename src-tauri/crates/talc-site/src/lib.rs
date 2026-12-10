@@ -8,6 +8,7 @@ mod check;
 mod config;
 mod dict;
 mod new_article;
+mod patch;
 mod profile;
 mod search;
 mod sections;
@@ -17,6 +18,7 @@ pub use check::{check, Issue};
 pub use config::{site_config, ConfigEntry};
 pub use dict::{ConfigFieldView, ConfigKind, Risk};
 pub use new_article::create_article;
+pub use patch::{patch_config, writable_configs, PatchResult};
 pub use profile::{
     detect, BundleRule, ConfigFile, ConfigFormat, ConfigRole, ContentRoot, ParseMode, RootKind,
     SectionRules, SiteProfile, Taxonomy,

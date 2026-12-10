@@ -1,8 +1,8 @@
 import { For, Show, createResource, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
-import { fsRev } from "../../app/store";
-import { openExternal, siteConfig, type ConfigEntry, type Risk } from "../../ipc";
+import { fsRev, showToast } from "../../app/store";
+import { openExternal, siteConfig, sitePatchConfig, type ConfigEntry, type Risk } from "../../ipc";
 import { Button } from "../kit/core/Button";
 
 /** 字典里的键是数据，不是字面量：这里必须放宽到 string。 */
@@ -16,7 +16,7 @@ const RISK: Partial<Record<Risk, MessageKey>> = {
 };
 
 /** 展开后的引导：一句说明、一个示例、改错的后果、去哪查文档。 */
-function ConfigDetail(props: { entry: ConfigEntry }) {
+function ConfigDetail(props: { entry: ConfigEntry; onEdit?: () => void }) {
   const field = () => props.entry.field;
   return (
     <div class="art-hint">
@@ -42,6 +42,11 @@ function ConfigDetail(props: { entry: ConfigEntry }) {
           </div>
         )}
       </Show>
+      <Show when={props.onEdit}>
+        <Button size="sm" appearance="bare" onClick={() => props.onEdit?.()}>
+          {t("site.edit")}
+        </Button>
+      </Show>
       <Show when={field().doc}>
         {(doc) => (
           <Button size="sm" appearance="bare" onClick={() => void openExternal(doc())}>
@@ -53,33 +58,89 @@ function ConfigDetail(props: { entry: ConfigEntry }) {
   );
 }
 
+/** 就地改一个标量：回车保存，Esc 取消。写盘在后端，带备份与行级补丁。 */
+function ConfigEditor(props: { entry: ConfigEntry; root: string; onDone: () => void }) {
+  const [draft, setDraft] = createSignal(props.entry.value ?? "");
+
+  const commit = async () => {
+    const file = props.entry.file;
+    if (!file) return;
+    try {
+      const result = await sitePatchConfig(props.root, file, props.entry.field.key, draft());
+      showToast(result.applied ? t("site.patchDone") : t("site.patchRefused"));
+    } catch {
+      showToast(t("site.patchRefused"));
+    }
+    props.onDone();
+  };
+
+  return (
+    <div class="art-new">
+      <input
+        class="art-new__input"
+        value={draft()}
+        ref={(el) => el.focus()}
+        onInput={(event) => setDraft(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            void commit();
+          }
+          if (event.key === "Escape") {
+            event.preventDefault();
+            props.onDone();
+          }
+        }}
+      />
+    </div>
+  );
+}
+
 /** 一行配置：点开才显示说明、示例、风险与文档——默认不铺开一堵字墙。 */
-function ConfigRow(props: { entry: ConfigEntry }) {
+function ConfigRow(props: { entry: ConfigEntry; root: string; onSaved: () => void }) {
   const [open, setOpen] = createSignal(false);
+  const [editing, setEditing] = createSignal(false);
   const field = () => props.entry.field;
   const toggle = () => setOpen(!open());
 
   return (
     <div>
-      <div
-        class="site__row"
-        role="button"
-        tabIndex={0}
-        aria-expanded={open()}
-        style={{ cursor: "pointer" }}
-        onClick={toggle}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            toggle();
-          }
-        }}
+      <Show
+        when={editing()}
+        fallback={
+          <div
+            class="site__row"
+            role="button"
+            tabIndex={0}
+            aria-expanded={open()}
+            style={{ cursor: "pointer" }}
+            onClick={toggle}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                toggle();
+              }
+            }}
+          >
+            <span title={field().key}>{tr(field().label)}</span>
+            <b title={props.entry.file ?? ""}>{props.entry.value ?? t("site.configNotSet")}</b>
+          </div>
+        }
       >
-        <span title={field().key}>{tr(field().label)}</span>
-        <b title={props.entry.file ?? ""}>{props.entry.value ?? t("site.configNotSet")}</b>
-      </div>
-      <Show when={open()}>
-        <ConfigDetail entry={props.entry} />
+        <ConfigEditor
+          entry={props.entry}
+          root={props.root}
+          onDone={() => {
+            setEditing(false);
+            props.onSaved();
+          }}
+        />
+      </Show>
+      <Show when={open() && !editing()}>
+        <ConfigDetail
+          entry={props.entry}
+          onEdit={props.entry.writable ? () => setEditing(true) : undefined}
+        />
       </Show>
     </div>
   );
@@ -87,9 +148,9 @@ function ConfigRow(props: { entry: ConfigEntry }) {
 
 /** 配置页签：字典顺序、真实取值、按需展开的引导。
  *
- *  只读：这里不写盘。TS/JS 配置整体标「只读」，YAML/TOML 也等到写回那一期。 */
+ *  能写的只有 YAML / TOML；TS/JS 配置整体标「只读」，这里不给修改入口。 */
 export function ConfigList(props: { root: string }) {
-  const [entries] = createResource(
+  const [entries, { refetch }] = createResource(
     () => [props.root, fsRev()] as const,
     ([path]) => siteConfig(path),
   );
@@ -102,7 +163,9 @@ export function ConfigList(props: { root: string }) {
         <p class="art-hint">{t("site.configReadOnly")}</p>
       </Show>
       <div class="site">
-        <For each={entries()}>{(entry) => <ConfigRow entry={entry} />}</For>
+        <For each={entries()}>
+          {(entry) => <ConfigRow entry={entry} root={props.root} onSaved={() => void refetch()} />}
+        </For>
       </div>
     </Show>
   );
