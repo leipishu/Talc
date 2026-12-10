@@ -70,13 +70,19 @@ function useInstall(props: {
     return event && event.id === job() ? (event.percent ?? 0) : null;
   };
 
-  return { job, install, cancel, percent };
+  const detail = () => {
+    const event = props.event();
+    return event && event.id === job() ? event.detail : null;
+  };
+
+  return { job, install, cancel, percent, detail };
 }
 
 /** 安装槽：平时是「安装」，跑起来换成「取消」——进度看卡片底边那条线。 */
 function InstallSlot(props: {
   installed: boolean;
   job: () => number | null;
+  detail: () => string | null;
   onInstall: () => void;
   onCancel: () => void;
 }) {
@@ -89,6 +95,7 @@ function InstallSlot(props: {
         </Button>
       }
     >
+      <span>{props.detail() ?? ""}</span>
       <Button size="sm" appearance="bare" onClick={props.onCancel}>
         {t("theme.cancel")}
       </Button>
@@ -101,6 +108,7 @@ function CardFooter(props: {
   theme: MarketTheme;
   installed: boolean;
   job: () => number | null;
+  detail: () => string | null;
   onInstall: () => void;
   onCancel: () => void;
 }) {
@@ -109,6 +117,7 @@ function CardFooter(props: {
       <InstallSlot
         installed={props.installed}
         job={props.job}
+        detail={props.detail}
         onInstall={props.onInstall}
         onCancel={props.onCancel}
       />
@@ -197,6 +206,7 @@ export function MarketCard(props: {
         theme={props.theme}
         installed={props.installed}
         job={action.job}
+        detail={action.detail}
         onInstall={() => void action.install()}
         onCancel={action.cancel}
       />

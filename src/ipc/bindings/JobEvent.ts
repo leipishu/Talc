@@ -9,4 +9,8 @@ percent: number | null,
 /**
  * 失败时的最后一行输出。
  */
-message: string | null, };
+message: string | null, 
+/**
+ * 传输了多少（`1.20 MiB`）之类的即时信息。
+ */
+detail: string | null, };

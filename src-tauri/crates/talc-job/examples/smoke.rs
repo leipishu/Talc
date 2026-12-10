@@ -22,8 +22,8 @@ fn main() {
     };
     let on_event: talc_job::OnEvent = Arc::new(|event| {
         println!(
-            "[event] id={} {:?} percent={:?} tail={:?}",
-            event.id, event.state, event.percent, event.message
+            "[event] id={} {:?} percent={:?} detail={:?} tail={:?}",
+            event.id, event.state, event.percent, event.detail, event.message
         );
     });
 

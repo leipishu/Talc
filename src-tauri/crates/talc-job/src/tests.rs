@@ -34,3 +34,27 @@ fn keeps_plain_lines_too() {
         vec!["Cloning into 'x'...", "remote: Enumerating objects"]
     );
 }
+
+#[test]
+fn phases_map_into_one_overall_bar() {
+    // 数对象只占 0–6，不会在 100% 时把整条进度顶满
+    let counting = progress_of("remote: Counting objects: 100% (12/12)").unwrap();
+    assert_eq!(counting.percent, 6);
+
+    // 传输是主体：12–95
+    let half = progress_of("Receiving objects:  50% (5/10), 1.20 MiB | 300.00 KiB/s").unwrap();
+    assert_eq!(half.percent, 53);
+    assert_eq!(half.detail.as_deref(), Some("1.20 MiB"));
+
+    let done = progress_of("Receiving objects: 100% (10/10), 2.40 MiB | 1.20 MiB/s").unwrap();
+    assert_eq!(done.percent, 95);
+
+    let deltas = progress_of("Resolving deltas:  50% (3/6)").unwrap();
+    assert_eq!(deltas.percent, 97);
+}
+
+#[test]
+fn ignores_lines_without_a_known_phase() {
+    assert!(progress_of("Cloning into 'x'...").is_none());
+    assert!(progress_of("remote: Total 10 (delta 0)").is_none());
+}

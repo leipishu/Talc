@@ -27,7 +27,7 @@ use talc_core::Result;
 use ts_rs::TS;
 
 /// 进度至少跨这么多才发一次事件。
-const STEP: u8 = 5;
+const STEP: u8 = 2;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "lowercase")]
@@ -48,6 +48,8 @@ pub struct JobEvent {
     pub percent: Option<u8>,
     /// 失败时的最后一行输出。
     pub message: Option<String>,
+    /// 传输了多少（`1.20 MiB`）之类的即时信息。
+    pub detail: Option<String>,
 }
 
 /// 要跑什么。
@@ -66,6 +68,7 @@ struct Entry {
     cancelled: bool,
     /// 最后一行非空输出，失败时给用户看
     tail: Option<String>,
+    detail: Option<String>,
 }
 
 static REGISTRY: OnceLock<Mutex<HashMap<u32, Arc<Mutex<Entry>>>>> = OnceLock::new();
@@ -84,7 +87,55 @@ fn emit(on_event: &OnEvent, id: u32, entry: &Arc<Mutex<Entry>>) {
         state: guard.state,
         percent: guard.percent,
         message: guard.tail.clone(),
+        detail: guard.detail.clone(),
     });
+}
+
+/// 一个阶段的进度与它的总进度区间。
+///
+/// git 会先「数对象」、再「压缩」、再「传输」、最后「解 delta」，
+/// **每个阶段都各自走到 100%**。把任意一行的百分比直接当总进度，
+/// 就会在 `Counting objects: 100%` 时跳到满格，然后一直卡在那儿——
+/// 这正是「进度条一下子到底」的原因。
+pub struct Progress {
+    pub percent: u8,
+    pub detail: Option<String>,
+}
+
+/// 阶段 → (起点, 终点)。传输占大头，因为它才是真正在下载的部分。
+fn phase_of(line: &str) -> Option<(u8, u8)> {
+    if line.contains("Receiving objects") {
+        Some((12, 95))
+    } else if line.contains("Resolving deltas") {
+        Some((95, 100))
+    } else if line.contains("Compressing objects") {
+        Some((6, 12))
+    } else if line.contains("Counting objects") || line.contains("Enumerating objects") {
+        Some((0, 6))
+    } else {
+        None
+    }
+}
+
+/// `Receiving objects:  45% (123/273), 1.20 MiB | 300.00 KiB/s`
+/// → 总进度 12..95 区间里的 45%，附带 `1.20 MiB`。
+pub fn progress_of(line: &str) -> Option<Progress> {
+    let (low, high) = phase_of(line)?;
+    let percent = percent_of(line)?;
+    let span = u16::from(high - low);
+    let overall = u16::from(low) + span * u16::from(percent) / 100;
+    Some(Progress {
+        percent: u8::try_from(overall).unwrap_or(high),
+        detail: detail_of(line),
+    })
+}
+
+/// 括号后面那截「传了多少」：`1.20 MiB`。
+fn detail_of(line: &str) -> Option<String> {
+    let head = line.split('|').next()?.trim();
+    let at = head.rfind(')')?;
+    let detail = head[at + 1..].trim().trim_start_matches([',', ' ']).trim();
+    (!detail.is_empty()).then(|| detail.to_string())
 }
 
 /// `Receiving objects:  42% (…)` → 42。
@@ -136,7 +187,14 @@ fn pump<R: Read + Send + 'static>(
                     return;
                 };
                 guard.tail = Some(line.trim().to_string());
-                let next = track.then(|| percent_of(line)).flatten();
+                let progress = track.then(|| progress_of(line)).flatten();
+                let next = progress.as_ref().map(|item| item.percent);
+                // 只要「1.20 MiB」这种：`done.` 之类不是传输量
+                if let Some(detail) = progress.and_then(|item| item.detail) {
+                    if detail.starts_with(|ch: char| ch.is_ascii_digit()) {
+                        guard.detail = Some(detail);
+                    }
+                }
                 let changed = match (next, guard.percent) {
                     (Some(value), Some(previous)) => {
                         value >= previous.saturating_add(STEP) || value == 100
@@ -186,6 +244,7 @@ pub fn start(spec: Spec, on_event: OnEvent) -> Result<u32> {
         pid: Some(child.id()),
         cancelled: false,
         tail: None,
+        detail: None,
     }));
 
     if let Ok(mut guard) = registry().lock() {
