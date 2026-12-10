@@ -189,6 +189,12 @@ pub fn dev_status(path: String) -> Result<talc_dev::DevStatus> {
     Ok(talc_dev::status(&root))
 }
 
+/// 这个地址允不允许被 iframe 框。禁止时前端要换成「在浏览器打开」。
+#[tauri::command]
+pub fn dev_frame_blocked(url: String) -> Result<bool> {
+    Ok(talc_dev::frame_blocked(&url))
+}
+
 #[tauri::command]
 pub fn dev_log(path: String) -> Result<Vec<String>> {
     let root = normalize(&path)?;

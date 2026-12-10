@@ -326,6 +326,12 @@ export async function devStatus(path: string): Promise<DevStatus> {
   return invoke<DevStatus>("dev_status", { path });
 }
 
+/** 这个地址允不允许被 iframe 框。禁止时改用系统浏览器。 */
+export async function devFrameBlocked(url: string): Promise<boolean> {
+  requireDesktop();
+  return invoke<boolean>("dev_frame_blocked", { url });
+}
+
 /** 最近 500 行输出。 */
 export async function devLog(path: string): Promise<string[]> {
   requireDesktop();

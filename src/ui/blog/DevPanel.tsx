@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { showToast } from "../../app/store";
+import { openVirtual } from "../../app/modes/store";
 import {
   devCommand,
   devLog,
@@ -26,6 +27,7 @@ function DevControls(props: {
   root: string;
   status: () => DevStatus | null;
   onStatus: (next: DevStatus) => void;
+  onPreview: () => void;
 }) {
   const [busy, setBusy] = createSignal(false);
   const command = () => props.status()?.state ?? "stopped";
@@ -57,6 +59,9 @@ function DevControls(props: {
         onClick={() => void run(() => devStop(props.root))}
       >
         {t("dev.stop")}
+      </Button>
+      <Button size="sm" appearance="ghost" disabled={!url()} onClick={props.onPreview}>
+        {t("preview.open")}
       </Button>
       <Button
         size="sm"
@@ -144,7 +149,12 @@ export function DevPanel(props: { root: string }) {
         </Show>
       </div>
       <Show when={command()} fallback={<p class="art-hint">{t("dev.noCommand")}</p>}>
-        <DevControls root={props.root} status={status} onStatus={setStatus} />
+        <DevControls
+          root={props.root}
+          status={status}
+          onStatus={setStatus}
+          onPreview={() => openVirtual("preview", props.root)}
+        />
       </Show>
       <DevLog root={props.root} tick={tick()} />
     </>

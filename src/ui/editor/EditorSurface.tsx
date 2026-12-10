@@ -24,6 +24,11 @@ const Console = Async<{ root: string }>("chunk:console", chunk.siteConsole, () =
   <div class="editor-host" />
 ));
 
+/** 预览也是虚拟标签：一个 iframe，指向开发服务器。 */
+const Preview = Async<{ root: string }>("chunk:preview", chunk.devPreview, () => (
+  <div class="editor-host" />
+));
+
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
 export function EditorSurface(props: { leafId?: LeafId }) {
@@ -35,7 +40,13 @@ export function EditorSurface(props: { leafId?: LeafId }) {
 
   return (
     <Show when={virtual()} fallback={<EditorPane leafId={pane()} />}>
-      <Console root={ctx.session.root ?? ""} />
+      {(tab) =>
+        tab().kind === "console" ? (
+          <Console root={ctx.session.root ?? ""} />
+        ) : (
+          <Preview root={ctx.session.root ?? ""} />
+        )
+      }
     </Show>
   );
 }

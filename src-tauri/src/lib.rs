@@ -124,6 +124,7 @@ pub fn run() {
             commands::site::dev_stop,
             commands::site::dev_status,
             commands::site::dev_log,
+            commands::site::dev_frame_blocked,
             commands::site::search_articles,
             commands::site::new_article,
             commands::site::check_document,

@@ -11,7 +11,7 @@
 mod probe;
 mod process;
 
-pub use probe::{reachable, url_in};
+pub use probe::{blocked_by_headers, frame_blocked, reachable, url_in};
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
