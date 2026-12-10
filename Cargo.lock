@@ -3782,6 +3782,7 @@ dependencies = [
  "serde_json",
  "talc-assoc",
  "talc-core",
+ "talc-dev",
  "talc-git",
  "talc-index",
  "talc-md",
@@ -3809,6 +3810,15 @@ name = "talc-core"
 version = "0.0.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "talc-dev"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "talc-core",
+ "ts-rs",
 ]
 
 [[package]]
