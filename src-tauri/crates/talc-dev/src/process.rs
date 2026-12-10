@@ -1,12 +1,15 @@
 //! 进程的起与杀。
+//!
+//! 起进程一律走 `talc_core::process::command`：应用是 GUI 子系统，
+//! 直接 `Command::new` 会给 `npm` 这类控制台程序新开一个空的黑色终端窗口。
 
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 
 use talc_core::{codes, AppError, Result};
 
 pub fn spawn(root: &Path, program: &str, args: &[String]) -> Result<Child> {
-    Command::new(program)
+    talc_core::process::command(program)
         .args(args)
         .current_dir(root)
         .stdin(Stdio::null())
@@ -24,17 +27,17 @@ pub fn spawn(root: &Path, program: &str, args: &[String]) -> Result<Child> {
 /// 这也是「停止失败时要把 PID 告诉用户」的原因。
 #[cfg(windows)]
 pub fn kill_tree(pid: u32) {
-    let _ = Command::new("taskkill")
+    let _ = talc_core::process::command("taskkill")
         .args(["/PID", &pid.to_string(), "/T", "/F"])
         .output();
 }
 
 #[cfg(not(windows))]
 pub fn kill_tree(pid: u32) {
-    let _ = Command::new("pkill")
+    let _ = std::process::Command::new("pkill")
         .args(["-TERM", "-P", &pid.to_string()])
         .output();
-    let _ = Command::new("kill")
+    let _ = std::process::Command::new("kill")
         .args(["-TERM", &pid.to_string()])
         .output();
 }
