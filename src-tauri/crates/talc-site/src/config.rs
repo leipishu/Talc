@@ -13,8 +13,8 @@ use std::path::Path;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::dict::{self, ConfigFieldView};
-use crate::profile::{detect, ConfigRole};
+use crate::dict::{self, ConfigFieldView, ConfigKind, Risk};
+use crate::profile::{detect, ConfigFormat, ConfigRole};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -26,6 +26,8 @@ pub struct ConfigEntry {
     /// 这是真正生效的那一个。
     pub file: Option<String>,
     pub writable: bool,
+    /// 字典里有没有这个键。没有的按原键名显示，并标「未收录」。
+    pub known: bool,
 }
 
 /// `key: value` / `key = value` / `"key": "value"` 三种写法都认。
@@ -259,7 +261,90 @@ pub fn site_config(root: &Path) -> Vec<ConfigEntry> {
                 value,
                 file,
                 writable,
+                known: true,
             }
         })
+        .chain(unlisted(&profile, &files))
         .collect()
+}
+
+/// 文件里有、字典里没有的顶层键。只对 YAML / TOML / JSON 做：
+/// TS 配置的顶层是 `export default {`，逐行猜没有意义。
+fn unlisted(
+    profile: &crate::profile::SiteProfile,
+    files: &[(String, String, bool)],
+) -> Vec<ConfigEntry> {
+    let known: Vec<&str> = dict::fields_for(profile.id)
+        .iter()
+        .map(|field| field.key)
+        .collect();
+
+    let mut out = Vec::new();
+    for (path, text, writable) in files {
+        let Some(config) = profile.configs.iter().find(|item| &item.path == path) else {
+            continue;
+        };
+        if !matches!(
+            config.format,
+            ConfigFormat::Yaml | ConfigFormat::Toml | ConfigFormat::Json
+        ) {
+            continue;
+        }
+        // 拆分文件属于字典里的某个块（`menus.yaml` → `menus`）：块内子键由用户定义，
+        // 一个个列出来只是噪音。
+        if let Some(prefix) = file_prefix(path) {
+            if known.contains(&prefix) {
+                continue;
+            }
+        }
+        let lines: Vec<&str> = text.lines().collect();
+
+        for line in &lines {
+            let trimmed = line.trim_start();
+            if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('-') {
+                continue;
+            }
+            if line.len() - trimmed.len() > 0 && !trimmed.starts_with('[') {
+                continue;
+            }
+            let Some(name) = key_name(trimmed) else {
+                continue;
+            };
+            let name = name
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .to_string();
+            if name.is_empty() || known.contains(&name.as_str()) {
+                continue;
+            }
+            // `pagination` 是 `pagination.pagerSize` 的父块，字典已经覆盖
+            if known
+                .iter()
+                .any(|item| item.starts_with(&format!("{name}.")))
+            {
+                continue;
+            }
+            if out.iter().any(|item: &ConfigEntry| item.field.key == name) {
+                continue;
+            }
+
+            out.push(ConfigEntry {
+                field: ConfigFieldView {
+                    key: name.clone(),
+                    label: String::new(),
+                    summary: String::new(),
+                    kind: ConfigKind::Text,
+                    example: None,
+                    options: Vec::new(),
+                    risk: Risk::Safe,
+                    doc: None,
+                },
+                value: value_at(text, &name),
+                file: Some(path.clone()),
+                writable: *writable,
+                known: false,
+            });
+        }
+    }
+    out
 }

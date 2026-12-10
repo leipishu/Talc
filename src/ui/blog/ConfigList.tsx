@@ -20,7 +20,9 @@ function ConfigDetail(props: { entry: ConfigEntry; onEdit?: () => void }) {
   const field = () => props.entry.field;
   return (
     <div class="art-hint">
-      <div>{tr(field().summary)}</div>
+      <Show when={props.entry.known} fallback={<div>{t("site.configUnknown")}</div>}>
+        <div>{tr(field().summary)}</div>
+      </Show>
       <Show when={field().example}>
         {(example) => (
           <div>
@@ -147,7 +149,7 @@ function ConfigRow(props: { entry: ConfigEntry; root: string; onSaved: () => voi
               }
             }}
           >
-            <span title={field().key}>{tr(field().label)}</span>
+            <span title={field().key}>{props.entry.known ? tr(field().label) : field().key}</span>
             <b title={props.entry.file ?? ""}>{props.entry.value ?? t("site.configNotSet")}</b>
           </div>
         }

@@ -456,6 +456,7 @@
   "site.configRisk": "Heads up",
   "site.configDoc": "Docs",
   "site.configSource": "Source",
+  "site.configUnknown": "Not in the dictionary; edit it in the file",
   "site.edit": "Edit",
   "site.patchDone": "Saved",
   "site.patchRefused": "This key cannot be edited here; use the editor",

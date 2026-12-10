@@ -10,4 +10,8 @@ value: string | null,
  * 值来自哪个文件。多文件覆盖时（`hugo.toml` + `config/_default/params.yaml`）
  * 这是真正生效的那一个。
  */
-file: string | null, writable: boolean, };
+file: string | null, writable: boolean, 
+/**
+ * 字典里有没有这个键。没有的按原键名显示，并标「未收录」。
+ */
+known: boolean, };
