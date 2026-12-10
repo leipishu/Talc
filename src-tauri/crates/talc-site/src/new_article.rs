@@ -86,7 +86,7 @@ pub fn create_article(
         Some(value) => relative_dir(value)?,
         None => std::path::PathBuf::from(
             detect(root)
-                .and_then(|profile| profile.content_roots.first().cloned())
+                .and_then(|profile| profile.roots.first().map(|item| item.path.clone()))
                 .unwrap_or_else(|| ".".to_string()),
         ),
     };

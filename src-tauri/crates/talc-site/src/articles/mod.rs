@@ -311,7 +311,13 @@ fn walk(
 /// Every markdown file under the detected content roots, newest first.
 pub fn list_articles(root: &Path) -> Vec<Article> {
     let roots = detect(root)
-        .map(|profile| profile.content_roots)
+        .map(|profile| {
+            profile
+                .roots
+                .iter()
+                .map(|item| item.path.clone())
+                .collect::<Vec<String>>()
+        })
         .unwrap_or_else(|| vec![".".to_string()]);
 
     let mut out = Vec::new();

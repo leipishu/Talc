@@ -17,6 +17,25 @@ export type { Node as VaultNode } from "./bindings/Node";
 
 export type { SiteProfile } from "./bindings/SiteProfile";
 
+/** 站点画像的组成部分：内容根、配置文件清单、目录描述符规则、分类法。 */
+export type { ContentRoot } from "./bindings/ContentRoot";
+
+export type { RootKind } from "./bindings/RootKind";
+
+export type { ConfigFile } from "./bindings/ConfigFile";
+
+export type { ConfigFormat } from "./bindings/ConfigFormat";
+
+export type { ConfigRole } from "./bindings/ConfigRole";
+
+export type { ParseMode } from "./bindings/ParseMode";
+
+export type { SectionRules } from "./bindings/SectionRules";
+
+export type { BundleRule } from "./bindings/BundleRule";
+
+export type { Taxonomy } from "./bindings/Taxonomy";
+
 export type { ArticleKind } from "./bindings/ArticleKind";
 
 export type { Article } from "./bindings/Article";
