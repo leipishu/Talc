@@ -3847,6 +3847,7 @@ name = "talc-site"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "talc-core",
  "talc-md",
  "ts-rs",
