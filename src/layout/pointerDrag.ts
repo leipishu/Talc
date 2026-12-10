@@ -1,9 +1,14 @@
-/** 在元素上做一次指针拖拽：捕获指针、绑好 move，返回收尾函数。
+/** 在元素上做一次指针拖拽，返回收尾函数。
  *
- *  为什么不用 window 上的 pointermove/up：鼠标移出窗口再松开，up 收不到，
- *  监听就永远挂着——「手松了它还在走」，下一次按下又多挂一份，两份同时改同一个值，
- *  就成了「拖不动、过一会儿突然跳」。捕获之后事件一定回到这个元素，
- *  `pointercancel` / `lostpointercapture` 也会送到（切窗口、系统接管触摸都走这两条）。
+ *  两头都要顾：
+ *  - **指针捕获**（`setPointerCapture`）让鼠标移出窗口后仍能收到 move/up——
+ *    否则松手时 `pointerup` 收不到，监听永远挂着，「手松了它还在走」。
+ *  - **监听挂在 window 上**，不挂在元素上：拖动会改布局，元素可能被重建，
+ *    挂在元素上的监听会跟着一起没，表现就是「按住不动」。
+ *    挂在 window 上不受重建影响，事件从被捕获的元素冒泡上来照样收得到。
+ *
+ *  再加一道保险：`pointermove` 里发现 `buttons === 0`（鼠标已经松开，只是 up 丢了）
+ *  就主动收尾；窗口失焦（切到别的应用）也收。
  *
  *  返回的收尾函数是幂等的：重复调用、在 `pointerup` 里再调一次都没事。 */
 export function beginPointerDrag(
@@ -17,23 +22,33 @@ export function beginPointerDrag(
   const stop = (): void => {
     if (stopped) return;
     stopped = true;
-    handle.removeEventListener("pointermove", move);
-    handle.removeEventListener("pointerup", stop);
-    handle.removeEventListener("pointercancel", stop);
-    handle.removeEventListener("lostpointercapture", stop);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+    window.removeEventListener("blur", stop);
     if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
     onStop();
   };
 
-  // 捕获失败（指针已经抬起、元素已卸载）不该让整次拖拽崩掉，退化成普通监听
+  const onMove = (event: PointerEvent): void => {
+    // 鼠标已经松开但 up 丢了（比如在窗口外松的）：别继续跟
+    if (event.pointerId === pointerId && event.buttons === 0) {
+      stop();
+      return;
+    }
+    move(event);
+  };
+
+  // 捕获失败（指针已抬起、元素已卸载）不该让整次拖拽崩掉
   try {
     handle.setPointerCapture(pointerId);
   } catch {
-    /* 没有捕获也能拖，只是窗口外松开可能收不到 up */
+    /* 没有捕获也能拖，只是窗口外松开要靠 buttons === 0 兜底 */
   }
-  handle.addEventListener("pointermove", move);
-  handle.addEventListener("pointerup", stop);
-  handle.addEventListener("pointercancel", stop);
-  handle.addEventListener("lostpointercapture", stop);
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+  window.addEventListener("blur", stop);
   return stop;
 }
