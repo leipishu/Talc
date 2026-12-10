@@ -25,8 +25,10 @@ import {
   topicOf,
   writeCache,
   type MarketTheme,
+  type Source,
 } from "./marketSource";
 import { Pager } from "./Pager";
+import { Segmented } from "../kit/core/Segmented";
 
 /** 安装动作：一个异步调用 + 一个忙碌位，和渲染分开。 */
 function useInstall(root: string, theme: MarketTheme, onInstalled: () => void) {
@@ -121,7 +123,7 @@ function MarketCard(props: {
  *
  *  搜索走服务端：`term` 变了就回第一页重新问 GitHub，
  *  所以「命中多少就多少页」，不会把没命中的页也翻一遍。 */
-function useMarket(topic: () => string, term: () => string) {
+function useMarket(topic: () => string, term: () => string, source: () => Source) {
   const [items, setItems] = createSignal<MarketTheme[]>([]);
   const [total, setTotal] = createSignal(0);
   const [page, setPage] = createSignal(1);
@@ -133,7 +135,7 @@ function useMarket(topic: () => string, term: () => string) {
     setFailed(false);
 
     // 看过的页直接给缓存，翻回来不该再打接口
-    const cached = readCache(topic(), next, term());
+    const cached = readCache(topic(), next, term(), source());
     if (cached && Date.now() - cached.at < TTL) {
       setItems(cached.items);
       setTotal(cached.total);
@@ -143,11 +145,11 @@ function useMarket(topic: () => string, term: () => string) {
 
     setBusy(true);
     try {
-      const result = await fetchPage(topic(), next, term());
+      const result = await fetchPage(topic(), next, term(), source());
       setItems(result.items);
       setTotal(result.total);
       setPage(next);
-      writeCache(topic(), term(), {
+      writeCache(topic(), term(), source(), {
         at: Date.now(),
         items: result.items,
         total: result.total,
@@ -163,6 +165,7 @@ function useMarket(topic: () => string, term: () => string) {
   createEffect(() => {
     topic();
     term();
+    source();
     untrack(() => void go(1));
   });
 
@@ -174,6 +177,8 @@ function useMarket(topic: () => string, term: () => string) {
 function MarketHeader(props: {
   onSearch: (value: string) => void;
   onRefresh: () => void;
+  source: Source;
+  onSource: (next: Source) => void;
   page: number;
   pages: number;
   total: number;
@@ -185,6 +190,19 @@ function MarketHeader(props: {
         <span>▾</span>
         <span class="art-title">{t("theme.market")}</span>
         <span class="art-meta">{t("theme.sortedByStars")}</span>
+      </div>
+      <div class="art-new">
+        <Segmented
+          size="sm"
+          value={props.source}
+          label={t("theme.source")}
+          title={t("theme.sourceHint")}
+          options={[
+            { id: "topic", label: t("theme.sourceTopic") },
+            { id: "extra", label: t("theme.sourceExtra") },
+          ]}
+          onPick={props.onSource}
+        />
       </div>
       <div class="art-new">
         <Input
@@ -211,7 +229,8 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
   const framework = () => vault()?.site?.id ?? "";
   const topic = () => topicOf(framework());
   const [term, setTerm] = createSignal("");
-  const market = useMarket(topic, term);
+  const [source, setSource] = createSignal<Source>("topic");
+  const market = useMarket(topic, term, source);
   const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
 
   // 每敲一个字就打一次接口会被限流，等 400ms
@@ -226,6 +245,8 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
     <Show when={topic()}>
       <MarketHeader
         onSearch={search}
+        source={source()}
+        onSource={setSource}
         onRefresh={() => void market.go(market.page())}
         page={market.page()}
         pages={market.pages()}
