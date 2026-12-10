@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createResource, createSignal } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { showToast } from "../../app/store";
@@ -16,111 +16,17 @@ import {
   CARD_SHOT,
   CARD_TITLE,
 } from "./cardStyles";
-
-/** 主题从 GitHub 的仓库搜索来，应用里不存任何清单。
- *
- *  每个框架一个 topic（`hugo-theme` / `hexo-theme`），按 star 排序取前 40 条。
- *  未鉴权的搜索接口是 10 次/分钟，所以结果缓存 24 小时：打开面板不该每次都打接口。 */
-const TOPICS: Record<string, string> = {
-  hugo: "hugo-theme",
-  hexo: "hexo-theme",
-  docusaurus: "docusaurus-theme",
-  astro: "astro-theme",
-};
-
-const TTL = 24 * 60 * 60 * 1000;
-
-export interface MarketTheme {
-  id: string;
-  name: string;
-  repo: string;
-  demo: string | null;
-  license: string;
-  summary: string;
-  target: string;
-  preview: string | null;
-  stars: number;
-}
-
-interface GhRepo {
-  full_name: string;
-  name: string;
-  description: string | null;
-  html_url: string;
-  homepage: string | null;
-  stargazers_count: number;
-  license: { spdx_id: string | null } | null;
-}
-
-interface Cache {
-  at: number;
-  items: MarketTheme[];
-}
-
-function cacheKey(topic: string): string {
-  return `talc.market.v1.${topic}`;
-}
-
-function readCache(topic: string): Cache | null {
-  try {
-    const raw = localStorage.getItem(cacheKey(topic));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Cache;
-    return Array.isArray(parsed.items) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(topic: string, items: MarketTheme[]): void {
-  try {
-    localStorage.setItem(cacheKey(topic), JSON.stringify({ at: Date.now(), items }));
-  } catch {
-    // 存不下就算了，下次重新取
-  }
-}
-
-function toTheme(repo: GhRepo): MarketTheme | null {
-  // 目录名要能安全落盘：只接受字母数字和 - _ .
-  if (!/^[A-Za-z0-9._-]+$/.test(repo.name)) return null;
-  return {
-    id: repo.full_name,
-    name: repo.name,
-    repo: repo.html_url,
-    demo: repo.homepage?.startsWith("http") ? repo.homepage : null,
-    license: repo.license?.spdx_id ?? "—",
-    summary: repo.description ?? "",
-    target: `themes/${repo.name}`,
-    preview: `https://opengraph.githubassets.com/1/${repo.full_name}`,
-    stars: repo.stargazers_count,
-  };
-}
-
-/** 拿一份主题清单：先看缓存，过期或没有就去问 GitHub。 */
-async function loadThemes(framework: string): Promise<MarketTheme[]> {
-  const topic = TOPICS[framework];
-  if (!topic) return [];
-
-  const cached = readCache(topic);
-  if (cached && Date.now() - cached.at < TTL) return cached.items;
-
-  try {
-    const response = await fetch(
-      `https://api.github.com/search/repositories?q=topic:${topic}&sort=stars&order=desc&per_page=40`,
-      { headers: { Accept: "application/vnd.github+json" } },
-    );
-    if (!response.ok) throw new Error(response.status === 403 ? "rate_limited" : "http");
-
-    const data = (await response.json()) as { items?: GhRepo[] };
-    const items = (data.items ?? []).map(toTheme).filter((item): item is MarketTheme => !!item);
-    if (items.length > 0) writeCache(topic, items);
-    return items;
-  } catch (error) {
-    // 断网或限流：有旧缓存就用旧的，没有就把错误抛给界面
-    if (cached) return cached.items;
-    throw error;
-  }
-}
+import {
+  MAX_PAGE,
+  PAGE_SIZE,
+  TTL,
+  fetchPage,
+  readCache,
+  topicOf,
+  writeCache,
+  type MarketTheme,
+} from "./marketSource";
+import { Pager } from "./Pager";
 
 /** 安装动作：一个异步调用 + 一个忙碌位，和渲染分开。 */
 function useInstall(root: string, theme: MarketTheme, onInstalled: () => void) {
@@ -198,51 +104,134 @@ function MarketCard(props: {
             </Button>
           )}
         </Show>
+        <Button
+          size="sm"
+          appearance="bare"
+          title={props.theme.repo}
+          onClick={() => void openExternal(props.theme.repo)}
+        >
+          {t("theme.github")}
+        </Button>
       </div>
     </div>
   );
 }
 
-/** 主题市场：按当前框架去 GitHub 搜 `topic:*`，结果缓存一天。 */
-export function ThemeMarket(props: { root: string; installed: string[]; onInstalled: () => void }) {
-  const framework = () => vault()?.site?.id ?? "";
-  const [themes, { refetch }] = createResource(framework, (id) => loadThemes(id));
-  const [query, setQuery] = createSignal("");
+/** 当前页的条目、总数、页码。翻页时整页替换，不做追加。 */
+function useMarket(topic: () => string) {
+  const [items, setItems] = createSignal<MarketTheme[]>([]);
+  const [total, setTotal] = createSignal(0);
+  const [page, setPage] = createSignal(1);
+  const [busy, setBusy] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
 
-  const visible = createMemo(() => {
-    const list = themes() ?? [];
-    const needle = query().trim().toLowerCase();
-    if (!needle) return list;
-    return list.filter((item) =>
-      [item.name, item.summary, item.repo].join(" ").toLowerCase().includes(needle),
-    );
+  const go = async (next: number) => {
+    if (!topic() || busy()) return;
+    setFailed(false);
+
+    // 看过的页直接给缓存，翻回来不该再打接口
+    const cached = readCache(topic(), next);
+    if (cached && Date.now() - cached.at < TTL) {
+      setItems(cached.items);
+      setTotal(cached.total);
+      setPage(next);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result = await fetchPage(topic(), next);
+      setItems(result.items);
+      setTotal(result.total);
+      setPage(next);
+      writeCache(topic(), {
+        at: Date.now(),
+        items: result.items,
+        total: result.total,
+        page: next,
+      });
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+
+  onMount(() => void go(1));
+  // 换仓库（框架变了）就回第一页
+  createEffect((previous?: string) => {
+    const now = topic();
+    if (previous && previous !== now) void go(1);
+    return now;
   });
-  const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
 
+  const pages = () => Math.max(1, Math.min(Math.ceil(total() / PAGE_SIZE), MAX_PAGE));
+  return { items, total, page, pages, busy, failed, go };
+}
+
+/** 市场头部：标题、搜索、页码、刷新。 */
+function MarketHeader(props: {
+  onSearch: (value: string) => void;
+  onRefresh: () => void;
+  page: number;
+  pages: number;
+  total: number;
+  failed: boolean;
+}) {
   return (
-    <Show
-      when={themes()?.length}
-      fallback={
-        <p class="art-hint">{themes.error ? t("theme.needNetwork") : t("theme.marketEmpty")}</p>
-      }
-    >
+    <>
       <div class="art-group">
         <span>▾</span>
         <span class="art-title">{t("theme.market")}</span>
-        <span class="art-meta">
-          <Button size="sm" appearance="bare" onClick={() => void refetch()}>
-            {t("theme.refresh")}
-          </Button>
-        </span>
+        <span class="art-meta">{t("theme.sortedByStars")}</span>
       </div>
       <div class="art-new">
         <Input
           size="sm"
           class="art-new__input"
-          placeholder={t("theme.search")}
-          onInput={setQuery}
+          placeholder={t("theme.searchLoaded")}
+          onInput={props.onSearch}
         />
+        <Button size="sm" appearance="bare" onClick={props.onRefresh}>
+          {t("theme.refresh")}
+        </Button>
       </div>
+      <p class="art-hint">
+        {props.failed
+          ? t("theme.needNetwork")
+          : `${t("theme.pageOf", { page: String(props.page), pages: String(props.pages) })} · ${t("theme.total", { total: String(props.total) })}`}
+      </p>
+    </>
+  );
+}
+
+/** 主题市场：按 topic 分页拉取，一页 30 条。 */
+export function ThemeMarket(props: { root: string; installed: string[]; onInstalled: () => void }) {
+  const framework = () => vault()?.site?.id ?? "";
+  const topic = () => topicOf(framework());
+  const market = useMarket(topic);
+  const [query, setQuery] = createSignal("");
+
+  const visible = createMemo(() => {
+    const needle = query().trim().toLowerCase();
+    if (!needle) return market.items();
+    return market
+      .items()
+      .filter((item) =>
+        [item.name, item.summary, item.repo].join(" ").toLowerCase().includes(needle),
+      );
+  });
+  const isInstalled = (item: MarketTheme) => props.installed.includes(item.target);
+
+  return (
+    <Show when={topic()}>
+      <MarketHeader
+        onSearch={setQuery}
+        onRefresh={() => void market.go(market.page())}
+        page={market.page()}
+        pages={market.pages()}
+        total={market.total()}
+        failed={market.failed()}
+      />
       <div style={CARD_GRID}>
         <For each={visible()}>
           {(theme) => (
@@ -255,6 +244,12 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
           )}
         </For>
       </div>
+      <Pager
+        page={market.page()}
+        pages={market.pages()}
+        busy={market.busy()}
+        onPick={(next) => void market.go(next)}
+      />
     </Show>
   );
 }
