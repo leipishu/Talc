@@ -86,3 +86,55 @@ mod tests {
         ));
     }
 }
+
+/// 去掉 ANSI 转义序列。
+///
+/// Hexo 会把 URL 夹在 `\u{1b}[4m` … `\u{1b}[24m` 之间（下划线），
+/// 不剥掉的话解析出来的地址带着 `[24m`，iframe 就去请求 `/%1B[24m`，
+/// 页面显示 `Cannot GET`。日志里也不该出现这些控制字符。
+pub fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut escape = false;
+    let mut csi = false;
+
+    for ch in text.chars() {
+        if escape {
+            // ESC 后面是 `[` 才是 CSI，其余（如 ESC c）直接丢弃
+            csi = ch == '[';
+            escape = false;
+            continue;
+        }
+        if csi {
+            // CSI 的终止字符落在 0x40..=0x7e
+            if ('@'..='~').contains(&ch) {
+                csi = false;
+            }
+            continue;
+        }
+        if ch == '\u{1b}' {
+            escape = true;
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod ansi_tests {
+    use super::*;
+
+    #[test]
+    fn strips_colour_and_underline() {
+        let line = "\u{1b}[32mINFO \u{1b}[39m Hexo is running at \u{1b}[4mhttp://localhost:4000/\u{1b}[24m .";
+        let clean = strip_ansi(line);
+        assert_eq!(clean, "INFO  Hexo is running at http://localhost:4000/ .");
+        assert_eq!(url_in(&clean).as_deref(), Some("http://localhost:4000/"));
+    }
+
+    #[test]
+    fn keeps_plain_text() {
+        assert_eq!(strip_ansi("plain"), "plain");
+    }
+}

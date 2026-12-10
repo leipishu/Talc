@@ -11,7 +11,7 @@
 mod probe;
 mod process;
 
-pub use probe::{blocked_by_headers, frame_blocked, reachable, url_in};
+pub use probe::{blocked_by_headers, frame_blocked, reachable, strip_ansi, url_in};
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
@@ -136,8 +136,9 @@ fn drain<R: Read + Send + 'static>(stream: R, inner: Arc<Mutex<Inner>>, on_chang
             };
             push_line(&mut guard, &line);
 
+            // 解析前先剥掉控制字符：Hexo 的 URL 外面裹着下划线的转义
             let found = if guard.url.is_none() {
-                url_in(&line)
+                url_in(&strip_ansi(&line))
             } else {
                 None
             };

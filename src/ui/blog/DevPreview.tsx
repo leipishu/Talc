@@ -1,6 +1,7 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
+import { openVirtual } from "../../app/modes/store";
 import { devFrameBlocked, devStatus, openExternal, type DevStatus } from "../../ipc";
 import { Button } from "../kit/core/Button";
 
@@ -36,7 +37,17 @@ export function DevPreview(props: { root: string }) {
   });
 
   return (
-    <Show when={status()?.url} fallback={<p class="art-hint">{t("preview.notRunning")}</p>}>
+    <Show
+      when={status()?.url}
+      fallback={
+        <div class="art-hint">
+          <div>{t("preview.notRunning")}</div>
+          <Button size="sm" onClick={() => openVirtual("console", props.root)}>
+            {t("console.open")}
+          </Button>
+        </div>
+      }
+    >
       {(url) => (
         <Show
           when={blocked()}

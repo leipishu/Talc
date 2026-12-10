@@ -1,4 +1,13 @@
-import { For, Show, createResource, createSignal, onCleanup, onMount } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createResource,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
@@ -14,12 +23,29 @@ import {
   type DevStatus,
 } from "../../ipc";
 import { Button } from "../kit/core/Button";
+import { parseAnsi } from "./ansi";
 
 const STATE: Record<string, MessageKey> = {
   stopped: "dev.state.stopped",
   starting: "dev.state.starting",
   running: "dev.state.running",
   failed: "dev.state.failed",
+};
+
+/** 终端的样子：深底、等宽、行距松一点，颜色由 ANSI 解析给出。 */
+const TERMINAL: JSX.CSSProperties = {
+  background: "#131315",
+  border: "1px solid var(--stroke)",
+  "border-radius": "var(--r-sm)",
+  padding: "8px 10px",
+  "font-family": "var(--font-mono)",
+  "font-size": "11.5px",
+  "line-height": "1.65",
+  "max-height": "260px",
+  overflow: "auto",
+  color: "#c8ccd4",
+  "white-space": "pre-wrap",
+  "word-break": "break-all",
 };
 
 /** 状态与两个动作：启动 / 停止 / 打开。 */
@@ -30,7 +56,7 @@ function DevControls(props: {
   onPreview: () => void;
 }) {
   const [busy, setBusy] = createSignal(false);
-  const command = () => props.status()?.state ?? "stopped";
+  const state = () => props.status()?.state ?? "stopped";
   const url = () => props.status()?.url ?? "";
 
   const run = async (task: () => Promise<DevStatus>) => {
@@ -50,7 +76,7 @@ function DevControls(props: {
     <div class="art-new">
       <Button
         size="sm"
-        disabled={busy() || command() === "starting" || command() === "running"}
+        disabled={busy() || state() === "starting" || state() === "running"}
         onClick={() => void run(() => devStart(props.root))}
       >
         {t("dev.start")}
@@ -58,7 +84,7 @@ function DevControls(props: {
       <Button
         size="sm"
         appearance="ghost"
-        disabled={busy() || command() === "stopped"}
+        disabled={busy() || state() === "stopped"}
         onClick={() => void run(() => devStop(props.root))}
       >
         {t("dev.stop")}
@@ -78,30 +104,51 @@ function DevControls(props: {
   );
 }
 
-/** 服务器输出：只留最后十几行，够看出为什么起不来。 */
+/** 服务器输出：终端样式，按 ANSI 上色，自动滚到底。 */
 function DevLog(props: { root: string; tick: number }) {
   const [lines] = createResource(
     () => [props.root, props.tick] as const,
     ([path]) => devLog(path),
   );
-  const tail = () => (lines() ?? []).slice(-14);
+  const tail = () => (lines() ?? []).slice(-200);
+  let box: HTMLDivElement | undefined;
+
+  // 每次拉到新输出就贴底，省得用户自己滚
+  createEffect(() => {
+    const fresh = lines();
+    if (box && fresh) box.scrollTop = box.scrollHeight;
+  });
 
   return (
     <Show when={tail().length > 0} fallback={<p class="art-hint">{t("dev.logEmpty")}</p>}>
-      <div
-        class="art-hint"
-        style={{ "font-family": "var(--font-mono)", "white-space": "pre-wrap" }}
-      >
-        <For each={tail()}>{(line) => <div>{line}</div>}</For>
+      <div style={TERMINAL} ref={box}>
+        <For each={tail()}>
+          {(line) => (
+            <div>
+              <For each={parseAnsi(line)}>
+                {(span) => (
+                  <span
+                    style={{
+                      color: span.color,
+                      "font-weight": span.bold ? "600" : undefined,
+                      "text-decoration": span.underline ? "underline" : undefined,
+                    }}
+                  >
+                    {span.text}
+                  </span>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
       </div>
     </Show>
   );
 }
 
-/** 预览页签里的服务器面板：状态、命令、动作、日志。
+/** 预览页签里的服务器面板：状态、命令、动作、终端输出。
  *
- *  预览画面（iframe）在 M4：它要先知道服务器有没有起来，
- *  这里就是那个「知道」的地方。 */
+ *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
 export function DevPanel(props: { root: string }) {
   const [status, setStatus] = createSignal<DevStatus | null>(null);
   const [tick, setTick] = createSignal(0);
