@@ -227,7 +227,15 @@ pub fn start(
 ) -> Result<DevStatus> {
     let _ = stop(root);
 
-    let mut child = process::spawn(root, program, args)?;
+    let mut child = match process::spawn(root, program, args) {
+        Ok(child) => child,
+        // 起不来（命令不存在、没有权限）也要留一条输出：
+        // 界面上写着「看下面的输出」，那里不能是空的。
+        Err(err) => {
+            let line = format!("{} — {}", command_line(program, args), err.detail);
+            return Ok(fail(root, port, &line, on_change));
+        }
+    };
     let pid = child.id();
 
     let inner = Arc::new(Mutex::new(Inner {
@@ -257,6 +265,44 @@ pub fn start(
         return Ok(idle(port));
     };
     Ok(status_of(&guard))
+}
+
+/// 命令行的可读形式，日志里要能看出到底想跑什么。
+fn command_line(program: &str, args: &[String]) -> String {
+    if args.is_empty() {
+        program.to_string()
+    } else {
+        format!("{program} {}", args.join(" "))
+    }
+}
+
+/// 起不来时也登记一条记录，把原因写进日志。
+fn fail(root: &Path, port: u16, line: &str, on_change: OnChange) -> DevStatus {
+    let mut log = VecDeque::new();
+    log.push_back(line.to_string());
+
+    let inner = Arc::new(Mutex::new(Inner {
+        root: root.to_path_buf(),
+        state: DevState::Failed,
+        url: None,
+        pid: None,
+        port,
+        log,
+        stopping: false,
+    }));
+
+    if let Ok(mut guard) = registry().lock() {
+        *guard = Some(Arc::clone(&inner));
+    }
+
+    let status = DevStatus {
+        state: DevState::Failed,
+        url: None,
+        pid: None,
+        port,
+    };
+    on_change(status.clone());
+    status
 }
 
 /// 退出前收掉开发服务器，不管它属于哪个仓库。

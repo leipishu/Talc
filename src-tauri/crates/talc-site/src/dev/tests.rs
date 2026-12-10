@@ -43,8 +43,11 @@ fn vite_based_sites_run_a_script_through_the_lockfile_manager() {
     );
 
     let command = dev_command(&dir).unwrap();
-    assert_eq!(command.program, "pnpm");
-    assert_eq!(command.args, vec!["run", "docs:dev"]);
+    // Windows 上会包一层命令行解释器（npm / pnpm 是 .cmd）
+    assert!(command.program == "pnpm" || command.program == "cmd");
+    assert!(command
+        .args
+        .ends_with(&["run".to_string(), "docs:dev".to_string()]));
     assert_eq!(command.port, 5173);
 
     let _ = fs::remove_dir_all(&dir);
@@ -62,8 +65,10 @@ fn npm_is_the_fallback_when_no_lockfile_exists() {
     );
 
     let command = dev_command(&dir).unwrap();
-    assert_eq!(command.program, "npm");
-    assert_eq!(command.args, vec!["run", "dev"]);
+    assert!(command.program == "npm" || command.program == "cmd");
+    assert!(command
+        .args
+        .ends_with(&["run".to_string(), "dev".to_string()]));
     assert_eq!(command.port, 4321);
 
     let _ = fs::remove_dir_all(&dir);

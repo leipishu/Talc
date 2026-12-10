@@ -36,7 +36,10 @@ function DevControls(props: {
   const run = async (task: () => Promise<DevStatus>) => {
     setBusy(true);
     try {
-      props.onStatus(await task());
+      const next = await task();
+      props.onStatus(next);
+      // 起不来时后端已经把原因写进日志，这里只提醒一句
+      if (next.state === "failed") showToast(t("dev.startFailed"));
     } catch {
       showToast(t("dev.startFailed"));
     }

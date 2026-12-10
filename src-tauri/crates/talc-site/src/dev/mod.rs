@@ -60,6 +60,21 @@ fn default_port(id: &str) -> u16 {
     }
 }
 
+/// Windows 上 `npm` / `npx` / `pnpm` / `hexo` 都是 `.cmd`，
+/// `Command::new` 直接起不来，必须经过命令行解释器。其它平台原样返回。
+fn shell(program: &str, args: Vec<String>) -> (String, Vec<String>) {
+    #[cfg(windows)]
+    {
+        let mut all = vec!["/C".to_string(), program.to_string()];
+        all.extend(args);
+        ("cmd".to_string(), all)
+    }
+    #[cfg(not(windows))]
+    {
+        (program.to_string(), args)
+    }
+}
+
 /// 当前站点的开发命令。识别不出框架、也没有可用脚本时给 `None`。
 pub fn dev_command(root: &Path) -> Option<DevCommand> {
     let profile = detect(root)?;
@@ -78,17 +93,27 @@ pub fn dev_command(root: &Path) -> Option<DevCommand> {
         });
     }
     if profile.id == "hexo" {
+        // 本地装了 hexo 就走 npx（`--no-install`，不偷偷下载），否则用全局命令
+        let local = root.join("node_modules/.bin/hexo").exists()
+            || root.join("node_modules/hexo/bin/hexo").exists();
+        let (program, mut args) = if local {
+            shell("npx", vec!["--no-install".to_string(), "hexo".to_string()])
+        } else {
+            shell("hexo", Vec::new())
+        };
+        args.extend(["server".to_string(), "-p".to_string(), "4000".to_string()]);
         return Some(DevCommand {
-            program: "hexo".to_string(),
-            args: vec!["server".to_string(), "-p".to_string(), "4000".to_string()],
+            program,
+            args,
             port: 4000,
         });
     }
 
     let script = script_for(root, &["dev", "docs:dev", "start", "develop", "serve"])?;
+    let (program, args) = shell(package_manager(root), vec!["run".to_string(), script]);
     Some(DevCommand {
-        program: package_manager(root).to_string(),
-        args: vec!["run".to_string(), script],
+        program,
+        args,
         port: default_port(profile.id),
     })
 }
