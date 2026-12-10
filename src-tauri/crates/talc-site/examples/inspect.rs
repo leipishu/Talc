@@ -54,6 +54,17 @@ fn main() {
         );
     }
 
+    if let Some(title) = std::env::args().nth(2) {
+        println!("\n新建《{title}》:");
+        match talc_site::create_article(root, &title, "2026-12-10 18:00", None, true) {
+            Ok(path) => {
+                println!("  {path}");
+                println!("{}", std::fs::read_to_string(&path).unwrap_or_default());
+            }
+            Err(err) => println!("  失败: {}", err.code),
+        }
+    }
+
     println!("\n配置:");
     for entry in site_config(root) {
         println!(

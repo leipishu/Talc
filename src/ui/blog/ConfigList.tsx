@@ -58,13 +58,32 @@ function ConfigDetail(props: { entry: ConfigEntry; onEdit?: () => void }) {
   );
 }
 
+/** 存盘前先按控件类型挡一道：数字框里写汉字，不该等到构建失败才发现。 */
+function invalidValue(kind: string, value: string): string {
+  if (kind === "number" && (value.trim() === "" || Number.isNaN(Number(value)))) {
+    return t("site.invalidNumber");
+  }
+  if (kind === "flag" && value !== "true" && value !== "false") {
+    return t("site.invalidFlag");
+  }
+  return "";
+}
+
 /** 就地改一个标量：回车保存，Esc 取消。写盘在后端，带备份与行级补丁。 */
 function ConfigEditor(props: { entry: ConfigEntry; root: string; onDone: () => void }) {
   const [draft, setDraft] = createSignal(props.entry.value ?? "");
+  const [error, setError] = createSignal("");
 
   const commit = async () => {
+    const message = invalidValue(props.entry.field.kind, draft());
+    if (message) {
+      setError(message);
+      return;
+    }
     const file = props.entry.file;
     if (!file) return;
+    if (props.entry.field.risk !== "safe" && !window.confirm(t("site.confirmRisk"))) return;
+
     try {
       const result = await sitePatchConfig(props.root, file, props.entry.field.key, draft());
       showToast(result.applied ? t("site.patchDone") : t("site.patchRefused"));
@@ -75,24 +94,30 @@ function ConfigEditor(props: { entry: ConfigEntry; root: string; onDone: () => v
   };
 
   return (
-    <div class="art-new">
-      <input
-        class="art-new__input"
-        value={draft()}
-        ref={(el) => el.focus()}
-        onInput={(event) => setDraft(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            void commit();
-          }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            props.onDone();
-          }
-        }}
-      />
-    </div>
+    <>
+      <div class="art-new">
+        <input
+          class="art-new__input"
+          value={draft()}
+          ref={(el) => el.focus()}
+          onInput={(event) => {
+            setError("");
+            setDraft(event.currentTarget.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void commit();
+            }
+            if (event.key === "Escape") {
+              event.preventDefault();
+              props.onDone();
+            }
+          }}
+        />
+      </div>
+      <Show when={error()}>{(message) => <p class="art-hint">{message()}</p>}</Show>
+    </>
   );
 }
 

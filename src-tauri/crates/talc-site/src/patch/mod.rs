@@ -136,9 +136,10 @@ fn format_value(kind: ConfigKind, value: &str, original: &str) -> String {
             format!("[{inner}]")
         }
         _ => {
-            if original.starts_with('"') {
-                format!("\"{}\"", trimmed.trim_matches('"'))
-            } else if trimmed.is_empty() || trimmed.contains(':') {
+            // 原行带引号就继续带；空值与含冒号的值必须带，否则 YAML 解析不出来
+            let quoted =
+                original.starts_with('"') || trimmed.is_empty() || trimmed.contains(':');
+            if quoted {
                 format!("\"{}\"", trimmed.trim_matches('"'))
             } else {
                 trimmed.to_string()

@@ -7,6 +7,7 @@ import type { RootKind, SiteProfile } from "../../ipc";
 import { vault } from "../../app/vault";
 import { Button } from "../kit/core/Button";
 import { ConfigList } from "./ConfigList";
+import { Segmented } from "../kit/core/Segmented";
 
 function Row(props: { label: string; value: string; title?: string }) {
   return (
@@ -88,22 +89,16 @@ export function SitePanel() {
         {(profile) => (
           <>
             <div class="art-new">
-              <Button
+              <Segmented
                 size="sm"
-                appearance="ghost"
-                on={tab() === "overview"}
-                onClick={() => setTab("overview")}
-              >
-                {t("site.tabOverview")}
-              </Button>
-              <Button
-                size="sm"
-                appearance="ghost"
-                on={tab() === "config"}
-                onClick={() => setTab("config")}
-              >
-                {t("site.tabConfig")}
-              </Button>
+                value={tab()}
+                label={t("site.tabOverview")}
+                options={[
+                  { id: "overview", label: t("site.tabOverview") },
+                  { id: "config", label: t("site.tabConfig") },
+                ]}
+                onPick={setTab}
+              />
             </div>
             <Show
               when={tab() === "overview"}
