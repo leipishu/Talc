@@ -5,8 +5,13 @@
 //! 只能回到它唯一知道的地址（站点根）。让 iframe 指向自己的转发端口之后，
 //! 请求路径在代理这一层就看得见，重载有地址可回。
 //!
-//! 只做字节转发：读完请求头就把两条 TCP 接起来双向搬运，响应一个字节都不解析。
-//! chunked、gzip、SSE、WebSocket 升级因此天然可用；代价是每个请求独占一条连接
+//! 记住路径有两条路，互为兜底：
+//! 1. **页面自报**（`page` 模块）：HTML 里注入一段脚本，地址一变就报回来。
+//!    与站点用什么路由无关——PJAX、SPA、整页跳转都一样。
+//! 2. **请求头判断**：注入不进去（压缩、CSP、非 HTML）时，退回看文档导航头。
+//!
+//! 其余请求只做字节转发：读完请求头就把两条 TCP 接起来双向搬运。
+//! chunked、SSE、WebSocket 升级因此天然可用；代价是每个请求独占一条连接
 //! （强制 `Connection: close`），本地预览不值得为复用连接去解析响应。
 
 use std::io::{self, Read, Write};
@@ -16,9 +21,10 @@ use std::thread;
 
 use talc_core::{codes, AppError, Result};
 
+mod page;
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
-#[path = "proxy_tests.rs"]
 mod tests;
 
 /// 请求头上限。超过就当这不是 HTTP 直接断开，别把内存交给对端决定。
@@ -172,6 +178,17 @@ fn serve(mut client: TcpStream, state: &Inner) -> io::Result<()> {
 
     let text = String::from_utf8_lossy(&head).into_owned();
     let (method, target) = request_line(&text);
+
+    // 代理自己的接口：页面里的脚本把地址报回来。不转发给上游。
+    if let Some(control) = page::control(target) {
+        if let page::Control::Report(path) = &control {
+            state.remember(path.clone());
+        }
+        client.write_all(&page::answer(&control))?;
+        let _ = client.shutdown(Shutdown::Both);
+        return Ok(());
+    }
+
     if is_navigation(method, &text) {
         state.remember(target_path(target));
     }
@@ -182,7 +199,12 @@ fn serve(mut client: TcpStream, state: &Inner) -> io::Result<()> {
     server.write_all(rewrite_head(&text, &upstream).as_bytes())?;
     server.write_all(&rest)?;
 
-    // 请求体（上传）与响应各走一个方向；WebSocket 升级之后这里就是原样搬运帧
+    // GET 的响应可能是一份要注入脚本的 HTML：交给 page 处理。
+    // 升级请求（WebSocket）与带请求体的方法仍是原样双向搬运。
+    if method == "GET" && !is_upgrade(&text) {
+        return page::relay(&mut client, &mut server, true);
+    }
+
     let mut from_client = client.try_clone()?;
     let mut to_server = server.try_clone()?;
     let pump = thread::spawn(move || {
@@ -197,7 +219,7 @@ fn serve(mut client: TcpStream, state: &Inner) -> io::Result<()> {
 
 /// 读到 `\r\n\r\n` 为止。返回（含终止符的头部，紧跟其后的字节）。
 /// 后面的字节可能是同一包里带来的请求体，必须原样转给上游。
-fn read_head(stream: &mut TcpStream) -> io::Result<(Vec<u8>, Vec<u8>)> {
+pub(super) fn read_head(stream: &mut TcpStream) -> io::Result<(Vec<u8>, Vec<u8>)> {
     let mut buf: Vec<u8> = Vec::with_capacity(1024);
     let mut chunk = [0u8; 2048];
     loop {
@@ -216,7 +238,7 @@ fn read_head(stream: &mut TcpStream) -> io::Result<(Vec<u8>, Vec<u8>)> {
     }
 }
 
-fn head_end(buf: &[u8]) -> Option<usize> {
+pub(super) fn head_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4)
         .position(|w| w == b"\r\n\r\n")
         .map(|at| at + 4)
@@ -279,10 +301,14 @@ fn target_path(target: &str) -> String {
 
 /// 改 `Host` 指向上游（开发服务器会校验），其余头原样保留。
 ///
-/// `Connection` 要特殊处理：普通请求强制 `close`，否则上游会一直挂着连接，
-/// 我们的搬运线程就永远等不到 EOF；升级请求（WebSocket）必须原样留下 `Upgrade`。
+/// 三处特殊处理：
+/// - `Host` 换成上游，否则 Vite 这类会以「未知主机」拒掉。
+/// - `Connection`：普通请求强制 `close`，否则上游会一直挂着连接，我们的搬运
+///   线程就永远等不到 EOF；升级请求（WebSocket）必须原样留下 `Upgrade`。
+/// - `Accept-Encoding` 换成 `identity`：压缩过的正文没法往里插脚本，
+///   本地回环带宽不值钱，换未压缩的换来「任何站点都能上报路径」。
 fn rewrite_head(head: &str, upstream: &str) -> String {
-    let mut out = String::with_capacity(head.len() + 32);
+    let mut out = String::with_capacity(head.len() + 48);
     let mut upgrade = false;
     for line in head.split("\r\n") {
         if line.is_empty() {
@@ -303,12 +329,21 @@ fn rewrite_head(head: &str, upstream: &str) -> String {
             }
             continue;
         }
+        if lower.starts_with("accept-encoding:") {
+            continue;
+        }
         out.push_str(line);
         out.push_str("\r\n");
     }
     if !upgrade {
         out.push_str("Connection: close\r\n");
     }
+    out.push_str("Accept-Encoding: identity\r\n");
     out.push_str("\r\n");
     out
+}
+
+/// WebSocket 升级也是 GET：这种请求必须双向搬运，不能走响应改写那条路。
+fn is_upgrade(head: &str) -> bool {
+    head.to_ascii_lowercase().contains("\r\nupgrade:")
 }
