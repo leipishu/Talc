@@ -88,6 +88,15 @@ export function project(tab: TabState | null) {
   };
 }
 
+/** 只认这两种 kind：旧数据、手工改坏的记录都当普通标签处理。 */
+function virtualOf(raw: Partial<TabState>): TabState["virtual"] {
+  const value = raw.virtual;
+  if (!value) return undefined;
+  if (value.kind !== "console" && value.kind !== "preview") return undefined;
+  if (typeof value.key !== "string") return undefined;
+  return { kind: value.kind, key: value.key };
+}
+
 function sanitizeTab(raw: Partial<TabState>): TabState {
   const text = raw.text ?? "";
   const path = raw.path ?? null;
@@ -106,13 +115,7 @@ function sanitizeTab(raw: Partial<TabState>): TabState {
         ? raw.view
         : undefined,
     cursor: raw.cursor ?? null,
-    // 虚拟标签：只认这两种 kind，其余（旧数据 / 手工改坏）当普通标签处理
-    virtual:
-      raw.virtual &&
-      (raw.virtual.kind === "console" || raw.virtual.kind === "preview") &&
-      typeof raw.virtual.key === "string"
-        ? { kind: raw.virtual.kind, key: raw.virtual.key }
-        : undefined,
+    virtual: virtualOf(raw),
     // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
     stale: raw.stale ?? (path !== null && text === ""),
   };
