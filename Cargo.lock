@@ -3785,6 +3785,7 @@ dependencies = [
  "talc-dev",
  "talc-git",
  "talc-index",
+ "talc-job",
  "talc-md",
  "talc-site",
  "talc-vault",
@@ -3841,6 +3842,15 @@ dependencies = [
  "talc-core",
  "talc-md",
  "talc-vault",
+ "ts-rs",
+]
+
+[[package]]
+name = "talc-job"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "talc-core",
  "ts-rs",
 ]
 
