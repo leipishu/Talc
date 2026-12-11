@@ -84,27 +84,28 @@ pub fn dev_log(path: String) -> Result<Vec<String>> {
     Ok(talc_dev::log(&root))
 }
 
-/// 装依赖。`npm install` 要几十秒到几分钟，同步跑会把界面卡住，
-/// 所以走后台任务：进度从 `deps://install` 事件回来，取消走 `site_theme_cancel`。
+/// 这个站点能跑的命令清单：装依赖、构建、清理、发布……
 ///
-/// 拒绝的两种情形：没有 `package.json`（Hugo 这类不需要依赖）、
-/// 包管理器不在 PATH 里（装了 Node 但没进 PATH 时按钮不该假装能按）。
+/// 清单在 Rust 里算（框架与锁文件都在那边），界面只负责画。
 #[tauri::command]
-pub fn dev_install_deps(app: AppHandle, path: String) -> Result<talc_site::InstallResult> {
+pub fn site_scripts(path: String) -> Result<Vec<talc_site::SiteScript>> {
     let root = normalize(&path)?;
-    let Some(command) = talc_site::install_command(&root) else {
-        return Ok(talc_site::InstallResult {
-            applied: false,
-            reason: Some("no_package".to_string()),
-            job: None,
-        });
+    Ok(talc_site::site_scripts(&root))
+}
+
+/// 跑一条命令。`npm install` 要几十秒到几分钟，同步跑会把界面卡住，
+/// 所以走后台任务：进度与输出从 `site://task` 回来，取消走 `site_theme_cancel`。
+///
+/// 拒绝的两种情形：命令不认识、工具不在 PATH 里（装了 Node 但没进 PATH 时
+/// 按钮不该假装能按）。
+#[tauri::command]
+pub fn dev_run_task(app: AppHandle, path: String, id: String) -> Result<talc_site::InstallResult> {
+    let root = normalize(&path)?;
+    let Some(command) = talc_site::script_command(&root, &id) else {
+        return Ok(refused("unknown_script"));
     };
     if !command.available {
-        return Ok(talc_site::InstallResult {
-            applied: false,
-            reason: Some("no_tool".to_string()),
-            job: None,
-        });
+        return Ok(refused("no_tool"));
     }
 
     let spec = talc_job::Spec {
@@ -114,7 +115,7 @@ pub fn dev_install_deps(app: AppHandle, path: String) -> Result<talc_site::Insta
     };
     let handle = app.clone();
     let on_event: talc_job::OnEvent = Arc::new(move |event| {
-        let _ = handle.emit("deps://install", &event);
+        let _ = handle.emit("site://task", &event);
     });
     let job = talc_job::start(spec, on_event)?;
     Ok(talc_site::InstallResult {
@@ -122,4 +123,13 @@ pub fn dev_install_deps(app: AppHandle, path: String) -> Result<talc_site::Insta
         reason: None,
         job: Some(job),
     })
+}
+
+/// 没开始跑：把原因带回去，界面据此说人话。
+fn refused(reason: &str) -> talc_site::InstallResult {
+    talc_site::InstallResult {
+        applied: false,
+        reason: Some(reason.to_string()),
+        job: None,
+    }
 }

@@ -17,6 +17,7 @@ import type { InstallResult } from "./bindings/InstallResult";
 import type { DevCommand } from "./bindings/DevCommand";
 import type { DevStatus } from "./bindings/DevStatus";
 import type { ThemeInfo } from "./bindings/ThemeInfo";
+import type { SiteScript } from "./bindings/SiteScript";
 import type { NewSite } from "./bindings/NewSite";
 import type { NewSiteOptions } from "./bindings/NewSiteOptions";
 import { requireDesktop } from "./desktop";
@@ -362,10 +363,20 @@ export async function devCommand(path: string): Promise<DevCommand | null> {
   return invoke<DevCommand | null>("dev_command", { path });
 }
 
-/** 装依赖：后台任务，进度走 `deps://install` 事件，取消用 `siteThemeCancel`。 */
-export async function devInstallDeps(path: string): Promise<InstallResult> {
+/** 这个站点能跑的命令清单：装依赖、构建、清理、发布…… */
+export type { SiteScript } from "./bindings/SiteScript";
+
+export type { ScriptKind } from "./bindings/ScriptKind";
+
+export async function siteScripts(path: string): Promise<SiteScript[]> {
   requireDesktop();
-  return invoke<InstallResult>("dev_install_deps", { path });
+  return invoke<SiteScript[]>("site_scripts", { path });
+}
+
+/** 跑一条命令：后台任务，输出走 `site://task` 事件，取消用 `siteThemeCancel`。 */
+export async function devRunTask(path: string, id: string): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("dev_run_task", { path, id });
 }
 
 /** 启动开发服务器。状态变化走 `dev://status` 事件，别用返回值轮询。 */

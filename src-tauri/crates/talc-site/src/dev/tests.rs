@@ -133,3 +133,106 @@ fn hugo_has_nothing_to_install() {
     assert!(!dev_command(&dir).unwrap().needs_install);
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// `packageManager` 字段最权威：corepack 声明的 pnpm，不该被 npm 的锁文件盖掉。
+#[test]
+fn package_manager_field_beats_lockfiles() {
+    let dir = sandbox("manager-field");
+    write(
+        &dir,
+        "package.json",
+        "{\"packageManager\":\"pnpm@9.1.0\",\"scripts\":{\"dev\":\"vitepress dev docs\"}}",
+    );
+    write(&dir, "package-lock.json", "{}");
+    write(&dir, "docs/.vitepress/config.ts", "");
+
+    assert_eq!(package_manager(&dir), "pnpm");
+    let command = dev_command(&dir).unwrap();
+    assert_eq!(command.display, "pnpm run dev");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn bun_and_yarn_lockfiles_are_recognised() {
+    let bun = sandbox("manager-bun");
+    write(
+        &bun,
+        "package.json",
+        "{\"scripts\":{\"dev\":\"astro dev\"}}",
+    );
+    write(&bun, "bun.lockb", "");
+    write(&bun, "astro.config.mjs", "");
+    write(&bun, "src/pages/index.astro", "");
+    assert_eq!(package_manager(&bun), "bun");
+    assert_eq!(dev_command(&bun).unwrap().display, "bun run dev");
+
+    let yarn = sandbox("manager-yarn");
+    write(
+        &yarn,
+        "package.json",
+        "{\"scripts\":{\"dev\":\"astro dev\"}}",
+    );
+    write(&yarn, "yarn.lock", "");
+    write(&yarn, "astro.config.mjs", "");
+    write(&yarn, "src/pages/index.astro", "");
+    assert_eq!(package_manager(&yarn), "yarn");
+    let _ = fs::remove_dir_all(&bun);
+    let _ = fs::remove_dir_all(&yarn);
+}
+
+/// 自建站点：认不出框架，但有 `package.json` 与 dev 脚本，就该能起服务。
+#[test]
+fn unknown_framework_with_a_package_still_runs() {
+    let dir = sandbox("custom");
+    write(
+        &dir,
+        "package.json",
+        "{\"scripts\":{\"dev\":\"eleventy --serve\"}}",
+    );
+    write(&dir, "posts/hello.md", "# hi");
+
+    let command = dev_command(&dir).unwrap();
+    assert_eq!(command.display, "npm run dev");
+    assert_eq!(command.port, 5173);
+
+    // dev 是服务器脚本，归面板顶部的「启动」管，不进清单
+    let list = site_scripts(&dir);
+    assert!(list.iter().all(|item| item.kind != ScriptKind::Server));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Deno 站点（Lume 这类）没有 `package.json`，任务表在 `deno.jsonc` 里。
+#[test]
+fn deno_tasks_are_listed_and_runnable() {
+    let dir = sandbox("deno");
+    write(
+        &dir,
+        "deno.jsonc",
+        r#"{
+  // 注释要能被跳过
+  "tasks": {
+    "serve": "deno task build && deno task start",
+    "build": "lume",
+    "start": "lume serve"
+  }
+}"#,
+    );
+    write(&dir, "posts/hello.md", "# hi");
+
+    let list = site_scripts(&dir);
+    let ids: Vec<&str> = list.iter().map(|item| item.id.as_str()).collect();
+    // serve / start 都是服务器任务，归面板顶部的「启动」管
+    assert_eq!(ids, vec!["build"]);
+    assert_eq!(list[0].display, "deno task build");
+    assert!(!needs_install(&dir));
+
+    let command = script_command(&dir, "build").unwrap();
+    assert_eq!(command.display, "deno task build");
+    assert_eq!(command.port, 0);
+
+    // 开发服务器挑 `serve`
+    let dev = dev_command(&dir).unwrap();
+    assert_eq!(dev.display, "deno task serve");
+    assert_eq!(dev.port, 8000);
+    let _ = fs::remove_dir_all(&dir);
+}
