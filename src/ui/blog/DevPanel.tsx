@@ -8,6 +8,7 @@ import {
   devRunTask,
   devStatus,
   siteScripts,
+  type DevCommand,
   type DevStatus,
   type JobEvent,
   type SiteScript,
@@ -57,9 +58,11 @@ function useDevState(root: () => string) {
  *
  *  与主题安装共用 `talc-job`：输出按批推（`line`），一次只跑一条——
  *  两条命令同时往一个终端里写，谁也看不懂。 */
-function useTask(root: () => string) {
+function useTask(root: () => string, onFinish: () => void) {
   const [job, setJob] = createSignal<JobEvent | null>(null);
   const [lines, setLines] = createSignal<string[]>([]);
+  // 最后跑的那条命令：终端头部一直显示它，跑完之后也知道刚才看的是什么
+  const [label, setLabel] = createSignal("");
 
   onMount(() => {
     let off: (() => void) | undefined;
@@ -77,14 +80,19 @@ function useTask(root: () => string) {
     onCleanup(() => off?.());
   });
 
+  // 跑完就重取一次状态：装完依赖 `needs_install` 会变成 false，
+  // 顶部的「启动」要当场解禁，而不是等用户切走再切回来。
   createEffect(() => {
     const state = job()?.state;
+    if (state !== "done" && state !== "failed") return;
     if (state === "done") showToast(t("dev.taskDone"));
-    if (state === "failed") showToast(t("dev.taskFailed"));
+    else showToast(t("dev.taskFailed"));
+    onFinish();
   });
 
   const run = async (script: SiteScript): Promise<void> => {
-    setLines([`$ ${script.display}`]);
+    setLines([]);
+    setLabel(script.display);
     setJob(null);
     try {
       const result = await devRunTask(root(), script.id);
@@ -107,11 +115,33 @@ function useTask(root: () => string) {
 
   return {
     job,
+    label,
     lines,
     busy: () => job()?.state === "running",
     run,
     clear: () => setLines([]),
   };
+}
+
+/** 启动前的两条提醒：工具不在 PATH 里、依赖还没装。
+ *
+ *  两条都是"按了也白按"的情形，所以写在按钮正下方，而不是等失败了再说。 */
+function DevHints(props: { command: DevCommand | null | undefined }) {
+  const missing = () => {
+    const item = props.command;
+    return item && !item.available ? item.tool : null;
+  };
+
+  return (
+    <>
+      <Show when={missing()}>
+        {(tool) => <p class="art-hint">{t("dev.missing", { tool: tool() })}</p>}
+      </Show>
+      <Show when={props.command?.needs_install}>
+        <p class="art-hint">{t("dev.needsInstall")}</p>
+      </Show>
+    </>
+  );
 }
 
 /** 输出区：服务器日志与一次性任务的输出共用一块终端，用分段控件切换。
@@ -168,13 +198,19 @@ function DevOutput(props: {
  *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
 export function DevPanel(props: { root: string }) {
   const { status, setStatus, tick } = useDevState(() => props.root);
-  const task = useTask(() => props.root);
+  const task = useTask(
+    () => props.root,
+    () => {
+      void reloadCommand();
+      void reloadScripts();
+    },
+  );
   const [tab, setTab] = createSignal<"server" | "task">("server");
-  const [command] = createResource(
+  const [command, { refetch: reloadCommand }] = createResource(
     () => props.root,
     (path) => devCommand(path),
   );
-  const [scripts] = createResource(
+  const [scripts, { refetch: reloadScripts }] = createResource(
     () => props.root,
     (path) => siteScripts(path),
   );
@@ -184,21 +220,17 @@ export function DevPanel(props: { root: string }) {
     ([path]) => devLog(path),
   );
 
-  const missing = () => {
-    const item = command();
-    return item && !item.available ? item.tool : null;
-  };
+  // 服务器起来就切回「服务器」那一路：刚点完「启动」的人想看的是它自己的输出
+  createEffect(() => {
+    const state = status()?.state;
+    if (state === "starting" || state === "running") setTab("server");
+  });
 
   return (
     <>
       <ServerRows status={status()} command={command()} />
       <ServerActions root={props.root} status={status} command={command} onStatus={setStatus} />
-      <Show when={missing()}>
-        {(tool) => <p class="art-hint">{t("dev.missing", { tool: tool() })}</p>}
-      </Show>
-      <Show when={command()?.needs_install}>
-        <p class="art-hint">{t("dev.needsInstall")}</p>
-      </Show>
+      <DevHints command={command()} />
       <Show when={scripts()?.length}>
         <p class="wcard__title" style={SECTION}>
           {t("dev.scripts")}
@@ -207,7 +239,10 @@ export function DevPanel(props: { root: string }) {
           <DevScripts
             scripts={scripts() ?? []}
             busy={task.busy()}
-            onRun={(item) => void task.run(item)}
+            onRun={(item) => {
+              setTab("task");
+              void task.run(item);
+            }}
           />
         </div>
       </Show>
@@ -216,7 +251,7 @@ export function DevPanel(props: { root: string }) {
         onTab={setTab}
         server={{ prompt: command()?.display ?? "", lines: () => log() ?? [] }}
         task={{
-          prompt: task.job()?.state === "running" ? t("dev.taskRunning") : "",
+          prompt: task.busy() ? `${task.label()} · ${t("dev.taskRunning")}` : task.label(),
           lines: task.lines,
           onClear: task.clear,
         }}
