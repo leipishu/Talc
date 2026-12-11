@@ -170,6 +170,30 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// 自定义站点：根目录的 JSON 进清单，代码编辑器与表单都能用。
+    #[test]
+    fn lists_json_configs_for_custom_sites() {
+        let dir = sandbox("custom-json");
+        fs::create_dir_all(dir.join("content")).unwrap();
+        fs::write(dir.join("content/a.md"), "# a\n").unwrap();
+        fs::write(dir.join("site.json"), "{\n  \"title\": \"x\"\n}\n").unwrap();
+        fs::write(dir.join("package.json"), "{\"name\":\"x\"}\n").unwrap();
+
+        let files = list_config_files(&dir);
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].path, "site.json");
+        assert_eq!(files[0].format, ConfigFormat::Json);
+        assert_eq!(files[0].role, ConfigRole::Site);
+        assert!(files[0].writable);
+        assert!(files[0].bytes > 0);
+
+        assert!(read_config(&dir, "site.json")
+            .unwrap()
+            .contains("\"title\""));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn unchanged_text_does_not_create_a_backup() {
         let dir = sandbox("same");

@@ -21,7 +21,7 @@ use ts_rs::TS;
 
 use crate::config::{indent_of, is_block_header};
 use crate::dict::ConfigKind;
-use crate::profile::{detect, ConfigRole, ParseMode};
+use crate::profile::{detect, ConfigFormat, ConfigRole, ParseMode};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -61,7 +61,9 @@ impl PatchResult {
 }
 
 /// 行内值的字节区间。`None` 表示这一行只是块头（没有值）。
-fn value_span(line: &str, key: &str) -> Option<(usize, usize)> {
+///
+/// JSON 没有行尾注释：值里的 ` #` / ` //` 是正文，不能当注释切掉。
+fn value_span(line: &str, key: &str, json: bool) -> Option<(usize, usize)> {
     let mut cursor = line.len() - line.trim_start().len();
 
     if line[cursor..].starts_with('"') {
@@ -88,11 +90,13 @@ fn value_span(line: &str, key: &str) -> Option<(usize, usize)> {
     cursor += skipped;
 
     // 行尾注释不算值：YAML 的 ` # 说明`、TS 的 `, // 说明`。
-    // 只认"空格 + 标记"，`https://x` 这类值不会被切开。
+    // 只认"空格 + 标记"，`https://x` 这类值不会被切开。JSON 没有注释，整行都是值。
     let mut end = line.len();
-    for marker in [" #", " //"] {
-        if let Some(at) = line[cursor..].find(marker) {
-            end = end.min(cursor + at);
+    if !json {
+        for marker in [" #", " //"] {
+            if let Some(at) = line[cursor..].find(marker) {
+                end = end.min(cursor + at);
+            }
         }
     }
     while end > cursor && (line.as_bytes()[end - 1] == b' ' || line.as_bytes()[end - 1] == b',') {
@@ -103,14 +107,18 @@ fn value_span(line: &str, key: &str) -> Option<(usize, usize)> {
 }
 
 /// 找到键所在的行与值的区间。层数不限，`offset` 把局部行号换回全局行号。
-fn locate_in(lines: &[&str], parts: &[&str], offset: usize) -> Option<(usize, (usize, usize))> {
+fn locate_in(
+    lines: &[&str],
+    parts: &[&str],
+    offset: usize,
+    json: bool,
+) -> Option<(usize, (usize, usize))> {
     let (head, rest) = parts.split_first()?;
 
     if rest.is_empty() {
-        return lines
-            .iter()
-            .enumerate()
-            .find_map(|(index, line)| value_span(line, head).map(|span| (offset + index, span)));
+        return lines.iter().enumerate().find_map(|(index, line)| {
+            value_span(line, head, json).map(|span| (offset + index, span))
+        });
     }
 
     let start = lines
@@ -123,17 +131,20 @@ fn locate_in(lines: &[&str], parts: &[&str], offset: usize) -> Option<(usize, (u
         .map(|index| start + 1 + index)
         .unwrap_or(lines.len());
 
-    locate_in(&lines[start + 1..end], rest, offset + start + 1)
+    locate_in(&lines[start + 1..end], rest, offset + start + 1, json)
 }
 
-fn locate(lines: &[&str], key: &str) -> Option<(usize, (usize, usize))> {
+fn locate(lines: &[&str], key: &str, json: bool) -> Option<(usize, (usize, usize))> {
     let parts: Vec<&str> = key.split('.').collect();
-    locate_in(lines, &parts, 0)
+    locate_in(lines, &parts, 0, json)
 }
 
 /// 写回时的值格式：数字与布尔不加引号；文本沿用原行的引号风格
 /// （YAML 常用双引号，TS 里单引号与反引号都很常见）；列表按项重新拼。
-fn format_value(kind: ConfigKind, value: &str, original: &str) -> String {
+///
+/// `json` 只影响文本与列表：JSON 只认双引号，内部引号必须转义，
+/// 否则改一个带引号的值就会让整份文件解析失败。
+fn format_value(kind: ConfigKind, value: &str, original: &str, json: bool) -> String {
     let trimmed = value.trim();
     match kind {
         ConfigKind::Number => trimmed.to_string(),
@@ -144,9 +155,55 @@ fn format_value(kind: ConfigKind, value: &str, original: &str) -> String {
                 "true".to_string()
             }
         }
+        ConfigKind::List if json => format_json_list(trimmed, original),
         ConfigKind::List => format_list(trimmed, original),
+        _ if json => format_json_text(trimmed),
         _ => format_text(trimmed, original),
     }
+}
+
+/// JSON 字符串：只能是双引号，内部的双引号与反斜杠要转义。
+fn format_json_text(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// JSON 列表：原列表带引号就整列按字符串写，否则按项保留数字 / 布尔 / null。
+fn format_json_list(trimmed: &str, original: &str) -> String {
+    let inner = trimmed.trim_start_matches('[').trim_end_matches(']').trim();
+    if inner.is_empty() {
+        return "[]".to_string();
+    }
+    let quoted = original.contains('"') || original.contains('\'');
+    let items: Vec<String> = inner
+        .split(['、', ','])
+        .map(|item| item.trim().trim_matches('"').trim_matches('\''))
+        .filter(|item| !item.is_empty())
+        .map(|item| {
+            if quoted || !is_json_literal(item) {
+                format_json_text(item)
+            } else {
+                item.to_string()
+            }
+        })
+        .collect();
+    format!("[{}]", items.join(", "))
+}
+
+fn is_json_literal(item: &str) -> bool {
+    item == "true" || item == "false" || item == "null" || item.parse::<f64>().is_ok()
 }
 
 /// 文本值：原行带引号就继续用同一种引号。
@@ -255,9 +312,10 @@ pub(crate) fn apply(
     key: &str,
     value: &str,
     kind: ConfigKind,
+    json: bool,
 ) -> Option<(String, usize)> {
     let lines: Vec<&str> = text.lines().collect();
-    let (index, (start, end)) = locate(&lines, key)?;
+    let (index, (start, end)) = locate(&lines, key, json)?;
 
     let line = lines[index];
     let original = &line[start..end];
@@ -266,7 +324,7 @@ pub(crate) fn apply(
     } else {
         kind
     };
-    let replacement = format_value(kind, value, original);
+    let replacement = format_value(kind, value, original, json);
     let mut out: Vec<String> = lines.iter().map(|item| item.to_string()).collect();
     out[index] = format!("{}{}{}", &line[..start], replacement, &line[end..]);
 
@@ -311,10 +369,17 @@ pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<P
         .map(|field| field.kind)
         .unwrap_or(ConfigKind::Text);
 
-    let Some((body, index)) = apply(&text, key, value, kind) else {
+    let json = config.format == ConfigFormat::Json;
+    let Some((body, index)) = apply(&text, key, value, kind, json) else {
         // 键在文件里是块，或压根没有：都不猜，交给用户
         return Ok(PatchResult::refused("not_found"));
     };
+
+    // 补丁是逐字节替换：数字框里填了非数字、JSON 里塞进裸标识符，都会让整份文件
+    // 解析失败。宁可拒绝，也不留一份读不出来的配置。
+    if json && serde_json::from_str::<serde_json::Value>(&body).is_err() {
+        return Ok(PatchResult::refused("invalid_json"));
+    }
 
     write_patched(root, file, &text, &body)?;
     Ok(PatchResult::ok(index))

@@ -7,6 +7,7 @@ import type { MessageKey } from "../../i18n";
 export function refusalText(reason: string | null): MessageKey {
   if (reason === "nested") return "site.patchNested";
   if (reason === "not_found") return "site.patchMissing";
+  if (reason === "invalid_json") return "site.patchInvalidJson";
   if (reason === "read_only") return "site.patchReadOnly";
   if (reason === "unknown_file") return "site.patchUnknown";
   return "site.patchRefused";

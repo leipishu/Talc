@@ -20,7 +20,7 @@ use ts_rs::TS;
 use crate::config::indent_of;
 use crate::dict::ConfigKind;
 use crate::patch::{apply, write_patched, PatchResult};
-use crate::profile::{detect, ConfigRole, ParseMode};
+use crate::profile::{detect, ConfigFormat, ConfigRole, ParseMode};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -310,7 +310,8 @@ pub fn patch_entry(
     } else {
         format!("{entry}.{field}")
     };
-    let Some((body, index)) = apply(&text, &key, value, ConfigKind::Text) else {
+    let json = config.format == ConfigFormat::Json;
+    let Some((body, index)) = apply(&text, &key, value, ConfigKind::Text, json) else {
         return Ok(PatchResult::refused("not_found"));
     };
 

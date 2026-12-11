@@ -7,6 +7,7 @@
 //! 对 TS/JS 配置同样有效，只是不能走表单写回（`ParseMode::Heuristic`）：
 //! 界面据此把用户送去代码编辑器。
 
+mod json;
 mod value;
 
 #[cfg(test)]
@@ -124,7 +125,13 @@ fn blank_field(name: &str) -> ConfigFieldView {
 /// 一个字典键落到某一份文件上。
 fn entry_for(field: &dict::ConfigField, files: &[(&ConfigFile, String)]) -> ConfigEntry {
     let hit = files.iter().find_map(|(config, text)| {
-        let found = read_at(text, key_in_file(&config.path, field.key)).or_else(|| {
+        let key = key_in_file(&config.path, field.key);
+        let found = if config.format == ConfigFormat::Json {
+            json::read(text, key)
+        } else {
+            read_at(text, key)
+        }
+        .or_else(|| {
             // 文件本身就是这个块：`config/_default/menus.yaml` 的顶层键就是 menus.*
             if file_prefix(&config.path) == Some(field.key) {
                 let keys = file_keys(text);
@@ -133,10 +140,13 @@ fn entry_for(field: &dict::ConfigField, files: &[(&ConfigFile, String)]) -> Conf
                 None
             }
         })?;
-        Some((found, *config))
+        // 行级补丁只认「键独占一行」：单行 JSON 能读，但不给输入框
+        let inline =
+            found.inline && (config.format != ConfigFormat::Json || json::patchable(text, key));
+        Some((found, *config, inline))
     });
 
-    let Some((found, config)) = hit else {
+    let Some((found, config, inline)) = hit else {
         return ConfigEntry {
             field: dict::view(field),
             value: None,
@@ -149,7 +159,6 @@ fn entry_for(field: &dict::ConfigField, files: &[(&ConfigFile, String)]) -> Conf
     };
 
     // 表单只改得了"写在一行里的值"：块、块列表、对象数组都交给代码编辑器
-    let inline = found.inline;
     let (value, children, shape) = split(found.value);
     ConfigEntry {
         field: dict::view(field),
@@ -188,6 +197,9 @@ pub fn site_config(root: &Path) -> Vec<ConfigEntry> {
 
 /// 文件里有、字典里没有的顶层键。只对 YAML / TOML / JSON 做：
 /// TS 配置的顶层是 `export default {`，逐行猜没有意义。
+///
+/// 这些键不猜语义：按原键名出卡片，也不显示解释。自定义站点靠这一条出卡片，
+/// 不需要为每个键写字典。
 fn unlisted(profile: &SiteProfile, files: &[(&ConfigFile, String)]) -> Vec<ConfigEntry> {
     let known: Vec<&str> = dict::fields_for(profile.id)
         .iter()
@@ -210,7 +222,19 @@ fn unlisted(profile: &SiteProfile, files: &[(&ConfigFile, String)]) -> Vec<Confi
             }
         }
 
-        for name in top_keys(text) {
+        // JSON 走解析：顶层键与值都不受缩进、单行写法影响。
+        let json = config.format == ConfigFormat::Json;
+        // 自定义站点没有字典，把嵌套叶子展开成卡片（`profile.name`、`copy.nav.home`）；
+        // 框架的 JSON 仍只列顶层未知键，免得与字典已有的键重复。
+        let names = if json && profile.id == "custom" {
+            json::paths(text)
+        } else if json {
+            json::top_keys(text)
+        } else {
+            top_keys(text)
+        };
+
+        for name in names {
             if known.contains(&name.as_str()) {
                 continue;
             }
@@ -225,8 +249,16 @@ fn unlisted(profile: &SiteProfile, files: &[(&ConfigFile, String)]) -> Vec<Confi
                 continue;
             }
 
-            let found = read_at(text, &name);
-            let inline = found.as_ref().map(|item| item.inline).unwrap_or(false);
+            let found = if json {
+                json::read(text, &name)
+            } else {
+                read_at(text, &name)
+            };
+            // 行级补丁只认「键独占一行」：单行 JSON 能读，但不给输入框
+            let inline = match &found {
+                Some(item) => item.inline && (!json || json::patchable(text, &name)),
+                None => false,
+            };
             let (value, children, shape) = match found {
                 Some(item) => split(item.value),
                 None => (None, Vec::new(), ConfigShape::Absent),
@@ -238,6 +270,7 @@ fn unlisted(profile: &SiteProfile, files: &[(&ConfigFile, String)]) -> Vec<Confi
                 shape,
                 file: Some(config.path.clone()),
                 writable: form_writable(config) && inline,
+                // 字典里没有的键不猜语义：按原键名出卡片，也不显示解释
                 known: false,
             });
         }

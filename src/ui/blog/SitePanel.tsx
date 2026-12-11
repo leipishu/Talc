@@ -27,6 +27,13 @@ const KIND: Record<RootKind, MessageKey> = {
   mixed: "site.kind.mixed",
 };
 
+/** 配置文件的实际格式。自定义站点常见 JSON：面板上要能和「文章属性」分开看，
+ *  否则「文章属性 yaml」很容易被读成「站点配置是 yaml」。 */
+function configFormats(profile: SiteProfile): string {
+  const names = [...new Set(profile.configs.map((item) => item.format.toUpperCase()))];
+  return names.join(" / ") || "—";
+}
+
 /** 画像的只读摘要：识别结果 + 配置散落在哪里。 */
 function ProfileRows(props: { profile: SiteProfile }) {
   return (
@@ -57,6 +64,7 @@ function ProfileRows(props: { profile: SiteProfile }) {
         value={String(props.profile.configs.length)}
         title={props.profile.configs.map((item) => item.path).join("\n")}
       />
+      <Row label={t("site.configFormats")} value={configFormats(props.profile)} />
       <Row
         label={t("site.template")}
         value={props.profile.template ?? "—"}

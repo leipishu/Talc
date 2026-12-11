@@ -227,6 +227,76 @@ fn falls_back_to_custom_site_when_markdown_exists() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// 自定义站点靠根目录的 JSON 出配置：工具链清单不能混进来。
+#[test]
+fn custom_site_registers_root_json_configs_only() {
+    let dir = sandbox("custom-json");
+    fs::create_dir_all(dir.join("content")).unwrap();
+    fs::write(dir.join("content/a.md"), "# a\n").unwrap();
+    fs::write(dir.join("site.json"), "{\n  \"title\": \"我的站点\"\n}\n").unwrap();
+    fs::write(dir.join("package.json"), "{\n  \"name\": \"x\"\n}\n").unwrap();
+    fs::write(dir.join("tsconfig.json"), "{}\n").unwrap();
+    fs::write(dir.join("readme.txt"), "{}").unwrap();
+    fs::write(dir.join("broken.json"), "not json").unwrap();
+
+    let profile = detect(&dir).unwrap();
+    assert_eq!(profile.id, "custom");
+
+    let paths: Vec<&str> = profile
+        .configs
+        .iter()
+        .map(|item| item.path.as_str())
+        .collect();
+    assert_eq!(paths, ["site.json"]);
+
+    let site = config_at(&profile, "site.json").unwrap();
+    assert_eq!(site.role, ConfigRole::Site);
+    assert_eq!(site.format, ConfigFormat::Json);
+    assert_eq!(site.parse, ParseMode::Strict);
+    assert!(site.writable);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 配置不总在根目录：`public/config.json` 是运行期配置，`data/*.json` 是数据表。
+#[test]
+fn custom_site_picks_up_public_configs_and_data() {
+    let dir = sandbox("custom-public");
+    fs::create_dir_all(dir.join("src/content")).unwrap();
+    fs::write(dir.join("src/content/a.md"), "# a\n").unwrap();
+    fs::create_dir_all(dir.join("public")).unwrap();
+    fs::write(
+        dir.join("public/config.json"),
+        "{\n  \"profile\": { \"name\": \"x\" }\n}\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("public/contributions.json"),
+        "{\n  \"total\": 1\n}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(dir.join("data")).unwrap();
+    fs::write(dir.join("data/authors.json"), "{\n  \"a\": {}\n}\n").unwrap();
+
+    let profile = detect(&dir).unwrap();
+    assert_eq!(profile.id, "custom");
+
+    let paths: Vec<&str> = profile
+        .configs
+        .iter()
+        .map(|item| item.path.as_str())
+        .collect();
+    assert!(paths.contains(&"public/config.json"));
+    // 贡献图数据不是站点设置：名字不像配置就不收
+    assert!(!paths.contains(&"public/contributions.json"));
+    assert!(paths.contains(&"data/authors.json"));
+
+    let data = config_at(&profile, "data/authors.json").unwrap();
+    assert_eq!(data.role, ConfigRole::Data);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn returns_none_for_plain_folder() {
     let dir = sandbox("plain");

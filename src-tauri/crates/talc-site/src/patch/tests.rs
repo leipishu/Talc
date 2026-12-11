@@ -246,3 +246,118 @@ fn patches_a_three_level_key() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// 自定义站点的 JSON：只改命中的那一行，文件仍是合法 JSON。
+#[test]
+fn patches_a_json_scalar_and_keeps_the_file_valid() {
+    let dir = sandbox("json-scalar");
+    write(&dir, "content/a.md", "# a\n");
+    write(
+        &dir,
+        "site.json",
+        "{\n  \"title\": \"旧名字\",\n  \"port\": 8080\n}\n",
+    );
+
+    let result = patch_config(&dir, "site.json", "title", "新名字").unwrap();
+    assert!(result.applied);
+    let text = read(&dir, "site.json");
+    assert!(text.contains("\"title\": \"新名字\""));
+    assert!(text.contains("\"port\": 8080"));
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["title"], "新名字");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn patches_a_json_list_and_escapes_quotes() {
+    let dir = sandbox("json-list");
+    write(&dir, "content/a.md", "# a\n");
+    write(
+        &dir,
+        "site.json",
+        "{\n  \"keywords\": [\"写作\", \"工具\"],\n  \"note\": \"旧\"\n}\n",
+    );
+
+    patch_config(&dir, "site.json", "keywords", "写作、代码").unwrap();
+    let text = read(&dir, "site.json");
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["keywords"], serde_json::json!(["写作", "代码"]));
+
+    // 值里带双引号：JSON 只认双引号，必须转义而不是换成单引号
+    patch_config(&dir, "site.json", "note", "他说\"你好\"").unwrap();
+    let text = read(&dir, "site.json");
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["note"], "他说\"你好\"");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 数字键里填了非数字：拒绝写回，不留下读不出来的配置。
+#[test]
+fn refuses_values_that_break_json() {
+    let dir = sandbox("json-invalid");
+    write(&dir, "content/a.md", "# a\n");
+    write(&dir, "site.json", "{\n  \"port\": 8080\n}\n");
+
+    let result = patch_config(&dir, "site.json", "port", "8080px").unwrap();
+    assert!(!result.applied);
+    assert_eq!(result.reason.as_deref(), Some("invalid_json"));
+    assert_eq!(
+        read(&dir, "site.json"),
+        "{\n  \"port\": 8080\n}\n",
+        "被拒绝时文件一个字节都不该动"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 嵌套 JSON 的点分路径也能改：只动叶子那一行。
+#[test]
+fn patches_a_nested_json_value() {
+    let dir = sandbox("json-nested");
+    write(&dir, "src/content/a.md", "# a\n");
+    write(
+        &dir,
+        "public/config.json",
+        "{\n  \"profile\": {\n    \"name\": \"旧名字\",\n    \"role\": \"开发者\"\n  }\n}\n",
+    );
+
+    let result = patch_config(&dir, "public/config.json", "profile.name", "新名字").unwrap();
+    assert!(result.applied);
+
+    let text = read(&dir, "public/config.json");
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["profile"]["name"], "新名字");
+    assert_eq!(parsed["profile"]["role"], "开发者");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// JSON 没有行尾注释：值里的 ` #`、` //` 是正文，不能被当注释切掉。
+#[test]
+fn keeps_hash_and_slashes_inside_json_strings() {
+    let dir = sandbox("json-markers");
+    write(&dir, "src/content/a.md", "# a\n");
+    write(
+        &dir,
+        "public/config.json",
+        "{\n  \"note\": \"旧\",\n  \"url\": \"https://old.example/\"\n}\n",
+    );
+
+    patch_config(&dir, "public/config.json", "note", "标题 # 说明").unwrap();
+    patch_config(
+        &dir,
+        "public/config.json",
+        "url",
+        "https://new.example/ // 备用",
+    )
+    .unwrap();
+
+    let parsed: serde_json::Value =
+        serde_json::from_str(&read(&dir, "public/config.json")).unwrap();
+    assert_eq!(parsed["note"], "标题 # 说明");
+    assert_eq!(parsed["url"], "https://new.example/ // 备用");
+
+    let _ = fs::remove_dir_all(&dir);
+}
