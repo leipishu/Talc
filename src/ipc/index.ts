@@ -17,6 +17,8 @@ import type { InstallResult } from "./bindings/InstallResult";
 import type { DevCommand } from "./bindings/DevCommand";
 import type { DevStatus } from "./bindings/DevStatus";
 import type { ThemeInfo } from "./bindings/ThemeInfo";
+import type { NewSite } from "./bindings/NewSite";
+import type { NewSiteOptions } from "./bindings/NewSiteOptions";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -160,6 +162,16 @@ export async function emptyTrash(root: string): Promise<void> {
 export async function detectSite(path: string): Promise<SiteProfile | null> {
   requireDesktop();
   return invoke<SiteProfile | null>("detect_site", { path });
+}
+
+/** 按框架脚手架建一个站点。目标目录里已经有站点时后端拒绝（`site.exists`）。 */
+export type { NewSite } from "./bindings/NewSite";
+
+export type { NewSiteOptions } from "./bindings/NewSiteOptions";
+
+export async function siteCreate(options: NewSiteOptions): Promise<NewSite> {
+  requireDesktop();
+  return invoke<NewSite>("site_create", { options });
 }
 
 export async function listArticles(path: string): Promise<Article[]> {

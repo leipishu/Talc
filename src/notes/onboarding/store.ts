@@ -15,6 +15,22 @@ function read(): boolean {
 
 export const [onboardingDone, setOnboardingDone] = createSignal(read());
 
+/** 「新建笔记库」的请求。启动台的卡片、顶栏的加号、设置里的重放引导都走它：
+ *  向导只有一个入口，不存在"第二次建库"另写一套表单的情况。
+ *  与 `onboardingDone` 分开是因为它们回答的不是同一个问题——一个是"第一次来吗"，
+ *  一个是"现在要建一个吗"。 */
+const [createRequested, setCreateRequested] = createSignal(false);
+
+export { createRequested };
+
+export function requestVaultCreate(): void {
+  setCreateRequested(true);
+}
+
+export function cancelVaultCreate(): void {
+  setCreateRequested(false);
+}
+
 export function markOnboardingDone(): void {
   setOnboardingDone(true);
   try {

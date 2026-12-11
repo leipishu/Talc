@@ -3,7 +3,14 @@ import { t } from "../../i18n";
 import { openCustomMenu, type MenuItem } from "../shell/menu";
 import type { LauncherActions } from "./actions";
 import { CalendarBody } from "./calendar";
-import { ContinueBody, ContinueEmptyBody, FavoritesBody, OpenBody, QuickBody } from "./cards";
+import {
+  ContinueBody,
+  ContinueEmptyBody,
+  CreateBody,
+  FavoritesBody,
+  OpenBody,
+  QuickBody,
+} from "./cards";
 import { sizesFor, widgetDef, type CardLayout } from "./layout";
 import { SingleBody } from "./single-card";
 import type { LauncherState } from "./state";
@@ -28,6 +35,7 @@ export function contentFor(item: CardLayout, state: LauncherState, actions: Laun
   if (id === "single-note") return <SingleBody kind="note" actions={actions} />;
   if (id === "single-blog") return <SingleBody kind="blog" actions={actions} />;
   if (id === "quick") return <QuickBody actions={actions} h={item.h} />;
+  if (id === "create") return <CreateBody actions={actions} />;
   if (id === "open") return <OpenBody actions={actions} />;
   if (id === "favorites") return <FavoritesBody actions={actions} />;
   if (id === "calendar") return <CalendarBody />;

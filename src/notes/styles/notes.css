@@ -457,8 +457,11 @@
  * 已迁到 kit.css 的 .ui-btn，组件在 ui/kit/core/Button.tsx。
  * 这里只留两处布局修正：空态的主按钮要和说明文字拉开，弹窗底部是横排不能加。 */
 
+/* 只给"卡片里孤零零一个主按钮"的排版加这一条间距。
+   向导底部是横排，按钮之间靠 gap 对齐——整行里任何一个带 margin-top，
+   那一颗就会比旁边的矮 6px（`>` 只认直接子元素，横排里的不算）。 */
 .nempty .ui-btn.is-solid.is-accent,
-.nwelcome .ui-btn.is-solid.is-accent {
+.nwelcome__card > .ui-btn.is-solid.is-accent {
   margin-top: 6px;
 }
 
@@ -837,59 +840,6 @@
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* ── 欢迎页 ─────────────────────────────────────────────── */
-
-.nwelcome {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
-
-.nwelcome__card {
-  width: min(440px, 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 28px;
-  border: 1px solid var(--n-border);
-  border-radius: 14px;
-  background: var(--n-panel);
-}
-
-.nwelcome__icon {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.nwelcome__title {
-  margin: 4px 0 0;
-  color: var(--text-1);
-  font-size: 20px;
-  font-weight: 620;
-  letter-spacing: -0.01em;
-}
-
-.nwelcome__body {
-  margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-ui-lg);
-  line-height: 1.7;
-}
-
-.nwelcome__hint {
-  margin: 4px 0 0;
-  color: var(--text-3);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
 }
 
 /* 懒加载时的占位：只铺底色，避免白闪 */

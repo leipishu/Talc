@@ -524,3 +524,60 @@
   border-color: color-mix(in srgb, var(--status-warning) 45%, var(--stroke));
   color: var(--text-1);
 }
+
+/* ── 欢迎卡 ───────────────────────────────────────────────
+ * 三种模式共用：笔记的首次向导、博客的"还没有仓库"、以及新建弹窗。
+ * 原来只写在 notes.css 里，博客模式拿不到；放到组件层是因为它已经是
+ * 一个跨模式的组件契约，不是某一页的排版。
+ * 令牌换成通用的 --stroke / --bg-bar：笔记那边的 --n-* 是 .napp 作用域的。 */
+
+.nwelcome {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.nwelcome__card {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--bg-bar);
+}
+
+.nwelcome__icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.nwelcome__title {
+  margin: 4px 0 0;
+  color: var(--text-1);
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.nwelcome__body {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-ui-lg);
+  line-height: 1.7;
+}
+
+.nwelcome__hint {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+}

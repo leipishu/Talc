@@ -5,6 +5,7 @@ import { extEdit } from "../ui/ext/store";
 import { Async } from "./async";
 import { shellReady } from "./boot";
 import { chunk } from "./chunks";
+import { blogOpen } from "./create";
 import { currentMode, route } from "./modes/state";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
@@ -30,6 +31,9 @@ const Launcher = Async("chunk:launcher", chunk.launcher, () => <div class="launc
 
 /** 设置中心目录大，整块按需加载：没打开过设置的会话不会下载它。 */
 const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);
+
+/** 「新建」弹窗：点新建才加载。它带着站点脚手架的表单与 IPC。 */
+const CreateDialog = Async("chunk:create", chunk.create, () => null);
 
 /** 公式 / 图表 / 白板的可视化编辑器：点开某一块时才加载。 */
 const ExtEditorHost = Async("chunk:ext-editor", chunk.extEditor);
@@ -102,6 +106,9 @@ export function App() {
       </Show>
       <Show when={settingsOpen()}>
         <SettingsDialog />
+      </Show>
+      <Show when={blogOpen()}>
+        <CreateDialog />
       </Show>
       <Show when={shellReady()}>
         <ShellRuntime />

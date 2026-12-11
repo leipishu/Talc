@@ -18,6 +18,8 @@ import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
 import { closeSnapshots, snapshotPath } from "./snapshots/store";
 import { NewNoteDialog } from "./templates/NewNoteDialog";
 import { ConceptHints } from "./onboarding/ConceptHints";
+import { Onboarding } from "./onboarding/Onboarding";
+import { cancelVaultCreate, createRequested } from "./onboarding/store";
 import { Tour } from "./onboarding/Tour";
 import { startTour, tourDone, tourStep } from "./onboarding/tourStore";
 import { HelpPanel } from "./help/HelpPanel";
@@ -66,9 +68,48 @@ function useFirstRunTour(): void {
     on(
       () => workspace.vault,
       (root) => {
-        if (root && !tourDone() && tourStep() === null) startTour();
+        // 建库向导开着的时候不引导：两套引导叠在一起，谁都看不清
+        if (root && !createRequested() && !tourDone() && tourStep() === null) startTour();
       },
     ),
+  );
+}
+
+/** 已经有一个库、又想再建一个：向导盖在原来的库上，取消能退回去。
+ *  没有库时走 Welcome（首次进入的向导），此时没有可退的地方，不给取消。 */
+function FirstScreen() {
+  return (
+    <Show when={createRequested()} fallback={<Welcome />}>
+      <Onboarding
+        onCancel={workspace.vault ? cancelVaultCreate : undefined}
+        onDone={cancelVaultCreate}
+      />
+    </Show>
+  );
+}
+
+/** 库已经打开时的整块工作区：活动条 + 侧栏 + 编辑区 + 右栏 + 状态栏。 */
+function NotesShell() {
+  return (
+    <>
+      <div class="napp__body" classList={{ "side-off": !workspace.left.open }}>
+        <Ribbon />
+        <SidePanel />
+        <main class="nmain" data-tour="editor">
+          <PaneGrid />
+          {/* 图谱铺在编辑区之上：切回编辑只要关掉它，标签与光标都还在 */}
+          <Show when={graphOpen()}>
+            <GraphView />
+          </Show>
+        </main>
+        <Show when={workspace.right.open}>
+          <Aside />
+        </Show>
+      </div>
+      <Show when={workspace.statusBar}>
+        <StatusBar />
+      </Show>
+    </>
   );
 }
 
@@ -104,30 +145,16 @@ export function NotesApp() {
     <div class="napp" data-app="notes">
       <TopBar />
 
-      <Show when={workspace.vault} fallback={<Welcome />}>
-        <div class="napp__body" classList={{ "side-off": !workspace.left.open }}>
-          <Ribbon />
-          <SidePanel />
-          <main class="nmain" data-tour="editor">
-            <PaneGrid />
-            {/* 图谱铺在编辑区之上：切回编辑只要关掉它，标签与光标都还在 */}
-            <Show when={graphOpen()}>
-              <GraphView />
-            </Show>
-          </main>
-          <Show when={workspace.right.open}>
-            <Aside />
-          </Show>
-        </div>
-        <Show when={workspace.statusBar}>
-          <StatusBar />
-        </Show>
+      <Show when={workspace.vault && !createRequested()} fallback={<FirstScreen />}>
+        <NotesShell />
       </Show>
 
       <Palette />
       <HelpPanel />
       <ConceptHints />
-      <Tour />
+      <Show when={!createRequested()}>
+        <Tour />
+      </Show>
 
       <Show when={snapshotPath()}>
         {(path) => <SnapshotsDialog path={path()} onClose={closeSnapshots} />}

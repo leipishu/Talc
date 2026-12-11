@@ -1,4 +1,4 @@
-import { enterRoute, openDoc } from "../../app/modes";
+import { newBlankDoc, newFor } from "../../app/newMode";
 import type { ModeId } from "../../app/modes/types";
 import { openWorkspaceAt, pickWorkspace } from "../../app/openWorkspace";
 import { isDesktop } from "../../ipc";
@@ -39,8 +39,11 @@ export function createLauncherActions(state: LauncherState) {
   };
 
   const newBlank = () => {
-    enterRoute("simple");
-    openDoc(null, "");
+    newBlankDoc();
+  };
+
+  const create = (mode: ModeId) => {
+    newFor(mode);
   };
 
   const move = (step: number) => {
@@ -60,6 +63,7 @@ export function createLauncherActions(state: LauncherState) {
     pin,
     remove,
     newBlank,
+    create,
     move,
     latestOfMode,
     pickSingle,
