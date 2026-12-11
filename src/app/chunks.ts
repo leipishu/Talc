@@ -15,6 +15,7 @@ export const chunk = {
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
   sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),
   siteConsole: () => import("../ui/blog/SiteConsole").then((module) => module.SiteConsole),
+  siteCode: () => import("../ui/blog/ConfigCode").then((module) => module.ConfigCode),
   devPreview: () => import("../ui/blog/DevPreview").then((module) => module.DevPreview),
   checkPanel: () => import("../ui/CheckPanel").then((module) => module.CheckPanel),
   settings: () => import("../ui/settings/SettingsDialog").then((module) => module.SettingsDialog),

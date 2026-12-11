@@ -59,6 +59,45 @@ fn requires_content_dir_for_hugo() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// 拆分配置不按文件名白名单：`config/_default/` 与环境目录下的每个文件都要出现，
+/// 否则用户界面上根本看不到它们。
+#[test]
+fn hugo_lists_every_split_config_and_environment_dir() {
+    let dir = sandbox("hugo-env");
+    touch(&dir, "config.yaml");
+    touch(&dir, "content/a.md");
+    touch(&dir, "config/_default/params.yaml");
+    touch(&dir, "config/_default/security.yaml");
+    touch(&dir, "config/production/params.yaml");
+
+    let profile = detect(&dir).unwrap();
+    assert_eq!(profile.marker, "config.yaml");
+    for path in [
+        "config/_default/params.yaml",
+        "config/_default/security.yaml",
+        "config/production/params.yaml",
+    ] {
+        let file = config_at(&profile, path).unwrap();
+        assert!(file.writable, "{path} 应该可写");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// VitePress 允许把 config.ts 拆成 `.vitepress/config/` 下的几个文件。
+#[test]
+fn vitepress_lists_split_config_files() {
+    let dir = sandbox("vitepress-split");
+    touch(&dir, "docs/.vitepress/config.ts");
+    touch(&dir, "docs/.vitepress/config/nav.ts");
+    touch(&dir, "docs/index.md");
+
+    let profile = detect(&dir).unwrap();
+    let nav = config_at(&profile, "docs/.vitepress/config/nav.ts").unwrap();
+    assert_eq!(nav.role, ConfigRole::Site);
+    assert!(nav.writable);
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn hugo_lists_split_configs_data_and_archetype() {
     let dir = sandbox("hugo");
@@ -97,11 +136,12 @@ fn hugo_lists_split_configs_data_and_archetype() {
     );
     let i18n = config_at(&profile, "i18n/zh.yaml").unwrap();
     assert_eq!(i18n.role, ConfigRole::I18n);
-    assert!(!i18n.writable);
+    // 翻译表也走代码编辑器：标只读等于让它无处可改
+    assert!(i18n.writable);
 
     let theme = config_at(&profile, "themes/paper/hugo.toml").unwrap();
     assert_eq!(theme.role, ConfigRole::Theme);
-    assert!(!theme.writable);
+    assert!(theme.writable);
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -119,7 +159,8 @@ fn vitepress_puts_the_docs_dir_first() {
 
     let site = config_at(&profile, "docs/.vitepress/config.ts").unwrap();
     assert_eq!(site.parse, ParseMode::Heuristic);
-    assert!(!site.writable);
+    // 能写（代码编辑器），只是不能走表单
+    assert!(site.writable);
 
     let _ = fs::remove_dir_all(&dir);
 }

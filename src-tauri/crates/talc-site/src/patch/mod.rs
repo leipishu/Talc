@@ -20,7 +20,7 @@ use ts_rs::TS;
 
 use crate::config::{indent_of, is_block_header};
 use crate::dict::ConfigKind;
-use crate::profile::{detect, ConfigFormat, ConfigRole, ParseMode};
+use crate::profile::{detect, ConfigRole, ParseMode};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -37,6 +37,15 @@ impl PatchResult {
         Self {
             applied: true,
             line: Some(line as u32 + 1),
+            reason: None,
+        }
+    }
+
+    /// 整份写入：没有"改在哪一行"这回事，行号留空。
+    pub(crate) fn written() -> Self {
+        Self {
+            applied: true,
+            line: None,
             reason: None,
         }
     }
@@ -192,7 +201,7 @@ pub(crate) fn write_patched(root: &Path, file: &str, original: &str, patched: &s
         .map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))
 }
 
-/// 改一个标量。`file` 必须是画像里登记过、且 `writable` 的配置文件。
+/// 改一个标量。`file` 必须是画像里登记过、且允许表单改写的配置文件。
 pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<PatchResult> {
     let Some(profile) = detect(root) else {
         return Ok(PatchResult::refused("unknown_file"));
@@ -226,19 +235,4 @@ pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<P
 
     write_patched(root, file, &text, &body)?;
     Ok(PatchResult::ok(index))
-}
-
-/// 配置文件列表里能写的那些，给界面做下拉用。
-pub fn writable_configs(root: &Path) -> Vec<String> {
-    detect(root)
-        .map(|profile| {
-            profile
-                .configs
-                .into_iter()
-                .filter(|item| item.writable && item.parse == ParseMode::Strict)
-                .filter(|item| item.format != ConfigFormat::Ts && item.format != ConfigFormat::Js)
-                .map(|item| item.path)
-                .collect()
-        })
-        .unwrap_or_default()
 }

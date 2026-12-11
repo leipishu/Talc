@@ -6,8 +6,8 @@ use talc_core::{codes, normalize, AppError, Result};
 use tauri::{AppHandle, Emitter};
 
 use talc_site::{
-    Article, ConfigEntry, DataFile, InstallResult, Issue, PatchResult, Section, SiteIssue,
-    ThemeInfo,
+    Article, ConfigEntry, ConfigFileInfo, DataFile, InstallResult, Issue, PatchResult, Section,
+    SiteIssue, ThemeInfo,
 };
 
 #[tauri::command]
@@ -40,6 +40,28 @@ pub fn site_patch_config(
 ) -> Result<PatchResult> {
     let root = normalize(&path)?;
     talc_site::patch_config(&root, &file, &key, &value)
+}
+
+/// 全部配置文件：主配置、主题配置、数据表、翻译表、侧栏与 schema。
+/// 代码编辑器按这份清单工作——它同时是写回的白名单。
+#[tauri::command]
+pub fn site_config_files(path: String) -> Result<Vec<ConfigFileInfo>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::list_config_files(&root))
+}
+
+/// 读一份配置的原文。只认清单里的文件，任意相对路径一律拒绝。
+#[tauri::command]
+pub fn site_read_config(path: String, file: String) -> Result<String> {
+    let root = normalize(&path)?;
+    talc_site::read_config(&root, &file)
+}
+
+/// 整份写回配置原文：写前备份到 `.talc/backup`，内容没变则不写。
+#[tauri::command]
+pub fn site_write_config(path: String, file: String, text: String) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::write_config(&root, &file, &text)
 }
 
 /// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，

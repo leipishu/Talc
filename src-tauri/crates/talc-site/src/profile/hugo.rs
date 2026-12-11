@@ -4,17 +4,46 @@ use std::path::Path;
 
 use super::*;
 
-const MARKERS: [&str; 6] = [
+const MARKERS: [&str; 8] = [
     "hugo.toml",
     "hugo.yaml",
     "hugo.yml",
     "hugo.json",
     "config.toml",
     "config.yaml",
+    "config.yml",
+    "config.json",
 ];
 
-/// `config/_default/` 下的拆分文件：同一个站点的不同分区。
-const SPLIT: [&str; 6] = ["hugo", "params", "menus", "languages", "markup", "module"];
+/// 拆分配置的目录：`config/_default/` 加上按环境的 `config/production/` 等。
+/// 文件名决定它属于哪一块（`params` / `menus` 是主题级，其余是站点级）。
+fn split_dirs(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    if exists(root, "config/_default") {
+        out.push("config/_default".to_string());
+    }
+    for env in dirs_in(root, "config") {
+        if env != "_default" {
+            out.push(format!("config/{env}"));
+        }
+    }
+    out
+}
+
+fn split_role(path: &str) -> ConfigRole {
+    let stem = path
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .split('.')
+        .next()
+        .unwrap_or(path);
+    if stem == "params" || stem == "menus" {
+        ConfigRole::Theme
+    } else {
+        ConfigRole::Site
+    }
+}
 
 pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
     let marker = found(root, &MARKERS)?;
@@ -29,17 +58,16 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         true,
     )];
 
-    for name in SPLIT {
-        for ext in ["yaml", "toml", "json"] {
-            let relative = format!("config/_default/{name}.{ext}");
-            if exists(root, &relative) {
-                let role = if name == "params" || name == "menus" {
-                    ConfigRole::Theme
-                } else {
-                    ConfigRole::Site
-                };
-                configs.push(cfg(relative, role, ParseMode::Strict, true));
-            }
+    // 不按文件名白名单：`config/_default/` 下还可能有 `security.yaml`、
+    // `outputs.toml` 这类文件，漏掉一个，用户就在界面上看不到它。
+    for dir in split_dirs(root) {
+        for path in files_in(root, &dir, &["yaml", "yml", "toml", "json"]) {
+            configs.push(cfg(
+                path.clone(),
+                split_role(&path),
+                ParseMode::Strict,
+                true,
+            ));
         }
     }
 
@@ -47,15 +75,15 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         configs.push(cfg(path, ConfigRole::Data, ParseMode::Strict, true));
     }
     for path in files_in(root, "i18n", &["yaml", "yml", "toml"]) {
-        configs.push(cfg(path, ConfigRole::I18n, ParseMode::Strict, false));
+        configs.push(cfg(path, ConfigRole::I18n, ParseMode::Strict, true));
     }
 
-    // 主题自带的默认参数：站点配置覆盖它，所以只读。
+    // 主题自带的默认参数。站点配置能覆盖它，但主题自己也要能改。
     for theme in dirs_in(root, "themes") {
         for name in ["hugo.toml", "hugo.yaml", "hugo.json"] {
             let relative = format!("themes/{theme}/{name}");
             if exists(root, &relative) {
-                configs.push(cfg(relative, ConfigRole::Theme, ParseMode::Strict, false));
+                configs.push(cfg(relative, ConfigRole::Theme, ParseMode::Strict, true));
             }
         }
     }

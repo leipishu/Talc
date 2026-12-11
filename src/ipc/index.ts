@@ -9,6 +9,7 @@ import type { Issue } from "./bindings/Issue";
 import type { ArticleSearch } from "./bindings/ArticleSearch";
 import type { Section } from "./bindings/Section";
 import type { ConfigEntry } from "./bindings/ConfigEntry";
+import type { ConfigFileInfo } from "./bindings/ConfigFileInfo";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SiteIssue } from "./bindings/SiteIssue";
 import type { DataFile } from "./bindings/DataFile";
@@ -178,6 +179,9 @@ export async function listSections(path: string): Promise<Section[]> {
 /** 配置字典 + 仓库里的真实取值。只读；写回走另一条带备份的路径。 */
 export type { ConfigEntry } from "./bindings/ConfigEntry";
 
+/** 一个键在文件里的形状：标量 / 列表 / 块（带子键）/ 没有。 */
+export type { ConfigShape } from "./bindings/ConfigShape";
+
 export type { ConfigFieldView } from "./bindings/ConfigFieldView";
 
 export type { ConfigKind } from "./bindings/ConfigKind";
@@ -200,6 +204,31 @@ export async function sitePatchConfig(
 ): Promise<PatchResult> {
   requireDesktop();
   return invoke<PatchResult>("site_patch_config", { path, file, key, value });
+}
+
+/** 全部配置文件：主配置、主题配置、数据表、翻译表、侧栏与 schema。
+ *  代码编辑器按这份清单工作——它同时是写回的白名单。 */
+export type { ConfigFileInfo } from "./bindings/ConfigFileInfo";
+
+export async function siteConfigFiles(path: string): Promise<ConfigFileInfo[]> {
+  requireDesktop();
+  return invoke<ConfigFileInfo[]>("site_config_files", { path });
+}
+
+/** 读一份配置的原文。只认清单里的文件。 */
+export async function siteReadConfig(path: string, file: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("site_read_config", { path, file });
+}
+
+/** 整份写回配置原文：写前备份，内容没变则不写。 */
+export async function siteWriteConfig(
+  path: string,
+  file: string,
+  text: string,
+): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_write_config", { path, file, text });
 }
 
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */

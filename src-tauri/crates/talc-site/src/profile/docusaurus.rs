@@ -4,7 +4,11 @@ use std::path::Path;
 
 use super::*;
 
-const MARKERS: [&str; 2] = ["docusaurus.config.js", "docusaurus.config.ts"];
+const MARKERS: [&str; 3] = [
+    "docusaurus.config.js",
+    "docusaurus.config.ts",
+    "docusaurus.config.mjs",
+];
 
 pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
     let marker = found(root, &MARKERS)?;
@@ -13,12 +17,12 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         marker.clone(),
         ConfigRole::Site,
         ParseMode::Heuristic,
-        false,
+        true,
     )];
 
     for name in ["sidebars.js", "sidebars.ts"] {
         if exists(root, name) {
-            configs.push(cfg(name, ConfigRole::Sidebar, ParseMode::ReadOnly, false));
+            configs.push(cfg(name, ConfigRole::Sidebar, ParseMode::ReadOnly, true));
         }
     }
 
@@ -37,7 +41,7 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
     for dir in ["blog", "docs"] {
         if exists(root, dir) {
             for path in files_in(root, &format!("{dir}/i18n"), &["yml", "yaml", "json"]) {
-                configs.push(cfg(path, ConfigRole::I18n, ParseMode::Strict, false));
+                configs.push(cfg(path, ConfigRole::I18n, ParseMode::Strict, true));
             }
         }
     }

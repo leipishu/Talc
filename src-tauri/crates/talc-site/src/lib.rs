@@ -7,6 +7,7 @@ mod articles;
 mod audit;
 mod check;
 mod config;
+mod config_file;
 mod data;
 mod dev;
 mod dict;
@@ -21,13 +22,14 @@ mod theme;
 pub use articles::{list_articles, Article};
 pub use audit::{check_site, SiteIssue};
 pub use check::{check, Issue};
-pub use config::{site_config, ConfigEntry};
+pub use config::{site_config, ConfigEntry, ConfigShape};
+pub use config_file::{list_config_files, read_config, write_config, ConfigFileInfo};
 pub use data::{list_data, patch_entry, DataEntry, DataField, DataFile};
 pub use dev::{dev_command, DevCommand};
 pub use dict::{ConfigFieldView, ConfigKind, Risk};
 pub use market::{check_install, finish_install, git_available, InstallResult};
 pub use new_article::create_article;
-pub use patch::{patch_config, writable_configs, PatchResult};
+pub use patch::{patch_config, PatchResult};
 pub use profile::{
     detect, BundleRule, ConfigFile, ConfigFormat, ConfigRole, ContentRoot, ParseMode, RootKind,
     SectionRules, SiteProfile, Taxonomy,

@@ -61,10 +61,12 @@ fn reads_json_and_typescript_objects() {
 
     let ts = "export default {\n  title: \"写作手册\",\n  themeConfig: {\n    sidebar: { \"/guide/\": [] },\n  },\n};\n";
     assert_eq!(value_at(ts, "title").as_deref(), Some("写作手册"));
+    // 单行对象只标成「块」，不把 `{ ... }` 原样当值吐给界面
     assert_eq!(
-        value_at(ts, "themeConfig.sidebar").as_deref(),
-        Some("{ \"/guide/\": [] }")
+        read_at(ts, "themeConfig.sidebar"),
+        Some(Value::Map(Vec::new()))
     );
+    assert_eq!(value_at(ts, "themeConfig.sidebar"), None);
 }
 
 /// 同一个键在顶层与嵌套里都出现时，取缩进最浅的那个：
@@ -155,4 +157,45 @@ fn pretty_prints_lists_and_keeps_empty_ones_visible() {
         Some("a、b、c")
     );
     assert_eq!(value_at("tags: []\n", "tags").as_deref(), Some("[]"));
+}
+
+/// 换行写的列表以前读成"未设置"，卡片上就是一个空的列表键。
+#[test]
+fn reads_block_lists() {
+    let text = "tags:\n  - 写作\n  - 工具\npermalink: /p/:title/\n";
+    assert_eq!(value_at(text, "tags").as_deref(), Some("写作、工具"));
+}
+
+/// 块只给子键，不给 `{ a, b }`。
+#[test]
+fn blocks_report_child_keys_instead_of_braces() {
+    let text = "params:\n  author: 雷劈树\n  description: 记录写作\n  links:\n    github: x\n";
+    assert_eq!(
+        read_at(text, "params"),
+        Some(Value::Map(vec![
+            "author".to_string(),
+            "description".to_string(),
+            "links".to_string()
+        ]))
+    );
+}
+
+/// 只有块头、下面空着：算未设置，别显示成"空结构"。
+#[test]
+fn empty_block_header_is_absent() {
+    assert_eq!(read_at("title:\nbaseURL: x\n", "title"), None);
+}
+
+#[test]
+fn top_keys_understand_toml_tables() {
+    let text =
+        "baseURL = \"x\"\n\n[markup.goldmark]\n  unsafe = true\n\n[params]\n  author = \"y\"\n";
+    assert_eq!(
+        top_keys(text),
+        vec![
+            "baseURL".to_string(),
+            "markup".to_string(),
+            "params".to_string()
+        ]
+    );
 }

@@ -12,12 +12,14 @@ import {
   CARD_FOOT,
   CARD_GRID,
   CARD_HEAD,
+  CARD_KEYS,
   CARD_NOTE,
   CARD_RISK,
   CARD_TITLE,
   CARD_VALUE,
 } from "./cardStyles";
 import { filterEntries } from "./configSearch";
+import { refusalText } from "./refusal";
 
 /** 字典里的键是数据，不是字面量。 */
 const tr = (key: string) => t(key as MessageKey);
@@ -41,13 +43,6 @@ function invalidValue(kind: string, value: string): string {
     return t("site.invalidFlag");
   }
   return "";
-}
-
-/** 写回被拒时，说清楚是哪一种：分组、找不到、还是只读。 */
-function refusalText(reason: string | null): MessageKey {
-  if (reason === "nested") return "site.patchNested";
-  if (reason === "not_found") return "site.patchMissing";
-  return "site.patchRefused";
 }
 
 /** 值控件：能写就是输入框，不能写就是一段文字。改一个值只要「点、敲、回车」。 */
@@ -116,8 +111,53 @@ function ConfigControl(props: { entry: ConfigEntry; root: string; onSaved: () =>
   );
 }
 
-/** 一张配置卡片：标签、一句说明、值控件、来源。 */
-function ConfigCard(props: { entry: ConfigEntry; root: string; onSaved: () => void }) {
+/** 一块结构（`params`、`themeConfig.sidebar`）：不再把 `{ a, b }` 当值显示，
+ *  而是说清楚"有几项、分别叫什么"，改它去代码编辑器。 */
+function BlockValue(props: { entry: ConfigEntry }) {
+  const keys = () => props.entry.children;
+  return (
+    <>
+      <div style={CARD_CONTROL}>
+        <span style={CARD_VALUE}>
+          {keys().length > 0
+            ? t("site.configBlock", { count: String(keys().length) })
+            : t("site.configGroup")}
+        </span>
+      </div>
+      <Show when={keys().length > 0}>
+        <div style={CARD_KEYS} title={keys().join("、")}>
+          {keys().join("、")}
+        </div>
+      </Show>
+    </>
+  );
+}
+
+/** 卡片的第三行：块 / 表单 / 纯文本三选一。 */
+function ConfigValue(props: { entry: ConfigEntry; root: string; onSaved: () => void }) {
+  return (
+    <Show when={props.entry.shape !== "map"} fallback={<BlockValue entry={props.entry} />}>
+      <Show
+        when={props.entry.writable}
+        fallback={
+          <div style={CARD_CONTROL}>
+            <span style={CARD_VALUE}>{props.entry.value ?? t("site.configNotSet")}</span>
+          </div>
+        }
+      >
+        <ConfigControl entry={props.entry} root={props.root} onSaved={props.onSaved} />
+      </Show>
+    </Show>
+  );
+}
+
+/** 一张配置卡片：标签、一句说明、值控件、来源，以及"去代码里改"的入口。 */
+function ConfigCard(props: {
+  entry: ConfigEntry;
+  root: string;
+  onSaved: () => void;
+  onEditFile: (file: string) => void;
+}) {
   const field = () => props.entry.field;
 
   return (
@@ -140,25 +180,25 @@ function ConfigCard(props: { entry: ConfigEntry; root: string; onSaved: () => vo
       >
         <div style={CARD_NOTE}>{tr(field().summary)}</div>
       </Show>
-      <Show
-        when={props.entry.writable}
-        fallback={
-          <div style={CARD_CONTROL}>
-            <span style={CARD_VALUE}>{props.entry.value ?? t("site.configNotSet")}</span>
-          </div>
-        }
-      >
-        <ConfigControl entry={props.entry} root={props.root} onSaved={props.onSaved} />
-      </Show>
+      <ConfigValue entry={props.entry} root={props.root} onSaved={props.onSaved} />
       <div style={CARD_FOOT}>
         <span title={props.entry.file ?? ""}>{props.entry.file ?? ""}</span>
-        <Show when={field().doc}>
-          {(doc) => (
-            <Button size="sm" appearance="bare" onClick={() => void openExternal(doc())}>
-              {t("site.configDoc")}
-            </Button>
-          )}
-        </Show>
+        <span style={{ display: "flex", gap: "6px" }}>
+          <Show when={field().doc}>
+            {(doc) => (
+              <Button size="sm" appearance="bare" onClick={() => void openExternal(doc())}>
+                {t("site.configDoc")}
+              </Button>
+            )}
+          </Show>
+          <Show when={props.entry.file}>
+            {(file) => (
+              <Button size="sm" appearance="bare" onClick={() => props.onEditFile(file())}>
+                {t("site.editCode")}
+              </Button>
+            )}
+          </Show>
+        </span>
       </div>
     </div>
   );
@@ -167,8 +207,11 @@ function ConfigCard(props: { entry: ConfigEntry; root: string; onSaved: () => vo
 /** 配置页签：一屏看完所有键，带搜索。
  *
  *  卡片直接内联控件，是为了把「改一个值」压到一次点击：
- *  以前是 展开 → 点修改 → 输入 → 回车，现在是 点输入框 → 输入 → 回车。 */
-export function ConfigList(props: { root: string }) {
+ *  以前是 展开 → 点修改 → 输入 → 回车，现在是 点输入框 → 输入 → 回车。
+ *
+ *  结构化的键（`params`、`themeConfig.sidebar`）与 TS/JS 配置不走表单：
+ *  前者是块，后者是代码。两张都交给文件页的代码编辑器。 */
+export function ConfigList(props: { root: string; onEditFile: (file: string) => void }) {
   const [entries, { refetch }] = createResource(
     () => [props.root, fsRev()] as const,
     ([path]) => siteConfig(path),
@@ -193,7 +236,12 @@ export function ConfigList(props: { root: string }) {
           <div style={CARD_GRID}>
             <For each={visible()}>
               {(entry) => (
-                <ConfigCard entry={entry} root={props.root} onSaved={() => void refetch()} />
+                <ConfigCard
+                  entry={entry}
+                  root={props.root}
+                  onSaved={() => void refetch()}
+                  onEditFile={props.onEditFile}
+                />
               )}
             </For>
           </div>

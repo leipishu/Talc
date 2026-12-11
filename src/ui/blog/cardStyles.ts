@@ -102,3 +102,102 @@ export const CARD_SHOT: JSX.CSSProperties = {
   border: "1px solid var(--stroke)",
   background: "var(--bg-inset)",
 };
+
+/** 配置卡片里"这块有 N 个子键"的那一行：一行放不下就省略，别把卡片撑高。 */
+export const CARD_KEYS: JSX.CSSProperties = {
+  "font-size": "var(--fs-meta)",
+  color: "var(--text-3)",
+  overflow: "hidden",
+  "text-overflow": "ellipsis",
+  "white-space": "nowrap",
+};
+
+/** 配置文件页：左边文件清单、右边编辑器，占满整个控制台。 */
+export const FILES_ROW: JSX.CSSProperties = {
+  display: "flex",
+  gap: "10px",
+  height: "100%",
+  "min-height": "320px",
+  padding: "0 6px 8px",
+};
+
+export const FILES_LIST: JSX.CSSProperties = {
+  width: "236px",
+  "flex-shrink": "0",
+  display: "flex",
+  "flex-direction": "column",
+  gap: "2px",
+  overflow: "auto",
+  padding: "2px 0",
+};
+
+/** 一行文件：选中态用背景区分，不用新的 CSS 类（样式棘轮只减不增）。 */
+export const fileRow = (active: boolean): JSX.CSSProperties => ({
+  display: "flex",
+  "flex-direction": "column",
+  gap: "1px",
+  width: "100%",
+  padding: "6px 8px",
+  border: "1px solid transparent",
+  "border-radius": "var(--r-sm)",
+  background: active ? "var(--bg-inset)" : "transparent",
+  "text-align": "left",
+  cursor: "pointer",
+  "font-size": "var(--fs-ui)",
+  color: active ? "var(--text-1)" : "var(--text-2)",
+});
+
+export const FILE_PATH: JSX.CSSProperties = {
+  overflow: "hidden",
+  "text-overflow": "ellipsis",
+  "white-space": "nowrap",
+};
+
+export const FILE_META: JSX.CSSProperties = {
+  "font-size": "var(--fs-meta)",
+  color: "var(--text-3)",
+};
+
+/** 编辑器那一半：列布局，工具条固定、正文撑满。 */
+export const FILES_MAIN: JSX.CSSProperties = {
+  flex: "1",
+  "min-width": "0",
+  display: "flex",
+  "flex-direction": "column",
+  border: "1px solid var(--stroke)",
+  "border-radius": "var(--r-md)",
+  overflow: "hidden",
+  background: "var(--bg-canvas)",
+};
+
+/** 编辑器内部：工具条 + 正文，撑满外框。 */
+export const CODE_PANE: JSX.CSSProperties = {
+  display: "flex",
+  "flex-direction": "column",
+  height: "100%",
+  "min-width": "0",
+};
+
+export const CODE_BAR: JSX.CSSProperties = {
+  display: "flex",
+  "align-items": "center",
+  gap: "8px",
+  padding: "4px 6px 4px 10px",
+  "border-bottom": "1px solid var(--stroke)",
+  "font-size": "var(--fs-meta)",
+  color: "var(--text-2)",
+  "min-height": "30px",
+};
+
+export const CODE_TITLE: JSX.CSSProperties = {
+  overflow: "hidden",
+  "text-overflow": "ellipsis",
+  "white-space": "nowrap",
+  color: "var(--text-1)",
+};
+
+export const CODE_BODY: JSX.CSSProperties = {
+  flex: "1",
+  "min-height": "0",
+  overflow: "hidden",
+};
