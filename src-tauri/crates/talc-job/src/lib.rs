@@ -29,6 +29,9 @@ use ts_rs::TS;
 /// 进度至少跨这么多才发一次事件。
 const STEP: u8 = 2;
 
+/// 输出攒这么久再发一批。
+const FLUSH: std::time::Duration = std::time::Duration::from_millis(80);
+
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -50,6 +53,9 @@ pub struct JobEvent {
     pub message: Option<String>,
     /// 传输了多少（`1.20 MiB`）之类的即时信息。
     pub detail: Option<String>,
+    /// 这一批新输出（多行用 `\n` 连接）。前端攒成一块终端内容；
+    /// 按批而不是按行发，`npm install` 那种几百行输出不会把事件通道淹掉。
+    pub line: Option<String>,
 }
 
 /// 要跑什么。
@@ -88,6 +94,22 @@ fn emit(on_event: &OnEvent, id: u32, entry: &Arc<Mutex<Entry>>) {
         percent: guard.percent,
         message: guard.tail.clone(),
         detail: guard.detail.clone(),
+        line: None,
+    });
+}
+
+/// 只发输出，不带状态：状态由 `emit` 负责，这里只把攒下的一批行送出去。
+fn emit_lines(on_event: &OnEvent, id: u32, entry: &Arc<Mutex<Entry>>, batch: &str) {
+    let Ok(guard) = entry.lock() else {
+        return;
+    };
+    on_event(JobEvent {
+        id,
+        state: guard.state,
+        percent: guard.percent,
+        message: None,
+        detail: None,
+        line: Some(batch.to_string()),
     });
 }
 
@@ -173,6 +195,9 @@ fn pump<R: Read + Send + 'static>(
     std::thread::spawn(move || {
         let mut reader = BufReader::new(reader);
         let mut chunk = Vec::new();
+        // 攒够一小批再发：`npm install` 一秒能吐几十行，一行一个事件会把通道占满
+        let mut batch = String::new();
+        let mut flushed = std::time::Instant::now();
 
         loop {
             chunk.clear();
@@ -183,6 +208,15 @@ fn pump<R: Read + Send + 'static>(
 
             let text = String::from_utf8_lossy(&chunk).to_string();
             for line in segments(&text) {
+                if !batch.is_empty() {
+                    batch.push('\n');
+                }
+                batch.push_str(line.trim_end());
+                if flushed.elapsed() >= FLUSH {
+                    emit_lines(&on_event, id, &entry, &batch);
+                    batch.clear();
+                    flushed = std::time::Instant::now();
+                }
                 let Ok(mut guard) = entry.lock() else {
                     return;
                 };
@@ -210,6 +244,10 @@ fn pump<R: Read + Send + 'static>(
                     emit(&on_event, id, &entry);
                 }
             }
+        }
+
+        if !batch.is_empty() {
+            emit_lines(&on_event, id, &entry, &batch);
         }
     });
 }

@@ -56,6 +56,13 @@ export function openLabel(mode: ModeId): string {
   return t("cmd.openFolder");
 }
 
+/** 「新建」卡里每一行右侧的动作说明：三行都不是"打开"。 */
+export function createLabel(mode: ModeId): string {
+  if (mode === "blog") return t("launcher.fromFramework");
+  if (mode === "notes") return t("launcher.newVault");
+  return t("launcher.blankDoc");
+}
+
 export function compareEntries(a: WorkspaceEntry, b: WorkspaceEntry): number {
   return Number(b.pinned) - Number(a.pinned) || b.lastUsed - a.lastUsed;
 }

@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use talc_core::{codes, normalize, AppError, Result};
+use talc_core::{normalize, Result};
 use tauri::{AppHandle, Emitter};
 
 use talc_site::{
-    Article, ConfigEntry, DataFile, InstallResult, Issue, PatchResult, Section, SiteIssue,
-    ThemeInfo,
+    Article, ConfigEntry, ConfigFileInfo, DataFile, InstallResult, Issue, PatchResult, Section,
+    SiteIssue, ThemeInfo,
 };
 
 #[tauri::command]
@@ -40,6 +40,28 @@ pub fn site_patch_config(
 ) -> Result<PatchResult> {
     let root = normalize(&path)?;
     talc_site::patch_config(&root, &file, &key, &value)
+}
+
+/// 全部配置文件：主配置、主题配置、数据表、翻译表、侧栏与 schema。
+/// 代码编辑器按这份清单工作——它同时是写回的白名单。
+#[tauri::command]
+pub fn site_config_files(path: String) -> Result<Vec<ConfigFileInfo>> {
+    let root = normalize(&path)?;
+    Ok(talc_site::list_config_files(&root))
+}
+
+/// 读一份配置的原文。只认清单里的文件，任意相对路径一律拒绝。
+#[tauri::command]
+pub fn site_read_config(path: String, file: String) -> Result<String> {
+    let root = normalize(&path)?;
+    talc_site::read_config(&root, &file)
+}
+
+/// 整份写回配置原文：写前备份到 `.talc/backup`，内容没变则不写。
+#[tauri::command]
+pub fn site_write_config(path: String, file: String, text: String) -> Result<PatchResult> {
+    let root = normalize(&path)?;
+    talc_site::write_config(&root, &file, &text)
 }
 
 /// 博客搜索：查询语法见 `talc_site::search_articles`。`limit` 由调用方给，
@@ -247,6 +269,20 @@ pub fn site_check(path: String) -> Result<Vec<SiteIssue>> {
     Ok(talc_site::check_site(&root))
 }
 
+/// 按框架脚手架建一个站点。目录必须是空的（或还不存在）：已经有站点的目录
+/// 直接拒绝，理由见 `talc_site::create_site`。
+#[tauri::command]
+pub fn site_create(options: talc_site::NewSiteOptions) -> Result<talc_site::NewSite> {
+    // 根目录过一遍 normalize：`~/blog` 这种写法要在建目录之前就展开，
+    // 否则会在工作目录下建出一个名叫 `~` 的文件夹。
+    let root = normalize(&options.root)?;
+    let options = talc_site::NewSiteOptions {
+        root: root.display().to_string(),
+        ..options
+    };
+    talc_site::create_site(&options)
+}
+
 #[tauri::command]
 pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>> {
     let document = match path {
@@ -254,74 +290,6 @@ pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>
         _ => None,
     };
     Ok(talc_site::check(document.as_deref(), &source))
-}
-
-/// 站点该跑的开发命令。识别不出框架或没有可用脚本时给 `None`。
-#[tauri::command]
-pub fn dev_command(path: String) -> Result<Option<talc_site::DevCommand>> {
-    let root = normalize(&path)?;
-    Ok(talc_site::dev_command(&root))
-}
-
-/// 启动开发服务器。状态变化通过 `dev://status` 事件推给前端。
-#[tauri::command]
-pub fn dev_start(app: AppHandle, path: String) -> Result<talc_dev::DevStatus> {
-    let root = normalize(&path)?;
-    let command = talc_site::dev_command(&root)
-        .ok_or_else(|| AppError::new(codes::DEV_SPAWN_FAILED, root.display().to_string()))?;
-
-    let handle = app.clone();
-    let on_change: talc_dev::OnChange = Arc::new(move |status| {
-        let _ = handle.emit("dev://status", &status);
-    });
-
-    talc_dev::start(
-        &root,
-        &command.program,
-        &command.args,
-        command.port,
-        on_change,
-    )
-}
-
-#[tauri::command]
-pub fn dev_stop(path: String) -> Result<talc_dev::DevStatus> {
-    let root = normalize(&path)?;
-    talc_dev::stop(&root)
-}
-
-#[tauri::command]
-pub fn dev_status(path: String) -> Result<talc_dev::DevStatus> {
-    let root = normalize(&path)?;
-    Ok(talc_dev::status(&root))
-}
-
-/// 这个地址允不允许被 iframe 框。禁止时前端要换成「在浏览器打开」。
-#[tauri::command]
-pub fn dev_frame_blocked(url: String) -> Result<bool> {
-    Ok(talc_dev::frame_blocked(&url))
-}
-
-/// 预览转发端口：把站点接到本地一个端口上，返回 iframe 该用的地址。
-///
-/// 跨源 iframe 读不到自己的地址（`location.href` / `reload()` 都是 SecurityError），
-/// 「重新加载」只能回到应用唯一知道的根。走代理之后请求路径在代理这一层看得见，
-/// `preview_path` 就能把它交回前端，重载才停得住。
-#[tauri::command]
-pub fn preview_proxy(url: String) -> Result<String> {
-    talc_dev::proxy::ensure(&url)
-}
-
-/// 代理记住的最后一个页面路径（含查询串）。没导航过就是 `/`。
-#[tauri::command]
-pub fn preview_path() -> String {
-    talc_dev::proxy::last_path()
-}
-
-#[tauri::command]
-pub fn dev_log(path: String) -> Result<Vec<String>> {
-    let root = normalize(&path)?;
-    Ok(talc_dev::log(&root))
 }
 
 #[cfg(test)]

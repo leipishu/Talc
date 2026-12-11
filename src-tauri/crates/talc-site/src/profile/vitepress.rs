@@ -25,21 +25,31 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         marker.clone(),
         ConfigRole::Site,
         ParseMode::Heuristic,
-        false,
+        true,
     )];
+
+    // 拆分配置（`.vitepress/config/nav.ts`、`sidebar.ts`）：VitePress 允许把
+    // 一份 config.ts 拆成目录，拆开之后每一项都是用户要改的配置。
+    for path in files_in(
+        root,
+        &under(base, ".vitepress/config"),
+        &["js", "ts", "mjs", "mts"],
+    ) {
+        configs.push(cfg(path, ConfigRole::Site, ParseMode::Heuristic, true));
+    }
 
     for relative in [
         format!("{base}/.vitepress/theme/index.ts"),
         format!("{base}/.vitepress/theme/index.js"),
     ] {
         if exists(root, &relative) {
-            configs.push(cfg(relative, ConfigRole::Theme, ParseMode::ReadOnly, false));
+            configs.push(cfg(relative, ConfigRole::Theme, ParseMode::ReadOnly, true));
         }
     }
 
     for path in files_in(root, &format!("{base}/.vitepress/data"), &["js", "ts"]) {
         if path.contains(".data.") {
-            configs.push(cfg(path, ConfigRole::Data, ParseMode::ReadOnly, false));
+            configs.push(cfg(path, ConfigRole::Data, ParseMode::ReadOnly, true));
         }
     }
 

@@ -4,13 +4,19 @@ use std::path::Path;
 
 use super::*;
 
-const MARKERS: [&str; 3] = ["astro.config.mjs", "astro.config.ts", "astro.config.js"];
+const MARKERS: [&str; 4] = [
+    "astro.config.mjs",
+    "astro.config.ts",
+    "astro.config.js",
+    "astro.config.mts",
+];
 
 /// Astro 5 起的正式路径在前，旧项目仍是 `src/content/config.ts`。
-const SCHEMAS: [&str; 3] = [
+const SCHEMAS: [&str; 4] = [
     "src/content.config.ts",
     "src/content/config.ts",
     "src/content.config.mjs",
+    "src/content.config.js",
 ];
 
 pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
@@ -20,11 +26,11 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         marker.clone(),
         ConfigRole::Site,
         ParseMode::Heuristic,
-        false,
+        true,
     )];
 
     if let Some(schema) = found(root, &SCHEMAS) {
-        configs.push(cfg(schema, ConfigRole::Schema, ParseMode::Heuristic, false));
+        configs.push(cfg(schema, ConfigRole::Schema, ParseMode::Heuristic, true));
     }
 
     for path in files_in(root, "src/data", &["yaml", "yml", "json"]) {

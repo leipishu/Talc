@@ -13,4 +13,9 @@ message: string | null,
 /**
  * 传输了多少（`1.20 MiB`）之类的即时信息。
  */
-detail: string | null, };
+detail: string | null, 
+/**
+ * 这一批新输出（多行用 `\n` 连接）。前端攒成一块终端内容；
+ * 按批而不是按行发，`npm install` 那种几百行输出不会把事件通道淹掉。
+ */
+line: string | null, };

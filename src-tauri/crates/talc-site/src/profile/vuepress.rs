@@ -24,15 +24,24 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         marker.clone(),
         ConfigRole::Site,
         ParseMode::Heuristic,
-        false,
+        true,
     )];
+
+    // 拆分配置目录：VuePress 1 允许 `.vuepress/config/nav.js`、`sidebar.js` 各管一块。
+    for path in files_in(
+        root,
+        &under(base, ".vuepress/config"),
+        &["js", "ts", "mjs", "mts"],
+    ) {
+        configs.push(cfg(path, ConfigRole::Site, ParseMode::Heuristic, true));
+    }
 
     for relative in [
         format!("{base}/.vuepress/theme/index.ts"),
         format!("{base}/.vuepress/theme/index.js"),
     ] {
         if exists(root, &relative) {
-            configs.push(cfg(relative, ConfigRole::Theme, ParseMode::ReadOnly, false));
+            configs.push(cfg(relative, ConfigRole::Theme, ParseMode::ReadOnly, true));
         }
     }
 

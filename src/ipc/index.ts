@@ -9,6 +9,7 @@ import type { Issue } from "./bindings/Issue";
 import type { ArticleSearch } from "./bindings/ArticleSearch";
 import type { Section } from "./bindings/Section";
 import type { ConfigEntry } from "./bindings/ConfigEntry";
+import type { ConfigFileInfo } from "./bindings/ConfigFileInfo";
 import type { PatchResult } from "./bindings/PatchResult";
 import type { SiteIssue } from "./bindings/SiteIssue";
 import type { DataFile } from "./bindings/DataFile";
@@ -16,6 +17,9 @@ import type { InstallResult } from "./bindings/InstallResult";
 import type { DevCommand } from "./bindings/DevCommand";
 import type { DevStatus } from "./bindings/DevStatus";
 import type { ThemeInfo } from "./bindings/ThemeInfo";
+import type { SiteScript } from "./bindings/SiteScript";
+import type { NewSite } from "./bindings/NewSite";
+import type { NewSiteOptions } from "./bindings/NewSiteOptions";
 import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
@@ -161,6 +165,16 @@ export async function detectSite(path: string): Promise<SiteProfile | null> {
   return invoke<SiteProfile | null>("detect_site", { path });
 }
 
+/** 按框架脚手架建一个站点。目标目录里已经有站点时后端拒绝（`site.exists`）。 */
+export type { NewSite } from "./bindings/NewSite";
+
+export type { NewSiteOptions } from "./bindings/NewSiteOptions";
+
+export async function siteCreate(options: NewSiteOptions): Promise<NewSite> {
+  requireDesktop();
+  return invoke<NewSite>("site_create", { options });
+}
+
 export async function listArticles(path: string): Promise<Article[]> {
   requireDesktop();
   return invoke<Article[]>("list_articles", { path });
@@ -177,6 +191,9 @@ export async function listSections(path: string): Promise<Section[]> {
 
 /** 配置字典 + 仓库里的真实取值。只读；写回走另一条带备份的路径。 */
 export type { ConfigEntry } from "./bindings/ConfigEntry";
+
+/** 一个键在文件里的形状：标量 / 列表 / 块（带子键）/ 没有。 */
+export type { ConfigShape } from "./bindings/ConfigShape";
 
 export type { ConfigFieldView } from "./bindings/ConfigFieldView";
 
@@ -200,6 +217,31 @@ export async function sitePatchConfig(
 ): Promise<PatchResult> {
   requireDesktop();
   return invoke<PatchResult>("site_patch_config", { path, file, key, value });
+}
+
+/** 全部配置文件：主配置、主题配置、数据表、翻译表、侧栏与 schema。
+ *  代码编辑器按这份清单工作——它同时是写回的白名单。 */
+export type { ConfigFileInfo } from "./bindings/ConfigFileInfo";
+
+export async function siteConfigFiles(path: string): Promise<ConfigFileInfo[]> {
+  requireDesktop();
+  return invoke<ConfigFileInfo[]>("site_config_files", { path });
+}
+
+/** 读一份配置的原文。只认清单里的文件。 */
+export async function siteReadConfig(path: string, file: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("site_read_config", { path, file });
+}
+
+/** 整份写回配置原文：写前备份，内容没变则不写。 */
+export async function siteWriteConfig(
+  path: string,
+  file: string,
+  text: string,
+): Promise<PatchResult> {
+  requireDesktop();
+  return invoke<PatchResult>("site_write_config", { path, file, text });
 }
 
 /** 一条博客搜索命中。一行一条：一篇最多返回一处（正文优先，其次标题与字段）。 */
@@ -319,6 +361,22 @@ export type { DevCommand } from "./bindings/DevCommand";
 export async function devCommand(path: string): Promise<DevCommand | null> {
   requireDesktop();
   return invoke<DevCommand | null>("dev_command", { path });
+}
+
+/** 这个站点能跑的命令清单：装依赖、构建、清理、发布…… */
+export type { SiteScript } from "./bindings/SiteScript";
+
+export type { ScriptKind } from "./bindings/ScriptKind";
+
+export async function siteScripts(path: string): Promise<SiteScript[]> {
+  requireDesktop();
+  return invoke<SiteScript[]>("site_scripts", { path });
+}
+
+/** 跑一条命令：后台任务，输出走 `site://task` 事件，取消用 `siteThemeCancel`。 */
+export async function devRunTask(path: string, id: string): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("dev_run_task", { path, id });
 }
 
 /** 启动开发服务器。状态变化走 `dev://status` 事件，别用返回值轮询。 */

@@ -15,6 +15,8 @@ function entry(key: string, value: string | null): ConfigEntry {
       doc: null,
     },
     value,
+    children: [],
+    shape: value === null ? "absent" : "scalar",
     file: "hugo.toml",
     writable: true,
     known: true,

@@ -52,6 +52,14 @@ export const WIDGETS: WidgetDef[] = [
     ],
   },
   {
+    id: "create",
+    title: () => t("launcher.newProject"),
+    sizes: [
+      [1, 2],
+      [2, 2],
+    ],
+  },
+  {
     id: "open",
     title: () => t("launcher.open"),
     sizes: [
@@ -89,8 +97,9 @@ const CONTINUE_SIZES: Array<[number, number]> = [
   [2, 2],
   [4, 2],
 ];
-/** 默认排版换过一次，旧键里的坐标是上一版默认，整份作废一次即可。 */
-const KEY = "talc.launcher.cards.v2";
+/** 默认排版换过一次，旧键里的坐标是上一版默认，整份作废一次即可。
+ *  v3：新增「新建」卡，右侧那一列往后挪一格——旧坐标留着会和新默认打架。 */
+const KEY = "talc.launcher.cards.v3";
 
 export function sizesFor(id: string): Array<[number, number]> {
   if (id === "continue") return CONTINUE_SIZES;
@@ -136,7 +145,7 @@ function pack(items: Array<{ id: string; w: number; h: number }>): CardLayout[] 
 }
 
 /** 默认布局：左上是继续写大卡，时钟压在它右边、快速开始垫在时钟下方，
- *  单一笔记贴右边缘；第二排日历、打开、收藏各占一格宽。
+ *  单一笔记贴右边缘；第二排是「新建」「日历」「打开」，收藏垫在新建下方。
  *  坐标写死而不是靠 pack 顺序推，改一排只动一行。 */
 export function defaultLayout(): CardLayout[] {
   return [
@@ -144,9 +153,10 @@ export function defaultLayout(): CardLayout[] {
     { id: "clock", w: 1, h: 1, x: 2, y: 0 },
     { id: "quick", w: 1, h: 1, x: 2, y: 1 },
     { id: "single-note", w: 1, h: 2, x: 3, y: 0 },
-    { id: "calendar", w: 2, h: 2, x: 0, y: 2 },
-    { id: "open", w: 1, h: 2, x: 2, y: 2 },
-    { id: "favorites", w: 1, h: 2, x: 3, y: 2 },
+    { id: "create", w: 1, h: 2, x: 0, y: 2 },
+    { id: "calendar", w: 2, h: 2, x: 1, y: 2 },
+    { id: "open", w: 1, h: 2, x: 3, y: 2 },
+    { id: "favorites", w: 1, h: 2, x: 0, y: 4 },
   ];
 }
 

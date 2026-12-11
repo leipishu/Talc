@@ -166,6 +166,16 @@ pub(super) fn exists(root: &Path, relative: &str) -> bool {
     root.join(relative).exists()
 }
 
+/// 拼子目录：`base` 为 `.` 时不要留下 `./` 前缀——它会被写进相对路径，
+/// 界面上显示成 `./.vitepress/config/nav.ts`，与画像里别处的写法也不一致。
+pub(super) fn under(base: &str, sub: &str) -> String {
+    if base == "." {
+        sub.to_string()
+    } else {
+        format!("{base}/{sub}")
+    }
+}
+
 pub(super) fn format_of(path: &str) -> ConfigFormat {
     let lower = path.to_ascii_lowercase();
     if lower.ends_with(".toml") {

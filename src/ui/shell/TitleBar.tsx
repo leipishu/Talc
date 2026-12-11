@@ -4,6 +4,7 @@ import { currentMode, leafIds, paneView, setViewAll } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import { commonView } from "../../app/modes/types";
 import type { ModeId, ViewMode } from "../../app/modes/types";
+import { newFor } from "../../app/newMode";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
 import { t } from "../../i18n";
@@ -12,6 +13,7 @@ import { TalcMark, TalcWordmark } from "../brand";
 import { IconGear, IconMoon, IconSun } from "../icons";
 import { Segmented } from "../kit/core/Segmented";
 import { ModeMenu } from "./ModeMenu";
+import { NewButton } from "./NewButton";
 import { RootSwitch } from "./RootSwitch";
 import { WindowControls } from "./WindowControls";
 import { IconButton } from "../kit/core/IconButton";
@@ -68,6 +70,7 @@ export function TitleBar() {
 
       <ModeMenu />
       <RootSwitch />
+      <Show when={id()}>{(mode) => <NewButton onClick={() => newFor(mode())} />}</Show>
 
       <div class="tb-right">
         <Show when={id()}>{(mode) => <ViewSwitch id={mode()} />}</Show>

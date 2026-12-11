@@ -25,12 +25,18 @@ pub(super) fn detect(root: &Path) -> Option<SiteProfile> {
         }
     }
 
+    // 主题自带的 `_config.yml` 同样是用户要改的东西（换配色、开评论都在这里）。
+    // 以前标成只读，理由是"站点根的同名配置覆盖它"——但站点根不一定有，
+    // 而且代码编辑器改的就是这一份原文，标只读只会让人无处下手。
     for theme in dirs_in(root, "themes") {
         for name in ["_config.yml", "_config.yaml"] {
             let relative = format!("themes/{theme}/{name}");
             if exists(root, &relative) {
-                configs.push(cfg(relative, ConfigRole::Theme, ParseMode::Strict, false));
+                configs.push(cfg(relative, ConfigRole::Theme, ParseMode::Strict, true));
             }
+        }
+        for path in files_in(root, &format!("themes/{theme}/languages"), &["yml", "yaml"]) {
+            configs.push(cfg(path, ConfigRole::I18n, ParseMode::Strict, true));
         }
     }
 

@@ -1,9 +1,23 @@
 import { For, Show } from "solid-js";
 import type { ObsidianProfile } from "../../ipc";
+import type { DefaultView } from "../../app/settings";
 import { t } from "../../i18n";
 import { IconFolder, IconNote, IconPlus } from "../../ui/icons";
 import { pickVault } from "../io";
+import { NOTES_VIEWS } from "../store/tabs";
 import { Button } from "../../ui/kit/core/Button";
+import { Select } from "../../ui/Select";
+
+/** 输入框撑满一行：与同一列里的下拉框对齐，不然四个控件三种宽度。 */
+const FULL = { width: "100%" } as const;
+
+/** 建库向导里可改的那几项。剩下的（自动保存间隔、状态栏……）建完再在设置里调。 */
+export interface VaultConfig {
+  dailyDir: string;
+  templateDir: string;
+  attachmentDir: string;
+  notesView: DefaultView;
+}
 
 export type ImportState = { root: string; profile: ObsidianProfile };
 
@@ -77,11 +91,9 @@ export function NewStep(props: {
 
 export function PresetStep(props: {
   preset: "sample" | "blank";
-  error: string;
-  busy: boolean;
   onPreset: (next: "sample" | "blank") => void;
   onBack: () => void;
-  onCreate: () => void;
+  onNext: () => void;
 }) {
   return (
     <>
@@ -109,17 +121,96 @@ export function PresetStep(props: {
           </span>
         </button>
       </div>
+      <div class="nonboard__actions">
+        <Button onClick={props.onBack}>{t("notes.onboarding.back")}</Button>
+        <Button tone="accent" onClick={props.onNext}>
+          {t("notes.onboarding.next")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** 配置步骤的按钮排：取消只在"已经有一个库"时出现。 */
+function ConfigActions(props: {
+  busy: boolean;
+  onBack: () => void;
+  onCreate: (skip: boolean) => void;
+  onCancel?: () => void;
+}) {
+  return (
+    <div class="nonboard__actions">
+      <Show when={props.onCancel}>
+        <Button appearance="ghost" onClick={props.onCancel}>
+          {t("notes.onboarding.cancel")}
+        </Button>
+      </Show>
+      <Button onClick={props.onBack} disabled={props.busy}>
+        {t("notes.onboarding.back")}
+      </Button>
+      <Button onClick={() => props.onCreate(true)} disabled={props.busy}>
+        {t("notes.onboarding.skipConfig")}
+      </Button>
+      <Button tone="accent" onClick={() => props.onCreate(false)} disabled={props.busy}>
+        {props.busy ? t("notes.onboarding.creating") : t("notes.onboarding.create")}
+      </Button>
+    </div>
+  );
+}
+
+export function ConfigStep(props: {
+  config: VaultConfig;
+  onConfig: (next: Partial<VaultConfig>) => void;
+  busy: boolean;
+  error: string;
+  onBack: () => void;
+  onCreate: (skip: boolean) => void;
+  /** 已经有一个库时才给：走到这一步也能直接退出去。 */
+  onCancel?: () => void;
+}) {
+  const views = NOTES_VIEWS.map((view) => ({ id: view.id, label: t(view.label) }));
+  return (
+    <>
+      <p class="nwelcome__body">{t("notes.onboarding.configBody")}</p>
+      <div class="nonboard__form">
+        <label class="nonboard__label">{t("notes.onboarding.dailyDir")}</label>
+        <input
+          class="ui-input"
+          style={FULL}
+          value={props.config.dailyDir}
+          onInput={(event) => props.onConfig({ dailyDir: event.currentTarget.value })}
+        />
+        <label class="nonboard__label">{t("notes.onboarding.templateDir")}</label>
+        <input
+          class="ui-input"
+          style={FULL}
+          value={props.config.templateDir}
+          onInput={(event) => props.onConfig({ templateDir: event.currentTarget.value })}
+        />
+        <label class="nonboard__label">{t("notes.onboarding.attachmentDir")}</label>
+        <input
+          class="ui-input"
+          style={FULL}
+          value={props.config.attachmentDir}
+          onInput={(event) => props.onConfig({ attachmentDir: event.currentTarget.value })}
+        />
+        <label class="nonboard__label">{t("notes.onboarding.view")}</label>
+        <Select
+          label={t("notes.onboarding.view")}
+          value={props.config.notesView}
+          options={views}
+          onChange={(id) => props.onConfig({ notesView: id as DefaultView })}
+        />
+      </div>
       <Show when={props.error}>
         <p class="nonboard__error">{props.error}</p>
       </Show>
-      <div class="nonboard__actions">
-        <Button onClick={props.onBack} disabled={props.busy}>
-          {t("notes.onboarding.back")}
-        </Button>
-        <Button tone="accent" onClick={props.onCreate} disabled={props.busy}>
-          {props.busy ? t("notes.onboarding.creating") : t("notes.onboarding.create")}
-        </Button>
-      </div>
+      <ConfigActions
+        busy={props.busy}
+        onBack={props.onBack}
+        onCreate={props.onCreate}
+        onCancel={props.onCancel}
+      />
     </>
   );
 }

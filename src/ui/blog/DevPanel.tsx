@@ -1,212 +1,261 @@
-import {
-  For,
-  Show,
-  createEffect,
-  createResource,
-  createSignal,
-  onCleanup,
-  onMount,
-  type JSX,
-} from "solid-js";
+import { Show, createEffect, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "../../i18n";
-import type { MessageKey } from "../../i18n";
 import { showToast } from "../../app/store";
-import { openVirtual } from "../../app/modes/store";
 import {
   devCommand,
   devLog,
-  devStart,
+  devRunTask,
   devStatus,
-  devStop,
-  openExternal,
+  siteScripts,
+  type DevCommand,
   type DevStatus,
+  type JobEvent,
+  type SiteScript,
 } from "../../ipc";
-import { Button } from "../kit/core/Button";
-import { parseAnsi } from "./ansi";
+import { Segmented } from "../kit/core/Segmented";
+import { DevScripts } from "./DevScripts";
+import { ServerActions, ServerRows } from "./DevServer";
+import { DevTerminal } from "./DevTerminal";
 
-const STATE: Record<string, MessageKey> = {
-  stopped: "dev.state.stopped",
-  starting: "dev.state.starting",
-  running: "dev.state.running",
-  failed: "dev.state.failed",
-};
+/** 小节标题：比正文重一点，但不需要一条分割线。 */
+const SECTION = { margin: "14px 10px 4px", "font-size": "12px" } as const;
+const SECTION_ROW = {
+  display: "flex",
+  "align-items": "center",
+  gap: "8px",
+  margin: "14px 8px 6px",
+} as const;
+/** 输出区贴着面板边缘，留一点呼吸就够。 */
+const OUTPUT = { padding: "0 8px 8px" } as const;
 
-/** 终端的样子：深底、等宽、行距松一点，颜色由 ANSI 解析给出。 */
-const TERMINAL: JSX.CSSProperties = {
-  background: "#131315",
-  border: "1px solid var(--stroke)",
-  "border-radius": "var(--r-sm)",
-  padding: "8px 10px",
-  "font-family": "var(--font-mono)",
-  "font-size": "11.5px",
-  "line-height": "1.65",
-  "max-height": "260px",
-  overflow: "auto",
-  color: "#c8ccd4",
-  "white-space": "pre-wrap",
-  "word-break": "break-all",
-};
-
-/** 状态与两个动作：启动 / 停止 / 打开。 */
-function DevControls(props: {
-  root: string;
-  status: () => DevStatus | null;
-  onStatus: (next: DevStatus) => void;
-  onPreview: () => void;
-}) {
-  const [busy, setBusy] = createSignal(false);
-  const state = () => props.status()?.state ?? "stopped";
-  const url = () => props.status()?.url ?? "";
-
-  const run = async (task: () => Promise<DevStatus>) => {
-    setBusy(true);
-    try {
-      const next = await task();
-      props.onStatus(next);
-      // 起不来时后端已经把原因写进日志，这里只提醒一句
-      if (next.state === "failed") showToast(t("dev.startFailed"));
-    } catch {
-      showToast(t("dev.startFailed"));
-    }
-    setBusy(false);
-  };
-
-  return (
-    <div class="art-new">
-      <Button
-        size="sm"
-        disabled={busy() || state() === "starting" || state() === "running"}
-        onClick={() => void run(() => devStart(props.root))}
-      >
-        {t("dev.start")}
-      </Button>
-      <Button
-        size="sm"
-        appearance="ghost"
-        disabled={busy() || state() === "stopped"}
-        onClick={() => void run(() => devStop(props.root))}
-      >
-        {t("dev.stop")}
-      </Button>
-      <Button size="sm" appearance="ghost" disabled={!url()} onClick={props.onPreview}>
-        {t("preview.open")}
-      </Button>
-      <Button
-        size="sm"
-        appearance="bare"
-        disabled={!url()}
-        onClick={() => void openExternal(url())}
-      >
-        {t("dev.open")}
-      </Button>
-    </div>
-  );
-}
-
-/** 服务器输出：终端样式，按 ANSI 上色，自动滚到底。 */
-function DevLog(props: { root: string; tick: number }) {
-  const [lines] = createResource(
-    () => [props.root, props.tick] as const,
-    ([path]) => devLog(path),
-  );
-  const tail = () => (lines() ?? []).slice(-200);
-  let box: HTMLDivElement | undefined;
-
-  // 每次拉到新输出就贴底，省得用户自己滚
-  createEffect(() => {
-    const fresh = lines();
-    if (box && fresh) box.scrollTop = box.scrollHeight;
-  });
-
-  return (
-    <Show when={tail().length > 0} fallback={<p class="art-hint">{t("dev.logEmpty")}</p>}>
-      <div style={TERMINAL} ref={box}>
-        <For each={tail()}>
-          {(line) => (
-            <div>
-              <For each={parseAnsi(line)}>
-                {(span) => (
-                  <span
-                    style={{
-                      color: span.color,
-                      "font-weight": span.bold ? "600" : undefined,
-                      "text-decoration": span.underline ? "underline" : undefined,
-                    }}
-                  >
-                    {span.text}
-                  </span>
-                )}
-              </For>
-            </div>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
-}
-
-/** 预览页签里的服务器面板：状态、命令、动作、终端输出。
+/** 服务器状态与日志刷新节奏：挂载时订阅，卸载时退订。
  *
- *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
-export function DevPanel(props: { root: string }) {
+ *  少一个 onCleanup，切走再切回来就会多一个监听器，日志与状态都会开始"跳帧"。 */
+function useDevState(root: () => string) {
   const [status, setStatus] = createSignal<DevStatus | null>(null);
   const [tick, setTick] = createSignal(0);
-  const [command] = createResource(
-    () => props.root,
-    (path) => devCommand(path),
-  );
 
   onMount(() => {
-    void devStatus(props.root)
+    void devStatus(root())
       .then(setStatus)
       .catch(() => setStatus(null));
     const timer = setInterval(() => setTick((value) => value + 1), 1000);
-    let unlisten: (() => void) | undefined;
-    void listen<DevStatus>("dev://status", (event) => setStatus(event.payload)).then((off) => {
-      unlisten = off;
+    let off: (() => void) | undefined;
+    void listen<DevStatus>("dev://status", (event) => setStatus(event.payload)).then((un) => {
+      off = un;
     });
     onCleanup(() => {
       clearInterval(timer);
-      unlisten?.();
+      off?.();
     });
   });
 
-  const state = () => status()?.state ?? "stopped";
+  return { status, setStatus, tick };
+}
+
+/** 一次性命令：跑一条、收输出、可取消。
+ *
+ *  与主题安装共用 `talc-job`：输出按批推（`line`），一次只跑一条——
+ *  两条命令同时往一个终端里写，谁也看不懂。 */
+function useTask(root: () => string, onFinish: () => void) {
+  const [job, setJob] = createSignal<JobEvent | null>(null);
+  const [lines, setLines] = createSignal<string[]>([]);
+  // 最后跑的那条命令：终端头部一直显示它，跑完之后也知道刚才看的是什么
+  const [label, setLabel] = createSignal("");
+
+  onMount(() => {
+    let off: (() => void) | undefined;
+    void listen<JobEvent>("site://task", (event) => {
+      const next = event.payload;
+      setJob(next);
+      const batch = next.line;
+      if (batch) {
+        // 只留最后 400 行：`npm install` 能吐上千行，留着也没人往上翻
+        setLines((prev) => [...prev, ...batch.split("\n")].slice(-400));
+      }
+    }).then((un) => {
+      off = un;
+    });
+    onCleanup(() => off?.());
+  });
+
+  // 跑完就重取一次状态：装完依赖 `needs_install` 会变成 false，
+  // 顶部的「启动」要当场解禁，而不是等用户切走再切回来。
+  createEffect(() => {
+    const state = job()?.state;
+    if (state !== "done" && state !== "failed") return;
+    if (state === "done") showToast(t("dev.taskDone"));
+    else showToast(t("dev.taskFailed"));
+    onFinish();
+  });
+
+  const run = async (script: SiteScript): Promise<void> => {
+    setLines([]);
+    setLabel(script.display);
+    setJob(null);
+    try {
+      const result = await devRunTask(root(), script.id);
+      if (!result.applied) {
+        showToast(t(result.reason === "no_tool" ? "dev.installNoTool" : "dev.taskFailed"));
+        return;
+      }
+      setJob({
+        id: result.job ?? 0,
+        state: "running",
+        percent: null,
+        message: null,
+        detail: null,
+        line: null,
+      });
+    } catch {
+      showToast(t("dev.taskFailed"));
+    }
+  };
+
+  return {
+    job,
+    label,
+    lines,
+    busy: () => job()?.state === "running",
+    run,
+    clear: () => setLines([]),
+  };
+}
+
+/** 启动前的两条提醒：工具不在 PATH 里、依赖还没装。
+ *
+ *  两条都是"按了也白按"的情形，所以写在按钮正下方，而不是等失败了再说。 */
+function DevHints(props: { command: DevCommand | null | undefined }) {
+  const missing = () => {
+    const item = props.command;
+    return item && !item.available ? item.tool : null;
+  };
 
   return (
     <>
-      <div class="site">
-        <div class="site__row">
-          <span>{t("dev.state")}</span>
-          <b>{t(STATE[state()] ?? "dev.state.stopped")}</b>
-        </div>
-        <Show when={command()}>
-          {(item) => (
-            <div class="site__row" title={`${item().program} ${item().args.join(" ")}`}>
-              <span>{t("dev.command")}</span>
-              <b>{`${item().program} ${item().args.join(" ")}`}</b>
-            </div>
-          )}
-        </Show>
-        <Show when={status()?.url}>
-          {(url) => (
-            <div class="site__row" title={url()}>
-              <span>{t("dev.url")}</span>
-              <b>{url()}</b>
-            </div>
-          )}
+      <Show when={missing()}>
+        {(tool) => <p class="art-hint">{t("dev.missing", { tool: tool() })}</p>}
+      </Show>
+      <Show when={props.command?.needs_install}>
+        <p class="art-hint">{t("dev.needsInstall")}</p>
+      </Show>
+    </>
+  );
+}
+
+/** 输出区：服务器日志与一次性任务的输出共用一块终端，用分段控件切换。
+ *
+ *  两路分开而不是混在一起：服务器是长期在跑的东西，任务是"跑完就结束"，
+ *  混着写会让人分不清哪行是刚跑的那条命令打的。 */
+function DevOutput(props: {
+  tab: () => "server" | "task";
+  onTab: (next: "server" | "task") => void;
+  server: { prompt: string; lines: () => string[] };
+  task: { prompt: string; lines: () => string[]; onClear: () => void };
+}) {
+  return (
+    <>
+      <div style={SECTION_ROW}>
+        <p class="wcard__title" style={{ margin: "0" }}>
+          {t("dev.output")}
+        </p>
+        <Segmented
+          value={props.tab()}
+          label={t("dev.output")}
+          options={[
+            { id: "server", label: t("dev.server") },
+            { id: "task", label: t("dev.task") },
+          ]}
+          onPick={(id) => props.onTab(id as "server" | "task")}
+        />
+      </div>
+      <div style={OUTPUT}>
+        <Show
+          when={props.tab() === "server"}
+          fallback={
+            <DevTerminal
+              prompt={props.task.prompt}
+              lines={props.task.lines}
+              empty={t("dev.taskEmpty")}
+              onClear={props.task.onClear}
+            />
+          }
+        >
+          <DevTerminal
+            prompt={props.server.prompt}
+            lines={props.server.lines}
+            empty={t("dev.logEmpty")}
+          />
         </Show>
       </div>
-      <Show when={command()} fallback={<p class="art-hint">{t("dev.noCommand")}</p>}>
-        <DevControls
-          root={props.root}
-          status={status}
-          onStatus={setStatus}
-          onPreview={() => openVirtual("preview", props.root, "right")}
-        />
+    </>
+  );
+}
+
+/** 预览页签里的服务器面板：状态、动作、命令清单、终端输出。
+ *
+ *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
+export function DevPanel(props: { root: string }) {
+  const { status, setStatus, tick } = useDevState(() => props.root);
+  const task = useTask(
+    () => props.root,
+    () => {
+      void reloadCommand();
+      void reloadScripts();
+    },
+  );
+  const [tab, setTab] = createSignal<"server" | "task">("server");
+  const [command, { refetch: reloadCommand }] = createResource(
+    () => props.root,
+    (path) => devCommand(path),
+  );
+  const [scripts, { refetch: reloadScripts }] = createResource(
+    () => props.root,
+    (path) => siteScripts(path),
+  );
+  // 只在看服务器那一路时轮询日志：切到「任务」就别再问了
+  const [log] = createResource(
+    () => (tab() === "server" ? ([props.root, tick()] as const) : null),
+    ([path]) => devLog(path),
+  );
+
+  // 服务器起来就切回「服务器」那一路：刚点完「启动」的人想看的是它自己的输出
+  createEffect(() => {
+    const state = status()?.state;
+    if (state === "starting" || state === "running") setTab("server");
+  });
+
+  return (
+    <>
+      <ServerRows status={status()} command={command()} />
+      <ServerActions root={props.root} status={status} command={command} onStatus={setStatus} />
+      <DevHints command={command()} />
+      <Show when={scripts()?.length}>
+        <p class="wcard__title" style={SECTION}>
+          {t("dev.scripts")}
+        </p>
+        <div style={OUTPUT}>
+          <DevScripts
+            scripts={scripts() ?? []}
+            busy={task.busy()}
+            onRun={(item) => {
+              setTab("task");
+              void task.run(item);
+            }}
+          />
+        </div>
       </Show>
-      <DevLog root={props.root} tick={tick()} />
+      <DevOutput
+        tab={tab}
+        onTab={setTab}
+        server={{ prompt: command()?.display ?? "", lines: () => log() ?? [] }}
+        task={{
+          prompt: task.busy() ? `${task.label()} · ${t("dev.taskRunning")}` : task.label(),
+          lines: task.lines,
+          onClear: task.clear,
+        }}
+      />
     </>
   );
 }

@@ -1,8 +1,30 @@
 import { defineConfig } from "vite";
+import type { Plugin } from "vite";
 import solid from "vite-plugin-solid";
 
+/**
+ * KaTeX 的 @font-face 同时挂着 woff2 / woff / ttf 三份字体，打包时三份都会进 dist，
+ * 再整块嵌进 exe。WebView2（Chromium）从 36 版起就支持 woff2，另外两份永远不会被
+ * 请求，只在安装包里白占 0.5MB 上下。这里在 Vite 重写 url() 之前把后两个 src 删掉，
+ * 它们就不会成为构建产物。
+ */
+function katexWoff2Only(): Plugin {
+  return {
+    name: "katex-woff2-only",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/katex[\\/].*\.css$/.test(id)) return null;
+      const trimmed = code.replace(
+        /,\s*url\([^)]+\.(?:woff|ttf)\)\s*format\("(?:woff|truetype)"\)/g,
+        "",
+      );
+      return trimmed === code ? null : { code: trimmed, map: null };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [solid(), katexWoff2Only()],
   clearScreen: false,
   server: {
     port: 5183,

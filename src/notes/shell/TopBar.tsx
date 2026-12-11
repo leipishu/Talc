@@ -10,8 +10,10 @@ import { TalcMark, TalcWordmark } from "../../ui/brand";
 import { IconChevronDown, IconGear, IconMoon, IconSun } from "../../ui/icons";
 import { Segmented } from "../../ui/kit/core/Segmented";
 import { ModeMenu } from "../../ui/shell/ModeMenu";
+import { NewButton } from "../../ui/shell/NewButton";
 import { WindowControls } from "../../ui/shell/WindowControls";
 import { pickVault } from "../io";
+import { requestVaultCreate } from "../onboarding/store";
 import { NOTES_VIEWS, setModeAll } from "../store/tabs";
 import { vaultName, workspace } from "../store/workspace";
 import { IconButton } from "../../ui/kit/core/IconButton";
@@ -75,6 +77,8 @@ export function TopBar() {
         <span class="ntop__name">{vaultName() ?? t("notes.vault.none")}</span>
         <IconChevronDown size={10} />
       </button>
+
+      <NewButton onClick={requestVaultCreate} />
 
       <div class="ntop__drag" />
 
