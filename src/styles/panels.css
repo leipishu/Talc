@@ -472,16 +472,6 @@
 .cm-tok-html {
   color: var(--md-info);
 }
-/* 围栏块在源码模式下也有底色，和直观模式的代码块对得上 */
-.cm-src-code {
-  background: var(--bg-inset);
-}
-.cm-src-code-open {
-  border-radius: 6px 6px 0 0;
-}
-.cm-src-code-close {
-  border-radius: 0 0 6px 6px;
-}
 .cm-src-rule {
   color: var(--md-list);
 }

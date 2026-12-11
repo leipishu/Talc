@@ -954,6 +954,7 @@
   "notes.trash.unreadable": "读不出内容（可能是文件夹或已被清理）",
   "fmt.boldHint": "Ctrl+B",
   "fmt.italicHint": "Ctrl+I",
+  "editor.gitPeekRemoved": "{count} 行已删除",
   "editor.attachFailed": "图片保存失败：{reason}",
   "fmt.toolbar": "格式",
   "notes.side.search": "搜索",

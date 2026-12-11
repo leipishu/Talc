@@ -11,13 +11,15 @@
 //! mtime of `.git/HEAD` — opening the history tab a second time does no work.
 //!
 //! 文件按职责拆开：`model` 数据类型、`exec` 进程封装、`status` / `history` /
-//! `branch` / `write` 四组命令、`diff_text` 文本 diff 与提交详情。
+//! `branch` / `write` 四组命令、`diff_text` 文本 diff 与提交详情、`baseline`
+//! 编辑器行标要的那份 index 文本。
 //! 读路径一律「先 libgit2，失败再回落到 porcelain 解析」。
 
 pub mod diff;
 mod fast;
 mod ignore;
 
+mod baseline;
 mod branch;
 mod diff_text;
 mod exec;
@@ -29,6 +31,7 @@ mod write;
 #[cfg(test)]
 mod tests;
 
+pub use baseline::file_baseline;
 pub use branch::{branches, checkout, create_branch, fetch, merge, merge_abort, resolve};
 pub use diff::Diff;
 pub use diff_text::{diff, diff_parsed};

@@ -21,6 +21,7 @@ use git2::{
 };
 use talc_core::{codes, AppError, Result};
 
+use crate::diff_text::synth_untracked;
 use crate::{Branch, Change, Commit, RepoStatus};
 
 fn fail(err: git2::Error) -> AppError {
@@ -390,25 +391,6 @@ fn render(mut diff: git2::Diff<'_>) -> Result<String> {
     Ok(out)
 }
 
-/// An untracked file has no diff of its own; synthesise an all-added patch so
-/// the panel can render it like any other change.
-fn synth_untracked(root: &Path, target: &str) -> String {
-    let full = root.join(target.replace('/', std::path::MAIN_SEPARATOR_STR));
-    let Ok(text) = std::fs::read_to_string(&full) else {
-        return String::new();
-    };
-    let lines: Vec<&str> = text.lines().collect();
-    let mut out =
-        format!("diff --git a/{target} b/{target}\nnew file\n--- /dev/null\n+++ b/{target}\n");
-    out.push_str(&format!("@@ -0,0 +1,{} @@\n", lines.len()));
-    for line in lines {
-        out.push('+');
-        out.push_str(line);
-        out.push('\n');
-    }
-    out
-}
-
 pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>) -> Result<String> {
     let repo = open(root)?;
     let mut opts = options(path);
@@ -436,7 +418,15 @@ pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>)
     let text = render(raw)?;
     if text.trim().is_empty() {
         if let (None, Some(target)) = (commit, path) {
-            return Ok(synth_untracked(root, target));
+            // 干净文件、已全部暂存的文件 diff 也是空的：只有真正未跟踪的文件
+            // 才补一份全新增，否则整个文件会被画成一片绿。
+            let untracked = repo
+                .status_file(Path::new(target))
+                .map(|status| status.contains(Status::WT_NEW))
+                .unwrap_or(false);
+            if untracked {
+                return Ok(synth_untracked(root, target));
+            }
         }
     }
     Ok(text)

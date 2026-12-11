@@ -51,12 +51,20 @@ pub fn git_diff_structured(
     )
 }
 
+/// 源码模式行标的基线：index 里这一篇的文本，`None` 表示没有基线
+/// （未跟踪 / 不在仓库 / 二进制）。行标由前端按这份文本实时算，
+/// 保存一次就重新取一次会让色条晚好几秒才出现。
+#[tauri::command]
+pub fn git_file_baseline(root: String, file: String) -> Result<Option<String>> {
+    let target = normalize(&root)?;
+    talc_git::file_baseline(&target, &file)
+}
+
 #[tauri::command]
 pub fn git_commit_detail(path: String, hash: String) -> Result<talc_git::CommitDetail> {
     let target = normalize(&path)?;
     talc_git::commit_detail(&target, &hash)
 }
-
 #[tauri::command]
 pub fn git_branches(path: String) -> Result<Vec<talc_git::Branch>> {
     let target = normalize(&path)?;

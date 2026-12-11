@@ -54,20 +54,31 @@ pub(super) fn diff_cli(
     let Some(target) = path else {
         return Ok(raw);
     };
+    // 干净文件、已全部暂存的文件 diff 也是空的：只有真正未跟踪的文件才补全新增，
+    // 否则整个文件会被画成一片绿。
+    if run(root, &["ls-files", "--error-unmatch", "--", target]).is_ok() {
+        return Ok(raw);
+    }
+    Ok(synth_untracked(root, target))
+}
+
+/// An untracked file has no diff of its own; synthesise an all-added patch so
+/// the panel can render it like any other change.
+pub(super) fn synth_untracked(root: &Path, target: &str) -> String {
     let full = root.join(target.replace('/', std::path::MAIN_SEPARATOR_STR));
     let Ok(text) = std::fs::read_to_string(&full) else {
-        return Ok(raw);
+        return String::new();
     };
+    let lines: Vec<&str> = text.lines().collect();
     let mut out =
         format!("diff --git a/{target} b/{target}\nnew file\n--- /dev/null\n+++ b/{target}\n");
-    let lines: Vec<&str> = text.lines().collect();
     out.push_str(&format!("@@ -0,0 +1,{} @@\n", lines.len()));
     for line in lines {
         out.push('+');
         out.push_str(line);
         out.push('\n');
     }
-    Ok(out)
+    out
 }
 
 /// Structured version of [`diff`], ready to be laid out by the UI.

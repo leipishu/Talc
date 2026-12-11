@@ -10,11 +10,11 @@ import type { Extension } from "@codemirror/state";
 import type { ViewUpdate } from "@codemirror/view";
 import type { FeatureMode } from "../../app/features";
 import type { ViewMode } from "../../app/modes/types";
-import { decorationsFor, guttersFor, themeFor } from "./modes";
+import { decorationsFor, guttersFor, highlightFor, themeFor } from "./modes";
 import type { Comps } from "./modes";
 import { fenceClickGuard } from "../fenceClick";
 import { heightAudit } from "../heightAudit";
-import { markdownHighlight } from "../cmTheme";
+import { gitBaselineField, gitMarksField } from "../gitDiffState";
 import { tickOnEdit } from "./tick";
 
 /** 建一份编辑器状态需要什么：视图模式、是否可编辑、三个插槽、变更回调。
@@ -41,6 +41,10 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
     doc,
     extensions: [
       history(),
+      // diff 行标的两个槽：基线文本 + 折好的标记。字段本身常驻，
+      // 行号槽只在源码模式挂；重算是同步的，跟着每次文档变化走
+      gitBaselineField,
+      gitMarksField,
       // 不用 drawSelection：它把选区画在正文底下的一层里，行高不一致时
       // 中间几行会被合成一整块（标题下选中，选区就从文字上"飘开"），
       // 行内代码的底色也会把选区盖住。原生选区贴着文字走，两头都省了。
@@ -54,7 +58,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       }),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),
-      markdownHighlight,
+      comps.highlight.of(highlightFor(mode)),
       tickOnEdit,
       EditorView.lineWrapping,
       EditorView.editable.of(editable),

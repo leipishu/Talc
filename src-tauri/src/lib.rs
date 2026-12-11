@@ -93,6 +93,7 @@ pub fn run() {
             commands::git::git_snapshot,
             commands::git::git_log,
             commands::git::git_diff_structured,
+            commands::git::git_file_baseline,
             commands::git::git_commit_detail,
             commands::git::git_branches,
             commands::git::git_checkout,

@@ -84,6 +84,84 @@ fn diffs_worktree_and_untracked() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// 干净文件、已全部暂存的文件 diff 为空：不能被当成未跟踪文件补成全新增。
+#[test]
+fn clean_and_staged_files_do_not_look_added() {
+    let dir = seeded("clean-diff");
+    let patch = diff(&dir, Some("note.md"), false, None).unwrap();
+    assert!(patch.trim().is_empty(), "干净文件不该被当成新增：{patch}");
+    assert!(diff_parsed(&dir, Some("note.md"), false, None)
+        .unwrap()
+        .files
+        .is_empty());
+    assert!(diff_cli(&dir, Some("note.md"), false, None)
+        .unwrap()
+        .trim()
+        .is_empty());
+
+    fs::write(dir.join("note.md"), "# hi\nmore\n").unwrap();
+    run(&dir, &["add", "-A"]).unwrap();
+    let staged = diff(&dir, Some("note.md"), false, None).unwrap();
+    assert!(
+        staged.trim().is_empty(),
+        "已暂存改动不该按未跟踪文件全量新增：{staged}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 行标的基线取 index 里那一份：暂存过的内容算基线，未跟踪文件没有基线。
+#[test]
+fn baseline_reads_the_index_copy() {
+    let dir = seeded("baseline");
+    assert_eq!(
+        file_baseline(&dir, "note.md").unwrap().as_deref(),
+        Some("# hi\n")
+    );
+
+    // 工作区改了但没暂存：基线仍是 index 里那一份
+    fs::write(dir.join("note.md"), "# hi\nedit\n").unwrap();
+    assert_eq!(
+        file_baseline(&dir, "note.md").unwrap().as_deref(),
+        Some("# hi\n")
+    );
+
+    // 暂存之后基线跟着走
+    stage(&dir, &["note.md".to_string()]).unwrap();
+    assert_eq!(
+        file_baseline(&dir, "note.md").unwrap().as_deref(),
+        Some("# hi\nedit\n")
+    );
+
+    // 未跟踪文件：基线是空文本（整篇算新增），不是「没有基线」
+    fs::write(dir.join("fresh.md"), "a\n").unwrap();
+    assert_eq!(
+        file_baseline(&dir, "fresh.md").unwrap().as_deref(),
+        Some("")
+    );
+
+    // 被忽略的文件不画
+    fs::write(dir.join(".gitignore"), "ignored.md\n").unwrap();
+    fs::write(dir.join("ignored.md"), "x\n").unwrap();
+    assert!(file_baseline(&dir, "ignored.md").unwrap().is_none());
+
+    // 子目录里的路径是 `/` 分隔的仓库相对路径
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    fs::write(dir.join("sub/inner.md"), "deep\n").unwrap();
+    run(&dir, &["add", "-A"]).unwrap();
+    assert_eq!(
+        file_baseline(&dir, "sub/inner.md").unwrap().as_deref(),
+        Some("deep\n")
+    );
+
+    // 不在仓库里也不报错：色条是装饰，取不到就不画
+    let plain = sandbox("baseline-plain");
+    assert!(file_baseline(&plain, "note.md").unwrap().is_none());
+
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&plain);
+}
+
 #[test]
 fn unstage_and_discard_restore_state() {
     let dir = seeded("discard");

@@ -66,6 +66,13 @@ export async function gitDiffStructured(
   return invoke<StructuredDiff>("git_diff_structured", { path, file, staged, commit });
 }
 
+/** 源码模式行标的基线：index 里这一篇的文本。`null` = 没有基线
+ *  （未跟踪 / 不在仓库 / 二进制），调用方按空文本处理。 */
+export async function gitFileBaseline(root: string, file: string): Promise<string | null> {
+  requireDesktop();
+  return invoke<string | null>("git_file_baseline", { root, file });
+}
+
 export async function gitCommitDetail(path: string, hash: string): Promise<CommitDetail> {
   requireDesktop();
   return invoke<CommitDetail>("git_commit_detail", { path, hash });

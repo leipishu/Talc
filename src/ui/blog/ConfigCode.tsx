@@ -1,41 +1,24 @@
 import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import {
-  EditorView,
-  crosshairCursor,
-  drawSelection,
-  dropCursor,
-  highlightActiveLine,
-  highlightActiveLineGutter,
-  highlightSpecialChars,
-  keymap,
-  lineNumbers,
-  rectangularSelection,
-} from "@codemirror/view";
+import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import {
   HighlightStyle,
   LanguageDescription,
   bracketMatching,
-  foldGutter,
-  foldKeymap,
   indentOnInput,
   indentUnit,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import {
-  autocompletion,
-  closeBrackets,
-  closeBracketsKeymap,
-  completionKeymap,
-} from "@codemirror/autocomplete";
+import { searchKeymap } from "@codemirror/search";
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { languages } from "@codemirror/language-data";
 import { tags } from "@lezer/highlight";
 import { t } from "../../i18n";
 import { bumpFs, showToast } from "../../app/store";
 import { siteReadConfig, siteWriteConfig } from "../../ipc";
+import { minimap } from "../../editor/minimap";
 import { Button } from "../kit/core/Button";
 import { CODE_BAR, CODE_BODY, CODE_PANE, CODE_TITLE } from "./cardStyles";
 import { refusalText } from "./refusal";
@@ -48,31 +31,52 @@ import { refusalText } from "./refusal";
  *  语言按扩展名现取：`@codemirror/language-data` 里 yaml / toml / json / js / ts
  *  都是懒加载的，打开一份 YAML 不会把 Mermaid、KaTeX 一起拉进来。 */
 
+/** 与源码模式共用一套排版：同一字体、字号、行高、内边距与选区色。
+ *
+ *  选区必须交给浏览器画：`drawSelection()` 会在正文下面铺一层自己的选区，
+ *  默认是浅紫色，主题里的 `::selection` 盖不住它；源码模式因此也不用它。 */
 const theme = EditorView.theme({
   "&": {
     height: "100%",
     backgroundColor: "transparent",
     color: "var(--text-1)",
-    fontSize: "var(--fs-ui)",
   },
-  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.6", overflow: "auto" },
-  ".cm-content": { padding: "10px 0", caretColor: "var(--accent)" },
-  ".cm-line": { padding: "0 12px" },
+  ".cm-scroller": {
+    overflow: "auto",
+    padding: "8px 0 8vh",
+    fontFamily: "var(--font-source)",
+    fontSize: "var(--fs-source)",
+    lineHeight: "var(--lh-source)",
+  },
+  ".cm-content": {
+    width: "100%",
+    padding: "0 16px 0 8px",
+    caretColor: "var(--accent)",
+  },
+  ".cm-line": { padding: "0" },
+  ".cm-cursor, .cm-dropCursor": {
+    borderLeftWidth: "2px",
+    borderLeftColor: "var(--accent)",
+  },
+  "::selection": {
+    backgroundColor: "var(--selection-focused) !important",
+  },
   ".cm-gutters": {
     backgroundColor: "transparent",
     color: "var(--text-3)",
     border: "none",
     userSelect: "none",
   },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 8px 0 10px", minWidth: "32px" },
-  ".cm-activeLine": { backgroundColor: "var(--bg-inset)" },
-  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--text-2)" },
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)" },
-  "::selection": { backgroundColor: "var(--selection-focused)" },
+  ".cm-lineNumbers .cm-gutterElement": {
+    padding: "0 10px 0 12px",
+    minWidth: "38px",
+    textAlign: "right",
+  },
   ".cm-tooltip": {
     border: "1px solid var(--stroke)",
     borderRadius: "var(--r-md)",
     backgroundColor: "var(--bg-elevated)",
+    boxShadow: "var(--shadow-1)",
   },
 });
 
@@ -118,29 +122,28 @@ interface Hooks {
   onSave: () => void;
 }
 
-/** 装编辑器。缩进统一两个空格（YAML / JSON / JS 配置的通行写法），Tab 插空格。 */
-function buildExtensions(hooks: Hooks, language: Compartment): Extension[] {
+/** 装编辑器。缩进统一两个空格（YAML / JSON / JS 配置的通行写法），Tab 插空格。
+ *
+ *  不装 `drawSelection` / 活动行高亮 / 折叠槽：源码模式没有这些，
+ *  多一层视觉噪音就谈不上"同一个编辑体验"。搜索与保存保留，它们是动作不是样式。 */
+function buildExtensions(
+  hooks: Hooks,
+  language: Compartment,
+  minimapComp: Compartment,
+): Extension[] {
   return [
     lineNumbers(),
-    highlightActiveLineGutter(),
-    highlightSpecialChars(),
     history(),
-    foldGutter(),
-    drawSelection(),
-    dropCursor(),
     indentOnInput(),
     bracketMatching(),
     closeBrackets(),
-    autocompletion(),
-    rectangularSelection(),
-    crosshairCursor(),
-    highlightActiveLine(),
-    highlightSelectionMatches(),
     EditorView.lineWrapping,
     indentUnit.of("  "),
     EditorState.tabSize.of(2),
     theme,
     highlight,
+    // 语言包到货后再挂 minimap：它用当前语言的语法树着色，先挂会画成纯文本
+    minimapComp.of([]),
     language.of([]),
     keymap.of([
       {
@@ -155,8 +158,6 @@ function buildExtensions(hooks: Hooks, language: Compartment): Extension[] {
       ...defaultKeymap,
       ...searchKeymap,
       ...historyKeymap,
-      ...foldKeymap,
-      ...completionKeymap,
       indentWithTab,
     ]),
     EditorView.updateListener.of((update) => {
@@ -165,16 +166,23 @@ function buildExtensions(hooks: Hooks, language: Compartment): Extension[] {
   ];
 }
 
-/** 装一个编辑器实例，语言到货之后重配那一格。 */
+/** 装一个编辑器实例，语言到货之后重配那一格，并挂上 minimap。 */
 function createView(host: HTMLElement, file: string, doc: string, hooks: Hooks): EditorView {
   const language = new Compartment();
+  const minimapComp = new Compartment();
   const view = new EditorView({
     parent: host,
-    state: EditorState.create({ doc, extensions: buildExtensions(hooks, language) }),
+    state: EditorState.create({
+      doc,
+      extensions: buildExtensions(hooks, language, minimapComp),
+    }),
   });
   void languageFor(file).then((extension) => {
     // 语言包到货之前可能已经换了文件：视图销毁后不再往它上面派发
-    if (view.dom.isConnected) view.dispatch({ effects: language.reconfigure(extension) });
+    if (!view.dom.isConnected) return;
+    view.dispatch({
+      effects: [language.reconfigure(extension), minimapComp.reconfigure(minimap())],
+    });
   });
   return view;
 }

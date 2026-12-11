@@ -954,6 +954,7 @@
   "notes.trash.unreadable": "Cannot read this entry",
   "fmt.boldHint": "Ctrl+B",
   "fmt.italicHint": "Ctrl+I",
+  "editor.gitPeekRemoved": "{count} lines deleted",
   "editor.attachFailed": "Cannot save image: {reason}",
   "fmt.toolbar": "Format",
   "notes.side.search": "Search",

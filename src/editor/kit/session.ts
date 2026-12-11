@@ -37,6 +37,9 @@ export interface SessionOptions {
   source: SessionSource;
   /** 建一份新状态。扩展装配由调用方决定，这里只负责什么时候建。 */
   build: (doc: string) => EditorState;
+  /** 状态被整体换掉之后调用（补读正文、外部重载）。状态字段会跟着重建，
+   *  外部塞进来的数据（diff 基线）要在这里补回去，否则切回来就没有了。 */
+  onRebuild?: () => void;
 }
 
 /** 缓存状态是空文档、而标签已经有正文：这份缓存是补读之前建的，不能再用。
@@ -58,6 +61,7 @@ export class EditorSession {
   private readonly store: SessionStore;
   private readonly source: SessionSource;
   private readonly build: (doc: string) => EditorState;
+  private readonly onRebuild: (() => void) | undefined;
 
   private view: EditorView | null = null;
   private key: string;
@@ -71,6 +75,7 @@ export class EditorSession {
     this.store = options.store;
     this.source = options.source;
     this.build = options.build;
+    this.onRebuild = options.onRebuild;
     this.key = options.source.key();
   }
 
@@ -137,6 +142,7 @@ export class EditorSession {
     view.setState(this.build(text));
     applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
+    this.onRebuild?.();
   }
 
   /** 外部重载：丢弃撤销栈，按新文本重建。 */
@@ -147,6 +153,7 @@ export class EditorSession {
     view.setState(this.build(text));
     applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
+    this.onRebuild?.();
   }
 
   /** 整篇替换但保留撤销栈：改名改引用、冲突里"载入磁盘"用。 */

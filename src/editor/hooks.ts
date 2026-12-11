@@ -37,6 +37,7 @@ import { COMPS, guttersFor } from "./kit/modes";
 import { EditorSession } from "./kit/session";
 import type { SessionStore } from "./kit/session";
 import { useEditorSync } from "./kit/tabSync";
+import { useGitDiff } from "./gitBaseline";
 import { createMirror } from "./mirror";
 
 /** 仓库里所有笔记的名字，喂给 `[[` 补全。 */
@@ -161,6 +162,17 @@ function useLineNumbers(
   });
 }
 
+/** 行号与 git diff 都属于"源码视图的外壳"，一起接线。
+ *  返回的函数在状态被整体重建之后把 diff 基线补回去。 */
+function useEditorChrome(
+  ctx: ModeContextValue,
+  pane: () => LeafId,
+  session: () => EditorSession | undefined,
+): () => void {
+  useLineNumbers(ctx, pane, () => session()?.current ?? null);
+  return useGitDiff(ctx, pane, session);
+}
+
 /** 挂载 + 四条响应式接线：切标签、切模式、行号、外部重载。
  *  生命周期全在 `EditorSession` 里，切标签与切模式的接线在 `kit/tabSync`，
  *  与笔记模式共用同一份。 */
@@ -169,6 +181,24 @@ function resume(session: EditorSession, ctx: ModeContextValue, pane: () => LeafI
   session.mount();
   restoreCursor(ctx, paneTab(ctx.id, pane()), session);
   if (focusPane(ctx.id) === pane() && session.current) reportCursor(session.current.state);
+}
+
+/** 外部重载：这一篇被别处改过、用户点了「载入磁盘」，就整篇换掉（撤销栈一起丢）。 */
+function useReload(
+  ctx: ModeContextValue,
+  pane: () => LeafId,
+  session: () => EditorSession | undefined,
+): void {
+  createEffect(
+    on(
+      () => ctx.session.reload,
+      () => {
+        if (paneTab(ctx.id, pane()) !== ctx.session.reloadTab) return;
+        session()?.reset(paneText(ctx.id, pane()));
+      },
+      { defer: true },
+    ),
+  );
 }
 
 /** 扩展开关一变，已打开的块立刻跟着开关走（关掉就退回源码块）。 */
@@ -184,6 +214,8 @@ export function useBlogSession(args: {
 }): { current: () => EditorSession | undefined } {
   const { ctx, pane, build } = args;
   let session: EditorSession | undefined;
+  // 状态重建之后要补的东西（diff 基线）：会话建得比接线早，用一层转发接上
+  const rebuild: { reapply?: () => void } = {};
 
   onMount(() => {
     const host = args.host();
@@ -199,6 +231,7 @@ export function useBlogSession(args: {
         mode: () => paneView(ctx.id, pane()),
       },
       build,
+      onRebuild: () => rebuild.reapply?.(),
     });
     resume(session, ctx, pane);
 
@@ -231,18 +264,8 @@ export function useBlogSession(args: {
     },
   });
 
-  useLineNumbers(ctx, pane, () => session?.current ?? null);
-
-  createEffect(
-    on(
-      () => ctx.session.reload,
-      () => {
-        if (paneTab(ctx.id, pane()) !== ctx.session.reloadTab) return;
-        session?.reset(paneText(ctx.id, pane()));
-      },
-      { defer: true },
-    ),
-  );
+  rebuild.reapply = useEditorChrome(ctx, pane, () => session);
+  useReload(ctx, pane, () => session);
 
   return { current: () => session };
 }
