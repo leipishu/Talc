@@ -220,3 +220,131 @@ fn top_keys_understand_toml_tables() {
         ]
     );
 }
+
+/// 自定义站点的 JSON：顶层键出卡片，按原键名显示，不猜语义。
+#[test]
+fn custom_site_json_keys_become_cards() {
+    let dir = sandbox("custom-cards");
+    write(&dir, "content/a.md", "# a\n");
+    write(
+        &dir,
+        "site.json",
+        "{\n  \"title\": \"我的站点\",\n  \"baseURL\": \"https://example.org/\",\n  \"port\": 8080,\n  \"tags\": [\"写作\", \"工具\"],\n  \"extra\": \"自定义\",\n  \"params\": {\n    \"author\": \"雷劈树\"\n  }\n}\n",
+    );
+
+    let entries = site_config(&dir);
+    let by_key = |key: &str| entries.iter().find(|item| item.field.key == key).unwrap();
+
+    let title = by_key("title");
+    assert!(!title.known);
+    assert_eq!(title.field.label, "");
+    assert_eq!(title.field.summary, "");
+    assert_eq!(title.value.as_deref(), Some("我的站点"));
+    assert_eq!(title.file.as_deref(), Some("site.json"));
+    assert!(title.writable);
+
+    // 自定义站点没有字典：`baseURL` 也只是原键名，不套用任何框架的解释
+    let base = by_key("baseURL");
+    assert!(!base.known);
+    assert_eq!(base.field.label, "");
+
+    let extra = by_key("extra");
+    assert!(!extra.known);
+    assert_eq!(extra.field.label, "");
+    assert_eq!(extra.value.as_deref(), Some("自定义"));
+    assert!(extra.writable);
+
+    let tags = by_key("tags");
+    assert_eq!(tags.shape, ConfigShape::List);
+    assert_eq!(tags.value.as_deref(), Some("写作、工具"));
+    assert!(tags.writable);
+
+    // 嵌套对象展开成叶子卡片，父块不再单独占一张
+    let author = by_key("params.author");
+    assert_eq!(author.value.as_deref(), Some("雷劈树"));
+    assert!(author.writable);
+    assert!(entries.iter().all(|item| item.field.key != "params"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 单行 JSON 能读出来，但不给输入框：行级补丁找不到值的边界。
+#[test]
+fn single_line_json_is_read_only() {
+    let dir = sandbox("custom-minified");
+    write(&dir, "content/a.md", "# a\n");
+    write(&dir, "site.json", "{\"title\": \"x\", \"port\": 8080}\n");
+
+    let entries = site_config(&dir);
+    let title = entries
+        .iter()
+        .find(|item| item.field.key == "title")
+        .unwrap();
+    assert_eq!(title.value.as_deref(), Some("x"));
+    assert!(!title.writable);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 框架的 JSON 配置也走解析：Hugo 的 `hugo.json` 与 TOML / YAML 同一套卡片。
+#[test]
+fn framework_json_configs_are_parsed_not_guessed() {
+    let dir = sandbox("hugo-json");
+    write(&dir, "content/a.md", "# a\n");
+    write(
+        &dir,
+        "hugo.json",
+        "{\n  \"title\": \"我的博客\",\n  \"baseURL\": \"https://example.org/\",\n  \"params\": {\n    \"author\": \"雷劈树\"\n  }\n}\n",
+    );
+
+    let entries = site_config(&dir);
+    let title = entries
+        .iter()
+        .find(|item| item.field.key == "title")
+        .unwrap();
+    assert_eq!(title.value.as_deref(), Some("我的博客"));
+    assert_eq!(title.field.label, "config.hugo.title");
+    assert!(title.known);
+    assert!(title.writable);
+
+    let author = entries
+        .iter()
+        .find(|item| item.field.key == "params.author")
+        .unwrap();
+    assert_eq!(author.value.as_deref(), Some("雷劈树"));
+    assert!(author.writable);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 嵌套 JSON 展开成点分卡片：`profile.name` 可改，对象数组仍是分组。
+#[test]
+fn nested_json_configs_become_dotted_cards() {
+    let dir = sandbox("custom-nested");
+    write(&dir, "src/content/a.md", "# a\n");
+    write(
+        &dir,
+        "public/config.json",
+        "{\n  \"profile\": {\n    \"name\": \"雷劈树\",\n    \"avatar\": \"assets/avatar.png\"\n  },\n  \"social\": [{ \"id\": \"github\" }]\n}\n",
+    );
+
+    let entries = site_config(&dir);
+    let by_key = |key: &str| entries.iter().find(|item| item.field.key == key).unwrap();
+
+    let name = by_key("profile.name");
+    assert_eq!(name.value.as_deref(), Some("雷劈树"));
+    assert_eq!(name.file.as_deref(), Some("public/config.json"));
+    assert!(name.writable);
+    assert!(!name.known);
+
+    // 自定义站点不猜语义：`profile.avatar` 也只有原键名
+    let avatar = by_key("profile.avatar");
+    assert!(!avatar.known);
+    assert_eq!(avatar.field.label, "");
+
+    let social = by_key("social");
+    assert_eq!(social.shape, ConfigShape::Map);
+    assert!(!social.writable);
+
+    let _ = fs::remove_dir_all(&dir);
+}

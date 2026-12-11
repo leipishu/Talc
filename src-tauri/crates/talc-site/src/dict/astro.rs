@@ -7,7 +7,7 @@ use super::{ConfigField, ConfigKind, Risk};
 pub(super) const FIELDS: &[ConfigField] = &[
     ConfigField {
         key: "site",
-        label: "config.term.baseurl",
+        label: "config.astro.site",
         kind: ConfigKind::Text,
         example: Some("https://example.com"),
         options: &[],
@@ -16,7 +16,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "base",
-        label: "config.term.baseurl",
+        label: "config.astro.base",
         kind: ConfigKind::Text,
         example: Some("/"),
         options: &[],
@@ -25,7 +25,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "trailingSlash",
-        label: "config.term.trailingslash",
+        label: "config.astro.trailingslash",
         kind: ConfigKind::Enum,
         example: Some("always"),
         options: &[],
@@ -34,7 +34,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "markdown",
-        label: "config.term.markdown",
+        label: "config.astro.markdown",
         kind: ConfigKind::KeyValue,
         example: Some("shikiConfig: {...}"),
         options: &[],
@@ -43,7 +43,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "integrations",
-        label: "config.term.integrations",
+        label: "config.astro.integrations",
         kind: ConfigKind::List,
         example: Some("@astrojs/sitemap"),
         options: &[],
@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "i18n",
-        label: "config.term.i18n",
+        label: "config.astro.i18n",
         kind: ConfigKind::KeyValue,
         example: Some("defaultLocale: zh"),
         options: &[],
@@ -61,7 +61,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "redirects",
-        label: "config.term.redirects",
+        label: "config.astro.redirects",
         kind: ConfigKind::KeyValue,
         example: Some("/old: /new"),
         options: &[],

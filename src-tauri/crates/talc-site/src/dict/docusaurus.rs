@@ -7,7 +7,7 @@ use super::{ConfigField, ConfigKind, Risk};
 pub(super) const FIELDS: &[ConfigField] = &[
     ConfigField {
         key: "title",
-        label: "config.term.title",
+        label: "config.docusaurus.title",
         kind: ConfigKind::Text,
         example: Some("我的站点"),
         options: &[],
@@ -16,7 +16,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "url",
-        label: "config.term.url",
+        label: "config.docusaurus.url",
         kind: ConfigKind::Text,
         example: Some("https://example.com"),
         options: &[],
@@ -25,7 +25,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "baseUrl",
-        label: "config.term.baseurl",
+        label: "config.docusaurus.baseurl",
         kind: ConfigKind::Text,
         example: Some("/"),
         options: &[],
@@ -34,7 +34,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "favicon",
-        label: "config.term.favicon",
+        label: "config.docusaurus.favicon",
         kind: ConfigKind::Text,
         example: Some("img/favicon.ico"),
         options: &[],
@@ -43,7 +43,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "i18n.defaultLocale",
-        label: "config.term.language",
+        label: "config.docusaurus.i18n.defaultlocale",
         kind: ConfigKind::Text,
         example: Some("zh-Hans"),
         options: &[],
@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "onBrokenLinks",
-        label: "config.term.onbrokenlinks",
+        label: "config.docusaurus.onbrokenlinks",
         kind: ConfigKind::Enum,
         example: Some("warn"),
         options: &[],
@@ -61,7 +61,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "trailingSlash",
-        label: "config.term.trailingslash",
+        label: "config.docusaurus.trailingslash",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -70,7 +70,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "presets",
-        label: "config.term.presets",
+        label: "config.docusaurus.presets",
         kind: ConfigKind::KeyValue,
         example: Some("classic"),
         options: &[],
@@ -79,7 +79,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "plugins",
-        label: "config.term.plugins",
+        label: "config.docusaurus.plugins",
         kind: ConfigKind::List,
         example: Some("@docusaurus/plugin-sitemap"),
         options: &[],
@@ -88,7 +88,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.navbar",
-        label: "config.term.nav",
+        label: "config.docusaurus.themeconfig.navbar",
         kind: ConfigKind::KeyValue,
         example: Some("title: 我的站点"),
         options: &[],
@@ -97,7 +97,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.footer",
-        label: "config.term.footer",
+        label: "config.docusaurus.themeconfig.footer",
         kind: ConfigKind::KeyValue,
         example: Some("copyright: MIT"),
         options: &[],
@@ -106,7 +106,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.colorMode",
-        label: "config.term.colormode",
+        label: "config.docusaurus.themeconfig.colormode",
         kind: ConfigKind::KeyValue,
         example: Some("defaultMode: dark"),
         options: &[],
@@ -115,7 +115,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.prism",
-        label: "config.term.prism",
+        label: "config.docusaurus.themeconfig.prism",
         kind: ConfigKind::KeyValue,
         example: Some("theme: palenight"),
         options: &[],
@@ -124,7 +124,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.algolia",
-        label: "config.term.search",
+        label: "config.docusaurus.themeconfig.algolia",
         kind: ConfigKind::KeyValue,
         example: Some("appId: XXX"),
         options: &[],

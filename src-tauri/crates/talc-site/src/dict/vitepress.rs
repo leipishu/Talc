@@ -7,7 +7,7 @@ use super::{ConfigField, ConfigKind, Risk};
 pub(super) const FIELDS: &[ConfigField] = &[
     ConfigField {
         key: "title",
-        label: "config.term.title",
+        label: "config.vitepress.title",
         kind: ConfigKind::Text,
         example: Some("我的文档"),
         options: &[],
@@ -16,7 +16,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "description",
-        label: "config.term.description",
+        label: "config.vitepress.description",
         kind: ConfigKind::LongText,
         example: Some("写作与代码"),
         options: &[],
@@ -25,7 +25,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "lang",
-        label: "config.term.language",
+        label: "config.vitepress.lang",
         kind: ConfigKind::Text,
         example: Some("zh-CN"),
         options: &[],
@@ -34,7 +34,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "base",
-        label: "config.term.baseurl",
+        label: "config.vitepress.base",
         kind: ConfigKind::Text,
         example: Some("/"),
         options: &[],
@@ -43,7 +43,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "cleanUrls",
-        label: "config.term.cleanurls",
+        label: "config.vitepress.cleanurls",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "lastUpdated",
-        label: "config.term.lastupdated",
+        label: "config.vitepress.lastupdated",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -61,7 +61,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "srcExclude",
-        label: "config.term.srcexclude",
+        label: "config.vitepress.srcexclude",
         kind: ConfigKind::List,
         example: Some("README.md"),
         options: &[],
@@ -70,7 +70,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "rewrites",
-        label: "config.term.rewrites",
+        label: "config.vitepress.rewrites",
         kind: ConfigKind::KeyValue,
         example: Some("packages/:rest*"),
         options: &[],
@@ -79,7 +79,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "markdown",
-        label: "config.term.markdown",
+        label: "config.vitepress.markdown",
         kind: ConfigKind::KeyValue,
         example: Some("html: true"),
         options: &[],
@@ -88,7 +88,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.nav",
-        label: "config.term.nav",
+        label: "config.vitepress.themeconfig.nav",
         kind: ConfigKind::KeyValue,
         example: Some("text: 指南"),
         options: &[],
@@ -97,7 +97,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.sidebar",
-        label: "config.vitepress.sidebar",
+        label: "config.vitepress.themeconfig.sidebar",
         kind: ConfigKind::KeyValue,
         example: Some("/guide/: [...]"),
         options: &[],
@@ -106,7 +106,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.outline",
-        label: "config.term.outline",
+        label: "config.vitepress.themeconfig.outline",
         kind: ConfigKind::Enum,
         example: Some("deep"),
         options: &[],
@@ -115,7 +115,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.search",
-        label: "config.term.search",
+        label: "config.vitepress.themeconfig.search",
         kind: ConfigKind::KeyValue,
         example: Some("provider: local"),
         options: &[],
@@ -124,7 +124,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.socialLinks",
-        label: "config.term.social",
+        label: "config.vitepress.themeconfig.sociallinks",
         kind: ConfigKind::KeyValue,
         example: Some("icon: github"),
         options: &[],
@@ -133,7 +133,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.footer",
-        label: "config.term.footer",
+        label: "config.vitepress.themeconfig.footer",
         kind: ConfigKind::KeyValue,
         example: Some("message: MIT"),
         options: &[],
@@ -142,9 +142,9 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.editLink",
-        label: "config.term.editlink",
-        kind: ConfigKind::Flag,
-        example: Some("true"),
+        label: "config.vitepress.themeconfig.editlink",
+        kind: ConfigKind::KeyValue,
+        example: Some("pattern: https://github.com/…/:path"),
         options: &[],
         risk: Risk::Safe,
         doc: None,

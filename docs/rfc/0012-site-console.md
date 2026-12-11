@@ -148,6 +148,20 @@ return (
    schema，还要求这个值写在同一行里（`Found::inline`）——块形式不给输入框，
    否则用户敲完回车只会看到「文件里找不到这个键」。
 
+**自定义站点的 JSON。** 没有框架字典的站点（`custom`）靠 JSON 认配置：根目录的
+`*.json`、`public/config.json`、`src/config/*.json` 登记为 `Site` 角色；`data/` 与
+`src/data/` 下的 JSON 登记为 `Data`，只进代码编辑器。`public/` 里只收名字像配置的
+文件（`config` / `site` / `theme`…），贡献图、搜索索引这类运行期数据不进清单。
+顶层键与嵌套叶子（`profile.name`、`copy.nav.home`）各出一张卡片，**按原键名显示、
+不猜语义、不显示解释**——自定义站点没有可依据的官方字典。JSON 的键与值用
+`serde_json` 解析，缩进与单行写法都不影响读取；但单行 JSON 不给输入框（行级补丁
+找不到值的边界），改它去「配置文件」页。工具链清单（`package.json`、`tsconfig.json`…）
+不进清单，避免把构建文件当站点配置改坏。
+
+框架站点的解释按框架各自维护（`config.<id>.*`），以官方文档为准：同一个键名在不同
+框架里语义不同（Hugo `baseURL` 带结尾斜杠、Hexo `url` 不带；VitePress `base` 是部署
+路径、Astro `base` 是子路径），不再共用一套术语。
+
 同时把「块」从值里拿掉：`ConfigEntry` 多一个 `shape`（`scalar` / `list` / `map` / `absent`）
 与 `children`（块的直接子键）。卡片显示「共 N 项设置」加子键列表，不再把 `{}` 当值。
 换行写的列表（`tags:` 下面一串 `- x`）也一并读成列表——以前它们被当成"未设置"。

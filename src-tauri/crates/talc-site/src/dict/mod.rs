@@ -1,8 +1,9 @@
-//! 配置字典：把 YAML / TOML 里的键翻译成「人话」。
+//! 配置字典：把 YAML / TOML / JSON 里的键翻译成「人话」。
 //!
 //! 字典只描述「这个键是什么、值长什么样、改错会怎样」，不含任何文件内容。
-//! 六个框架共用一套术语（`config.term.*`），只有同键不同义时才加框架自己的键
-//! （`config.vitepress.sidebar`）——这样改一处文案不会漏掉另外五个框架。
+//! 每个框架拥有自己的一套键（`config.hugo.*`、`config.hexo.*`…）：同一个键名在
+//! 不同框架里语义不同（Hugo 的 `baseURL` 带结尾斜杠，Hexo 的 `url` 不带），
+//! 共用一套文案一定会误导其中一方。文案以各自官方文档为准。
 
 mod astro;
 mod docusaurus;
@@ -44,7 +45,7 @@ pub enum Risk {
 pub struct ConfigField {
     /// 点分路径，如 `params.author`、`themeConfig.sidebar`。
     pub key: &'static str,
-    /// i18n 键：`config.term.<term>` 或 `config.<framework>.<name>`。
+    /// i18n 键：`config.<framework>.<key>`，说明是它的 `.summary`。
     pub label: &'static str,
     pub kind: ConfigKind,
     pub example: Option<&'static str>,

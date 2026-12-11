@@ -7,7 +7,7 @@ use super::{ConfigField, ConfigKind, Risk};
 pub(super) const FIELDS: &[ConfigField] = &[
     ConfigField {
         key: "baseURL",
-        label: "config.term.baseurl",
+        label: "config.hugo.baseurl",
         kind: ConfigKind::Text,
         example: Some("https://example.org/"),
         options: &[],
@@ -16,7 +16,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "title",
-        label: "config.term.title",
+        label: "config.hugo.title",
         kind: ConfigKind::Text,
         example: Some("我的博客"),
         options: &[],
@@ -25,7 +25,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "theme",
-        label: "config.term.theme",
+        label: "config.hugo.theme",
         kind: ConfigKind::Text,
         example: Some("paper"),
         options: &[],
@@ -34,7 +34,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "locale",
-        label: "config.term.language",
+        label: "config.hugo.locale",
         kind: ConfigKind::Text,
         example: Some("zh-Hans-CN"),
         options: &[],
@@ -43,7 +43,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "defaultContentLanguage",
-        label: "config.term.language",
+        label: "config.hugo.defaultcontentlanguage",
         kind: ConfigKind::Text,
         example: Some("zh"),
         options: &[],
@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "taxonomies",
-        label: "config.term.taxonomies",
+        label: "config.hugo.taxonomies",
         kind: ConfigKind::KeyValue,
         example: Some("tag = tags"),
         options: &[],
@@ -61,7 +61,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "menus",
-        label: "config.term.menus",
+        label: "config.hugo.menus",
         kind: ConfigKind::KeyValue,
         example: Some("main: [...]"),
         options: &[],
@@ -70,7 +70,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "params",
-        label: "config.term.params",
+        label: "config.hugo.params",
         kind: ConfigKind::KeyValue,
         example: Some("author: 张三"),
         options: &[],
@@ -79,7 +79,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "params.author",
-        label: "config.term.author",
+        label: "config.hugo.params.author",
         kind: ConfigKind::Text,
         example: Some("张三"),
         options: &[],
@@ -88,7 +88,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "params.description",
-        label: "config.term.description",
+        label: "config.hugo.params.description",
         kind: ConfigKind::LongText,
         example: Some("记录写作与代码"),
         options: &[],
@@ -97,7 +97,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "params.keywords",
-        label: "config.term.keywords",
+        label: "config.hugo.params.keywords",
         kind: ConfigKind::List,
         example: Some("博客, 写作"),
         options: &[],
@@ -106,7 +106,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "permalinks",
-        label: "config.term.permalink",
+        label: "config.hugo.permalinks",
         kind: ConfigKind::KeyValue,
         example: Some("/posts/:year/:month/:title/"),
         options: &[],
@@ -115,7 +115,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "pagination.pagerSize",
-        label: "config.term.pagination",
+        label: "config.hugo.pagination.pagersize",
         kind: ConfigKind::Number,
         example: Some("10"),
         options: &[],
@@ -124,7 +124,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "outputs",
-        label: "config.term.outputs",
+        label: "config.hugo.outputs",
         kind: ConfigKind::KeyValue,
         example: Some("home: [HTML, RSS]"),
         options: &[],
@@ -133,7 +133,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "cascade",
-        label: "config.term.cascade",
+        label: "config.hugo.cascade",
         kind: ConfigKind::KeyValue,
         example: Some("params: { hideAuthor: false }"),
         options: &[],
@@ -142,7 +142,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "markup.goldmark.renderer.unsafe",
-        label: "config.term.markdown",
+        label: "config.hugo.markup.goldmark.renderer.unsafe",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -151,7 +151,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "module.mounts",
-        label: "config.term.module",
+        label: "config.hugo.module.mounts",
         kind: ConfigKind::KeyValue,
         example: Some("source: content"),
         options: &[],
@@ -160,7 +160,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "buildDrafts",
-        label: "config.term.draft",
+        label: "config.hugo.builddrafts",
         kind: ConfigKind::Flag,
         example: Some("false"),
         options: &[],

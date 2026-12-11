@@ -7,7 +7,7 @@ use super::{ConfigField, ConfigKind, Risk};
 pub(super) const FIELDS: &[ConfigField] = &[
     ConfigField {
         key: "title",
-        label: "config.term.title",
+        label: "config.vuepress.title",
         kind: ConfigKind::Text,
         example: Some("我的文档"),
         options: &[],
@@ -16,7 +16,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "description",
-        label: "config.term.description",
+        label: "config.vuepress.description",
         kind: ConfigKind::LongText,
         example: Some("写作与代码"),
         options: &[],
@@ -25,7 +25,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "lang",
-        label: "config.term.language",
+        label: "config.vuepress.lang",
         kind: ConfigKind::Text,
         example: Some("zh-CN"),
         options: &[],
@@ -34,7 +34,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "base",
-        label: "config.term.baseurl",
+        label: "config.vuepress.base",
         kind: ConfigKind::Text,
         example: Some("/"),
         options: &[],
@@ -43,7 +43,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "head",
-        label: "config.term.head",
+        label: "config.vuepress.head",
         kind: ConfigKind::KeyValue,
         example: Some("['link', { rel: 'icon' }]"),
         options: &[],
@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.navbar",
-        label: "config.term.nav",
+        label: "config.vuepress.themeconfig.navbar",
         kind: ConfigKind::KeyValue,
         example: Some("text: 指南"),
         options: &[],
@@ -61,7 +61,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.sidebar",
-        label: "config.term.sidebar",
+        label: "config.vuepress.themeconfig.sidebar",
         kind: ConfigKind::KeyValue,
         example: Some("/guide/: [...]"),
         options: &[],
@@ -70,7 +70,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.logo",
-        label: "config.term.logo",
+        label: "config.vuepress.themeconfig.logo",
         kind: ConfigKind::Text,
         example: Some("/logo.png"),
         options: &[],
@@ -79,7 +79,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.lastUpdated",
-        label: "config.term.lastupdated",
+        label: "config.vuepress.themeconfig.lastupdated",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -88,7 +88,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.editLink",
-        label: "config.term.editlink",
+        label: "config.vuepress.themeconfig.editlink",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -97,7 +97,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "themeConfig.footer",
-        label: "config.term.footer",
+        label: "config.vuepress.themeconfig.footer",
         kind: ConfigKind::Text,
         example: Some("MIT Licensed"),
         options: &[],

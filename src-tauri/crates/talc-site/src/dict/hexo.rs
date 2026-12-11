@@ -7,7 +7,7 @@ use super::{ConfigField, ConfigKind, Risk};
 pub(super) const FIELDS: &[ConfigField] = &[
     ConfigField {
         key: "title",
-        label: "config.term.title",
+        label: "config.hexo.title",
         kind: ConfigKind::Text,
         example: Some("我的博客"),
         options: &[],
@@ -16,7 +16,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "subtitle",
-        label: "config.term.subtitle",
+        label: "config.hexo.subtitle",
         kind: ConfigKind::Text,
         example: Some("写点东西"),
         options: &[],
@@ -25,7 +25,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "description",
-        label: "config.term.description",
+        label: "config.hexo.description",
         kind: ConfigKind::LongText,
         example: Some("记录写作与代码"),
         options: &[],
@@ -34,7 +34,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "keywords",
-        label: "config.term.keywords",
+        label: "config.hexo.keywords",
         kind: ConfigKind::List,
         example: Some("博客, 写作"),
         options: &[],
@@ -43,7 +43,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "author",
-        label: "config.term.author",
+        label: "config.hexo.author",
         kind: ConfigKind::Text,
         example: Some("张三"),
         options: &[],
@@ -52,7 +52,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "language",
-        label: "config.term.language",
+        label: "config.hexo.language",
         kind: ConfigKind::Text,
         example: Some("zh-CN"),
         options: &[],
@@ -61,7 +61,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "timezone",
-        label: "config.term.timezone",
+        label: "config.hexo.timezone",
         kind: ConfigKind::Text,
         example: Some("Asia/Shanghai"),
         options: &[],
@@ -70,7 +70,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "url",
-        label: "config.term.url",
+        label: "config.hexo.url",
         kind: ConfigKind::Text,
         example: Some("https://example.com"),
         options: &[],
@@ -79,7 +79,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "root",
-        label: "config.term.root",
+        label: "config.hexo.root",
         kind: ConfigKind::Text,
         example: Some("/"),
         options: &[],
@@ -88,7 +88,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "permalink",
-        label: "config.term.permalink",
+        label: "config.hexo.permalink",
         kind: ConfigKind::Text,
         example: Some(":year/:month/:day/:title/"),
         options: &[],
@@ -97,7 +97,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "source_dir",
-        label: "config.term.source_dir",
+        label: "config.hexo.source_dir",
         kind: ConfigKind::Text,
         example: Some("source"),
         options: &[],
@@ -106,7 +106,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "public_dir",
-        label: "config.term.public_dir",
+        label: "config.hexo.public_dir",
         kind: ConfigKind::Text,
         example: Some("public"),
         options: &[],
@@ -115,7 +115,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "new_post_name",
-        label: "config.term.new_post_name",
+        label: "config.hexo.new_post_name",
         kind: ConfigKind::Text,
         example: Some(":title.md"),
         options: &[],
@@ -124,7 +124,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "default_layout",
-        label: "config.term.default_layout",
+        label: "config.hexo.default_layout",
         kind: ConfigKind::Text,
         example: Some("post"),
         options: &[],
@@ -133,7 +133,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "post_asset_folder",
-        label: "config.term.post_asset_folder",
+        label: "config.hexo.post_asset_folder",
         kind: ConfigKind::Flag,
         example: Some("true"),
         options: &[],
@@ -142,7 +142,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "theme",
-        label: "config.term.theme",
+        label: "config.hexo.theme",
         kind: ConfigKind::Text,
         example: Some("next"),
         options: &[],
@@ -151,7 +151,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "deploy",
-        label: "config.term.deploy",
+        label: "config.hexo.deploy",
         kind: ConfigKind::KeyValue,
         example: Some("type: git"),
         options: &[],
@@ -160,7 +160,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "index_generator.per_page",
-        label: "config.term.pagination",
+        label: "config.hexo.index_generator.per_page",
         kind: ConfigKind::Number,
         example: Some("10"),
         options: &[],
@@ -169,7 +169,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "highlight",
-        label: "config.term.highlight",
+        label: "config.hexo.highlight",
         kind: ConfigKind::KeyValue,
         example: Some("enable: true"),
         options: &[],
@@ -178,7 +178,7 @@ pub(super) const FIELDS: &[ConfigField] = &[
     },
     ConfigField {
         key: "prismjs",
-        label: "config.term.prismjs",
+        label: "config.hexo.prismjs",
         kind: ConfigKind::KeyValue,
         example: Some("enable: false"),
         options: &[],

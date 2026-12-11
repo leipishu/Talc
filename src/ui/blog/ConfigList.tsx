@@ -169,10 +169,7 @@ function ConfigCard(props: { entry: ConfigEntry; root: string; onSaved: () => vo
           )}
         </Show>
       </div>
-      <Show
-        when={props.entry.known}
-        fallback={<div style={CARD_NOTE}>{t("site.configUnknown")}</div>}
-      >
+      <Show when={props.entry.known}>
         <div style={CARD_NOTE}>{tr(field().summary)}</div>
       </Show>
       <ConfigValue entry={props.entry} root={props.root} onSaved={props.onSaved} />
