@@ -8,6 +8,7 @@
   "tab.close": "Close tab",
   "tab.closeDirty": "Unsaved changes — save before closing",
   "tab.closeGroup": "Close this pane",
+  "tab.switchRootDirty": "Some unsaved changes cannot be saved automatically and will be discarded when switching folders. Continue?",
   "pane.split": "Split",
   "pane.splitHint": "Split · right-click for directions",
   "pane.splitLeft": "Split left",

@@ -8,6 +8,7 @@
   "tab.close": "关闭标签",
   "tab.closeDirty": "有未保存修改，先保存再关闭",
   "tab.closeGroup": "关闭这一栏",
+  "tab.switchRootDirty": "有未保存的改动无法自动保存，换文件夹会丢弃它们。继续吗？",
   "pane.split": "分屏",
   "pane.splitHint": "分屏 · 右键选方向",
   "pane.splitLeft": "向左分屏",

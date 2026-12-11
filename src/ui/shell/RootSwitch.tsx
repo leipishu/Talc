@@ -6,8 +6,8 @@ import { IconChevronDown } from "../icons";
 
 /** 顶栏的"换文件夹"：与笔记顶栏的库切换同一个位置、同一个动作。
  *
- *  博客的根是一个仓库：换根之后文章库、发布检查、Git 面板都跟着换，
- *  打开着的标签保持原样——博客允许同时编辑根目录以外的文件，换根不该把它们关掉。 */
+ *  换根之后文章库、发布检查、Git 面板都跟着换，打开的标签一并清掉：
+ *  标签属于旧根，留着就是一组指向上一棵树的死链接（见 `document.switchRoot`）。 */
 export function RootSwitch() {
   const id = () => currentMode();
   const root = () => {

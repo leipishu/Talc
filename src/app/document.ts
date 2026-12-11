@@ -21,10 +21,11 @@ import {
   openDoc,
   openInSplit,
   paneTab,
-  patch,
   reloadDoc,
   replaceDocIn,
+  resetRoot,
   retargetPath,
+  samePath,
   sessions,
   setTabSaved,
   setTabScroll,
@@ -187,6 +188,34 @@ export async function saveFile(options: SaveOptions = {}): Promise<void> {
   await writeBack({ id, tabId, pane: tab.group, target, current, previous, next }, auto);
 }
 
+/** 换文件夹：旧根下打开的标签全部关掉，再进新根。
+ *
+ *  换根之前先把攒着的改动写完——写盘是异步的，根一换标签就没了，
+ *  晚到的那次写入找不到标签只能放弃。没有路径的新文档没法自动存，
+ *  只能问一次：悄悄丢掉别人写下的字，是这里唯一不能接受的失败。
+ *
+ *  返回 false 表示用户取消，调用方应保持原样（连模式都不切）。
+ *  同一个文件夹再点一次不算"换"：不清标签，只刷新历史。 */
+export async function switchRoot(mode: ModeId, root: string): Promise<boolean> {
+  if (samePath(sessions[mode].root, root)) {
+    recordWorkspace(mode, root, { tabs: sessions[mode].tabs.length });
+    return true;
+  }
+
+  const dirty = sessions[mode].tabs.filter((tab) => tab.dirty && tab.path && !tab.virtual);
+  await Promise.all(dirty.map((tab) => saveFile({ auto: true, modeId: mode, tabId: tab.id })));
+  // 存不下去的（未命名、或刚写失败）只能让用户拍板
+  if (sessions[mode].tabs.some((tab) => tab.dirty && !tab.virtual)) {
+    if (!window.confirm(t("tab.switchRootDirty"))) return false;
+  }
+
+  resetRoot(mode, root);
+  recordWorkspace(mode, root, { tabs: 0 });
+  // 删除文件同样会把回收站写进 `<根>/.talc/`
+  ignoreTalcDir(root);
+  return true;
+}
+
 export async function openFolder(): Promise<void> {
   const id = currentMode();
   if (!id) return;
@@ -196,9 +225,7 @@ export async function openFolder(): Promise<void> {
   }
   const picked = await open({ directory: true, multiple: false });
   if (typeof picked !== "string") return;
-  patch(id, { root: picked });
-  recordWorkspace(id, picked, { tabs: sessions[id].tabs.length });
-  ignoreTalcDir(picked);
+  await switchRoot(id, picked);
 }
 
 /** 面板给过来的路径可能是仓库相对路径（文章库就是），落到文件系统前先补成绝对路径。 */
