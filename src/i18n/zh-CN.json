@@ -453,6 +453,7 @@
   "dev.stop": "停止",
   "dev.open": "打开",
   "dev.startFailed": "启动失败，看下面的输出",
+  "dev.missing": "没找到 {tool} 命令。装上并确认它在 PATH 里，然后重启应用再试。",
   "dev.noCommand": "没找到可用的开发命令：检查 package.json 的 scripts",
   "dev.logEmpty": "还没有输出",
   "dev.state.stopped": "未运行",

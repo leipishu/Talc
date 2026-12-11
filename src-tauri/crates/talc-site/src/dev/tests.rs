@@ -26,8 +26,19 @@ fn hugo_and_hexo_use_their_own_servers() {
     assert_eq!(command.program, "hugo");
     assert_eq!(command.args[0], "server");
     assert_eq!(command.port, 1313);
+    // 这个测试环境没有装 hugo：命令要给出来，但明确标成"不可用"
+    assert_eq!(command.tool, "hugo");
+    assert_eq!(command.available, tool_available("hugo"));
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+/// 找不到的程序不能报成"可用"——界面上「启动」要能据此变灰。
+#[test]
+fn missing_tools_are_reported_unavailable() {
+    assert!(!tool_available("talc-definitely-not-installed-xyz"));
+    assert!(!tool_available("  "));
+    // PATH 里的 `cmd` / `sh` 之类一定存在，但名字随平台变，这里只验否定面
 }
 
 #[test]

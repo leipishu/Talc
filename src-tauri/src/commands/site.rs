@@ -291,6 +291,14 @@ pub fn dev_start(app: AppHandle, path: String) -> Result<talc_dev::DevStatus> {
     let root = normalize(&path)?;
     let command = talc_site::dev_command(&root)
         .ok_or_else(|| AppError::new(codes::DEV_SPAWN_FAILED, root.display().to_string()))?;
+    // 界面上按钮已经灰了，这里再挡一道：起一个不存在的程序只会得到
+    // 一句 `program not found`，不如直接说清楚缺什么
+    if !command.available {
+        return Err(AppError::new(
+            codes::DEV_SPAWN_FAILED,
+            format!("{} is not on PATH", command.tool),
+        ));
+    }
 
     let handle = app.clone();
     let on_change: talc_dev::OnChange = Arc::new(move |status| {

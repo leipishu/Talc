@@ -20,6 +20,7 @@ import {
   devStatus,
   devStop,
   openExternal,
+  type DevCommand,
   type DevStatus,
 } from "../../ipc";
 import { Button } from "../kit/core/Button";
@@ -48,10 +49,14 @@ const TERMINAL: JSX.CSSProperties = {
   "word-break": "break-all",
 };
 
-/** 状态与两个动作：启动 / 停止 / 打开。 */
+/** 状态与两个动作：启动 / 停止 / 打开。
+ *
+ *  `available = false` 时「启动」是灰的：命令不在 PATH 里，按下去只会
+ *  得到一句 `program not found`，那是应用该自己说清楚的事。 */
 function DevControls(props: {
   root: string;
   status: () => DevStatus | null;
+  available: boolean;
   onStatus: (next: DevStatus) => void;
   onPreview: () => void;
 }) {
@@ -76,7 +81,7 @@ function DevControls(props: {
     <div class="art-new">
       <Button
         size="sm"
-        disabled={busy() || state() === "starting" || state() === "running"}
+        disabled={busy() || !props.available || state() === "starting" || state() === "running"}
         onClick={() => void run(() => devStart(props.root))}
       >
         {t("dev.start")}
@@ -146,6 +151,35 @@ function DevLog(props: { root: string; tick: number }) {
   );
 }
 
+/** 状态 / 命令 / 地址三行。命令是画像算出来的，地址是服务器自己打印的。 */
+function ServerRows(props: { status: DevStatus | null; command: DevCommand | null | undefined }) {
+  const state = () => props.status?.state ?? "stopped";
+  return (
+    <div class="site">
+      <div class="site__row">
+        <span>{t("dev.state")}</span>
+        <b>{t(STATE[state()] ?? "dev.state.stopped")}</b>
+      </div>
+      <Show when={props.command}>
+        {(item) => (
+          <div class="site__row" title={`${item().program} ${item().args.join(" ")}`}>
+            <span>{t("dev.command")}</span>
+            <b>{`${item().program} ${item().args.join(" ")}`}</b>
+          </div>
+        )}
+      </Show>
+      <Show when={props.status?.url}>
+        {(url) => (
+          <div class="site__row" title={url()}>
+            <span>{t("dev.url")}</span>
+            <b>{url()}</b>
+          </div>
+        )}
+      </Show>
+    </div>
+  );
+}
+
 /** 预览页签里的服务器面板：状态、命令、动作、终端输出。
  *
  *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
@@ -172,36 +206,23 @@ export function DevPanel(props: { root: string }) {
     });
   });
 
-  const state = () => status()?.state ?? "stopped";
+  // 命令不在 PATH 里时给出名字：界面上要能说"没找到 hugo"，而不是只留一句报错
+  const missing = () => {
+    const item = command();
+    return item && !item.available ? item.tool : null;
+  };
 
   return (
     <>
-      <div class="site">
-        <div class="site__row">
-          <span>{t("dev.state")}</span>
-          <b>{t(STATE[state()] ?? "dev.state.stopped")}</b>
-        </div>
-        <Show when={command()}>
-          {(item) => (
-            <div class="site__row" title={`${item().program} ${item().args.join(" ")}`}>
-              <span>{t("dev.command")}</span>
-              <b>{`${item().program} ${item().args.join(" ")}`}</b>
-            </div>
-          )}
-        </Show>
-        <Show when={status()?.url}>
-          {(url) => (
-            <div class="site__row" title={url()}>
-              <span>{t("dev.url")}</span>
-              <b>{url()}</b>
-            </div>
-          )}
-        </Show>
-      </div>
+      <ServerRows status={status()} command={command()} />
+      <Show when={missing()}>
+        {(tool) => <p class="art-hint">{t("dev.missing", { tool: tool() })}</p>}
+      </Show>
       <Show when={command()} fallback={<p class="art-hint">{t("dev.noCommand")}</p>}>
         <DevControls
           root={props.root}
           status={status}
+          available={command()?.available ?? false}
           onStatus={setStatus}
           onPreview={() => openVirtual("preview", props.root, "right")}
         />

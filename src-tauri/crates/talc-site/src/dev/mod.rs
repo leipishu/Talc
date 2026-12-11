@@ -21,6 +21,49 @@ pub struct DevCommand {
     pub args: Vec<String>,
     /// 默认端口。实际端口以服务器打印的 URL 为准（被占时会自动换）。
     pub port: u16,
+    /// 真正要装的那个命令（`program` 在 Windows 上常是 `cmd` 包装）。
+    /// 界面上"没找到 xxx"说的就是它。
+    pub tool: String,
+    /// `tool` 在 PATH 里吗。不在就别让「启动」假装能按——点了也只会
+    /// 得到一句 `program not found`。PATH 是进程启动时取的，新装完要重启应用。
+    pub available: bool,
+}
+
+/// PATH 里有没有这个程序。
+///
+/// Windows 上要按 `PATHEXT` 试后缀：`hugo.exe`、`hexo.cmd`、`pnpm.cmd` 都算，
+/// 而 `Command::new("hexo")` 只会找 `.exe`——这正是"装了却启动失败"的老坑。
+fn tool_available(name: &str) -> bool {
+    if name.trim().is_empty() {
+        return false;
+    }
+    let Ok(path) = std::env::var("PATH") else {
+        return false;
+    };
+
+    let extensions: Vec<String> = if cfg!(windows) {
+        let raw = std::env::var("PATHEXT").unwrap_or_else(|_| ".EXE;.CMD;.BAT;.COM".to_string());
+        let mut list: Vec<String> = raw
+            .split(';')
+            .map(|item| item.trim().to_ascii_lowercase())
+            .filter(|item| !item.is_empty())
+            .collect();
+        list.push(String::new()); // 也允许不带后缀的二进制
+        list
+    } else {
+        vec![String::new()]
+    };
+
+    std::env::split_paths(&path).any(|dir| {
+        extensions.iter().any(|extension| {
+            let file = if extension.is_empty() {
+                dir.join(name)
+            } else {
+                dir.join(format!("{name}{extension}"))
+            };
+            file.is_file()
+        })
+    })
 }
 
 fn json_of(root: &Path, name: &str) -> Option<serde_json::Value> {
@@ -90,6 +133,8 @@ pub fn dev_command(root: &Path) -> Option<DevCommand> {
                 "1313".to_string(),
             ],
             port: 1313,
+            tool: "hugo".to_string(),
+            available: tool_available("hugo"),
         });
     }
     if profile.id == "hexo" {
@@ -102,18 +147,24 @@ pub fn dev_command(root: &Path) -> Option<DevCommand> {
             shell("hexo", Vec::new())
         };
         args.extend(["server".to_string(), "-p".to_string(), "4000".to_string()]);
+        let tool = if local { "npx" } else { "hexo" };
         return Some(DevCommand {
             program,
             args,
             port: 4000,
+            tool: tool.to_string(),
+            available: tool_available(tool),
         });
     }
 
     let script = script_for(root, &["dev", "docs:dev", "start", "develop", "serve"])?;
-    let (program, args) = shell(package_manager(root), vec!["run".to_string(), script]);
+    let manager = package_manager(root);
+    let (program, args) = shell(manager, vec!["run".to_string(), script]);
     Some(DevCommand {
         program,
         args,
         port: default_port(profile.id),
+        tool: manager.to_string(),
+        available: tool_available(manager),
     })
 }

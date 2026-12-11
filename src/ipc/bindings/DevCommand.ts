@@ -4,4 +4,14 @@ export type DevCommand = { program: string, args: Array<string>,
 /**
  * 默认端口。实际端口以服务器打印的 URL 为准（被占时会自动换）。
  */
-port: number, };
+port: number, 
+/**
+ * 真正要装的那个命令（`program` 在 Windows 上常是 `cmd` 包装）。
+ * 界面上"没找到 xxx"说的就是它。
+ */
+tool: string, 
+/**
+ * `tool` 在 PATH 里吗。不在就别让「启动」假装能按——点了也只会
+ * 得到一句 `program not found`。PATH 是进程启动时取的，新装完要重启应用。
+ */
+available: boolean, };

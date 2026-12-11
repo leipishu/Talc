@@ -453,6 +453,7 @@
   "dev.stop": "Stop",
   "dev.open": "Open",
   "dev.startFailed": "Could not start; see the output below",
+  "dev.missing": "{tool} was not found. Install it, make sure it is on PATH, then restart the app.",
   "dev.noCommand": "No dev command found: check the scripts in package.json",
   "dev.logEmpty": "No output yet",
   "dev.state.stopped": "Not running",
