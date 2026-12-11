@@ -13,7 +13,9 @@ mod value;
 #[allow(clippy::unwrap_used)]
 mod tests;
 
-pub(crate) use value::{file_keys, indent_of, is_block_header, read_at, top_keys, value_at, Value};
+pub(crate) use value::{
+    file_keys, indent_of, is_block_header, read_at, top_keys, value_at, Found, Value,
+};
 
 use std::path::Path;
 
@@ -59,11 +61,14 @@ pub struct ConfigEntry {
 
 /// 表单能不能改这一份文件里的键。
 ///
-/// 与「文件可写」分开：TS/JS 与数据表都允许用代码编辑器改，但行级补丁
-/// 不认识它们的结构——`export default defineConfig({ ... })` 里猜值的边界，
+/// 与「文件可写」分开：数据表、翻译表、侧栏与 schema 都能用代码编辑器改，
+/// 但行级补丁不认识它们的结构——`export default { ... }` 里猜值的边界，
 /// 猜错就是一次静默的写坏。
+///
+/// TS/JS 配置（`Heuristic`）**可以**走表单：它们的键值仍然写成 `key: value`，
+/// 与 YAML 同一套行级补丁。真正拦的是 `ReadOnly`（主题入口、侧栏这类代码）。
 fn form_writable(config: &ConfigFile) -> bool {
-    if !config.writable || config.parse != ParseMode::Strict {
+    if !config.writable || config.parse == ParseMode::ReadOnly {
         return false;
     }
     // 数据表是「条目 → 字段」，翻译表是「语言 → 键」，侧栏与 schema 是代码。
@@ -123,7 +128,7 @@ fn entry_for(field: &dict::ConfigField, files: &[(&ConfigFile, String)]) -> Conf
             // 文件本身就是这个块：`config/_default/menus.yaml` 的顶层键就是 menus.*
             if file_prefix(&config.path) == Some(field.key) {
                 let keys = file_keys(text);
-                (!keys.is_empty()).then_some(Value::Map(keys))
+                (!keys.is_empty()).then_some(Found::block(keys))
             } else {
                 None
             }
@@ -143,14 +148,16 @@ fn entry_for(field: &dict::ConfigField, files: &[(&ConfigFile, String)]) -> Conf
         };
     };
 
-    let (value, children, shape) = split(found);
+    // 表单只改得了"写在一行里的值"：块、块列表、对象数组都交给代码编辑器
+    let inline = found.inline;
+    let (value, children, shape) = split(found.value);
     ConfigEntry {
         field: dict::view(field),
         value,
         children,
         shape,
         file: Some(config.path.clone()),
-        writable: form_writable(config),
+        writable: form_writable(config) && inline,
         known: true,
     }
 }
@@ -218,8 +225,10 @@ fn unlisted(profile: &SiteProfile, files: &[(&ConfigFile, String)]) -> Vec<Confi
                 continue;
             }
 
-            let (value, children, shape) = match read_at(text, &name) {
-                Some(found) => split(found),
+            let found = read_at(text, &name);
+            let inline = found.as_ref().map(|item| item.inline).unwrap_or(false);
+            let (value, children, shape) = match found {
+                Some(item) => split(item.value),
                 None => (None, Vec::new(), ConfigShape::Absent),
             };
             out.push(ConfigEntry {
@@ -228,7 +237,7 @@ fn unlisted(profile: &SiteProfile, files: &[(&ConfigFile, String)]) -> Vec<Confi
                 children,
                 shape,
                 file: Some(config.path.clone()),
-                writable: form_writable(config),
+                writable: form_writable(config) && inline,
                 known: false,
             });
         }

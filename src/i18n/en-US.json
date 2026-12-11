@@ -513,7 +513,6 @@
   "site.configNotSet": "Not set",
   "site.configBlock": "{count} settings",
   "site.configGroup": "Group",
-  "site.editCode": "Edit as code",
   "site.filesEmpty": "No config files were detected for this site.",
   "site.roleSite": "Site config",
   "site.roleTheme": "Theme config",

@@ -125,21 +125,107 @@ fn writes_a_backup_before_touching_the_file() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// TS 配置与 YAML 走同一条行级补丁：只换值，引号风格照旧。
 #[test]
-fn refuses_typescript_configs() {
-    let dir = sandbox("readonly");
+fn patches_typescript_configs_and_keeps_quote_style() {
+    let dir = sandbox("ts");
     fs::create_dir_all(dir.join("docs/.vitepress")).unwrap();
     write(
         &dir,
         "docs/.vitepress/config.ts",
-        "export default {\n  title: \"旧标题\",\n};\n",
+        "export default {\n  title: \"旧标题\",\n  lang: 'zh-CN',\n  cleanUrls: true,\n};\n",
     );
     write(&dir, "docs/index.md", "");
 
-    let result = patch_config(&dir, "docs/.vitepress/config.ts", "title", "新标题").unwrap();
+    let title = patch_config(&dir, "docs/.vitepress/config.ts", "title", "新标题").unwrap();
+    assert!(title.applied);
+    let text = read(&dir, "docs/.vitepress/config.ts");
+    assert!(text.contains("title: \"新标题\","));
+    // 其它行一个字节都不动
+    assert!(text.contains("lang: 'zh-CN',"));
+    assert!(text.contains("cleanUrls: true,"));
+
+    // 单引号行改写之后仍是单引号：裸的 zh-CN 在 TS 里是标识符
+    patch_config(&dir, "docs/.vitepress/config.ts", "lang", "en-US").unwrap();
+    assert!(read(&dir, "docs/.vitepress/config.ts").contains("lang: 'en-US',"));
+
+    patch_config(&dir, "docs/.vitepress/config.ts", "cleanUrls", "false").unwrap();
+    assert!(read(&dir, "docs/.vitepress/config.ts").contains("cleanUrls: false,"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// TS 里行尾 `// 注释` 与逗号都不能被吞掉：吞了逗号就是语法错误。
+#[test]
+fn keeps_trailing_comments_and_commas_in_typescript() {
+    let dir = sandbox("ts-comment");
+    fs::create_dir_all(dir.join("docs/.vitepress")).unwrap();
+    write(
+        &dir,
+        "docs/.vitepress/config.ts",
+        "export default {\n  title: \"旧标题\", // 站点名\n  lang: \"zh-CN\",\n};\n",
+    );
+    write(&dir, "docs/index.md", "");
+
+    patch_config(&dir, "docs/.vitepress/config.ts", "title", "新标题").unwrap();
+    let text = read(&dir, "docs/.vitepress/config.ts");
+    assert!(text.contains("title: \"新标题\", // 站点名"));
+    assert!(text.contains("lang: \"zh-CN\","));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 主题入口这类代码文件不给表单写：只有代码编辑器能动。
+#[test]
+fn refuses_code_files_that_are_not_config() {
+    let dir = sandbox("code");
+    fs::create_dir_all(dir.join("docs/.vitepress/theme")).unwrap();
+    write(
+        &dir,
+        "docs/.vitepress/config.ts",
+        "export default {\n  title: \"x\",\n};\n",
+    );
+    write(
+        &dir,
+        "docs/.vitepress/theme/index.ts",
+        "export default {\n  title: \"主题\",\n};\n",
+    );
+    write(&dir, "docs/index.md", "");
+
+    let result = patch_config(&dir, "docs/.vitepress/theme/index.ts", "title", "新标题").unwrap();
     assert!(!result.applied);
     assert_eq!(result.reason.as_deref(), Some("read_only"));
-    assert!(read(&dir, "docs/.vitepress/config.ts").contains("旧标题"));
+    assert!(read(&dir, "docs/.vitepress/theme/index.ts").contains("主题"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 列表在界面上显示成 `a、b`，写回要还原成多个元素——`[a、b]` 只是一个元素。
+#[test]
+fn rewrites_lists_item_by_item() {
+    let dir = sandbox("list");
+    write(&dir, "hugo.toml", "tags = [\"写作\", \"工具\"]\n");
+
+    patch_config(&dir, "hugo.toml", "tags", "写作、工具、生活").unwrap();
+    assert!(read(&dir, "hugo.toml").contains("tags = [\"写作\", \"工具\", \"生活\"]"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 值里带着原来的引号就换一种，不能写出 `'Don't'` 这种半截字符串。
+#[test]
+fn switches_quote_style_when_the_value_contains_it() {
+    let dir = sandbox("apostrophe");
+    fs::create_dir_all(dir.join("docs/.vitepress")).unwrap();
+    write(
+        &dir,
+        "docs/.vitepress/config.ts",
+        "export default {\n  title: '旧标题',\n};\n",
+    );
+    write(&dir, "docs/index.md", "");
+
+    patch_config(&dir, "docs/.vitepress/config.ts", "title", "Don't Panic").unwrap();
+    assert!(read(&dir, "docs/.vitepress/config.ts").contains("title: \"Don't Panic\","));
 
     let _ = fs::remove_dir_all(&dir);
 }

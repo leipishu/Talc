@@ -54,19 +54,13 @@ export function SiteConsole(props: { root: string }) {
     setTab(next);
   };
 
-  // 配置卡片上的「代码编辑」：记住是哪一份文件，切到文件页
-  const edit = (path: string) => {
-    setFile(path);
-    change("files");
-  };
-
   return (
     <>
       <ConsoleTabs value={tab()} onPick={change} />
       <div class="art-list">
         <Switch>
           <Match when={tab() === "config"}>
-            <ConfigList root={props.root} onEditFile={edit} />
+            <ConfigList root={props.root} />
           </Match>
           <Match when={tab() === "files"}>
             <ConfigFiles

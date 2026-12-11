@@ -151,13 +151,8 @@ function ConfigValue(props: { entry: ConfigEntry; root: string; onSaved: () => v
   );
 }
 
-/** 一张配置卡片：标签、一句说明、值控件、来源，以及"去代码里改"的入口。 */
-function ConfigCard(props: {
-  entry: ConfigEntry;
-  root: string;
-  onSaved: () => void;
-  onEditFile: (file: string) => void;
-}) {
+/** 一张配置卡片：标签、一句说明、值控件、来源。 */
+function ConfigCard(props: { entry: ConfigEntry; root: string; onSaved: () => void }) {
   const field = () => props.entry.field;
 
   return (
@@ -183,22 +178,13 @@ function ConfigCard(props: {
       <ConfigValue entry={props.entry} root={props.root} onSaved={props.onSaved} />
       <div style={CARD_FOOT}>
         <span title={props.entry.file ?? ""}>{props.entry.file ?? ""}</span>
-        <span style={{ display: "flex", gap: "6px" }}>
-          <Show when={field().doc}>
-            {(doc) => (
-              <Button size="sm" appearance="bare" onClick={() => void openExternal(doc())}>
-                {t("site.configDoc")}
-              </Button>
-            )}
-          </Show>
-          <Show when={props.entry.file}>
-            {(file) => (
-              <Button size="sm" appearance="bare" onClick={() => props.onEditFile(file())}>
-                {t("site.editCode")}
-              </Button>
-            )}
-          </Show>
-        </span>
+        <Show when={field().doc}>
+          {(doc) => (
+            <Button size="sm" appearance="bare" onClick={() => void openExternal(doc())}>
+              {t("site.configDoc")}
+            </Button>
+          )}
+        </Show>
       </div>
     </div>
   );
@@ -209,9 +195,10 @@ function ConfigCard(props: {
  *  卡片直接内联控件，是为了把「改一个值」压到一次点击：
  *  以前是 展开 → 点修改 → 输入 → 回车，现在是 点输入框 → 输入 → 回车。
  *
- *  结构化的键（`params`、`themeConfig.sidebar`）与 TS/JS 配置不走表单：
- *  前者是块，后者是代码。两张都交给文件页的代码编辑器。 */
-export function ConfigList(props: { root: string; onEditFile: (file: string) => void }) {
+ *  YAML / TOML / JSON 与 TS/JS 配置都走这里：它们的键值同样写成 `key: value`。
+ *  结构化的键（`params`、`themeConfig.sidebar`、对象数组）不给输入框——
+ *  拆开再拼回去必然写坏，它们留给顶部的「配置文件」页签用代码编辑器改。 */
+export function ConfigList(props: { root: string }) {
   const [entries, { refetch }] = createResource(
     () => [props.root, fsRev()] as const,
     ([path]) => siteConfig(path),
@@ -236,12 +223,7 @@ export function ConfigList(props: { root: string; onEditFile: (file: string) => 
           <div style={CARD_GRID}>
             <For each={visible()}>
               {(entry) => (
-                <ConfigCard
-                  entry={entry}
-                  root={props.root}
-                  onSaved={() => void refetch()}
-                  onEditFile={props.onEditFile}
-                />
+                <ConfigCard entry={entry} root={props.root} onSaved={() => void refetch()} />
               )}
             </For>
           </div>

@@ -513,7 +513,6 @@
   "site.configNotSet": "未设置",
   "site.configBlock": "共 {count} 项设置",
   "site.configGroup": "分组",
-  "site.editCode": "代码编辑",
   "site.filesEmpty": "这个站点没有识别到配置文件。",
   "site.roleSite": "站点配置",
   "site.roleTheme": "主题配置",

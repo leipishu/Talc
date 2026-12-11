@@ -205,6 +205,14 @@ fn is_list(value: &str) -> bool {
     value.starts_with('[') && value.ends_with(']')
 }
 
+/// 列表里只有标量（`[a, b]`）才算"一行能改的值"。
+/// 列表里放对象（`[{ text: "指南", link: "/guide/" }]`）是结构：拆成 `a、b`
+/// 再拼回去必然写坏，界面上不给输入框。
+fn flat_list(value: &str) -> bool {
+    let inner = value.trim().trim_start_matches('[').trim_end_matches(']');
+    !inner.contains('{') && !inner.contains('[')
+}
+
 /// 块里的列表项（`- a` / `- b`）。只看最浅那一层的 `- ` 行；
 /// 更深的行属于上一个条目（列表里放对象时的字段）。
 fn block_items(lines: &[&str], base: usize) -> Vec<String> {
@@ -235,6 +243,31 @@ fn block_items(lines: &[&str], base: usize) -> Vec<String> {
     out
 }
 
+/// 一个键读出来的结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Found {
+    pub value: Value,
+    /// 值写在同一行里（`title: x`）。行级补丁改得动它；
+    /// 块形式（`tags:` 下面一串 `- x`）改不动，界面据此不给输入框。
+    pub inline: bool,
+}
+
+impl Found {
+    pub(crate) fn inline(value: Value) -> Self {
+        Self {
+            value,
+            inline: true,
+        }
+    }
+
+    pub(crate) fn block(keys: Vec<String>) -> Self {
+        Self {
+            value: Value::Map(keys),
+            inline: false,
+        }
+    }
+}
+
 /// 按点分路径逐层往下找。层数不限：`markup.goldmark.renderer.unsafe` 也能读到。
 ///
 /// 每一层都先看有没有标量（`title: x`），再看是不是块头（`params:` / `[params]` /
@@ -242,7 +275,7 @@ fn block_items(lines: &[&str], base: usize) -> Vec<String> {
 ///
 /// 单行对象（`sidebar: { "/guide/": [] }`）只标成「块」，不拆子键：括号里的
 /// 内容可能嵌着模板字符串与函数调用，按逗号切一定会在某个真实配置上切错。
-fn resolve(lines: &[&str], parts: &[&str]) -> Option<Value> {
+fn resolve(lines: &[&str], parts: &[&str]) -> Option<Found> {
     let (head, rest) = parts.split_first()?;
 
     if let Some(value) = shallowest(lines.iter().copied(), head) {
@@ -250,13 +283,16 @@ fn resolve(lines: &[&str], parts: &[&str]) -> Option<Value> {
         let inline_block = value.starts_with('{') || value == "[";
         if rest.is_empty() {
             if inline_block {
-                return Some(Value::Map(Vec::new()));
+                return Some(Found::block(Vec::new()));
             }
-            return Some(if is_list(&value) {
-                Value::List(pretty(&value))
-            } else {
-                Value::Scalar(value)
-            });
+            if is_list(&value) {
+                return Some(Found::inline(if flat_list(&value) {
+                    Value::List(pretty(&value))
+                } else {
+                    Value::Map(Vec::new())
+                }));
+            }
+            return Some(Found::inline(Value::Scalar(value)));
         }
         // 值是标量，下面没有东西可找
         if !inline_block {
@@ -279,19 +315,23 @@ fn resolve(lines: &[&str], parts: &[&str]) -> Option<Value> {
     if rest.is_empty() {
         let keys = block_keys(&body, base);
         if !keys.is_empty() {
-            return Some(Value::Map(keys));
+            return Some(Found::block(keys));
         }
         let items = block_items(&body, base);
         if !items.is_empty() {
-            return Some(Value::List(items.join("、")));
+            // 块列表：读得出内容，但行级补丁改不动（要跨行替换）
+            return Some(Found {
+                value: Value::List(items.join("、")),
+                inline: false,
+            });
         }
-        return Some(Value::Map(Vec::new()));
+        return Some(Found::block(Vec::new()));
     }
     resolve(&body, rest)
 }
 
 /// 一个键在文本里的完整样子。
-pub(crate) fn read_at(text: &str, key: &str) -> Option<Value> {
+pub(crate) fn read_at(text: &str, key: &str) -> Option<Found> {
     let lines: Vec<&str> = text.lines().collect();
     let parts: Vec<&str> = key.split('.').collect();
     resolve(&lines, &parts)
@@ -299,7 +339,7 @@ pub(crate) fn read_at(text: &str, key: &str) -> Option<Value> {
 
 /// 只要标量 / 列表的文本。块返回 `None`——块没有"一个值"可显示。
 pub(crate) fn value_at(text: &str, key: &str) -> Option<String> {
-    match read_at(text, key)? {
+    match read_at(text, key)?.value {
         Value::Scalar(value) | Value::List(value) => Some(value),
         Value::Map(_) => None,
     }

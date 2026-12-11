@@ -4,8 +4,9 @@
 //! `git diff` 一看就是整文件重写。这里定位到值所在的字节区间，替换它，
 //! 前后原样保留。
 //!
-//! 只支持标量。`cascade`、`menus` 这类嵌套结构一律拒绝（`Refused`），
-//! 界面据此提示「请在编辑器中修改」。
+//! 支持 YAML / TOML / JSON 与 TS/JS 配置（它们的键值同样是 `key: value`）。
+//! 只认写在一行里的值：块（`cascade:` 下面一坨）与块列表（`tags:` 下面一串
+//! `- x`）一律拒绝（`Refused`），界面据此把用户送去代码编辑器。
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -86,9 +87,13 @@ fn value_span(line: &str, key: &str) -> Option<(usize, usize)> {
     let skipped = rest.len() - rest.trim_start().len();
     cursor += skipped;
 
+    // 行尾注释不算值：YAML 的 ` # 说明`、TS 的 `, // 说明`。
+    // 只认"空格 + 标记"，`https://x` 这类值不会被切开。
     let mut end = line.len();
-    if let Some(comment) = line[cursor..].find(" #") {
-        end = cursor + comment;
+    for marker in [" #", " //"] {
+        if let Some(at) = line[cursor..].find(marker) {
+            end = end.min(cursor + at);
+        }
     }
     while end > cursor && (line.as_bytes()[end - 1] == b' ' || line.as_bytes()[end - 1] == b',') {
         end -= 1;
@@ -126,7 +131,8 @@ fn locate(lines: &[&str], key: &str) -> Option<(usize, (usize, usize))> {
     locate_in(lines, &parts, 0)
 }
 
-/// 写回时的值格式：数字与布尔不加引号，文本按原行的引号风格来。
+/// 写回时的值格式：数字与布尔不加引号；文本沿用原行的引号风格
+/// （YAML 常用双引号，TS 里单引号与反引号都很常见）；列表按项重新拼。
 fn format_value(kind: ConfigKind, value: &str, original: &str) -> String {
     let trimmed = value.trim();
     match kind {
@@ -138,20 +144,73 @@ fn format_value(kind: ConfigKind, value: &str, original: &str) -> String {
                 "true".to_string()
             }
         }
-        ConfigKind::List => {
-            let inner = trimmed.trim_start_matches('[').trim_end_matches(']').trim();
-            format!("[{inner}]")
-        }
-        _ => {
-            // 原行带引号就继续带；空值与含冒号的值必须带，否则 YAML 解析不出来
-            let quoted = original.starts_with('"') || trimmed.is_empty() || trimmed.contains(':');
-            if quoted {
-                format!("\"{}\"", trimmed.trim_matches('"'))
-            } else {
-                trimmed.to_string()
-            }
-        }
+        ConfigKind::List => format_list(trimmed, original),
+        _ => format_text(trimmed, original),
     }
+}
+
+/// 文本值：原行带引号就继续用同一种引号。
+///
+/// 以前只认双引号，TS 里 `lang: 'zh-CN'` 改完会变成裸的 `zh-CN`——那是一个
+/// 标识符，构建直接报错。反引号同理（模板字符串），一并保留。
+fn format_text(trimmed: &str, original: &str) -> String {
+    let unquoted = trimmed
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim_matches('`')
+        .to_string();
+    let quote = original
+        .chars()
+        .next()
+        .filter(|ch| matches!(ch, '"' | '\'' | '`'));
+    // 值里带着同一种引号就换一种：`Don't` 写进 `'…'` 会把字符串截断
+    let quote = quote.map(|ch| {
+        if unquoted.contains(ch) {
+            if ch == '\'' {
+                '"'
+            } else {
+                '\''
+            }
+        } else {
+            ch
+        }
+    });
+    // 空值与含冒号的值必须带引号，否则 YAML / TOML 解析不出来
+    let needed = unquoted.is_empty() || unquoted.contains(':') || unquoted.contains(" #");
+    match quote {
+        Some(ch) => format!("{ch}{unquoted}{ch}"),
+        None if needed => format!("\"{unquoted}\""),
+        None => unquoted,
+    }
+}
+
+/// 列表：界面上显示成 `a、b`，写回要还原成 `[a, b]`。
+///
+/// 以前直接把输入塞进方括号，`[a、b]` 在 YAML 里是"一个元素"而不是两个——
+/// 用户以为加了标签，实际只多了一个叫 `a、b` 的标签。
+fn format_list(trimmed: &str, original: &str) -> String {
+    let inner = trimmed.trim_start_matches('[').trim_end_matches(']').trim();
+    if inner.is_empty() {
+        return "[]".to_string();
+    }
+    // 原行带引号就继续带：字符串列表在 YAML / TS 里都该有引号
+    let quote = if original.contains('"') {
+        Some('"')
+    } else if original.contains('\'') {
+        Some('\'')
+    } else {
+        None
+    };
+    let items: Vec<String> = inner
+        .split(['、', ','])
+        .map(|item| item.trim().trim_matches('"').trim_matches('\''))
+        .filter(|item| !item.is_empty())
+        .map(|item| match quote {
+            Some(ch) => format!("{ch}{item}{ch}"),
+            None => item.to_string(),
+        })
+        .collect();
+    format!("[{}]", items.join(", "))
 }
 
 /// 写前备份：`<root>/.talc/backup/<毫秒时间戳>/<原相对路径>`。
@@ -172,6 +231,24 @@ fn backup(root: &Path, relative: &str, text: &str) -> Result<()> {
     std::fs::write(&target, text).map_err(|err| AppError::io(codes::ARTICLE_UNWRITABLE, &err))
 }
 
+/// 字典里没收录的键：按原值的写法判断该按哪种类型写回。
+///
+/// 只靠字典会把所有未收录的键当文本，`exclude: ["a.md"]` 改一次就变成
+/// `"a.md、b.md"` 一个字符串——YAML 不报错，构建时的行为却变了。
+fn infer_kind(original: &str) -> ConfigKind {
+    let value = original.trim();
+    if value.starts_with('[') {
+        return ConfigKind::List;
+    }
+    if value == "true" || value == "false" {
+        return ConfigKind::Flag;
+    }
+    if value.parse::<f64>().is_ok() {
+        return ConfigKind::Number;
+    }
+    ConfigKind::Text
+}
+
 /// 把一段文本里的某个键替换掉，返回（新文本, 行号）。不做 IO。
 pub(crate) fn apply(
     text: &str,
@@ -183,7 +260,13 @@ pub(crate) fn apply(
     let (index, (start, end)) = locate(&lines, key)?;
 
     let line = lines[index];
-    let replacement = format_value(kind, value, &line[start..end]);
+    let original = &line[start..end];
+    let kind = if kind == ConfigKind::Text {
+        infer_kind(original)
+    } else {
+        kind
+    };
+    let replacement = format_value(kind, value, original);
     let mut out: Vec<String> = lines.iter().map(|item| item.to_string()).collect();
     out[index] = format!("{}{}{}", &line[..start], replacement, &line[end..]);
 
@@ -210,7 +293,7 @@ pub fn patch_config(root: &Path, file: &str, key: &str, value: &str) -> Result<P
     let Some(config) = profile.configs.iter().find(|item| item.path == file) else {
         return Ok(PatchResult::refused("unknown_file"));
     };
-    if !config.writable || config.parse != ParseMode::Strict {
+    if !config.writable || config.parse == ParseMode::ReadOnly {
         return Ok(PatchResult::refused("read_only"));
     }
     if matches!(config.role, ConfigRole::Data | ConfigRole::I18n) {
