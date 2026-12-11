@@ -15,6 +15,7 @@ import { showToast } from "../../app/store";
 import { openVirtual } from "../../app/modes/store";
 import {
   devCommand,
+  devInstallDeps,
   devLog,
   devStart,
   devStatus,
@@ -22,6 +23,7 @@ import {
   openExternal,
   type DevCommand,
   type DevStatus,
+  type JobEvent,
 } from "../../ipc";
 import { Button } from "../kit/core/Button";
 import { parseAnsi } from "./ansi";
@@ -57,6 +59,7 @@ function DevControls(props: {
   root: string;
   status: () => DevStatus | null;
   available: boolean;
+  ready: boolean;
   onStatus: (next: DevStatus) => void;
   onPreview: () => void;
 }) {
@@ -81,7 +84,13 @@ function DevControls(props: {
     <div class="art-new">
       <Button
         size="sm"
-        disabled={busy() || !props.available || state() === "starting" || state() === "running"}
+        disabled={
+          busy() ||
+          !props.available ||
+          !props.ready ||
+          state() === "starting" ||
+          state() === "running"
+        }
         onClick={() => void run(() => devStart(props.root))}
       >
         {t("dev.start")}
@@ -106,6 +115,64 @@ function DevControls(props: {
         {t("dev.open")}
       </Button>
     </div>
+  );
+}
+
+/** 依赖没装时的提示与安装按钮。
+ *
+ *  `npm run dev` 找的是 `node_modules/.bin` 里的命令；只写了 `package.json`
+ *  的站点点「启动」只会得到一句"不是内部或外部命令"，那是最难自己猜出来的
+ *  失败。所以这里直接把原因说出来，并给一个真的能按的按钮。 */
+function DepsRow(props: {
+  root: string;
+  onReady: () => void;
+  event: () => JobEvent | null;
+  onEvent: (next: JobEvent) => void;
+}) {
+  const [busy, setBusy] = createSignal(false);
+  const running = () => props.event()?.state === "running";
+
+  const install = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const result = await devInstallDeps(props.root);
+      if (!result.applied) {
+        showToast(t(result.reason === "no_tool" ? "dev.installNoTool" : "dev.installFailed"));
+        return;
+      }
+      props.onEvent({
+        id: result.job ?? 0,
+        state: "running",
+        percent: null,
+        message: null,
+        detail: null,
+      });
+    } catch {
+      showToast(t("dev.installFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 装完就重取一次命令：needs_install 变 false，「启动」跟着解禁
+  createEffect(() => {
+    const state = props.event()?.state;
+    if (state === "done") {
+      showToast(t("dev.installDone"));
+      props.onReady();
+    }
+    if (state === "failed") showToast(t("dev.installFailed"));
+  });
+
+  return (
+    <>
+      <p class="art-hint">{t("dev.needsInstall")}</p>
+      <div class="art-new">
+        <Button size="sm" disabled={busy() || running()} onClick={() => void install()}>
+          {running() ? t("dev.installing") : t("dev.install")}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -183,28 +250,49 @@ function ServerRows(props: { status: DevStatus | null; command: DevCommand | nul
 /** 预览页签里的服务器面板：状态、命令、动作、终端输出。
  *
  *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
-export function DevPanel(props: { root: string }) {
+/** 服务器状态、装依赖进度、日志刷新节奏：挂载时订阅，卸载时退订。
+ *
+ *  三条事件源放在一处，是因为它们共用同一个生命周期——少一个 onCleanup，
+ *  切走再切回来就会多一个监听器，日志与状态都会开始"跳帧"。 */
+function useDevState(root: () => string) {
   const [status, setStatus] = createSignal<DevStatus | null>(null);
+  const [deps, setDeps] = createSignal<JobEvent | null>(null);
   const [tick, setTick] = createSignal(0);
-  const [command] = createResource(
-    () => props.root,
-    (path) => devCommand(path),
-  );
 
   onMount(() => {
-    void devStatus(props.root)
+    void devStatus(root())
       .then(setStatus)
       .catch(() => setStatus(null));
     const timer = setInterval(() => setTick((value) => value + 1), 1000);
-    let unlisten: (() => void) | undefined;
+
+    let offStatus: (() => void) | undefined;
     void listen<DevStatus>("dev://status", (event) => setStatus(event.payload)).then((off) => {
-      unlisten = off;
+      offStatus = off;
     });
+    let offDeps: (() => void) | undefined;
+    void listen<JobEvent>("deps://install", (event) => setDeps(event.payload)).then((off) => {
+      offDeps = off;
+    });
+
     onCleanup(() => {
       clearInterval(timer);
-      unlisten?.();
+      offStatus?.();
+      offDeps?.();
     });
   });
+
+  return { status, setStatus, deps, setDeps, tick };
+}
+
+/** 预览页签里的服务器面板：状态、命令、动作、终端输出。
+ *
+ *  画面在「预览」标签里，不嵌在这里——两件事分开，各占一屏。 */
+export function DevPanel(props: { root: string }) {
+  const { status, setStatus, deps, setDeps, tick } = useDevState(() => props.root);
+  const [command, { refetch }] = createResource(
+    () => props.root,
+    (path) => devCommand(path),
+  );
 
   // 命令不在 PATH 里时给出名字：界面上要能说"没找到 hugo"，而不是只留一句报错
   const missing = () => {
@@ -218,11 +306,15 @@ export function DevPanel(props: { root: string }) {
       <Show when={missing()}>
         {(tool) => <p class="art-hint">{t("dev.missing", { tool: tool() })}</p>}
       </Show>
+      <Show when={command()?.needs_install}>
+        <DepsRow root={props.root} event={deps} onEvent={setDeps} onReady={() => void refetch()} />
+      </Show>
       <Show when={command()} fallback={<p class="art-hint">{t("dev.noCommand")}</p>}>
         <DevControls
           root={props.root}
           status={status}
           available={command()?.available ?? false}
+          ready={!command()?.needs_install}
           onStatus={setStatus}
           onPreview={() => openVirtual("preview", props.root, "right")}
         />

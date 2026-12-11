@@ -27,6 +27,9 @@ pub struct DevCommand {
     /// `tool` 在 PATH 里吗。不在就别让「启动」假装能按——点了也只会
     /// 得到一句 `program not found`。PATH 是进程启动时取的，新装完要重启应用。
     pub available: bool,
+    /// 有 `package.json` 但还没装依赖。真的时候 `npm run dev` 一定失败，
+    /// 日志里只有一句"不是内部或外部命令"——那是最难自己猜出来的失败。
+    pub needs_install: bool,
 }
 
 /// PATH 里有没有这个程序。
@@ -135,6 +138,7 @@ pub fn dev_command(root: &Path) -> Option<DevCommand> {
             port: 1313,
             tool: "hugo".to_string(),
             available: tool_available("hugo"),
+            needs_install: needs_install(root),
         });
     }
     if profile.id == "hexo" {
@@ -154,6 +158,7 @@ pub fn dev_command(root: &Path) -> Option<DevCommand> {
             port: 4000,
             tool: tool.to_string(),
             available: tool_available(tool),
+            needs_install: needs_install(root),
         });
     }
 
@@ -166,5 +171,33 @@ pub fn dev_command(root: &Path) -> Option<DevCommand> {
         port: default_port(profile.id),
         tool: manager.to_string(),
         available: tool_available(manager),
+        needs_install: needs_install(root),
+    })
+}
+
+/// 有 `package.json`、却没有 `node_modules`：依赖还没装。
+///
+/// 这个判断故意只看文件系统，不问包管理器：`npm run dev` 找的是
+/// `node_modules/.bin/<bin>`，目录不在就必然失败，与用哪个 manager 无关。
+pub fn needs_install(root: &Path) -> bool {
+    root.join("package.json").is_file() && !root.join("node_modules").is_dir()
+}
+
+/// 装依赖要跑的命令。没有 `package.json` 的站点（Hugo）返回 `None`。
+///
+/// 走 `shell`：Windows 上 `npm` 是 `.cmd`，`Command::new("npm")` 找不到它。
+pub fn install_command(root: &Path) -> Option<DevCommand> {
+    if !root.join("package.json").is_file() {
+        return None;
+    }
+    let manager = package_manager(root);
+    let (program, args) = shell(manager, vec!["install".to_string()]);
+    Some(DevCommand {
+        program,
+        args,
+        port: 0,
+        tool: manager.to_string(),
+        available: tool_available(manager),
+        needs_install: needs_install(root),
     })
 }

@@ -96,3 +96,40 @@ fn no_script_means_no_command() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// 有 `package.json` 没有 `node_modules`：这就是"建完站点点启动，日志只有
+/// 一句不是内部或外部命令"的成因。界面要据此说清楚，而不是让人自己猜。
+#[test]
+fn spots_a_site_whose_dependencies_are_missing() {
+    let dir = sandbox("deps");
+    write(
+        &dir,
+        "package.json",
+        "{\"scripts\":{\"dev\":\"vitepress dev docs\"}}",
+    );
+    write(&dir, "docs/index.md", "# hi");
+
+    assert!(needs_install(&dir));
+    let command = install_command(&dir).unwrap();
+    assert_eq!(command.tool, "npm");
+    assert!(command.args.contains(&"install".to_string()));
+    // 包管理器在 PATH 里就是可用的；测试环境通常装了 npm
+    assert_eq!(command.available, tool_available("npm"));
+
+    fs::create_dir_all(dir.join("node_modules")).unwrap();
+    assert!(!needs_install(&dir));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 没有 `package.json` 的站点（Hugo）不该冒出一个"装依赖"按钮。
+#[test]
+fn hugo_has_nothing_to_install() {
+    let dir = sandbox("nodeps");
+    write(&dir, "hugo.toml", "");
+    write(&dir, "content/posts/a.md", "");
+
+    assert!(!needs_install(&dir));
+    assert!(install_command(&dir).is_none());
+    assert!(!dev_command(&dir).unwrap().needs_install);
+    let _ = fs::remove_dir_all(&dir);
+}

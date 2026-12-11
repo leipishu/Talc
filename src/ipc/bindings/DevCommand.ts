@@ -14,4 +14,9 @@ tool: string,
  * `tool` 在 PATH 里吗。不在就别让「启动」假装能按——点了也只会
  * 得到一句 `program not found`。PATH 是进程启动时取的，新装完要重启应用。
  */
-available: boolean, };
+available: boolean, 
+/**
+ * 有 `package.json` 但还没装依赖。真的时候 `npm run dev` 一定失败，
+ * 日志里只有一句"不是内部或外部命令"——那是最难自己猜出来的失败。
+ */
+needs_install: boolean, };

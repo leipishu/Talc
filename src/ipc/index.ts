@@ -362,6 +362,12 @@ export async function devCommand(path: string): Promise<DevCommand | null> {
   return invoke<DevCommand | null>("dev_command", { path });
 }
 
+/** 装依赖：后台任务，进度走 `deps://install` 事件，取消用 `siteThemeCancel`。 */
+export async function devInstallDeps(path: string): Promise<InstallResult> {
+  requireDesktop();
+  return invoke<InstallResult>("dev_install_deps", { path });
+}
+
 /** 启动开发服务器。状态变化走 `dev://status` 事件，别用返回值轮询。 */
 export async function devStart(path: string): Promise<DevStatus> {
   requireDesktop();
