@@ -43,6 +43,16 @@ LGPL-2.1 提供相应源码。本项目通过 cargo registry 获取未修改的 
 | `mermaid`（图表渲染，含 `cytoscape` 等间接依赖）                        | MIT               |
 | 开发工具（`typescript`、`eslint`、`prettier`、`lefthook`、`vitest` 等） | MIT / Apache-2.0  |
 
+## 品牌图标
+
+"新建博客"向导里的六个框架图标是各家官方标志，只用于指代"这是哪个框架"：不改形状、
+不改配色，也不用于暗示任何背书。商标归各自项目所有。
+
+| 框架                                     | 来源                                                                                 | 许可                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
+| Hugo、Hexo、VitePress、Docusaurus、Astro | [simple-icons](https://github.com/simple-icons/simple-icons)（`icons/*.svg`）        | 图标本身 CC0 1.0；商标归各自项目 |
+| VuePress                                 | [vuejs/vuepress](https://github.com/vuejs/vuepress) `docs/.vuepress/public/logo.png` | MIT                              |
+
 ## 平台组件
 
 Linux 构建依赖系统提供的 WebKit2GTK 等组件，它们有自己的许可（LGPL-2.1 及

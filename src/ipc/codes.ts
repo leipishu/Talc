@@ -32,6 +32,8 @@ export const ERROR_CODES = [
   "path.empty",
   "path.outside",
   "search.no_terms",
+  "site.exists",
+  "site.unknown_framework",
   "snapshot.missing",
   "snapshot.unwritable",
   "vault.not_found",

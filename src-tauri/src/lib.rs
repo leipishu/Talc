@@ -114,6 +114,7 @@ pub fn run() {
             commands::site::site_read_config,
             commands::site::site_write_config,
             commands::site::site_check,
+            commands::site::site_create,
             commands::site::site_data,
             commands::site::site_patch_data,
             commands::site::site_themes,

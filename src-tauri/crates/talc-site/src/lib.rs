@@ -15,6 +15,7 @@ mod market;
 mod new_article;
 mod patch;
 mod profile;
+mod scaffold;
 mod search;
 mod sections;
 mod theme;
@@ -34,6 +35,7 @@ pub use profile::{
     detect, BundleRule, ConfigFile, ConfigFormat, ConfigRole, ContentRoot, ParseMode, RootKind,
     SectionRules, SiteProfile, Taxonomy,
 };
+pub use scaffold::{create_site, NewSite, NewSiteOptions, FRAMEWORKS};
 pub use search::{search_articles, ArticleHit, ArticleSearch};
 pub use sections::{list_sections, Section};
 pub use theme::{list_themes, remove_target, switch_theme, update_theme, ThemeInfo, ThemeSource};

@@ -49,6 +49,8 @@ error_codes! {
     PATH_EMPTY => "path.empty",
     PATH_OUTSIDE => "path.outside",
     SEARCH_NO_TERMS => "search.no_terms",
+    SITE_EXISTS => "site.exists",
+    SITE_UNKNOWN_FRAMEWORK => "site.unknown_framework",
     SNAPSHOT_MISSING => "snapshot.missing",
     SNAPSHOT_UNWRITABLE => "snapshot.unwritable",
     VAULT_NOT_FOUND => "vault.not_found",

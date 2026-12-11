@@ -269,6 +269,20 @@ pub fn site_check(path: String) -> Result<Vec<SiteIssue>> {
     Ok(talc_site::check_site(&root))
 }
 
+/// 按框架脚手架建一个站点。目录必须是空的（或还不存在）：已经有站点的目录
+/// 直接拒绝，理由见 `talc_site::create_site`。
+#[tauri::command]
+pub fn site_create(options: talc_site::NewSiteOptions) -> Result<talc_site::NewSite> {
+    // 根目录过一遍 normalize：`~/blog` 这种写法要在建目录之前就展开，
+    // 否则会在工作目录下建出一个名叫 `~` 的文件夹。
+    let root = normalize(&options.root)?;
+    let options = talc_site::NewSiteOptions {
+        root: root.display().to_string(),
+        ..options
+    };
+    talc_site::create_site(&options)
+}
+
 #[tauri::command]
 pub fn check_document(path: Option<String>, source: String) -> Result<Vec<Issue>> {
     let document = match path {
