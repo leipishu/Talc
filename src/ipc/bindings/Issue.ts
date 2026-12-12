@@ -4,7 +4,12 @@ export type Issue = {
 /**
  * `error`, `warn` or `note`.
  */
-level: string, code: string, message: string, 
+level: string, code: string, 
+/**
+ * 具体对象：链接目标、缺失的字段名。句子本身在 `check.issue.<code>` 里，
+ * Rust 只给变量，不再持有面向用户的文案（界面语言由前端决定）。
+ */
+detail: string, 
 /**
  * 1-based line number, 0 when it applies to the whole document.
  */

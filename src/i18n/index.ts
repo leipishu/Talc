@@ -50,3 +50,10 @@ export function t(key: MessageKey, params?: Record<string, string | number>): st
   }
   return text;
 }
+
+/** 动态拼出来的键先问再取：`check.issue.<code>`、`errors.<code>` 这类键由数据决定，
+ *  缺一条时 `t()` 会拿到 undefined，随后 `replaceAll` 直接抛错。
+ *  缺键时调用方退到数据本身（如 code），界面不会白掉。 */
+export function hasMessage(key: string): boolean {
+  return Object.hasOwn(dictionaries[locale()], key);
+}

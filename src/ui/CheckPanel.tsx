@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onMount } from "solid-js";
-import { t } from "../i18n";
+import { hasMessage, t } from "../i18n";
+import type { MessageKey } from "../i18n";
 import { useMode } from "../app/modes/context";
 import { revealLine } from "../app/modes/scroll";
 import { checkDocument, isDesktop, type Issue } from "../ipc";
@@ -19,6 +20,13 @@ function levelLabel(level: string): string {
   return level;
 }
 
+/** 句子在 `check.issue.<name>` 里，Rust 只给 code（`check.<name>`）与 detail——
+ *  界面语言由前端定。缺键时退回 code 本身：比整栏空白强，也说明该补文案了。 */
+function issueText(issue: Issue): string {
+  const key = `check.issue.${issue.code.replace(/^check\./, "")}`;
+  return hasMessage(key) ? t(key as MessageKey, { detail: issue.detail }) : issue.code;
+}
+
 /** 一条问题：整行可点，点了把光标送到出错行。
  *  消息最多两行，完整文本挂在 title 上——侧栏只有约 178px，单行省略会吞掉半句。 */
 function IssueRow(props: { issue: Issue }) {
@@ -31,7 +39,7 @@ function IssueRow(props: { issue: Issue }) {
       data-level={props.issue.level}
       role={linkable() ? "button" : undefined}
       tabIndex={linkable() ? 0 : undefined}
-      title={props.issue.message}
+      title={issueText(props.issue)}
       onClick={() => linkable() && jump()}
       onKeyDown={(event) => {
         if (!linkable() || (event.key !== "Enter" && event.key !== " ")) return;
@@ -39,7 +47,7 @@ function IssueRow(props: { issue: Issue }) {
         jump();
       }}
     >
-      <span class="check__message">{props.issue.message}</span>
+      <span class="check__message">{issueText(props.issue)}</span>
       <Show when={linkable()}>
         <span class="check__line">L{props.issue.line}</span>
       </Show>

@@ -15,21 +15,18 @@ pub struct Issue {
     /// `error`, `warn` or `note`.
     pub level: &'static str,
     pub code: &'static str,
-    pub message: String,
+    /// 具体对象：链接目标、缺失的字段名。句子本身在 `check.issue.<code>` 里，
+    /// Rust 只给变量，不再持有面向用户的文案（界面语言由前端决定）。
+    pub detail: String,
     /// 1-based line number, 0 when it applies to the whole document.
     pub line: usize,
 }
 
-fn issue(
-    level: &'static str,
-    code: &'static str,
-    message: impl Into<String>,
-    line: usize,
-) -> Issue {
+fn issue(level: &'static str, code: &'static str, detail: impl Into<String>, line: usize) -> Issue {
     Issue {
         level,
         code,
-        message: message.into(),
+        detail: detail.into(),
         line,
     }
 }
@@ -93,19 +90,9 @@ fn check_links(base: Option<&Path>, source: &str, out: &mut Vec<Issue>) {
                 continue;
             }
             if is_image {
-                out.push(issue(
-                    "warn",
-                    "check.missing_image",
-                    format!("找不到图片 {target}"),
-                    number + 1,
-                ));
+                out.push(issue("warn", "check.missing_image", target, number + 1));
             } else if target.ends_with(".md") || target.ends_with(".mdx") {
-                out.push(issue(
-                    "warn",
-                    "check.broken_link",
-                    format!("链接目标不存在 {target}"),
-                    number + 1,
-                ));
+                out.push(issue("warn", "check.broken_link", target, number + 1));
             }
         }
     }
@@ -122,24 +109,14 @@ fn check_fences(source: &str, out: &mut Vec<Issue>) {
         }
     }
     if let Some(line) = open {
-        out.push(issue(
-            "error",
-            "check.unclosed_fence",
-            "代码块没有闭合",
-            line,
-        ));
+        out.push(issue("error", "check.unclosed_fence", "", line));
     }
 }
 
 fn check_front_matter(source: &str, out: &mut Vec<Issue>) {
     let front = split(source);
     if !front.present {
-        out.push(issue(
-            "warn",
-            "check.no_front_matter",
-            "缺少 front-matter",
-            1,
-        ));
+        out.push(issue("warn", "check.no_front_matter", "", 1));
         return;
     }
 
@@ -149,12 +126,7 @@ fn check_front_matter(source: &str, out: &mut Vec<Issue>) {
             .iter()
             .any(|(key, value)| key == required && !value.is_empty());
         if !present {
-            out.push(issue(
-                "error",
-                "check.missing_field",
-                format!("front-matter 缺少 {required}"),
-                1,
-            ));
+            out.push(issue("error", "check.missing_field", required, 1));
         }
     }
 }
@@ -162,12 +134,7 @@ fn check_front_matter(source: &str, out: &mut Vec<Issue>) {
 fn check_todos(source: &str, out: &mut Vec<Issue>) {
     for (number, line) in source.lines().enumerate() {
         if line.contains("TODO") || line.contains("FIXME") {
-            out.push(issue(
-                "note",
-                "check.todo",
-                "这里还留着待办标记",
-                number + 1,
-            ));
+            out.push(issue("note", "check.todo", "", number + 1));
         }
     }
 }
@@ -225,14 +192,25 @@ mod tests {
         let source =
             "---\ntitle: a\ndate: b\n---\n\n![x](./nope.png)\n\n![y](https://example.com/y.png)\n";
         let issues = check(Some(&doc), source);
-        assert_eq!(
-            issues
-                .iter()
-                .filter(|item| item.code == "check.missing_image")
-                .count(),
-            1
-        );
+        let missing: Vec<_> = issues
+            .iter()
+            .filter(|item| item.code == "check.missing_image")
+            .collect();
+        assert_eq!(missing.len(), 1);
+        // 句子由前端按 code 查表，这里只带变量：少了它界面只能显示"找不到图片"
+        assert_eq!(missing[0].detail, "./nope.png");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_field_detail_names_the_field() {
+        let issues = check(None, "---\ntitle: a\n---\n\n正文\n");
+        let missing: Vec<_> = issues
+            .iter()
+            .filter(|item| item.code == "check.missing_field")
+            .collect();
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing[0].detail, "date");
     }
 
     #[test]
