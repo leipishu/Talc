@@ -32,6 +32,9 @@ import { Welcome } from "./shell/Welcome";
 import { TagsPane } from "./tags/TagsPane";
 import { workspace } from "./store/workspace";
 import { measure } from "../perf/marks";
+// 笔记嵌入的宿主：模块加载即注册到 `app/embedHost`，编辑器与预览按需取。
+// 放在外壳这一层，是因为它要用到库、索引与导航，而这些只属于笔记模式。
+import "./embed/host";
 import "./styles/notes.css";
 
 function SidePanel() {

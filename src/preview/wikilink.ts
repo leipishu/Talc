@@ -7,20 +7,25 @@ function replaceOutsideCode(line: string, run: (segment: string) => string): str
     .join("");
 }
 
-/** `![[图.png]]` 是嵌入，不是链接：先把它换成标准图片语法。
- *  顺序不能反——先转链接的话 `![[x]]` 会变成 `![x](#wikilink:x)`，
- *  markdown-it 把它当图片，于是预览里出现一张指向锚点的破图。 */
-const EMBED = /!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g;
+/** `[[target]]` 与 `[[target|alias]]` 不是 CommonMark，解析前改写成普通链接。
+ *
+ *  **不碰 `![[…]]`**：那是嵌入，由 markdown-it 的内联规则（`markdown.ts`）
+ *  与编辑器共同处理。以前在这里把嵌入改写成 `![x](x)`，于是笔记嵌入变成了
+ *  一张指向 `.md` 的破图——两种写法从这一步就该分开。
+ *
+ *  正则前面的 `[^!]` 就是这条分界：`![[` 让匹配从 `[` 起不来，
+ *  而前一个字符本身要原样留下（它可能是上一个链接的 `]`）。 */
+const LINK = /(^|[^!])\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
 
-function embeds(segment: string): string {
-  return segment.replace(EMBED, (_match, target: string, alt?: string) => {
-    const path = String(target).trim();
-    return `![${String(alt ?? path).trim()}](${path})`;
+function links(segment: string): string {
+  return segment.replace(LINK, (_match, lead: string, target: string, alias?: string) => {
+    const label = String(alias ?? target).trim();
+    const href = `#wikilink:${encodeURIComponent(String(target).trim())}`;
+    return `${lead}[${label}](${href})`;
   });
 }
 
-/** `[[target]]` and `[[target|alias]]` are not CommonMark, so they are rewritten
- *  into ordinary links before parsing. Fenced code is left untouched. */
+/** Fenced code is left untouched. */
 export function replaceWikilinks(body: string): string {
   let inFence = false;
 
@@ -33,13 +38,7 @@ export function replaceWikilinks(body: string): string {
       }
       if (inFence) return line;
 
-      return replaceOutsideCode(line, (segment) =>
-        embeds(segment).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target, alias) => {
-          const label = String(alias ?? target).trim();
-          const href = `#wikilink:${encodeURIComponent(String(target).trim())}`;
-          return `[${label}](${href})`;
-        }),
-      );
+      return replaceOutsideCode(line, links);
     })
     .join("\n");
 }

@@ -69,6 +69,7 @@ export function LeafBody(props: { leafId: string; tabId: string }) {
               text={() => tab()?.text ?? ""}
               mode="notes"
               title={tabName(tab()?.path ?? null)}
+              path={() => tab()?.path ?? ""}
               meta={false}
               open={() => true}
               size={size}

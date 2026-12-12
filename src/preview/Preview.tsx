@@ -1,9 +1,12 @@
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
 import type { FeatureMode } from "../app/features";
+import { noteEmbedHost } from "../app/embedHost";
 import { featuresOf } from "../ext/features";
 import { hydrateExt } from "../ext/hydrate";
 import { t } from "../i18n";
+import { openExternal } from "../ipc";
 import { IconChevron } from "../ui/icons";
+import { hydrateNoteEmbeds } from "./embeds";
 import { hydrateImages } from "./images";
 import type { Article } from "./markdown";
 import { loadRenderer } from "./renderer";
@@ -62,13 +65,16 @@ function useArticle(source: () => string, active: () => boolean, mode: () => Fea
  *  收起不是卸载：它和侧栏一样靠滑 margin 出场，所以展开时能原路滑回来。
  *
  *  `text` 由调用方给：博客传那一栏的文档，笔记传当前标签的正文。 */
-/** HTML 换掉之后补渲染公式 / 图表 / 白板。这些渲染器都是按需下载的，
- *  markdown-it 同步渲染只能先留占位块，这里再把占位块换成真内容。
- *  图片顺带挂上失败占位：本地图片可能在预览打开时就已经取不到。 */
+/** HTML 换掉之后补渲染公式 / 图表 / 白板 / 笔记嵌入 / 图片。
+ *
+ *  这些都是"同步渲染等不了"的东西：三个渲染器按需下载，笔记嵌入要读磁盘，
+ *  图片可能在挂上 DOM 之前就已经 404。所以 markdown-it 只留占位，这里按
+ *  依赖顺序补：先展开嵌入（里面可能还有公式与图片），再统一补后面两样。 */
 function useHydrate(
   html: () => string,
   body: () => HTMLDivElement | undefined,
   mode: () => FeatureMode,
+  path: () => string,
 ): void {
   createEffect(() => {
     const value = html();
@@ -76,10 +82,40 @@ function useHydrate(
     queueMicrotask(() => {
       const el = body();
       if (!el) return;
-      hydrateExt(el, featuresOf(mode()));
-      hydrateImages(el);
+      void hydrateNoteEmbeds(el, path()).then(() => {
+        hydrateExt(el, featuresOf(mode()));
+        hydrateImages(el);
+      });
     });
   });
+}
+
+/** 预览正文里的链接：双链交给笔记导航，外链交给系统浏览器。
+ *  笔记嵌入的标题也走这条路（它的 `data-note-embed` 卡片自己带处理器，
+ *  这里只兜住顶层正文里的 `[[链接]]`）。 */
+function followLink(event: MouseEvent, mode: FeatureMode, path: () => string): void {
+  const anchor = (event.target as HTMLElement | null)?.closest("a");
+  if (!anchor) return;
+  const href = anchor.getAttribute("href") ?? "";
+
+  if (href.startsWith("#wikilink:")) {
+    if (mode !== "notes") return;
+    event.preventDefault();
+    noteEmbedHost()?.openWiki(path(), decode(href.slice("#wikilink:".length)));
+    return;
+  }
+  if (/^https?:/i.test(href)) {
+    event.preventDefault();
+    void openExternal(href).catch(() => window.open(href, "_blank", "noopener"));
+  }
+}
+
+function decode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /** --pv-size 给"收起时滑出去多少"用，和真实尺寸永远同源。 */
@@ -96,6 +132,8 @@ export function Preview(props: {
   mode: FeatureMode;
   /** 没有 front-matter 时用它当标题（笔记用文件名） */
   title?: string;
+  /** 正文所属笔记的路径：`![[…]]` 与双链的相对解析靠它。博客没有 */
+  path?: () => string;
   /** 是否显示顶部元信息块。笔记没有 front-matter，标题已经在正文里，不需要再补一个 */
   meta?: boolean;
   open: () => boolean;
@@ -110,6 +148,7 @@ export function Preview(props: {
     () => article().html,
     () => body,
     () => props.mode,
+    () => props.path?.() ?? "",
   );
 
   return (
@@ -145,6 +184,7 @@ export function Preview(props: {
             ref={(el) => {
               body = el;
             }}
+            onClick={(event) => followLink(event, props.mode, () => props.path?.() ?? "")}
             innerHTML={article().html}
           />
         </article>

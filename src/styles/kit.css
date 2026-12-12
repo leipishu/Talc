@@ -687,3 +687,99 @@
   max-width: 100%;
   max-height: 100%;
 }
+
+/* ── 笔记嵌入 ──────────────────────────────────────────────
+   `![[某篇笔记]]` 在正文与预览里是同一张卡：标题一行 + 渲染好的正文。
+   正文复用 `.pv` 的排版，所以这里只把"整篇的留白"收掉——`.pv` 是给整篇
+   文章用的，30px 内边距加 40vh 底部留白塞进一张卡片里会很荒唐。
+   用 `.pv.pv-embed` 提高优先级：kit.css 先于 panels.css 加载，单类名压不住 `.pv`。 */
+.pv.pv-embed {
+  display: block;
+  padding: 0;
+  /* 纵向间距不能写 margin：正文里 widget 的高度按 border-box 量，
+     margin 不进高度图，越往后的行偏得越多。编辑器那边用外层 padding，
+     预览这边用 `.pv .pv-embed` 的 margin。 */
+  margin: 0;
+  max-width: none;
+  /* 字号跟着宿主走：正文里跟编辑器字号，预览里跟 `.pv`，嵌套时不会越缩越小 */
+  font-size: inherit;
+  border: 1px solid var(--stroke);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  overflow: hidden;
+  /* CodeMirror 的 `.cm-content` 是 `pre-wrap`：渲染结果里元素之间的换行
+     会变成真空行，列表与段落之间凭空多出好几行。卡片里恢复普通换行。 */
+  white-space: normal;
+}
+.pv-embed__title {
+  display: flex;
+  align-items: center;
+  /* 左边距交给折叠按钮自己的内边距，标题不必再缩进一次 */
+  padding: 2px 8px 2px 2px;
+  border-bottom: 1px solid var(--stroke);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+/* 折叠按钮沿用 kit 的纯文字按钮；字形是 12px 的 SVG，不随字号缩放 */
+.pv-embed__fold.ui-btn {
+  color: var(--text-3);
+}
+/* 标题占满剩余宽度并按需截断；折叠按钮固定在最右，不被长标题挤走 */
+.pv-embed__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-embed__name.is-link {
+  color: var(--accent);
+  cursor: pointer;
+}
+/* 折叠只藏正文：标题留着，仍然可以点开原笔记 */
+.pv-embed.is-folded .pv-embed__content {
+  display: none;
+}
+/* 源码模式的悬停浮窗：宽度与高度都要收住，长笔记不能把屏幕撑满。
+   浮窗里没有折叠按钮，标题要自己补回左边距。 */
+.pv-embed.is-hover {
+  max-width: 520px;
+}
+.pv-embed.is-hover .pv-embed__title {
+  padding-left: 10px;
+}
+.pv-embed.is-hover .pv-embed__content {
+  max-height: 320px;
+  overflow: auto;
+}
+.pv-embed__content {
+  display: block;
+  padding: 10px 12px;
+}
+/* 预览里没有外层容器给间距；编辑器里的外层是 `.cm-embed.is-note`（padding） */
+.pv .pv-embed {
+  margin: 12px 0;
+}
+.pv .pv-embed__content > :first-child {
+  margin-top: 0;
+}
+.pv .pv-embed__content > :last-child {
+  margin-bottom: 0;
+}
+/* 嵌进来的正文要收一档：整篇的 h1 是 1.72em、段间距 1.05em，
+   照搬到卡片里会撑得像另一篇文章。 */
+.pv.pv-embed h1,
+.pv.pv-embed h2 {
+  font-size: 1.2em;
+  margin: 1.1em 0 0.4em;
+}
+.pv.pv-embed h3 {
+  font-size: 1.04em;
+}
+.pv.pv-embed p {
+  margin: 0 0 0.7em;
+}
+.pv-embed.is-missing .pv-embed__content {
+  color: var(--text-3);
+}

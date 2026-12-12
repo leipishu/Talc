@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { FeatureFlags } from "../app/features";
 import { setAssetPrefixes, setAssetRoot } from "../editor/assets";
-import { renderArticle } from "./markdown";
+import { renderArticle, renderNoteBody } from "./markdown";
 
 const ALL: FeatureFlags = { math: true, mermaid: true, canvas: true };
 const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false };
@@ -37,6 +37,42 @@ describe("图片引用", () => {
     expect(html).toContain("<img");
     expect(html).toContain('src="/vault/assets/a.png"');
     expect(html).not.toContain("wikilink");
+  });
+
+  it("双链图片的尺寸写成属性", () => {
+    setAssetRoot("/vault");
+    const html = renderArticle("![[assets/a.png|320]]", NONE).html;
+    expect(html).toContain('width="320"');
+    expect(html).not.toContain('alt="320"');
+  });
+});
+
+describe("笔记嵌入", () => {
+  it("笔记目标留成占位元素，不再当图片", () => {
+    const html = renderArticle("![[项目/设计]]", NONE).html;
+    expect(html).toContain('data-note-embed="项目/设计"');
+    expect(html).not.toContain("<img");
+  });
+
+  it("小节与块记在 data-note-sub 上", () => {
+    expect(renderArticle("![[设计#约束]]", NONE).html).toContain('data-note-sub="约束"');
+    expect(renderArticle("![[设计#^abc123]]", NONE).html).toContain('data-note-sub="^abc123"');
+  });
+
+  it("别名不进标题以外的属性，双链仍然转成链接", () => {
+    const html = renderArticle("![[设计|另一个名字]]", NONE).html;
+    expect(html).toContain('data-note-alias="另一个名字"');
+    expect(renderArticle("[[设计]]", NONE).html).toContain("#wikilink:");
+  });
+
+  it("行内代码里的嵌入保持原样", () => {
+    const html = renderArticle("`![[笔记]]`", NONE).html;
+    expect(html).not.toContain("data-note-embed");
+  });
+
+  it("块标识不出现在嵌入正文里", () => {
+    expect(renderNoteBody("要嵌的段落。 ^abc123\n", NONE)).toContain("要嵌的段落。");
+    expect(renderNoteBody("要嵌的段落。 ^abc123\n", NONE)).not.toContain("abc123");
   });
 });
 

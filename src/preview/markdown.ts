@@ -18,6 +18,8 @@ import yaml from "highlight.js/lib/languages/yaml";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
 import type { FeatureFlags } from "../app/features";
 import { resolveAsset } from "../editor/assets";
+import { chevron } from "../app/embedFold";
+import { embedOfWiki } from "../editor/embedRef";
 import { installExtensions } from "../ext/markdownRules";
 import { replaceWikilinks } from "./wikilink";
 
@@ -139,7 +141,78 @@ function images(instance: MarkdownIt): void {
   };
 }
 
-md.use(callouts).use(tables).use(images);
+/** 认一条 `![[…]]`：返回引用与结束位置，认不出来返回 null。
+ *  拆成独立函数是为了让规则本身只剩"是不是、要不要、推哪个 token"三步。 */
+function readEmbed(
+  src: string,
+  start: number,
+  max: number,
+): { ref: ReturnType<typeof embedOfWiki>; end: number } | null {
+  if (src.charCodeAt(start) !== 0x21) return null;
+  if (src.charCodeAt(start + 1) !== 0x5b || src.charCodeAt(start + 2) !== 0x5b) return null;
+
+  const close = src.indexOf("]]", start + 3);
+  if (close < 0 || close + 2 > max) return null;
+  const inner = src.slice(start + 3, close);
+  if (inner.includes("\n") || inner.includes("[") || inner.includes("]")) return null;
+  return { ref: embedOfWiki(inner, start, close + 2), end: close + 2 };
+}
+
+/** `![[…]]`：图片换成 image token（复用图片规则），笔记换成占位元素。
+ *
+ *  必须排在 `image` 之前：markdown-it 会把 `![[x]]` 读成"图 + 快捷引用链接"，
+ *  等它读完就再也拆不开了。占位元素由 `preview/embeds.ts` 在 DOM 挂上之后
+ *  换成真内容——读别的笔记是异步的，同步渲染等不了。
+ *
+ *  与编辑器共用 `embedOfWiki`：同一段文字在正文与预览里必须是同一种东西。 */
+function installEmbeds(instance: MarkdownIt): void {
+  instance.inline.ruler.before("image", "talc_embed", (state, silent) => {
+    const found = readEmbed(state.src, state.pos, state.posMax);
+    if (!found) return false;
+    if (silent) return true;
+
+    const { ref, end } = found;
+    if (ref.kind === "image") {
+      // 沿用 image token：`images` 那条规则会接着解析地址、加懒加载
+      const token = state.push("image", "img", 0);
+      token.attrs = [
+        ["src", ref.src],
+        ["alt", ref.alt],
+      ];
+      if (ref.width) token.attrSet("width", String(ref.width));
+      if (ref.height) token.attrSet("height", String(ref.height));
+      token.content = ref.alt;
+    } else {
+      const token = state.push("talc_note_embed", "", 0);
+      token.attrs = [
+        ["data-note-embed", ref.target],
+        ["data-note-sub", ref.block ? `^${ref.block}` : (ref.heading ?? "")],
+        ["data-note-alias", ref.alias ?? ""],
+      ];
+    }
+    state.pos = end;
+    return true;
+  });
+
+  // 结构与 `preview/embeds.ts` 的 `buildEmbedCard` 保持一致：
+  // 标题行里是折叠按钮 + 标题，正文单独一段。填充函数按类名找部件。
+  instance.renderer.rules.talc_note_embed = (tokens, index) => {
+    const token = tokens[index];
+    const target = token.attrGet("data-note-embed") ?? "";
+    const sub = token.attrGet("data-note-sub") ?? "";
+    const alias = token.attrGet("data-note-alias") ?? "";
+    return (
+      `<span class="pv pv-embed" data-note-embed="${escapeHtml(target)}"` +
+      ` data-note-sub="${escapeHtml(sub)}" data-note-alias="${escapeHtml(alias)}">` +
+      `<span class="pv-embed__title">` +
+      `<button type="button" class="pv-embed__fold ui-hit ui-btn is-bare is-neutral is-sm">${chevron(false)}</button>` +
+      `<span class="pv-embed__name">${escapeHtml(alias || target)}</span></span>` +
+      `<span class="pv-embed__content"></span></span>`
+    );
+  };
+}
+
+md.use(callouts).use(tables).use(images).use(installEmbeds);
 installExtensions(md);
 
 export interface Article {
@@ -177,4 +250,14 @@ export function renderArticle(src: string, flags: FeatureFlags = NO_FEATURES): A
     tags: asList(read("tags")),
     html: renderBody(front.body, flags),
   };
+}
+
+/** 块标识（行尾的 `^abc123`）是嵌入用的坐标，不该出现在渲染结果里。
+ *  Obsidian 在阅读视图里也是藏起来的——不然每个被引用的段落后面都吊着一串乱码。 */
+const BLOCK_ID = /[ \t]+\^[A-Za-z0-9-]+[ \t]*$/gm;
+
+/** 笔记嵌入的正文：同一套渲染，但只出正文。
+ *  front-matter 由调用方剥掉（嵌入不该把被嵌笔记的标题、日期再画一遍）。 */
+export function renderNoteBody(body: string, flags: FeatureFlags = NO_FEATURES): string {
+  return renderBody(body.replace(BLOCK_ID, ""), flags);
 }
