@@ -34,6 +34,13 @@ updates:
       include: scope
     labels:
       - "依赖 | dependencies"
+    # Vite 8 换成了 Rolldown：构建能过，但首屏请求数 11 → 24，越过启动预算的 20；
+    # manualChunks 在 8 里废弃，得先迁到 codeSplitting 并重测基线。迁移是一次独立任务，
+    # 手动开分支做，别让周报里每周重开一个红灯 PR。
+    ignore:
+      - dependency-name: "vite"
+        update-types:
+          - "version-update:semver-major"
     groups:
       codemirror:
         patterns:
