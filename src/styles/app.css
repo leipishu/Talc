@@ -1882,14 +1882,23 @@ body.is-dragging * {
 .toolbar {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: safe center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   gap: 6px;
   min-height: 46px;
   padding: 6px 14px;
   background: var(--bg-canvas);
   border-bottom: 1px solid var(--stroke);
+}
+/* 格式按钮区：换行只发生在这一块内部，右端的撤销 / 重做不跟着跑 */
+.toolbar__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: safe center;
+  gap: 6px;
 }
 .toolbar__group {
   display: flex;
@@ -1911,6 +1920,13 @@ body.is-dragging * {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+/* 撤销 / 重做钉在右端：格式按钮再多，它们也不跟着往左跑。
+   它是最后一组，右边没有邻居，分隔线改画在左边。 */
+.toolbar__history {
+  flex: none;
+  padding-left: 8px;
+  border-left: 1px solid var(--stroke);
 }
 /* 选中：与文件树里"当前打开"那一行同一套——只铺一层 accent-soft，不描边 */
 .toolbar__btn.is-on {

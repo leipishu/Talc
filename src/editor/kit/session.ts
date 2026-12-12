@@ -4,6 +4,7 @@ import type { FeatureMode } from "../../app/features";
 import type { ViewMode } from "../../app/modes/types";
 import { applyMode } from "./modes";
 import type { Comps } from "./modes";
+import { bumpEditTick } from "./tick";
 
 /** 状态与视图的存取。博客与笔记各有一套 store，接口统一到这里。
  *  `null` 与 `undefined` 都当"没有"处理——两边历史实现的返回值不一样。 */
@@ -111,7 +112,7 @@ export class EditorSession {
     this.store.saveState(this.key, view.state);
     this.key = next;
 
-    view.setState(this.stateFor(next, this.source.text()));
+    this.swap(this.stateFor(next, this.source.text()));
     // 每个标签的状态里各存了一份视图模式，换过去之后按当前模式重配一次
     applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
@@ -139,7 +140,7 @@ export class EditorSession {
   adoptText(text: string): void {
     const view = this.view;
     if (!view || view.state.doc.length > 0) return;
-    view.setState(this.build(text));
+    this.swap(this.build(text));
     applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
     this.onRebuild?.();
@@ -150,7 +151,7 @@ export class EditorSession {
     const view = this.view;
     if (!view) return;
     this.store.dropState(this.key);
-    view.setState(this.build(text));
+    this.swap(this.build(text));
     applyMode(view, this.source.mode(), this.comps, this.modeId);
     view.requestMeasure();
     this.onRebuild?.();
@@ -198,12 +199,21 @@ export class EditorSession {
   private adopt(view: EditorView): void {
     const saved = this.store.stateFor(this.key);
     if (saved && !isEmpty(saved.doc.length, this.source.text())) {
-      if (view.state !== saved) view.setState(saved);
+      if (view.state !== saved) this.swap(saved);
       return;
     }
     if (view.state.doc.toString() !== this.source.text()) {
-      view.setState(this.build(this.source.text()));
+      this.swap(this.build(this.source.text()));
     }
+  }
+
+  /** 整体换状态。`setState` 不产生事务，撤销栈却已经换了，
+   *  格式栏的撤销 / 重做按钮需要一次显式通知。 */
+  private swap(state: EditorState): void {
+    const view = this.view;
+    if (!view) return;
+    view.setState(state);
+    bumpEditTick();
   }
 
   /** 这一篇该用哪份状态。

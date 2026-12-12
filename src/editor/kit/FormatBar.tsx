@@ -1,12 +1,15 @@
 import { For, Show, createMemo } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import type { EditorView } from "@codemirror/view";
+import type { EditorState } from "@codemirror/state";
+import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import type { ExtFeature, FeatureMode } from "../../app/features";
 import { settings } from "../../app/settings";
 import { featureOn } from "../../ext/features";
 import type { ExtKind } from "../../ext/blockSource";
 import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/core/Button";
+import { IconRedo, IconUndo } from "../../ui/icons";
 import { runFormat } from "../format";
 import type { FormatAction } from "../format";
 import { activeFormats } from "./activeFormats";
@@ -53,6 +56,59 @@ function ExtButtons(props: { view: () => EditorView | null; mode: FeatureMode })
   );
 }
 
+/** 撤销 / 重做：钉在格式栏右端，只在直观模式出现。
+ *
+ *  可点状态跟着撤销栈走：`editTick` 在每次文档 / 选区变化以及整份状态被换掉
+ *  （切标签、外部重载）时 +1，`undoDepth` / `redoDepth` 是纯读。 */
+function HistoryButtons(props: { view: () => EditorView | null }) {
+  const depth = (read: (state: EditorState) => number): number => {
+    editTick();
+    const view = props.view();
+    return view ? read(view.state) : 0;
+  };
+
+  const run = (command: (view: EditorView) => boolean) => {
+    const view = props.view();
+    if (!view || !command(view)) return;
+    view.focus();
+  };
+
+  const items = [
+    {
+      icon: IconUndo,
+      label: `${t("fmt.undo")} ${t("fmt.undoHint")}`,
+      run: () => run(undo),
+      enabled: () => depth(undoDepth) > 0,
+    },
+    {
+      icon: IconRedo,
+      label: `${t("fmt.redo")} ${t("fmt.redoHint")}`,
+      run: () => run(redo),
+      enabled: () => depth(redoDepth) > 0,
+    },
+  ];
+
+  return (
+    <div class="toolbar__group toolbar__history">
+      <For each={items}>
+        {(item) => (
+          <Button
+            appearance="bare"
+            class="toolbar__btn"
+            label={item.label}
+            title={item.label}
+            disabled={!item.enabled()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={item.run}
+          >
+            <Dynamic component={item.icon} size={16} />
+          </Button>
+        )}
+      </For>
+    </div>
+  );
+}
+
 /** 只管编辑器的顶部格式栏。博客挂在直观模式，笔记也挂同一份——
  *  按钮全部来自 `kit/commands` 那张表，和斜杠菜单同源。
  *
@@ -76,33 +132,38 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
 
   return (
     <div class="toolbar" role="toolbar" aria-label={t("fmt.toolbar")}>
-      <For each={groups()}>
-        {(group) => (
-          <div class="toolbar__group">
-            <For each={group}>
-              {(command) => (
-                <Button
-                  appearance="bare"
-                  class={`toolbar__btn${command.id === "codeblock" ? " is-mono" : ""}`}
-                  label={titleOf(command)}
-                  title={titleOf(command)}
-                  on={active().has(command.id)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => runFormat(props.view(), command.id)}
-                >
-                  <Show
-                    when={command.icon}
-                    fallback={<span class="toolbar__label">{command.text}</span>}
+      {/* 格式按钮自成一块：它自己折行，撤销 / 重做始终留在同一行的右端，
+          不会因为格式按钮占满一行被挤到第二行去。 */}
+      <div class="toolbar__main">
+        <For each={groups()}>
+          {(group) => (
+            <div class="toolbar__group">
+              <For each={group}>
+                {(command) => (
+                  <Button
+                    appearance="bare"
+                    class={`toolbar__btn${command.id === "codeblock" ? " is-mono" : ""}`}
+                    label={titleOf(command)}
+                    title={titleOf(command)}
+                    on={active().has(command.id)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => runFormat(props.view(), command.id)}
                   >
-                    {(icon) => <Dynamic component={icon()} size={16} />}
-                  </Show>
-                </Button>
-              )}
-            </For>
-          </div>
-        )}
-      </For>
-      <ExtButtons view={props.view} mode={props.mode} />
+                    <Show
+                      when={command.icon}
+                      fallback={<span class="toolbar__label">{command.text}</span>}
+                    >
+                      {(icon) => <Dynamic component={icon()} size={16} />}
+                    </Show>
+                  </Button>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
+        <ExtButtons view={props.view} mode={props.mode} />
+      </div>
+      <HistoryButtons view={props.view} />
     </div>
   );
 }

@@ -163,6 +163,25 @@ export const IconBranch = (p: Props) =>
 
 export const IconRefresh = (p: Props) => svg(p, <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.6V5h-2.4" />);
 
+/** 撤销：箭头向左回头，尾巴向下兜住。重做是它的镜像。 */
+export const IconUndo = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M6.2 3.4L3.2 6.5l3 3.1" />
+      <path d="M3.2 6.5h6.4a3.4 3.4 0 0 1 0 6.8H6.4" />
+    </>,
+  );
+
+export const IconRedo = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M9.8 3.4l3 3.1-3 3.1" />
+      <path d="M12.8 6.5H6.4a3.4 3.4 0 0 0 0 6.8h3.2" />
+    </>,
+  );
+
 export const IconChevron = (p: Props) => svg(p, <path d="M6 4l4 4-4 4" />);
 
 export const IconChevronDown = (p: Props) => svg(p, <path d="M4 6l4 4 4-4" />);

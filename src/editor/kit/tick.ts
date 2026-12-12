@@ -11,6 +11,14 @@ const [editTick, setEditTick] = createSignal(0);
 
 export { editTick };
 
+/** 整份状态被换掉时手动敲一下。
+ *
+ *  `view.setState()` 不走事务，`updateListener` 收不到回调——切标签之后
+ *  撤销栈已经换成另一篇的了，格式栏的撤销 / 重做按钮却还按旧状态亮着。 */
+export function bumpEditTick(): void {
+  setEditTick((n) => n + 1);
+}
+
 export const tickOnEdit = EditorView.updateListener.of((update) => {
   if (update.selectionSet || update.docChanged) setEditTick((n) => n + 1);
 });

@@ -2,7 +2,7 @@ import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { Compartment, EditorState } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
 import {
   HighlightStyle,
   LanguageDescription,
@@ -155,6 +155,8 @@ function buildExtensions(
         },
       },
       ...closeBracketsKeymap,
+      // 与正文编辑器保持一致：Windows / Linux 上 Ctrl+Shift+Z 也是重做
+      { key: "Mod-Shift-z", run: redo, preventDefault: true },
       ...defaultKeymap,
       ...searchKeymap,
       ...historyKeymap,

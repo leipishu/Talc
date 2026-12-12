@@ -1,6 +1,6 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { bracketMatching, indentUnit } from "@codemirror/language";
@@ -56,7 +56,15 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       EditorView.contentAttributes.of({
         spellcheck: settings().editor.spellcheck ? "true" : "false",
       }),
-      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+      keymap.of([
+        // `historyKeymap` 只给重做绑了 Mod-y（mac 上才是 Mod-Shift-z）。
+        // Windows / Linux 用户按 Ctrl+Shift+Z 是编辑器里的通行习惯，
+        // 这里显式补一条；排在前面才不会被后面的绑定抢走。
+        { key: "Mod-Shift-z", run: redo, preventDefault: true },
+        ...defaultKeymap,
+        ...historyKeymap,
+        indentWithTab,
+      ]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),
       comps.highlight.of(highlightFor(mode)),
       tickOnEdit,

@@ -1911,8 +1911,12 @@
   max-width: var(--measure);
   margin: 0 auto;
   padding: 6px 32px;
+}
+
+/* 按钮从正文左边缘开始；窄窗里按组换行，按钮本身不折。
+   换行只发生在按钮区，右端的撤销 / 重做留在第一行。 */
+[data-app="notes"] .toolbar__main {
   justify-content: flex-start;
-  /* 窄窗里按组换行，按钮本身不折；横向滚动会把后半个工具栏藏起来 */
   flex-wrap: wrap;
   row-gap: 2px;
 }
