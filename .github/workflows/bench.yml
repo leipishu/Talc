@@ -61,7 +61,7 @@ jobs:
           path: .perf/last-report.json
           key: bench-report-${{ github.run_id }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bench-report
@@ -121,7 +121,7 @@ jobs:
           path: .perf/ui-last.json
           key: ui-bench-${{ github.run_id }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ui-bench-report
