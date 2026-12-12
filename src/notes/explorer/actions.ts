@@ -1,6 +1,6 @@
 import { isImagePath } from "../../editor/assets";
 import { baseName, relativeOf } from "../fs";
-import { insertImageAtCursor } from "../imageInsert";
+import { insertImageAtCursor, insertNoteEmbedAtCursor } from "../imageInsert";
 import { t } from "../../i18n";
 import { openDaily } from "../daily/daily";
 import { createFolderIn, revealNoteFile, trashNoteFile } from "../fileOps";
@@ -87,6 +87,10 @@ export function menuItems(target: Target | null, actions: MenuActions): MenuItem
     // 图片：直接插到当前光标处，比"复制路径再自己拼语法"少两步
     ...(image
       ? [{ label: t("notes.tree.insertImage"), run: () => insertImageAtCursor(target.path) }]
+      : []),
+    // 笔记：同一种写法（`![[路径]]`），渲染成正文而不是一张图
+    ...(target.kind === "file" && !image
+      ? [{ label: t("notes.tree.insertEmbed"), run: () => insertNoteEmbedAtCursor(target.path) }]
       : []),
     ...copyItems(target, image),
     // 图谱与历史版本只对正文有意义
