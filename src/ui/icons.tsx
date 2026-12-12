@@ -38,6 +38,10 @@ export const IconPen = (p: Props) =>
 /** 调整尺寸：一条对角线加两个角。 */
 export const IconResize = (p: Props) => svg(p, <path d="M4 12l8-8M8 4h4v4M4 8v4h4" />);
 
+/** 图片：一个带山形的画框。 */
+export const IconImage = (p: Props) =>
+  svg(p, <path d="M2.5 3.5h11v9h-11zM4 10.5l2.5-2.5 2 2 1.5-1.5 2 2" />);
+
 /** 卡片视图：四个方块。 */
 export const IconGrid = (p: Props) =>
   svg(

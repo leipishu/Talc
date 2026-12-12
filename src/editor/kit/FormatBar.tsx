@@ -9,7 +9,8 @@ import { featureOn } from "../../ext/features";
 import type { ExtKind } from "../../ext/blockSource";
 import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/core/Button";
-import { IconRedo, IconUndo } from "../../ui/icons";
+import { IconImage, IconRedo, IconUndo } from "../../ui/icons";
+import { openImageDialog } from "../../app/imageDialog";
 import { runFormat } from "../format";
 import type { FormatAction } from "../format";
 import { activeFormats } from "./activeFormats";
@@ -53,6 +54,35 @@ function ExtButtons(props: { view: () => EditorView | null; mode: FeatureMode })
         </For>
       </div>
     </Show>
+  );
+}
+
+/** 插入图片：点开弹窗填链接或挑本地文件。
+ *
+ *  不走 `EDITOR_COMMANDS`：那批是"给选区套格式"的纯文本变换，
+ *  而插图要先落盘（博客复制进静态目录、笔记复制进附件目录）再写路径，
+ *  是一次带 I/O 的交互，不是一个格式命令。 */
+function ImageButton(props: { view: () => EditorView | null }) {
+  const open = (): void => {
+    const view = props.view();
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    openImageDialog({ view, from, to, src: "", alt: "" });
+  };
+
+  return (
+    <div class="toolbar__group">
+      <Button
+        appearance="bare"
+        class="toolbar__btn"
+        label={t("fmt.image")}
+        title={t("fmt.image")}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={open}
+      >
+        <IconImage size={16} />
+      </Button>
+    </div>
   );
 }
 
@@ -162,6 +192,7 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
           )}
         </For>
         <ExtButtons view={props.view} mode={props.mode} />
+        <ImageButton view={props.view} />
       </div>
       <HistoryButtons view={props.view} />
     </div>

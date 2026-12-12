@@ -6,6 +6,7 @@ import { Async } from "./async";
 import { shellReady } from "./boot";
 import { chunk } from "./chunks";
 import { blogOpen } from "./create";
+import { imageRequest } from "./imageDialog";
 import { currentMode, route } from "./modes/state";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
@@ -37,6 +38,10 @@ const CreateDialog = Async("chunk:create", chunk.create, () => null);
 
 /** 公式 / 图表 / 白板的可视化编辑器：点开某一块时才加载。 */
 const ExtEditorHost = Async("chunk:ext-editor", chunk.extEditor);
+
+/** 插入 / 修改图片的弹窗：点工具栏那个按钮时才加载。
+ *  挂在根上而不是某个面板里——笔记模式有自己的外壳，共享外壳只覆盖另外两个模式。 */
+const ImageDialog = Async("chunk:image", chunk.image, () => null);
 
 /** 首帧之后才挂的外壳运行时（快捷键、生命周期、右键菜单、tooltip）。
  *  它带着 `modes/store` 整条链，挡在启动图之外能省二十来个模块。 */
@@ -103,6 +108,9 @@ export function App() {
 
       <Show when={extEdit()}>
         <ExtEditorHost />
+      </Show>
+      <Show when={imageRequest()}>
+        <ImageDialog />
       </Show>
       <Show when={settingsOpen()}>
         <SettingsDialog />
