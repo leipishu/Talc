@@ -1,4 +1,5 @@
-import MarkdownIt from "markdown-it";
+import markdownIt from "markdown-it";
+import type { MarkdownIt } from "markdown-it";
 import hljs from "highlight.js/lib/core";
 import bash from "highlight.js/lib/languages/bash";
 import cpp from "highlight.js/lib/languages/cpp";
@@ -86,7 +87,7 @@ function highlightCached(code: string, lang: string): string | null {
 
 /** Raw HTML is disabled on purpose: the shipping build renders markdown in Rust
  *  and sanitises against a whitelist. See docs/adr/0002-markdown-pipeline.md */
-const md = new MarkdownIt({
+const md = new markdownIt({
   html: false,
   linkify: true,
   breaks: false,
@@ -134,7 +135,7 @@ function tables(instance: MarkdownIt): void {
 function images(instance: MarkdownIt): void {
   instance.renderer.rules.image = (tokens, index, options, _env, self) => {
     const token = tokens[index];
-    const src = token.attrGet("src");
+    const src = String(token.attrGet("src") ?? "");
     if (src) token.attrSet("src", resolveAsset(src));
     token.attrSet("loading", "lazy");
     return self.renderToken(tokens, index, options);
@@ -198,9 +199,9 @@ function installEmbeds(instance: MarkdownIt): void {
   // 标题行里是折叠按钮 + 标题，正文单独一段。填充函数按类名找部件。
   instance.renderer.rules.talc_note_embed = (tokens, index) => {
     const token = tokens[index];
-    const target = token.attrGet("data-note-embed") ?? "";
-    const sub = token.attrGet("data-note-sub") ?? "";
-    const alias = token.attrGet("data-note-alias") ?? "";
+    const target = String(token.attrGet("data-note-embed") ?? "");
+    const sub = String(token.attrGet("data-note-sub") ?? "");
+    const alias = String(token.attrGet("data-note-alias") ?? "");
     return (
       `<span class="pv pv-embed" data-note-embed="${escapeHtml(target)}"` +
       ` data-note-sub="${escapeHtml(sub)}" data-note-alias="${escapeHtml(alias)}">` +
