@@ -43,6 +43,14 @@ describe("sanitizeTab：缺字段的标签补成安全默认值", () => {
     expect(sanitizeTab({ id: "a", path: null, text: "" }).stale).toBe(false);
   });
 
+  it("图片标签不欠补读：它本来就没有正文", () => {
+    const image = sanitizeTab({ id: "img", path: "assets/a.png", text: "", kind: "image" });
+    expect(image.kind).toBe("image");
+    expect(image.stale).toBe(false);
+    // 老会话没有 kind：一律按正文读
+    expect(sanitizeTab({ id: "a", path: "a.md", text: "" }).kind).toBe("note");
+  });
+
   it("老会话里的 live 迁移成直观视图", () => {
     expect(sanitizeTab({ id: "a", mode: "live" as never }).mode).toBe("wysiwyg");
     expect(sanitizeTab({ id: "a", mode: "source" }).mode).toBe("source");

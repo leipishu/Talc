@@ -10,11 +10,12 @@ import { spanAsync } from "../perf/marks";
 import { clearViews } from "./editor/cache";
 import { errorText } from "./errors";
 import { baseName, chooseNote, chooseVault, readNote, readNoteEncoded, writeNote } from "./fs";
+import { isImagePath } from "../editor/assets";
 import { isDemoVault } from "./demo";
 import { createLeaf } from "../layout/layoutTree";
 import { bumpIndex } from "./index/state";
 import { bumpFs, setSaving } from "./store/status";
-import { openNote, setTabSaved } from "./store/tabs";
+import { openImage, openNote, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
 import { notesConfig } from "./store/config";
 import { markOnboardingDone } from "./onboarding/store";
@@ -77,6 +78,11 @@ export async function loadInto(
   if (!root) return;
 
   try {
+    // 图片按图片打开：二进制读成字符串既是乱码，也可能一次读进几十兆
+    if (isImagePath(path)) {
+      openImage(path, options.leafId, options.force);
+      return;
+    }
     const decoded = await spanAsync("notes:open", () => readNoteEncoded(root, path));
     openNote(
       path,

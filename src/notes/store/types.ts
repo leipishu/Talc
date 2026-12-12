@@ -5,10 +5,17 @@ export type RibbonId = "files" | "trash" | "search" | "tags" | "bookmarks" | "gr
 export type SideView = "files" | "trash" | "search" | "tags" | "bookmarks";
 export type AsideView = "backlinks" | "outgoing" | "outline" | "props";
 
+/** 标签打开的是正文还是一张图片。
+ *
+ *  图片标签只读：不建编辑器状态、不参与补读与保存、不查冲突。文件树里点开
+ *  `assets/x.png` 时走这一档——按文本读进来既是乱码，也可能一次读进几十兆。 */
+export type NotesTabKind = "note" | "image";
+
 /** 一篇打开的笔记。干净标签不存正文：磁盘才是真相，恢复时按需补读。 */
 export interface NotesTab {
   id: string;
   path: string | null;
+  kind: NotesTabKind;
   text: string;
   saved: string;
   dirty: boolean;

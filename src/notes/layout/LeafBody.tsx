@@ -5,6 +5,7 @@ import { Splitter } from "../../ui/shell/Splitter";
 import { useWidth } from "../../ui/shell/useWidth";
 import { FormatBar } from "../../editor/kit/FormatBar";
 import { Preview } from "../../preview/Preview";
+import { NoteImage } from "../editor/NoteImage";
 import { NotesEditor } from "../editor/NotesEditor";
 import { viewOf } from "../editor/cache";
 import { setWorkspace, workspace } from "../store/workspace";
@@ -20,6 +21,8 @@ export function LeafBody(props: { leafId: string; tabId: string }) {
   const width = useWidth(() => host);
   const tab = () => workspace.tabs[props.tabId];
   const mode = () => tab()?.mode ?? "wysiwyg";
+  /** 图片标签没有编辑器：格式栏、预览、字数都不适用，正文只画这张图 */
+  const image = () => tab()?.kind === "image";
 
   // 和博客同一组阈值：够宽并排，窄了改上下
   const stacked = () => width() < 900 || width() - workspace.preview.width < 520;
@@ -30,16 +33,18 @@ export function LeafBody(props: { leafId: string; tabId: string }) {
 
   return (
     <div class="nleaf__body" ref={host}>
-      <Show when={mode() === "wysiwyg"}>
+      <Show when={!image() && mode() === "wysiwyg"}>
         <FormatBar view={() => viewOf(props.leafId)} mode="notes" />
       </Show>
 
       <div class="nleaf__main" classList={{ "is-stacked": stacked() }}>
         <div class="nleaf__edit">
-          <NotesEditor leafId={props.leafId} tabId={props.tabId} />
+          <Show when={image()} fallback={<NotesEditor leafId={props.leafId} tabId={props.tabId} />}>
+            <NoteImage path={tab()?.path ?? ""} />
+          </Show>
         </div>
 
-        <Show when={mode() === "source"}>
+        <Show when={!image() && mode() === "source"}>
           <Show
             when={workspace.preview.open}
             fallback={

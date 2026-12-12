@@ -29,9 +29,13 @@ interface OpenTab {
 }
 
 function openTabs(): OpenTab[] {
-  return Object.values(workspace.tabs)
-    .filter((tab): tab is typeof tab & { path: string } => Boolean(tab.path) && !tab.stale)
-    .map((tab) => ({ id: tab.id, path: tab.path, stale: tab.stale }));
+  return (
+    Object.values(workspace.tabs)
+      // 图片标签没有正文可比：读进来只会把二进制当成"外部改动"
+      .filter((tab) => tab.kind === "note")
+      .filter((tab): tab is typeof tab & { path: string } => Boolean(tab.path) && !tab.stale)
+      .map((tab) => ({ id: tab.id, path: tab.path, stale: tab.stale }))
+  );
 }
 
 async function checkTab(root: string, tab: OpenTab, stamp: FileStamp): Promise<void> {

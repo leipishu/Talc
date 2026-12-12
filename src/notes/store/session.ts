@@ -6,7 +6,7 @@
 
 import { collectLeaves, createLeaf, mapLeaves, normalize } from "../../layout/layoutTree";
 import type { LayoutNode } from "../../layout/layoutTree";
-import type { NotesTab, NotesWorkspace } from "./types";
+import type { NotesTab, NotesTabKind, NotesWorkspace } from "./types";
 
 export const WORKSPACE_KEY = "talc.notes.workspace.v1";
 export const LEGACY_KEY = "talc.sessions.v3";
@@ -41,17 +41,25 @@ export function blankWorkspace(): NotesWorkspace {
   };
 }
 
+/** 老会话没有这个字段：一律按正文标签读。 */
+function tabKind(raw: Partial<NotesTab>): NotesTabKind {
+  return raw.kind === "image" ? "image" : "note";
+}
+
 export function sanitizeTab(raw: Partial<NotesTab>): NotesTab {
   const text = typeof raw.text === "string" ? raw.text : "";
   const path = typeof raw.path === "string" ? raw.path : null;
+  const kind = tabKind(raw);
   return {
     id: typeof raw.id === "string" && raw.id !== "" ? raw.id : newId("tab"),
     path,
+    kind,
     text,
     saved: typeof raw.saved === "string" ? raw.saved : text,
     dirty: false,
-    // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读
-    stale: path !== null && text === "",
+    // 有路径却没有正文 = 干净标签只存了路径，挂载前要补读。
+    // 图片标签本来就没有正文，补读会把它当文本读成乱码。
+    stale: kind === "note" && path !== null && text === "",
     external: false,
     // 老会话里存的是 "live"（当时只有两档），迁移成"直观"
     mode: raw.mode === "source" ? "source" : raw.mode === "hybrid" ? "hybrid" : "wysiwyg",

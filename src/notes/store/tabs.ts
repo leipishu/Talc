@@ -17,7 +17,7 @@ import { relativeOf } from "../fs";
 import { pushRecent } from "./bookmarks";
 import { applyDiskText } from "../editor/reload";
 import type { MessageKey } from "../../i18n";
-import type { NotesTab } from "./types";
+import type { NotesTab, NotesTabKind } from "./types";
 import {
   dropTabs,
   newId,
@@ -72,6 +72,15 @@ function reuseTab(existing: NotesTab, path: string, text: string, encoding: stri
   activateTab(existing.id);
 }
 
+/** 开标签的完整参数。`openNote` 只有五个位置参数，再加一个就会过 lint 的
+ *  `max-params`；内部实现改成对象，两个入口各自保持窄签名。 */
+interface OpenOptions {
+  leafId?: string;
+  force?: boolean;
+  encoding?: string;
+  kind?: NotesTabKind;
+}
+
 export function openNote(
   path: string,
   text: string,
@@ -79,6 +88,16 @@ export function openNote(
   force = false,
   encoding = "utf-8",
 ): void {
+  openTab(path, text, { leafId, force, encoding });
+}
+
+/** 打开一张图片：没有正文，标签只负责把它画出来。 */
+export function openImage(path: string, leafId?: string, force = false): void {
+  openTab(path, "", { leafId, force, kind: "image" });
+}
+
+function openTab(path: string, text: string, options: OpenOptions): void {
+  const { leafId, force = false, encoding = "utf-8", kind = "note" } = options;
   const root = workspace.vault;
   // 最近列表存相对路径：面板里不必显示一长串盘符，库整体搬走也还能用
   if (root) pushRecent(relativeOf(root, path));
@@ -99,7 +118,7 @@ export function openNote(
 
   // 正文是刚读回来的：不必再标成"欠补读"，否则会被补读链路再读一遍
   const tab = {
-    ...sanitizeTab({ id: newId("tab"), path, text, lastActive: Date.now() }),
+    ...sanitizeTab({ id: newId("tab"), path, text, kind, lastActive: Date.now() }),
     mode: notesConfig().notesView,
     encoding,
     stale: false,

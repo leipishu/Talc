@@ -43,14 +43,17 @@ export function StatusBar() {
       <span class="nstatus__item">{t("notes.status.notes", { count: noteCount() })}</span>
 
       <Show when={activeTab()}>
-        <span class="nstatus__item">{t("notes.status.words", { count: words() })}</span>
-        <span class="nstatus__item">{t("notes.status.chars", { count: chars() })}</span>
-        <Show when={cursor()}>
-          {(pos) => (
-            <span class="nstatus__item">
-              {t("notes.status.line", { line: pos().line, column: pos().column })}
-            </span>
-          )}
+        {/* 图片标签没有正文，也没有光标：字数与行列号对它是假的 */}
+        <Show when={activeTab()?.kind !== "image"}>
+          <span class="nstatus__item">{t("notes.status.words", { count: words() })}</span>
+          <span class="nstatus__item">{t("notes.status.chars", { count: chars() })}</span>
+          <Show when={cursor()}>
+            {(pos) => (
+              <span class="nstatus__item">
+                {t("notes.status.line", { line: pos().line, column: pos().column })}
+              </span>
+            )}
+          </Show>
         </Show>
         <button
           class="nstatus__item nstatus__btn"

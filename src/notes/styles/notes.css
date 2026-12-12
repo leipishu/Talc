@@ -836,12 +836,6 @@
   flex: 1;
 }
 
-.nstatus__vault {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* 懒加载时的占位：只铺底色，避免白闪 */
 .napp--boot {
   background: var(--bg-canvas);

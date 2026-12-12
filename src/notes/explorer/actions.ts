@@ -1,4 +1,6 @@
+import { isImagePath } from "../../editor/assets";
 import { baseName, relativeOf } from "../fs";
+import { insertImageAtCursor } from "../imageInsert";
 import { t } from "../../i18n";
 import { openDaily } from "../daily/daily";
 import { createFolderIn, revealNoteFile, trashNoteFile } from "../fileOps";
@@ -44,10 +46,11 @@ function createItems(dir: string | undefined, actions: MenuActions): MenuItem[] 
   ];
 }
 
-function copyItems(target: Target): MenuItem[] {
+function copyItems(target: Target, image: boolean): MenuItem[] {
   const name = baseName(target.path);
   const items: MenuItem[] = [];
-  if (target.kind === "file") {
+  // 图片的"链接"是嵌入，不是 `[文字](路径)`；那一项只给正文文件
+  if (target.kind === "file" && !image) {
     items.push({
       label: t("ctx.copyLink"),
       run: () => void copy(`[${name.replace(/\.mdx?$/, "")}](${target.path})`),
@@ -78,11 +81,16 @@ export function menuItems(target: Target | null, actions: MenuActions): MenuItem
   }
 
   const head = target.kind === "dir" ? createItems(target.path, actions) : [];
+  const image = target.kind === "file" && isImagePath(target.path);
   return [
     ...head,
-    ...copyItems(target),
-    ...graphItems(target),
-    ...historyItems(target),
+    // 图片：直接插到当前光标处，比"复制路径再自己拼语法"少两步
+    ...(image
+      ? [{ label: t("notes.tree.insertImage"), run: () => insertImageAtCursor(target.path) }]
+      : []),
+    ...copyItems(target, image),
+    // 图谱与历史版本只对正文有意义
+    ...(image ? [] : [...graphItems(target), ...historyItems(target)]),
     { label: t("notes.tree.rename"), run: () => actions.startRename(target.path) },
     { label: t("notes.tree.trash"), danger: true, run: () => void trashNoteFile(target.path) },
   ];
