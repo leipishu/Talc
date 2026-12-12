@@ -129,7 +129,13 @@ fn tracking(repo: &Repository) -> (String, String, u32, u32) {
         let name = repo
             .find_reference("HEAD")
             .ok()
-            .and_then(|reference| reference.symbolic_target().map(str::to_string))
+            .and_then(|reference| {
+                reference
+                    .symbolic_target()
+                    .ok()
+                    .flatten()
+                    .map(str::to_string)
+            })
             .and_then(|target| target.strip_prefix("refs/heads/").map(str::to_string))
             .unwrap_or_else(|| "—".to_string());
         return (name, String::new(), 0, 0);
@@ -174,7 +180,7 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
     let statuses = repo.statuses(Some(&mut opts)).map_err(fail)?;
     let mut changes = Vec::with_capacity(statuses.len());
     for entry in statuses.iter() {
-        let Some(path) = entry.path() else { continue };
+        let Ok(path) = entry.path() else { continue };
         let flags = entry.status();
         if flags.contains(Status::IGNORED) || flags.is_empty() {
             continue;
@@ -215,7 +221,7 @@ fn ref_map(repo: &Repository) -> std::collections::HashMap<git2::Oid, Vec<String
 
     if let Ok(head) = repo.head() {
         if head.is_branch() {
-            if let (Some(target), Some(name)) = (head.target(), head.shorthand()) {
+            if let (Some(target), Ok(name)) = (head.target(), head.shorthand()) {
                 out.entry(target)
                     .or_default()
                     .push(format!("HEAD -> {name}"));
@@ -227,7 +233,7 @@ fn ref_map(repo: &Repository) -> std::collections::HashMap<git2::Oid, Vec<String
         return out;
     };
     for reference in references.flatten() {
-        let Some(full) = reference.name() else {
+        let Ok(full) = reference.name() else {
             continue;
         };
         let Some(id) = reference.peel_to_commit().ok().map(|commit| commit.id()) else {
@@ -257,7 +263,7 @@ fn commit_row(
         .find_object(id, None)
         .and_then(|object| object.short_id())
         .ok()
-        .and_then(|buf| buf.as_str().map(str::to_string))
+        .and_then(|buf| buf.as_str().ok().map(str::to_string))
         .unwrap_or_else(|| id.to_string()[..7].to_string());
 
     let time = commit.time();
@@ -267,7 +273,7 @@ fn commit_row(
         author: commit.author().name().unwrap_or("").to_string(),
         date: short_date(time.seconds(), time.offset_minutes()),
         time: time.seconds(),
-        subject: commit.summary().unwrap_or("").to_string(),
+        subject: commit.summary().ok().flatten().unwrap_or("").to_string(),
         refs: refs
             .get(&id)
             .map(|list| list.join(", "))
@@ -309,14 +315,14 @@ pub fn branches(root: &Path) -> Result<Vec<Branch>> {
         .head()
         .ok()
         .filter(|head| head.is_branch())
-        .and_then(|head| head.shorthand().map(str::to_string));
+        .and_then(|head| head.shorthand().ok().map(str::to_string));
 
     let mut out: Vec<(i64, Branch)> = Vec::new();
     let Ok(references) = repo.references() else {
         return Ok(Vec::new());
     };
     for reference in references.flatten() {
-        let Some(full) = reference.name() else {
+        let Ok(full) = reference.name() else {
             continue;
         };
         let remote = full.starts_with("refs/remotes/");
@@ -349,7 +355,7 @@ pub fn branches(root: &Path) -> Result<Vec<Branch>> {
                 name: short.to_string(),
                 short: commit.id().to_string()[..7].to_string(),
                 date: short_date(time.seconds(), time.offset_minutes()),
-                subject: commit.summary().unwrap_or("").to_string(),
+                subject: commit.summary().ok().flatten().unwrap_or("").to_string(),
                 current: !remote && current.as_deref() == Some(short),
                 remote,
                 upstream,
