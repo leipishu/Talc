@@ -29,7 +29,7 @@ export function Empty(props: {
   action?: { label: string; run: () => void };
 }) {
   return (
-    <div class="settings__empty">
+    <div class="empty-state empty-state--panel">
       <h3>{props.title}</h3>
       <p>{props.body}</p>
       <Show when={props.action}>

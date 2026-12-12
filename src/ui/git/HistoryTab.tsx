@@ -94,10 +94,7 @@ export function HistoryTab(props: { git: Git }) {
   };
 
   return (
-    <Show
-      when={days().length > 0}
-      fallback={<p class="git-empty git-pad">{t("git.historyEmpty")}</p>}
-    >
+    <Show when={days().length > 0} fallback={<p class="empty-state">{t("git.historyEmpty")}</p>}>
       <div class="git-scroll" onScroll={onScroll}>
         <For each={days()}>{(day) => <DayGroup day={day} onOpen={props.git.openCommit} />}</For>
         <LogFoot git={props.git} />

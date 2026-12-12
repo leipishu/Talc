@@ -18,7 +18,7 @@ export function PropsPane() {
 
   return (
     <div class="npane">
-      <Show when={editor.tab()} fallback={<p class="npane__empty">{t("notes.aside.noNote")}</p>}>
+      <Show when={editor.tab()} fallback={<p class="empty-state">{t("notes.aside.noNote")}</p>}>
         <p class="npane__lead">{t("notes.props.lead", { count: editor.fields().length })}</p>
 
         <For each={editor.fields()}>

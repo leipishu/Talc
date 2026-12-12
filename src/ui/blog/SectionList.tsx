@@ -149,7 +149,7 @@ export function SectionList(props: {
   });
 
   return (
-    <Show when={rows().length > 0} fallback={<p class="art-hint">{t("article.noSections")}</p>}>
+    <Show when={rows().length > 0} fallback={<p class="empty-state">{t("article.noSections")}</p>}>
       <div
         class="art-list"
         ref={virtual.bind}

@@ -20,10 +20,10 @@ export function OutgoingPane() {
 
   return (
     <div class="npane">
-      <Show when={path()} fallback={<p class="npane__empty">{t("notes.aside.noNote")}</p>}>
+      <Show when={path()} fallback={<p class="empty-state">{t("notes.aside.noNote")}</p>}>
         <p class="npane__lead">{t("notes.outgoing.lead", { count: total() })}</p>
 
-        <Show when={total() > 0} fallback={<p class="npane__empty">{t("notes.outgoing.empty")}</p>}>
+        <Show when={total() > 0} fallback={<p class="empty-state">{t("notes.outgoing.empty")}</p>}>
           <For each={info().outgoing}>
             {(item) => (
               <button

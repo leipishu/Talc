@@ -102,7 +102,7 @@ export function ArticleLibrary() {
     <Show
       when={ctx.session.root}
       fallback={
-        <div class="panel-empty">
+        <div class="empty-state empty-state--panel">
           <p>{t("article.noRepo")}</p>
           <Button size="sm" onClick={() => void openFolder()}>
             {t("article.openFolder")}

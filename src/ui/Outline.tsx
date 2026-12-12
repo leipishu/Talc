@@ -84,7 +84,7 @@ export function Outline() {
   const items = createMemo(() => headings(source()));
 
   return (
-    <Show when={items().length > 0} fallback={<p class="bl-empty">{t("outline.empty")}</p>}>
+    <Show when={items().length > 0} fallback={<p class="empty-state">{t("outline.empty")}</p>}>
       <ul class="outline">
         <For each={items()}>
           {(item) => (

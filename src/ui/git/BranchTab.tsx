@@ -74,10 +74,7 @@ export function BranchTab(props: { git: Git }) {
         </Button>
       </div>
 
-      <Show
-        when={local().length > 0}
-        fallback={<p class="git-empty git-pad">{t("git.noBranches")}</p>}
-      >
+      <Show when={local().length > 0} fallback={<p class="empty-state">{t("git.noBranches")}</p>}>
         <div class="git-group">{t("git.local")}</div>
         <ul class="git-list git-branches">
           <For each={local()}>

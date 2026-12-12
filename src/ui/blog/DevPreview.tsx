@@ -136,7 +136,7 @@ export function DevPreview(props: { root: string }) {
     <Show
       when={status()?.url}
       fallback={
-        <div class="art-hint">
+        <div class="empty-state empty-state--panel">
           <div>{t("preview.notRunning")}</div>
           <Button size="sm" onClick={() => openVirtual("console", props.root)}>
             {t("console.open")}
@@ -146,7 +146,7 @@ export function DevPreview(props: { root: string }) {
     >
       {(url) => (
         <Show when={blocked()} fallback={<FrameView base={base()} upstream={url()} />}>
-          <div class="art-hint">
+          <div class="empty-state empty-state--panel">
             <div>{t("preview.blocked")}</div>
             <Button size="sm" onClick={() => void openExternal(url())}>
               {t("dev.open")}

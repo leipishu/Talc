@@ -10,6 +10,8 @@
 //   R3  z-index 不许写字面量数字（0 与 auto 除外）
 //   R4  不许写 outline: none / outline: 0（键盘焦点会被吞掉）
 //   R5  交互组件类必须同时有 :hover 与 :active
+//   R10 字号不许低于 11px（--fs-meta）：11 以下在 100% 缩放下已经读不清，
+//       以前散落过 9 / 9.5 / 10 / 10.5 四档，全靠人工回捞
 //
 // 棘轮（基线只允许变小）：
 //   R6  布局文件里的外观属性条数
@@ -83,6 +85,7 @@ const zindex = [];
 const outline = [];
 const important = [];
 const lookProps = [];
+const tiny = [];
 const classes = new Set();
 
 let totalLines = 0;
@@ -128,6 +131,12 @@ for (const path of files) {
     if (isTokens) continue;
     if (match[1] === "0") continue;
     zindex.push({ name, line: lineOf(text, match.index), text: match[0].trim() });
+  }
+
+  // R10：字号下限。--fs-meta 是 11px，低于它就不再是"小字"，是读不清。
+  for (const match of text.matchAll(/font-size:\s*([0-9.]+)px/g)) {
+    if (Number(match[1]) >= 11) continue;
+    tiny.push({ name, line: lineOf(text, match.index), text: match[0].trim() });
   }
 
   for (const match of text.matchAll(/outline:\s*(none|0)\b/g)) {
@@ -183,15 +192,41 @@ const baseline = existsSync(BASELINE)
     };
 
 const hard = [
-  { id: "R1", label: "border-radius 字面量", items: radius, budget: baseline.radius },
+  {
+    id: "R1",
+    label: "border-radius 字面量",
+    items: radius,
+    budget: baseline.radius,
+    hint: "改用 var(--r-*) 令牌。",
+  },
   {
     id: "R2",
     label: "transition/animation 字面量时长",
     items: duration,
     budget: baseline.duration,
+    hint: "改用 var(--t-*) 令牌。",
   },
-  { id: "R3", label: "z-index 字面量", items: zindex, budget: baseline.zindex },
-  { id: "R4", label: "outline: none", items: outline, budget: baseline.outline },
+  {
+    id: "R3",
+    label: "z-index 字面量",
+    items: zindex,
+    budget: baseline.zindex,
+    hint: "改用 var(--z-*) 令牌。",
+  },
+  {
+    id: "R4",
+    label: "outline: none",
+    items: outline,
+    budget: baseline.outline,
+    hint: "改用全局 :focus-visible，或按 .ui-input 的 border + box-shadow 画焦点环。",
+  },
+  {
+    id: "R10",
+    label: "字号低于 11px",
+    items: tiny,
+    budget: 0,
+    hint: "改用 var(--fs-meta)（11px）及以上；低于 11px 在 100% 缩放下读不清。",
+  },
 ];
 
 const ratchet = [
@@ -211,7 +246,7 @@ for (const rule of hard) {
     console.error(`  ${item.name}:${item.line}  ${item.text}`);
   }
   if (rule.items.length > 12) console.error(`  …… 还有 ${rule.items.length - 12} 处`);
-  console.error("  改用 var(--r-*) / var(--t-*) / var(--z-*) 令牌。");
+  console.error(`  ${rule.hint}`);
 }
 
 if (missing.length > 0) {

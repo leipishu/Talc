@@ -139,7 +139,7 @@ export function DataList(props: { root: string }) {
   });
 
   return (
-    <Show when={files()?.length} fallback={<p class="art-hint">{t("site.dataEmpty")}</p>}>
+    <Show when={files()?.length} fallback={<p class="empty-state">{t("site.dataEmpty")}</p>}>
       <div class="art-new">
         <Select
           label={t("site.tabData")}

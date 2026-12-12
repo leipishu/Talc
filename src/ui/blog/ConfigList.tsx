@@ -215,8 +215,11 @@ export function ConfigList(props: { root: string }) {
           onInput={setQuery}
         />
       </div>
-      <Show when={total() > 0} fallback={<p class="art-hint">{t("site.configEmpty")}</p>}>
-        <Show when={visible().length > 0} fallback={<p class="art-hint">{t("config.noMatch")}</p>}>
+      <Show when={total() > 0} fallback={<p class="empty-state">{t("site.configEmpty")}</p>}>
+        <Show
+          when={visible().length > 0}
+          fallback={<p class="empty-state">{t("config.noMatch")}</p>}
+        >
           <div style={CARD_GRID}>
             <For each={visible()}>
               {(entry) => (

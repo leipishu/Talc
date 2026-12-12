@@ -20,7 +20,7 @@ export function BookmarksPane() {
 
       <Show
         when={bookmarks().length > 0}
-        fallback={<p class="npane__empty">{t("notes.bookmarks.empty")}</p>}
+        fallback={<p class="empty-state">{t("notes.bookmarks.empty")}</p>}
       >
         <For each={bookmarks()}>
           {(item) => (
@@ -49,7 +49,7 @@ export function BookmarksPane() {
       <p class="npane__lead npane__lead--gap">{t("notes.bookmarks.recent")}</p>
       <Show
         when={recents().length > 0}
-        fallback={<p class="npane__empty">{t("notes.bookmarks.noRecent")}</p>}
+        fallback={<p class="empty-state">{t("notes.bookmarks.noRecent")}</p>}
       >
         <For each={recents()}>
           {(path) => (

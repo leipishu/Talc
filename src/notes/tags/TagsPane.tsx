@@ -48,7 +48,7 @@ export function TagsPane() {
 
   return (
     <div class="npane">
-      <Show when={tags().length > 0} fallback={<p class="npane__empty">{t("notes.tags.empty")}</p>}>
+      <Show when={tags().length > 0} fallback={<p class="empty-state">{t("notes.tags.empty")}</p>}>
         <For each={tags()}>{(node) => <Node node={node} path="" />}</For>
       </Show>
     </div>

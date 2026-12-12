@@ -198,7 +198,7 @@ export function ThemeMarket(props: { root: string; installed: string[]; onInstal
         </div>
       </Show>
       <Show when={market.items().length === 0 && !market.busy() && !market.failed()}>
-        <p class="art-hint">{t("theme.noMatch")}</p>
+        <p class="empty-state">{t("theme.noMatch")}</p>
       </Show>
       <div style={CARD_GRID}>
         <For each={market.items()}>

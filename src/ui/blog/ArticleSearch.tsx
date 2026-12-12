@@ -176,7 +176,7 @@ function HitList(props: { search: Search; active: number; onActive: (index: numb
       </For>
 
       <Show when={props.search.debounced().trim() && hits().length === 0}>
-        <p class="bsearch__empty">{t("blog.search.empty")}</p>
+        <p class="empty-state">{t("blog.search.empty")}</p>
       </Show>
     </div>
   );
@@ -225,7 +225,7 @@ export function ArticleSearch() {
     <Show
       when={ctx.session.root}
       fallback={
-        <div class="panel-empty">
+        <div class="empty-state empty-state--panel">
           <p>{t("article.noRepo")}</p>
           <Button size="sm" onClick={() => void openFolder()}>
             {t("article.openFolder")}

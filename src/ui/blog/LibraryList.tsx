@@ -181,7 +181,7 @@ export function LibraryList(props: {
   const keys = listKeys({ rows, closed, toggle, open: props.onOpen, ensure: virtual.ensure });
 
   return (
-    <Show when={rows().length > 0} fallback={<p class="art-hint">{t("article.empty")}</p>}>
+    <Show when={rows().length > 0} fallback={<p class="empty-state">{t("article.empty")}</p>}>
       <div
         class="art-list"
         ref={virtual.bind}

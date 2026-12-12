@@ -266,6 +266,43 @@
   flex: none;
 }
 
+/* ── 空态 ─────────────────────────────────────────────────
+ * 面板或列表里没有内容时只有这一套实现。以前是六份
+ * （art-hint / bl-empty / bsearch__empty / npane__empty / git-empty /
+ * panel-empty / settings__empty），字号、边距、颜色各写一遍，
+ * 同一块界面换个面板就变一次样。
+ *
+ * 一句说明用 .empty-state；整块为空（可带一个动作按钮）再加 --panel。
+ * 与内容并排的补充说明不是空态，仍然用 .art-hint。 */
+
+.empty-state {
+  margin: 14px 10px;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.empty-state--panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin: 32px auto;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.empty-state--panel h3 {
+  margin: 0;
+  font-size: var(--fs-ui-lg);
+  color: var(--text-1);
+}
+
+.empty-state--panel p {
+  margin: 0;
+}
+
 /* ── 分段控件 ───────────────────────────────────────────── */
 
 .ui-seg {

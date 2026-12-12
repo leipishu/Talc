@@ -186,7 +186,7 @@ export function ThemePanel(props: { root: string }) {
 
   return (
     <>
-      <Show when={themes()?.length} fallback={<p class="art-hint">{t("theme.empty")}</p>}>
+      <Show when={themes()?.length} fallback={<p class="empty-state">{t("theme.empty")}</p>}>
         <div style={CARD_GRID}>
           <For each={themes()}>
             {(theme) => <ThemeCard root={props.root} theme={theme} onChanged={changed} />}

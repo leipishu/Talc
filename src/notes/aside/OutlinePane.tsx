@@ -19,10 +19,10 @@ export function OutlinePane() {
 
   return (
     <div class="npane">
-      <Show when={path()} fallback={<p class="npane__empty">{t("notes.aside.noNote")}</p>}>
+      <Show when={path()} fallback={<p class="empty-state">{t("notes.aside.noNote")}</p>}>
         <Show
           when={headings().length > 0}
-          fallback={<p class="npane__empty">{t("notes.outline.empty")}</p>}
+          fallback={<p class="empty-state">{t("notes.outline.empty")}</p>}
         >
           <For each={headings()}>
             {(heading) => (

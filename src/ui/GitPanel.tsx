@@ -47,7 +47,10 @@ export function GitPanel() {
   const conflicts = () => git.conflicted().length;
 
   return (
-    <Show when={ctx.session.root} fallback={<p class="bl-empty">打开博客仓库后才能查看变更。</p>}>
+    <Show
+      when={ctx.session.root}
+      fallback={<p class="empty-state">打开博客仓库后才能查看变更。</p>}
+    >
       <div class="git">
         <div class="git-tabs">
           <For each={TABS}>

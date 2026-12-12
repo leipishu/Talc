@@ -74,7 +74,7 @@ export function DevTerminal(props: {
           </Button>
         </Show>
       </div>
-      <Show when={props.lines().length > 0} fallback={<p class="art-hint">{props.empty}</p>}>
+      <Show when={props.lines().length > 0} fallback={<p class="empty-state">{props.empty}</p>}>
         <div style={BODY} ref={box}>
           <For each={props.lines()}>
             {(line) => (

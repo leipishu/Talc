@@ -11,6 +11,9 @@ type Mode = "split" | "unified";
 /** 大 patch 关掉换行后走虚拟滚动：只挂视口里的几十行。 */
 const VIRTUAL_FROM = 220;
 
+/** 差异面板的空态：与其它面板共用同一套居中样式（kit.css 的 .empty-state）。 */
+const EMPTY_PANEL = "empty-state empty-state--panel";
+
 /** 左栏文件列表。只有一个文件时不显示，省一列空间。 */
 function DiffRail(props: { files: DiffFile[]; active: number; onPick: (index: number) => void }) {
   return (
@@ -189,7 +192,7 @@ export function DiffBody(props: { state: DiffSheetState }) {
     <>
       <DiffRail files={files()} active={active()} onPick={jump} />
       <div class="dvs__pane">
-        <Show when={file()} fallback={<p class="git-empty dvs__empty">{t("git.noDiff")}</p>}>
+        <Show when={file()} fallback={<p class={EMPTY_PANEL}>{t("git.noDiff")}</p>}>
           {(target) => (
             <>
               <DiffFileBar
@@ -199,10 +202,7 @@ export function DiffBody(props: { state: DiffSheetState }) {
                 wrap={wrap()}
                 onWrap={() => setWrap((value) => !value)}
               />
-              <Show
-                when={!target().binary}
-                fallback={<p class="git-empty dvs__empty">{t("git.binary")}</p>}
-              >
+              <Show when={!target().binary} fallback={<p class={EMPTY_PANEL}>{t("git.binary")}</p>}>
                 <DiffRows
                   view={view}
                   mode={mode()}

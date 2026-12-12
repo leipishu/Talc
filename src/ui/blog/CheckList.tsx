@@ -34,7 +34,7 @@ export function CheckList(props: { root: string }) {
   );
 
   return (
-    <Show when={issues()?.length} fallback={<p class="art-hint">{t("site.checkEmpty")}</p>}>
+    <Show when={issues()?.length} fallback={<p class="empty-state">{t("site.checkEmpty")}</p>}>
       <div class="site">
         <For each={issues()}>{(issue) => <IssueRow issue={issue} />}</For>
       </div>

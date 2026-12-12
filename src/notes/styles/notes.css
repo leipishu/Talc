@@ -915,13 +915,6 @@
   border-top: 1px solid var(--n-border);
 }
 
-.npane__empty {
-  margin: 6px 8px;
-  color: var(--text-3);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-}
-
 /* 反链 / 出链的行：行号是"可以跳过去"的暗示，正文两行截断 */
 .nlink {
   display: flex;

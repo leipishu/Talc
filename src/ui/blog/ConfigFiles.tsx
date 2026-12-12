@@ -75,7 +75,7 @@ export function ConfigFiles(props: {
   };
 
   return (
-    <Show when={list().length > 0} fallback={<p class="art-hint">{t("site.filesEmpty")}</p>}>
+    <Show when={list().length > 0} fallback={<p class="empty-state">{t("site.filesEmpty")}</p>}>
       <div style={FILES_ROW}>
         <div style={FILES_LIST}>
           <For each={list()}>
@@ -83,7 +83,7 @@ export function ConfigFiles(props: {
           </For>
         </div>
         <div style={FILES_MAIN}>
-          <Show when={current()} fallback={<p class="art-hint">{t("site.filesEmpty")}</p>}>
+          <Show when={current()} fallback={<p class="empty-state">{t("site.filesEmpty")}</p>}>
             {(path) => <Code root={props.root} file={path()} onDirty={mark} />}
           </Show>
         </div>

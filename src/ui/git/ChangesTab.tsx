@@ -142,14 +142,16 @@ export function ChangesTab(props: { git: Git }) {
         </Show>
 
         <div class="git-group">{t("git.unstaged")}</div>
-        <ul class="git-list">
-          <For each={props.git.unstaged()}>
-            {(change) => <Row change={change} staged={false} git={props.git} />}
-          </For>
-          <Show when={props.git.unstaged().length === 0}>
-            <li class="git-empty git-pad">{t("git.clean")}</li>
-          </Show>
-        </ul>
+        <Show
+          when={props.git.unstaged().length > 0}
+          fallback={<p class="empty-state">{t("git.clean")}</p>}
+        >
+          <ul class="git-list">
+            <For each={props.git.unstaged()}>
+              {(change) => <Row change={change} staged={false} git={props.git} />}
+            </For>
+          </ul>
+        </Show>
       </div>
 
       <CommitForm git={props.git} />

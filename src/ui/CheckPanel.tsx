@@ -113,7 +113,7 @@ export function CheckPanel() {
 
       {/* 检查中不显示「没有发现问题」：null 是还没结果，0 才是真的没问题 */}
       <Show when={issues() !== null}>
-        <Show when={total() > 0} fallback={<p class="bl-empty">{t("site.checkEmpty")}</p>}>
+        <Show when={total() > 0} fallback={<p class="empty-state">{t("site.checkEmpty")}</p>}>
           <For each={groups()}>
             {(group) => (
               <>

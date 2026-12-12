@@ -31,12 +31,12 @@ export function BacklinksPane() {
 
   return (
     <div class="npane">
-      <Show when={path()} fallback={<p class="npane__empty">{t("notes.aside.noNote")}</p>}>
+      <Show when={path()} fallback={<p class="empty-state">{t("notes.aside.noNote")}</p>}>
         <p class="npane__lead">{t("notes.backlinks.lead", { count: total() })}</p>
 
         <Show
           when={groups().length > 0}
-          fallback={<p class="npane__empty">{t("notes.backlinks.empty")}</p>}
+          fallback={<p class="empty-state">{t("notes.backlinks.empty")}</p>}
         >
           <For each={groups()}>
             {([source, items]) => (

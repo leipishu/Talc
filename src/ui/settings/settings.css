@@ -68,25 +68,6 @@
   overflow: auto;
 }
 
-.settings__empty {
-  margin: 40px auto;
-  max-width: 420px;
-  text-align: center;
-  color: var(--text-2);
-}
-
-.settings__empty h3 {
-  margin: 0 0 8px;
-  font-size: var(--fs-ui-lg);
-  color: var(--text-1);
-}
-
-.settings__empty p {
-  margin: 0 0 14px;
-  font-size: var(--fs-ui);
-  line-height: 1.6;
-}
-
 @media (max-height: 640px) {
   .settings {
     height: calc(100vh - 32px);

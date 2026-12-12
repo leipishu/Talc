@@ -85,7 +85,7 @@ function CheckSummary(props: { root: string }) {
   const total = () => issues()?.length ?? 0;
 
   return (
-    <Show when={total() > 0} fallback={<p class="art-hint">{t("site.checkEmpty")}</p>}>
+    <Show when={total() > 0} fallback={<p class="empty-state">{t("site.checkEmpty")}</p>}>
       <div class="site">
         <For each={issues()?.slice(0, 3)}>{(issue) => <IssueRow issue={issue} />}</For>
         <Show when={total() > 3}>
@@ -109,7 +109,7 @@ export function SitePanel() {
     <Show
       when={ctx.session.root}
       fallback={
-        <div class="panel-empty">
+        <div class="empty-state empty-state--panel">
           <p>{t("article.noRepo")}</p>
           <Button size="sm" onClick={() => void openFolder()}>
             {t("article.openFolder")}
@@ -117,7 +117,7 @@ export function SitePanel() {
         </div>
       }
     >
-      <Show when={site()} fallback={<p class="bl-empty">{t("site.unknown")}</p>}>
+      <Show when={site()} fallback={<p class="empty-state">{t("site.unknown")}</p>}>
         {(profile) => (
           <>
             <div class="site">
