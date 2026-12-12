@@ -4,7 +4,13 @@ import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import type { Clip } from "./marks";
-import { resolveAsset } from "./assets";
+import { assetLabel, assetPathOf, decodeUrl, resolveAsset } from "./assets";
+import { failCard } from "./imageFail";
+import { openImageDialog } from "../app/imageDialog";
+import { revealImage } from "../app/imageDelete";
+import { t } from "../i18n";
+import { openCustomMenu } from "../ui/shell/menu";
+import { copyText } from "../ui/shell/menuParts";
 
 /** 一条图片引用：文档里的位置、图片地址、说明文字。 */
 export interface Embed {
@@ -89,46 +95,103 @@ export function scanEmbeds(state: EditorState, clip: Clip): Embed[] {
   return out;
 }
 
-/** 仓库根：相对路径都按它来解析。由编辑器在切仓库时写入。 */
-/** 加载不出来时露出来的小胶囊：只写文件名，不再把语法摆回正文里。 */
-function missing(name: string): HTMLElement {
-  const chip = document.createElement("span");
-  chip.className = "cm-embed__miss";
-  const file = name.split("/").pop() ?? name;
-  chip.textContent = file || "图片";
-  return chip;
-}
-
-/** 图片本体。加载失败就换成胶囊——宁可少一张图，也不把 `![](…)` 露出来。 */
+/** 图片本体。加载失败就换成占位卡：写明"这里有一张图、为什么没出来"，
+ *  并允许重载——以前只留一个文件名胶囊，用户既不知道原因也没法重试。 */
 export class EmbedWidget extends WidgetType {
   constructor(
     private readonly src: string,
     private readonly alt: string,
+    private readonly from: number,
+    private readonly to: number,
   ) {
     super();
   }
 
   override eq(other: EmbedWidget): boolean {
-    return other.src === this.src && other.alt === this.alt;
+    return (
+      other.src === this.src &&
+      other.alt === this.alt &&
+      other.from === this.from &&
+      other.to === this.to
+    );
   }
 
   override toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement("span");
     wrap.className = "cm-embed";
+    // 原生 tooltip：图床地址里的百分号转义解成可读的样子
+    wrap.title = decodeUrl(this.src);
 
-    const img = document.createElement("img");
-    img.alt = this.alt;
-    img.loading = "lazy";
-    img.src = resolveAsset(this.src);
-    // 图片解码完才知道自己多高，高度图必须重算，否则后面的行全部偏位
-    img.addEventListener("load", () => view.requestMeasure());
-    img.addEventListener("error", () => {
-      wrap.replaceChildren(missing(this.alt || this.src));
-      view.requestMeasure();
+    // 图片不是文字：按下时挡住选区，真正的动作放在 click 上。
+    // 分开处理是因为右键也会触发 mousedown——以前一按右键就把弹窗顶出来，
+    // 紧接着右键菜单又盖上去，两个界面叠在一起。
+    wrap.addEventListener("mousedown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+    });
+    wrap.addEventListener("click", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      this.open(view);
+    });
+    wrap.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      // 编辑器自己也有右键菜单：不拦住的话两份菜单会同时出现
+      event.stopPropagation();
+      this.menu(view, event.clientX, event.clientY);
     });
 
-    wrap.appendChild(img);
+    const show = (): void => {
+      const img = document.createElement("img");
+      img.alt = this.alt;
+      img.loading = "lazy";
+      img.src = resolveAsset(this.src);
+      // 图片解码完才知道自己多高，高度图必须重算，否则后面的行全部偏位
+      img.addEventListener("load", () => view.requestMeasure());
+      img.addEventListener("error", () => {
+        wrap.replaceChildren(
+          failCard({
+            src: this.src,
+            alt: this.alt,
+            retry: show,
+            onMeasure: () => view.requestMeasure(),
+          }),
+        );
+        view.requestMeasure();
+      });
+      wrap.replaceChildren(img);
+      view.requestMeasure();
+    };
+    show();
     return wrap;
+  }
+
+  /** 左键：打开改路径 / 删图的弹窗。混合与直观模式里语法已经藏起来了，
+   *  不给一个入口就等于"插进去就改不了"。 */
+  private open(view: EditorView, intent: "edit" | "delete" = "edit"): void {
+    openImageDialog({
+      view,
+      from: this.from,
+      to: this.to,
+      src: this.src,
+      alt: this.alt,
+      intent,
+    });
+  }
+
+  private menu(view: EditorView, x: number, y: number): void {
+    const local = assetPathOf(this.src) !== null;
+    openCustomMenu({
+      x,
+      y,
+      title: assetLabel(this.src) || this.alt,
+      items: [
+        { label: t("image.editTitle"), run: () => this.open(view) },
+        { label: t("image.delete"), danger: true, run: () => this.open(view, "delete") },
+        { label: t("ctx.copyPath"), run: () => void copyText(this.src) },
+        ...(local ? [{ label: t("image.reveal"), run: () => revealImage(this.src) }] : []),
+      ],
+    });
   }
 
   /** 图片不是文字：点它不该把光标塞进来。 */

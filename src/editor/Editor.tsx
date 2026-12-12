@@ -2,7 +2,8 @@ import { createEffect } from "solid-js";
 import { useMode } from "../app/modes/context";
 import { focusPane, setFocusPane } from "../app/modes/store";
 import type { LeafId } from "../app/modes/types";
-import { setAssetRoot } from "./assets";
+import { vault } from "../app/vault";
+import { setAssetPrefixes, setAssetRoot } from "./assets";
 import { blogBuild, useBlogChange, useBlogSession } from "./hooks";
 
 /** 一栏编辑器。主栏与副栏各一个实例，状态按 `模式:标签` 存取。
@@ -14,8 +15,10 @@ export function Editor(props: { leafId?: LeafId }) {
   const pane = () => props.leafId ?? focusPane(ctx.id);
   let host: HTMLDivElement | undefined;
 
-  // 图片相对路径按仓库根解析；换仓库时要跟着换
+  // 图片相对路径按仓库根解析；换仓库时要跟着换。
+  // 站点静态目录（`/images/x.png` → `static/images/x.png`）跟着画像一起换。
   createEffect(() => setAssetRoot(ctx.session.root));
+  createEffect(() => setAssetPrefixes(vault()?.assets));
 
   const onChange = useBlogChange(ctx, pane);
   const build = blogBuild(ctx, pane, onChange);

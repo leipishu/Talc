@@ -581,3 +581,109 @@
   font-size: var(--fs-meta);
   line-height: 1.6;
 }
+
+/* ── 图片：失败占位、悬停预览、插入弹窗 ───────────────────
+ * 占位卡是 DOM 里现搭的（`editor/imageFail.ts`），编辑器和预览共用同一张，
+ * 所以样式必须挂在类上，不能跟着某个 Solid 组件走。
+ */
+
+.imgfail {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.imgfail__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.imgfail__name,
+.imgfail__why {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.imgfail__name {
+  color: var(--text-1);
+}
+.imgfail__why {
+  color: var(--text-3);
+}
+.imgfail__retry {
+  flex: none;
+}
+
+/* 源码模式的悬停预览：外壳由 CodeMirror 的 .cm-tooltip 提供，这里只管内容 */
+.cm-imghover {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+.cm-imghover img {
+  display: block;
+  max-width: min(420px, 60vw);
+  max-height: 320px;
+  border-radius: var(--r-sm);
+}
+.cm-imghover__name {
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+}
+
+/* 插入图片：表单控件全部来自 kit，这里只补结构 */
+.imgd__row {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+.imgd__row .ui-input {
+  flex: 1;
+}
+.imgd__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-ui);
+}
+.imgd__note {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.imgd__note.is-error {
+  color: var(--danger);
+}
+.ui-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--stroke);
+}
+/* 底部第一项靠左：删除按钮、或者"删除这张图片？"这句问话 */
+.ui-dialog__foot > :first-child {
+  margin-right: auto;
+}
+
+/* 图片标签：文件树里点开 assets/ 下的图，正文只画这张图 */
+.nimage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+.nimage img {
+  max-width: 100%;
+  max-height: 100%;
+}

@@ -11,22 +11,6 @@
   padding: 12px 14px 10px;
 }
 
-.props__title input {
-  width: 100%;
-  padding: 2px 0 6px;
-  border: 0;
-  background: transparent;
-  outline: none;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 620;
-  letter-spacing: -0.01em;
-  color: var(--text-1);
-}
-.props__title input::placeholder {
-  color: var(--text-3);
-}
-
 /* 标签列要装得下英文 "Categories" 与中文四字，装不下就省略号 */
 .props__row {
   display: grid;
@@ -138,37 +122,6 @@
   background: rgba(255, 159, 10, 0.14);
 }
 
-.props__more {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 8px;
-  margin-top: 2px;
-  border-radius: var(--r-sm);
-  font-size: 11.5px;
-  color: var(--text-3);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.props__more:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-.props__count {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-}
-
-.props__extra {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--stroke);
-}
 .props__sub {
   padding: 2px 0 2px;
   font-size: 11px;
@@ -372,8 +325,8 @@
 .cm-task-line.is-done {
   color: var(--text-3);
 }
-/* 图片：直观模式下 `![说明](路径)` 整段换成图片本体。
-   加载不出来就退成一个只有文件名的小胶囊，语法一个字符都不露。 */
+/* 图片：直观与混合模式下 `![说明](路径)` 整段换成图片本体。
+   失败占位卡在 kit.css（`.imgfail`）：编辑器和预览共用同一张卡。 */
 .cm-embed {
   display: inline-block;
   max-width: 100%;
@@ -385,14 +338,6 @@
   max-height: 340px;
   border: 1px solid var(--stroke);
   border-radius: 6px;
-}
-.cm-embed__miss {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 5px;
-  background: var(--bg-inset);
-  color: var(--text-2);
-  font-size: 0.85em;
 }
 .cm-strong {
   font-weight: 650;
@@ -504,13 +449,6 @@
   height: 5px;
   border-radius: 50%;
   background: var(--accent);
-}
-.pv-frame {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  border: 0;
-  background: var(--bg-canvas);
 }
 
 .pv-scroll {
@@ -676,27 +614,7 @@
 /* toast 只在 app.css 里定义一份。这里原来还有一份（bottom 44 / z 60 / 圆角 7），
    层叠顺序上被 app.css 覆盖，等于死代码，而且随时会因为调换 import 顺序复活。 */
 
-/* ── Sidebar switch & Git panel ─────────────────────────── */
-
-.sb-switch {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--bg-inset);
-  border-radius: 6px;
-}
-.sb-switch button {
-  height: 20px;
-  padding: 0 8px;
-  font-size: var(--fs-meta);
-  color: var(--text-2);
-  border-radius: 4px;
-}
-.sb-switch button.is-on {
-  background: var(--bg-elevated);
-  color: var(--text-1);
-  box-shadow: 0 0 0 1px var(--stroke);
-}
+/* ── Git panel ──────────────────────────────────────────── */
 
 .git {
   flex: 1;

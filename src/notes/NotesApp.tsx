@@ -1,5 +1,6 @@
 import { Match, Show, Switch, createEffect, on, onMount } from "solid-js";
-import { setAssetRoot } from "../editor/assets";
+import { setAssetPrefixes, setAssetRoot } from "../editor/assets";
+import { vault } from "../app/vault";
 import { Aside } from "./aside/Aside";
 import { BookmarksPane } from "./bookmarks/BookmarksPane";
 import { FileExplorer } from "./explorer/FileExplorer";
@@ -127,8 +128,10 @@ export function NotesApp() {
     measure("notes:mount", "notes:route");
   });
 
-  // 图片相对路径按库根解析；换库时跟着换
+  // 图片相对路径按库根解析；换库时跟着换。站点静态目录也跟着画像换，
+  // 笔记库通常没有站点，拿到的是空表。
   createEffect(() => setAssetRoot(workspace.vault));
+  createEffect(() => setAssetPrefixes(vault()?.assets));
 
   // 索引跟着库走：换库先关旧索引，再开新的。失败不影响正文读写。
   createEffect(

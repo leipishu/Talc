@@ -12,6 +12,7 @@ import {
   NUMBER_WIDTH_VAR,
 } from "../cmTheme";
 import { gitDiffGutter, gitDiffTheme, gitPeekGuard } from "../gitDiff";
+import { imageHover } from "../imageHover";
 import { livePreview } from "../livePreview";
 import { minimap } from "../minimap";
 import { sourceTokens } from "../sourceTokens";
@@ -37,7 +38,8 @@ export const COMPS: Comps = {
 /** 源码模式：按节点分色的语法着色 + 行号；另外两种只差"标记是否隐藏"。
  *  diff 只留行号槽的色条，不给正文涂底。 */
 export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
-  return mode === "source" ? sourceTokens : livePreview(mode, modeId);
+  // 源码模式不渲染图片，改成悬停预览：链接看得见，效果也能确认
+  return mode === "source" ? [sourceTokens, imageHover()] : livePreview(mode, modeId);
 }
 
 /** 源码模式：左对齐的代码排版 + 右侧 minimap + diff 配色。 */

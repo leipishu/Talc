@@ -17,6 +17,7 @@ import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
 import type { FeatureFlags } from "../app/features";
+import { resolveAsset } from "../editor/assets";
 import { installExtensions } from "../ext/markdownRules";
 import { replaceWikilinks } from "./wikilink";
 
@@ -125,7 +126,20 @@ function tables(instance: MarkdownIt): void {
   instance.renderer.rules.table_close = () => "</table></div>\n";
 }
 
-md.use(callouts).use(tables);
+/** 图片地址：相对路径按库根 / 站点静态目录解析，远程地址原样保留。
+ *  markdown-it 默认把 `src` 原样输出，本地图片在预览里必然 404。
+ *  加载失败由 `preview/images.ts` 在挂上 DOM 之后换成占位卡。 */
+function images(instance: MarkdownIt): void {
+  instance.renderer.rules.image = (tokens, index, options, _env, self) => {
+    const token = tokens[index];
+    const src = token.attrGet("src");
+    if (src) token.attrSet("src", resolveAsset(src));
+    token.attrSet("loading", "lazy");
+    return self.renderToken(tokens, index, options);
+  };
+}
+
+md.use(callouts).use(tables).use(images);
 installExtensions(md);
 
 export interface Article {

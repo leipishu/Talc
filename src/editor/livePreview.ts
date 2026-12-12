@@ -34,13 +34,14 @@ function pushTask(sink: Sink, hideMarks: boolean, from: number, to: number): voi
 }
 
 /** 图片引用整段换成图片。先于语法树处理：换成图片之后，
- *  里面的 `![`、`](`、URL 这些标记就都不该再单独上装饰了。 */
+ *  里面的 `![`、`](`、URL 这些标记就都不该再单独上装饰了。
+ *  混合模式也走这条路：那两档都是"看得见排版"的视图，图片没有理由还留着源码。 */
 function pushEmbeds(sink: Sink, embeds: Embed[]): void {
   for (const embed of embeds) {
     if (!inside(embed.from, sink.clip)) continue;
     sink.out.push(
       Decoration.replace({
-        widget: new EmbedWidget(embed.src, embed.alt),
+        widget: new EmbedWidget(embed.src, embed.alt, embed.from, embed.to),
         atomic: true,
       }).range(embed.from, embed.to),
     );
@@ -58,8 +59,9 @@ function collect(
   const hideMarks = level === "wysiwyg";
   const front = frontMatterRange(state);
 
-  // 混合模式保留源码，只有直观模式才把图片整段换掉
-  const embeds = hideMarks ? scanEmbeds(state, clip) : [];
+  // 混合与直观两档都把图片整段换成图片本体；源码模式保留语法，
+  // 靠悬停预览看效果（见 `imageHover`）。
+  const embeds = scanEmbeds(state, clip);
   pushEmbeds(sink, embeds);
   const inEmbed = (from: number, to: number) =>
     embeds.some((embed) => from >= embed.from && to <= embed.to);

@@ -4,6 +4,7 @@ import { featuresOf } from "../ext/features";
 import { hydrateExt } from "../ext/hydrate";
 import { t } from "../i18n";
 import { IconChevron } from "../ui/icons";
+import { hydrateImages } from "./images";
 import type { Article } from "./markdown";
 import { loadRenderer } from "./renderer";
 import { IconButton } from "../ui/kit/core/IconButton";
@@ -62,7 +63,8 @@ function useArticle(source: () => string, active: () => boolean, mode: () => Fea
  *
  *  `text` 由调用方给：博客传那一栏的文档，笔记传当前标签的正文。 */
 /** HTML 换掉之后补渲染公式 / 图表 / 白板。这些渲染器都是按需下载的，
- *  markdown-it 同步渲染只能先留占位块，这里再把占位块换成真内容。 */
+ *  markdown-it 同步渲染只能先留占位块，这里再把占位块换成真内容。
+ *  图片顺带挂上失败占位：本地图片可能在预览打开时就已经取不到。 */
 function useHydrate(
   html: () => string,
   body: () => HTMLDivElement | undefined,
@@ -73,7 +75,9 @@ function useHydrate(
     if (!value) return;
     queueMicrotask(() => {
       const el = body();
-      if (el) hydrateExt(el, featuresOf(mode()));
+      if (!el) return;
+      hydrateExt(el, featuresOf(mode()));
+      hydrateImages(el);
     });
   });
 }

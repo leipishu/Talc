@@ -6,6 +6,7 @@ import { extensions } from "../../app/extensions";
 import { countWords } from "../../app/text";
 import { createEditorState } from "../../editor/kit/base";
 import { attachments } from "../../editor/kit/modules/attachments";
+import { noteMarkdown } from "../../editor/imageMarkdown";
 import { completions } from "../../editor/kit/modules/completion";
 import { COMPS } from "../../editor/kit/modes";
 import { EditorSession } from "../../editor/kit/session";
@@ -13,7 +14,7 @@ import { useEditorSync } from "../../editor/kit/tabSync";
 import type { SessionStore } from "../../editor/kit/session";
 import { createMirror } from "../../editor/mirror";
 import { mark, measure } from "../../perf/marks";
-import { saveAttachmentFile } from "../fs";
+import { saveAttachmentBytes, saveAttachmentFile } from "../fs";
 import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
 import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
@@ -86,8 +87,14 @@ export function notesBuild(
         }),
         attachments({
           root: () => workspace.vault,
-          save: (name, data) =>
-            saveAttachmentFile(workspace.vault ?? "", name, data, notesConfig().attachmentDir),
+          target: async () => {
+            const dir = (notesConfig().attachmentDir || "assets").replace(/\/+$/, "");
+            return { dir, url: `/${dir}` };
+          },
+          save: (name, data, dir) => saveAttachmentFile(workspace.vault ?? "", name, data, dir),
+          saveBytes: (name, bytes, dir) =>
+            saveAttachmentBytes(workspace.vault ?? "", name, bytes, dir),
+          link: (rel) => noteMarkdown(rel),
           done: () => bumpFs(),
         }),
         // 键盘到状态更新：埋点只在 ?profile=1 时生效，生产是空调用
@@ -122,6 +129,8 @@ function restoreCursor(tabId: string, current: () => EditorSession | undefined):
  *  读盘是异步的，期间用户可能已经切到别的标签：那份正文属于发起补读的那一篇，
  *  不能塞进当前正在显示的文档。 */
 function hydrate(tabId: string, current: () => EditorSession | undefined): void {
+  // 图片标签没有正文可补读，也没有编辑器实例
+  if (workspace.tabs[tabId]?.kind === "image") return;
   void ensureTabText(tabId).then(() => {
     const session = current();
     if (!session || session.documentKey !== tabId) return;

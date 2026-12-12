@@ -7,6 +7,18 @@ function replaceOutsideCode(line: string, run: (segment: string) => string): str
     .join("");
 }
 
+/** `![[图.png]]` 是嵌入，不是链接：先把它换成标准图片语法。
+ *  顺序不能反——先转链接的话 `![[x]]` 会变成 `![x](#wikilink:x)`，
+ *  markdown-it 把它当图片，于是预览里出现一张指向锚点的破图。 */
+const EMBED = /!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g;
+
+function embeds(segment: string): string {
+  return segment.replace(EMBED, (_match, target: string, alt?: string) => {
+    const path = String(target).trim();
+    return `![${String(alt ?? path).trim()}](${path})`;
+  });
+}
+
 /** `[[target]]` and `[[target|alias]]` are not CommonMark, so they are rewritten
  *  into ordinary links before parsing. Fenced code is left untouched. */
 export function replaceWikilinks(body: string): string {
@@ -22,7 +34,7 @@ export function replaceWikilinks(body: string): string {
       if (inFence) return line;
 
       return replaceOutsideCode(line, (segment) =>
-        segment.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target, alias) => {
+        embeds(segment).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target, alias) => {
           const label = String(alias ?? target).trim();
           const href = `#wikilink:${encodeURIComponent(String(target).trim())}`;
           return `[${label}](${href})`;

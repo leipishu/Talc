@@ -29,9 +29,10 @@ import { settings } from "../app/settings";
 import { reportCursor } from "../app/cursor";
 import { countWords } from "../app/text";
 import { refreshVault, vault } from "../app/vault";
-import { saveAttachment } from "../ipc";
+import { saveAttachment, saveAttachmentRaw, siteAssetDirs } from "../ipc";
 import { createEditorState } from "./kit/base";
 import { attachments } from "./kit/modules/attachments";
+import { blogMarkdown } from "./imageMarkdown";
 import { completions } from "./kit/modules/completion";
 import { COMPS, guttersFor } from "./kit/modes";
 import { EditorSession } from "./kit/session";
@@ -114,10 +115,20 @@ export function blogBuild(
         }),
         attachments({
           root: () => ctx.session.root,
-          save: async (name, data) => {
-            const root = ctx.session.root;
-            return root ? saveAttachment(root, name, data) : data;
+          // 落点跟着框架走：Hugo 的 static/images、Hexo 的 source/images……
+          target: async () => {
+            const list = await siteAssetDirs(ctx.session.root ?? "").catch(() => []);
+            const pick = list.find((item) => item.recommended) ?? list[0];
+            return pick ? { dir: pick.path, url: pick.url } : { dir: "assets", url: "/assets" };
           },
+          save: async (name, data, dir) => {
+            const root = ctx.session.root;
+            return root ? saveAttachment(root, name, data, dir) : data;
+          },
+          // 直通路径：字节直接过 IPC。示例库没有根，抛错让调用方回退到 data URL
+          saveBytes: (name, bytes, dir) =>
+            saveAttachmentRaw(ctx.session.root ?? "", name, bytes, dir),
+          link: blogMarkdown,
           done: () => refreshVault(),
         }),
       ],
