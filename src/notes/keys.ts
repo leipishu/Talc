@@ -1,5 +1,4 @@
 import { onCleanup, onMount } from "solid-js";
-import { runFormat } from "../editor/format";
 import { showAside } from "./aside/Aside";
 import { capabilities } from "../app/capabilities";
 import { viewOf } from "./editor/cache";
@@ -25,13 +24,19 @@ function inField(target: EventTarget | null): boolean {
   return element.closest("input, textarea, select, [contenteditable='true']") !== null;
 }
 
-/** 编辑器里的 Ctrl+B / Ctrl+I 是排版，不是侧栏。 */
+/** 编辑器里的 Ctrl+B / Ctrl+I 是排版，不是侧栏。
+ *
+ *  排版要读语法树，`editor/format` 因此静态依赖 CodeMirror。这里按需取：
+ *  静态导入会把整个编辑器塞进笔记首屏的依赖闭包（约 96KB gzip）。按键发生时
+ *  编辑器必然已经挂载、那个块早已下载，动态导入只是取缓存，不会多一次往返。 */
 function handleInline(event: KeyboardEvent, key: string): boolean {
   if (key !== "b" && key !== "i") return false;
   const view = viewOf(workspace.activeLeaf);
   if (!view) return false;
   event.preventDefault();
-  runFormat(view, key === "b" ? "bold" : "italic");
+  void import("../editor/format").then((module) =>
+    module.runFormat(view, key === "b" ? "bold" : "italic"),
+  );
   return true;
 }
 

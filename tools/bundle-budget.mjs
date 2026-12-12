@@ -10,6 +10,11 @@
 //
 // 第 2 项用"棘轮"而不是固定预算：现状远高于 60KB 目标，先用基线锁住不增长，
 // 拆分编辑器/预览后再把基线往下调。基线在 tools/bundle-baseline.json。
+//
+// 涨了先看是谁进来，别直接改基线：笔记首屏**不得**静态到达 `editor/**`（CodeMirror
+// 约 96KB gzip）。键盘快捷键这类"编辑器已经挂载才会走"的路径用动态 `import()`，
+// 见 `src/notes/keys.ts` 的 `handleInline`。确认是新增功能带来的合理增长，再
+// `node tools/bundle-budget.mjs --update-baseline` 并说明理由。
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
