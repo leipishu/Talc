@@ -19,10 +19,10 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const PORT = 9451;
 const RUNS = 3;
 const BUDGET_FILE = "tools/boot-baseline.json";
 
@@ -129,9 +129,24 @@ if (!(await reachable(URL_ARG))) {
 }
 
 const samples = [];
-// 第一轮只当热身：操作系统文件缓存、字体缓存、DNS/端口都还没热，冷跑能比稳态
-// 慢一倍。把它算进中位数只会让门禁在 CI 上随机失败。
-for (let run = -1; run < RUNS; run += 1) {
+
+/** 每轮换一个临时端口。固定端口会撞上上一轮被 kill 但还没退干净的 Chrome——
+ *  表现就是 `ECONNREFUSED ::1:9451`，看起来像"基准挂了"，其实是自己踩了自己。 */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() => resolve(address.port));
+    });
+  });
+}
+
+/** 起一个无头 Chrome，打开页面，读探针。失败抛错，由外层重试。 */
+async function sample() {
+  const port = await freePort();
   const profile = mkdtempSync(join(tmpdir(), "talc-boot-"));
   const child = spawn(
     chrome,
@@ -139,9 +154,11 @@ for (let run = -1; run < RUNS; run += 1) {
       "--headless=new",
       "--disable-gpu",
       "--no-sandbox",
+      // 共享 runner 的 /dev/shm 只有 64MB，Chrome 会随机崩在渲染进程上
+      "--disable-dev-shm-usage",
       "--hide-scrollbars",
       "--no-first-run",
-      `--remote-debugging-port=${PORT}`,
+      `--remote-debugging-port=${port}`,
       `--user-data-dir=${profile}`,
       "--window-size=1280,820",
       "about:blank",
@@ -150,28 +167,36 @@ for (let run = -1; run < RUNS; run += 1) {
   );
 
   try {
-    for (let i = 0; i < 60; i += 1) {
-      if (await reachable(`http://localhost:${PORT}/json/version`)) break;
-      await sleep(200);
+    let up = false;
+    for (let i = 0; i < 60 && !up; i += 1) {
+      up = await reachable(`http://localhost:${port}/json/version`);
+      if (!up) await sleep(200);
     }
-    const list = await (await fetch(`http://localhost:${PORT}/json/list`)).json();
-    const page = list.find((item) => item.type === "page");
-    const cdp = await Cdp.connect(page.webSocketDebuggerUrl);
-    await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
-    await cdp.send("Network.enable");
-    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
-    await cdp.send("Page.navigate", { url: PAGE });
+    if (!up) throw new Error("Chrome 没起来：CDP 端口无响应");
 
-    for (let i = 0; i < 100; i += 1) {
-      await sleep(100);
-      const done = await cdp.evaluate(
-        "document.readyState === 'complete' && !!window.talcPerf && window.talcPerf.snapshot().measures.some((m) => m.name === 'app:revealed')",
-      );
-      if (done) break;
+    const list = await (await fetch(`http://localhost:${port}/json/list`)).json();
+    const page = list.find((item) => item.type === "page");
+    if (!page) throw new Error("Chrome 没有可调试的页面");
+
+    const cdp = await Cdp.connect(page.webSocketDebuggerUrl);
+    try {
+      await cdp.send("Page.enable");
+      await cdp.send("Runtime.enable");
+      await cdp.send("Network.enable");
+      await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+      await cdp.send("Page.navigate", { url: PAGE });
+
+      for (let i = 0; i < 100; i += 1) {
+        await sleep(100);
+        const done = await cdp.evaluate(
+          "document.readyState === 'complete' && !!window.talcPerf && window.talcPerf.snapshot().measures.some((m) => m.name === 'app:revealed')",
+        );
+        if (done) break;
+      }
+      return await cdp.evaluate(PROBE);
+    } finally {
+      cdp.close();
     }
-    if (run >= 0) samples.push(await cdp.evaluate(PROBE));
-    cdp.close();
   } finally {
     child.kill();
     await sleep(250);
@@ -181,6 +206,23 @@ for (let run = -1; run < RUNS; run += 1) {
       // 临时目录删不掉不影响结论
     }
   }
+}
+
+// 第一轮只当热身：操作系统文件缓存、字体缓存、DNS/端口都还没热，冷跑能比稳态
+// 慢一倍。把它算进中位数只会让门禁在 CI 上随机失败。
+for (let run = -1; run < RUNS; run += 1) {
+  let value = null;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      value = await sample();
+      break;
+    } catch (error) {
+      // 无头浏览器偶发启动失败不该把整条 CI 判红：重试一次，两次都挂才算真挂
+      if (attempt === 2) throw error;
+      console.warn(`采样失败，重试一次：${error.message}`);
+    }
+  }
+  if (run >= 0) samples.push(value);
 }
 
 function median(values) {
