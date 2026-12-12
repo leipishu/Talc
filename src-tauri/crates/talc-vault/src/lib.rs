@@ -14,7 +14,10 @@ mod tree;
 #[cfg(test)]
 mod tests;
 
-pub use attachment::{save_attachment, write_conflict};
+pub use attachment::{
+    copy_attachment, percent_decode, probe_asset, save_attachment, save_attachment_bytes,
+    write_conflict,
+};
 pub use io::{
     create_dir, create_note, read_text, read_text_detected, rename_path, stamp, write_text,
     write_text_encoded, write_text_with_snapshot, write_text_with_snapshot_encoded, DecodedText,

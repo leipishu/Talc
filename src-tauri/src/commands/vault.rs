@@ -192,6 +192,48 @@ pub fn save_attachment(
     talc_vault::save_attachment(&base, &name, &data, dir.as_deref())
 }
 
+/// 附件直通：字节从 `InvokeBody::Raw` 直接进磁盘，不再绕 base64 与 JSON。
+///
+/// 元数据只能走头部，而 HTTP 头只允许 ASCII——中文路径由前端
+/// `encodeURIComponent` 编码，这里解回来。前端在命令不可用时回退到
+/// `save_attachment`，所以老壳 / 老 WebView 仍然能落盘。
+#[tauri::command]
+pub fn save_attachment_raw(request: tauri::ipc::Request<'_>) -> Result<String> {
+    let root = header(&request, "x-talc-root")
+        .ok_or_else(|| AppError::new(codes::PATH_EMPTY, "x-talc-root"))?;
+    let name = header(&request, "x-talc-name")
+        .ok_or_else(|| AppError::new(codes::PATH_EMPTY, "x-talc-name"))?;
+    let dir = header(&request, "x-talc-dir");
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AppError::new(codes::FILE_EMPTY, "raw body expected"));
+    };
+
+    let base = normalize(&root)?;
+    talc_vault::save_attachment_bytes(&base, &name, bytes, dir.as_deref())
+}
+
+/// 头部的值解成 UTF-8 字符串；缺省或非 ASCII 一律当作没给。
+fn header(request: &tauri::ipc::Request<'_>, name: &str) -> Option<String> {
+    let raw = request.headers().get(name)?.to_str().ok()?;
+    Some(talc_vault::percent_decode(raw))
+}
+
+/// 把库外的图片复制进库（图片对话框的「浏览文件」），返回相对库根的路径。
+#[tauri::command]
+pub fn copy_attachment(root: String, from: String, dir: Option<String>) -> Result<String> {
+    let base = normalize(&root)?;
+    let source = normalize(&from)?;
+    talc_vault::copy_attachment(&base, &source, dir.as_deref())
+}
+
+/// 图片加载失败时问一句"这个文件还在不在"，占位符据此给原因。
+/// 返回字节数；不存在或读不到就是 `None`。
+#[tauri::command]
+pub fn asset_probe(path: String) -> Result<Option<u64>> {
+    let target = normalize(&path)?;
+    Ok(talc_vault::probe_asset(&target))
+}
+
 /// 覆盖磁盘前把磁盘版本留一份到 `.talc/conflicts/`。
 #[tauri::command]
 pub fn write_conflict(root: String, name: String, content: String) -> Result<String> {

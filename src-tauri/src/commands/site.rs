@@ -6,9 +6,17 @@ use talc_core::{normalize, Result};
 use tauri::{AppHandle, Emitter};
 
 use talc_site::{
-    Article, ConfigEntry, ConfigFileInfo, DataFile, InstallResult, Issue, PatchResult, Section,
-    SiteIssue, ThemeInfo,
+    Article, AssetDir, ConfigEntry, ConfigFileInfo, DataFile, InstallResult, Issue, PatchResult,
+    Section, SiteIssue, ThemeInfo,
 };
+
+/// 图片落点候选：各框架的官方静态目录在前，仓库里已有的静态目录在后。
+/// 前端据此填下拉框，并把 URL 前缀映射回真实目录（`/images/x.png` → `static/images/x.png`）。
+#[tauri::command]
+pub fn site_asset_dirs(root: String) -> Result<Vec<AssetDir>> {
+    let target = normalize(&root)?;
+    Ok(talc_site::asset_dirs(&target))
+}
 
 #[tauri::command]
 pub fn list_articles(path: String) -> Result<Vec<Article>> {

@@ -32,10 +32,91 @@ fn safe_relative(input: &str) -> Result<PathBuf> {
 /// 返回相对库根的路径，正文里直接写成 `![[assets/xxx.png]]`。
 pub fn save_attachment(root: &Path, name: &str, base64: &str, dir: Option<&str>) -> Result<String> {
     let bytes = decode_base64(base64)?;
+    save_attachment_bytes(root, name, &bytes, dir)
+}
+
+/// 原始字节落盘（`save_attachment_raw` 的直通路径）。
+///
+/// 8MB 的图片走 base64 要先变成 10.7MB 的字符串、再进一次 JSON、Rust 侧再解回来，
+/// 同一张图在内存里同时存在三份。这条路直接从 `InvokeBody::Raw` 拿字节。
+/// base64 那条老路也复用它——两条路径落到磁盘上的结果必须一模一样
+/// （目录按需创建、重名加序号），否则回退路径会写出第二套行为。
+pub fn save_attachment_bytes(
+    root: &Path,
+    name: &str,
+    bytes: &[u8],
+    dir: Option<&str>,
+) -> Result<String> {
     if bytes.is_empty() {
         return Err(AppError::new(codes::FILE_EMPTY, name.to_string()));
     }
+    write_bytes(root, name, bytes, dir)
+}
 
+/// 把库外的文件复制进来（图片对话框的「浏览文件」）。
+///
+/// 只读源文件、不移动它：用户选的是"把这张图放进博客"，不是"把它从相册搬走"。
+/// 名字沿用原文件名，重名由 `write_bytes` 加序号。
+pub fn copy_attachment(root: &Path, from: &Path, dir: Option<&str>) -> Result<String> {
+    let bytes = fs::read(from).map_err(|err| match err.kind() {
+        std::io::ErrorKind::NotFound => {
+            AppError::new(codes::FILE_NOT_FOUND, from.display().to_string())
+        }
+        _ => AppError::io(codes::FILE_UNREADABLE, &err),
+    })?;
+    let name = from
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "image".to_string());
+    save_attachment_bytes(root, &name, &bytes, dir)
+}
+
+/// 图片加载失败时问一句"文件到底在不在"。
+///
+/// 占位符要把原因说清楚："文件不存在"和"文件在但解不开"是两种完全不同的
+/// 处置方式（前者改路径，后者换图或换格式）。返回字节数；不存在、是目录、
+/// 没权限一律 `None`。
+pub fn probe_asset(path: &Path) -> Option<u64> {
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    Some(meta.len())
+}
+
+/// HTTP 头只允许 ASCII，中文路径由前端 `encodeURIComponent` 编码后传进来。
+/// 非法转义原样保留：宁可路径不对，也别把整条命令打回去。
+pub fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            if let (Some(high), Some(low)) =
+                (hex_value(bytes[index + 1]), hex_value(bytes[index + 2]))
+            {
+                out.push((high << 4) | low);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// 落盘本身：建目录、重名加序号、写字节，返回相对库根的路径。
+fn write_bytes(root: &Path, name: &str, bytes: &[u8], dir: Option<&str>) -> Result<String> {
     let relative = safe_relative(dir.unwrap_or(ASSET_DIR))?;
     let dir = root.join(&relative);
     fs::create_dir_all(&dir).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
@@ -48,7 +129,7 @@ pub fn save_attachment(root: &Path, name: &str, base64: &str, dir: Option<&str>)
         bump += 1;
     }
 
-    fs::write(&target, &bytes).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
+    fs::write(&target, bytes).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     let file = target
         .file_name()
         .map(|n| n.to_string_lossy().to_string())

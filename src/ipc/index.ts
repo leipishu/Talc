@@ -24,6 +24,7 @@ import { requireDesktop } from "./desktop";
 
 export { isDesktop, DesktopOnlyError } from "./desktop";
 export * from "./assoc";
+export * from "./assets";
 export * from "./git";
 
 export type { Node as VaultNode } from "./bindings/Node";
@@ -121,16 +122,6 @@ export type { ObsidianProfile } from "./bindings/ObsidianProfile";
 export async function probeObsidian(root: string): Promise<ObsidianProfile> {
   requireDesktop();
   return invoke<ObsidianProfile>("notes_probe_obsidian", { root });
-}
-
-export async function saveAttachment(
-  root: string,
-  name: string,
-  data: string,
-  dir?: string,
-): Promise<string> {
-  requireDesktop();
-  return invoke<string>("save_attachment", { root, name, data, dir });
 }
 
 /** 覆盖磁盘前先备份磁盘版本，返回备份的相对路径。 */

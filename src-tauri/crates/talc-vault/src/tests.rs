@@ -223,6 +223,67 @@ fn saves_attachments_without_overwriting() {
 }
 
 #[test]
+fn writes_raw_bytes_and_dedupes_names() {
+    let dir = sandbox("attach-raw");
+    let first = save_attachment_bytes(&dir, "图 1.png", &[0x89, 0x50, 0x4e, 0x47], None).unwrap();
+    let second = save_attachment_bytes(&dir, "图 1.png", &[0x01], None).unwrap();
+
+    assert_eq!(first, "assets/图 1.png");
+    assert_eq!(second, "assets/图 1 2.png");
+    assert_eq!(
+        fs::read(dir.join(&first)).unwrap(),
+        vec![0x89, 0x50, 0x4e, 0x47]
+    );
+    assert_eq!(
+        save_attachment_bytes(&dir, "empty.png", &[], None)
+            .unwrap_err()
+            .code,
+        "file.empty"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn copies_an_outside_file_into_the_vault() {
+    let dir = sandbox("attach-copy");
+    let source = std::env::temp_dir().join(format!("talc-pick-{}.png", std::process::id()));
+    fs::write(&source, b"png bytes").unwrap();
+
+    let rel = copy_attachment(&dir, &source, Some("static/images")).unwrap();
+    assert!(rel.replace('\\', "/").starts_with("static/images/"));
+    assert_eq!(fs::read(dir.join(&rel)).unwrap(), b"png bytes");
+    assert!(source.exists(), "复制不是搬走，源文件必须留着");
+
+    assert_eq!(
+        copy_attachment(&dir, &source.with_extension("missing"), None)
+            .unwrap_err()
+            .code,
+        "file.not_found"
+    );
+    let _ = fs::remove_file(&source);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn probes_assets_and_decodes_percent_escapes() {
+    let dir = sandbox("attach-probe");
+    let file = dir.join("a.png");
+    fs::write(&file, b"1234").unwrap();
+
+    assert_eq!(probe_asset(&file), Some(4));
+    assert_eq!(probe_asset(&dir), None, "目录不算图片");
+    assert_eq!(probe_asset(&dir.join("missing.png")), None);
+
+    assert_eq!(
+        percent_decode("%E4%B8%AD%E6%96%87/a%20b.png"),
+        "中文/a b.png"
+    );
+    assert_eq!(percent_decode("100%"), "100%");
+    assert_eq!(percent_decode("plain"), "plain");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn honors_custom_attachment_dir() {
     let dir = sandbox("attach-custom");
     let rel = save_attachment(&dir, "a.png", "aGVsbG8=", Some("files/images")).unwrap();

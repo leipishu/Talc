@@ -12,6 +12,7 @@ import {
   restoreTrash,
   revealPath,
   saveAttachment,
+  saveAttachmentRaw,
   trashPath,
   writeConflict,
 } from "../ipc";
@@ -179,6 +180,17 @@ export async function saveAttachmentFile(
 ): Promise<string> {
   if (isDemoVault(root)) return data;
   return saveAttachment(root, name, data, dir);
+}
+
+/** 直通写盘：字节直接过 IPC，不经过 base64。示例库没有磁盘，抛错让调用方回退。 */
+export async function saveAttachmentBytes(
+  root: string,
+  name: string,
+  bytes: Uint8Array,
+  dir?: string,
+): Promise<string> {
+  if (isDemoVault(root)) throw new Error("demo vault has no disk");
+  return saveAttachmentRaw(root, name, bytes, dir);
 }
 
 export async function listTrashEntries(root: string): Promise<TrashEntry[]> {
