@@ -1,8 +1,8 @@
-# Talc
-
 <p align="center">
   <img src="docs/assets/talc-icon.png" alt="Talc 图标" width="88" />
 </p>
+
+<h1 align="center">Talc</h1>
 
 <p align="center">
   <strong>一个全能的Markdown编辑器</strong><br />
