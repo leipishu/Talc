@@ -1,4 +1,4 @@
-import type MarkdownIt from "markdown-it";
+import type { MarkdownIt } from "markdown-it";
 import type { FeatureFlags } from "../app/features";
 import { escapeHtml } from "./html";
 import type { ExtKind } from "./blockSource";
