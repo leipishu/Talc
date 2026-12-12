@@ -1,7 +1,8 @@
 # 参与贡献
 
-感谢你改进 Talc。本文件说明如何把改动顺利送进仓库；架构细节与 AI 代理约定见
-[AGENTS.md](AGENTS.md)，许可证见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+感谢你改进 Talc。README 面向使用者，只讲 Talc 能做什么；这里收集开发与维护所需的
+全部细节。架构约定与 AI 代理约定见 [AGENTS.md](AGENTS.md)，许可证见
+[LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
 ## 开发环境
 
@@ -27,7 +28,7 @@ pnpm typecheck      # TypeScript 类型检查
 pnpm lint           # ESLint
 pnpm format         # Prettier 写入
 pnpm format:check   # Prettier 检查
-pnpm check          # typecheck + lint + format:check
+pnpm check          # typecheck + lint + format:check + IPC / 行数 / 错误码 / 样式检查
 pnpm build          # 类型检查 + 前端构建，产物在 dist/
 pnpm tauri          # Tauri CLI 透传
 ```
@@ -39,6 +40,9 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test -p talc-core -p talc-md -p talc-vault -p talc-site
 cargo check -p talc          # 先执行 pnpm build，命令会嵌入 dist/
+
+# 一万篇夹具的性能冒烟（不进 CI）
+cargo test -p talc-index --release -- --ignored --nocapture
 ```
 
 调试 URL 参数（浏览器开发时有用）：`?route=blog|notes|simple`、`?theme=dark|light|sepia`、
@@ -46,12 +50,44 @@ cargo check -p talc          # 先执行 pnpm build，命令会嵌入 dist/
 
 ## 代码放在哪里
 
-- 界面与每次按键都会走到的逻辑放在 `src/`；文件、进程、批量扫描放在
-  `src-tauri/crates/`；`src/ipc/` 是两侧唯一的调用边界。
-- 不要在组件里直接调用 `invoke`。新命令要同时补上类型化封装、Rust 命令和 handler 注册。
-- 三种模式（blog / notes / simple）各自持有会话状态，切走再切回应原样恢复。新增全局
-  状态前先确认它确实需要跨模式共享。
-- 用户可见文案通过 `t("key")` 获取；先在 `zh-CN.json` 加键，再补齐 `en-US.json`。
+界面与每次按键都会走到的逻辑放在 `src/`；文件、进程、批量扫描放在 `src-tauri/crates/`；
+`src/ipc/` 是两侧唯一的调用边界。不要在组件里直接调用 `invoke`。新命令要同时补上类型化封装、
+Rust 命令和 handler 注册。三种模式（blog / notes / simple）各自持有会话状态，切走再切回
+应原样恢复。新增全局状态前先确认它确实需要跨模式共享。用户可见文案通过 `t("key")` 获取；
+先在 `zh-CN.json` 加键，再补齐 `en-US.json`。
+
+```text
+src/
+├── app/        应用装配、全局状态、快捷键
+│   └── modes/  模式注册表、会话、上下文（三个模式互不共享状态）
+├── notes/      笔记模式：独立外壳、布局树、面板、索引查询、命令面板
+├── ui/         外壳与面板
+│   ├── shell/  标题栏、工具条、侧栏框、模式菜单
+│   ├── blog/   博客模式：文章库、属性抬头、站点、状态栏
+│   └── simple/ 简单模式
+├── editor/     CodeMirror 6 集成、实时预览装饰、主题
+├── preview/    markdown 渲染与预览容器
+├── ipc/        与 Rust 的类型化边界（唯一出口）
+├── doc/        front-matter 解析与补丁
+├── i18n/       多语言字典与 t()
+└── styles/     设计令牌与样式
+src-tauri/
+├── src/        Tauri 命令层（只做参数校验与转发）
+└── crates/
+    ├── talc-core    结构化错误、路径规范化
+    ├── talc-md      front-matter 补丁、markdown 渲染
+    ├── talc-vault   文件树、安全文本读写
+    ├── talc-site    站点探测
+    ├── talc-git     Git 状态、提交、推送
+    ├── talc-index   笔记索引：解析、链接解析、查询、改名联动、图谱
+    ├── talc-watch   库级文件监听（300ms 防抖）
+    ├── talc-job     可取消的后台命令与进度事件
+    ├── talc-dev     站点开发服务器与本地代理
+    └── talc-assoc   .md 文件关联（仅 Windows 有实现）
+docs/adr/       架构决策记录
+```
+
+完整目录职责与不可绕过的约束以 [AGENTS.md](AGENTS.md) 为准；代码与配置冲突时以代码为准。
 
 ## 提交前自检
 
@@ -62,6 +98,8 @@ cargo check -p talc          # 先执行 pnpm build，命令会嵌入 dist/
 4. 新增依赖时确认许可证属于 MIT / Apache-2.0 / BSD / ISC，并在 PR 中说明用途；同步更新
    [NOTICE.md](NOTICE.md)。
 5. 不要提交 `node_modules/`、`dist/`、`target/` 或本地日志。
+6. TS 单文件 ≤ 300 行，Rust 单文件 ≤ 400 行；单函数 ≤ 60 行、嵌套 ≤ 4 层。Rust 的
+   历史欠账登记在 `tools/line-budget.json`，棘轮只允许变小。
 
 lefthook 会在 `pre-commit` 检查暂存文件的格式并跑 typecheck，在 `commit-msg` 跑 commitlint。
 
@@ -97,8 +135,8 @@ pnpm bench --update-baseline     # 把本机结果写成基线，后续对比超
 有意增大时先在本地跑 `pnpm bench:bundle --update-baseline` 并提交基线。
 
 夹具默认 1 万篇、固定随机种子，放在 `.perf/fixture`（已 gitignore），第二次运行直接复用。
-夜间 job 允许超出预算 20% 再失败，同时把上一次报告作为参考基线打印差值（不参与失败判定）；内存只在 Linux 上有读法，
-其他平台显示为 `—` 并跳过。
+夜间 job 允许超出预算 20% 再失败，同时把上一次报告作为参考基线打印差值（不参与失败判定）；
+内存只在 Linux 上有读法，其他平台显示为 `—` 并跳过。
 
 前端冒烟基准（无头 Chrome，起生产构建的预览）：
 
@@ -132,6 +170,73 @@ await spanAsync("notes:index-open", () => api.openIndex(root));
 4. 面板开合用 `transform/width` + `contain: layout paint`，不触发整树重排。
 5. 切换标签只 `setState`，不重建 `EditorView`。
 6. 每帧回调合并到 `requestAnimationFrame`，`ResizeObserver` 不得直接改布局。
+
+## 站点预览配置
+
+预览解析的设计见 [ADR-0005](docs/adr/0005-preview-resolver.md)：优先借真实页面的容器与
+样式表，再逐级降级。当前实现只有内置排版，且只在源码模式出现；站点主题预览
+（借真实页面、借样式表、运行站点）已暂时移除。
+
+自定义站点写一份配置即可，不需要改代码：
+
+```json
+{
+  "base": "dist",
+  "page": "dist/index.html",
+  "container": ".prose",
+  "css": ["dist/assets"]
+}
+```
+
+「站点」面板会显示这次用了哪一级、借了哪个页面、哪几个样式表，并说明降级原因；
+「写入配置」把当前探测结果落成文件，用户在它上面改就行。
+
+## 笔记索引实现
+
+笔记的搜索、反链、出链、标签、大纲、双链补全都走 `talc-index` 的同一份内存索引，
+不要另写全库遍历。索引是**缓存**，不是真相；任何不一致以磁盘为准。
+
+- 打开库时读 `.talc/index/index.v1`（JSON，带版本与库根指纹），对不上就全量重建。
+- 库在 git 仓库里时，打开时把 `.talc/` 补进仓库的本地忽略列表
+  （`.git/info/exclude`，不改被跟踪的 `.gitignore`），已忽略则不动。
+- `talc-watch` 监听库内改动，安静 300ms 后批量增量更新。
+- 每 30 秒按 mtime 对账一次，补上监听丢掉的改动（`git checkout`、网络盘）。
+- 索引坏了、丢了都不影响正文：最坏情况是重开库时多花一秒重建。
+
+实测（release，一万篇 × 约 30 行）：首次索引 0.96s，单文件增量 0.6ms，全文查询 48ms。
+预算与降级顺序见 `docs/rfc/0007` §5.9。
+
+## 启动路径
+
+窗口默认隐藏，前端画完首屏才叫醒它。因此"启动"指**进程启动到首屏可见**，分两段，
+只有第二段是应用能控制的：
+
+| 段                   | 生产构建 | 开发模式 | 说明                                      |
+| -------------------- | -------- | -------- | ----------------------------------------- |
+| 进程 → WebView2 就绪 | ~300ms   | ~300ms   | 运行时初始化，改不了                      |
+| 页面 → 首屏可见      | ~140ms   | ~220ms   | 入口求值 40/100ms + 首次布局 ~70ms + 绘制 |
+
+量法（不依赖桌面壳，只跑前端）：
+
+```bash
+pnpm dev                                    # 开发模式
+node tools/boot-bench.mjs --url http://localhost:5183/
+pnpm build && npx vite preview --port 5184  # 生产构建
+node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
+```
+
+基线在 `tools/boot-baseline.json`，超过 10% 视为回归（第一轮当热身，不计入中位数）。
+CI 的 `web` job 会跑一遍并**硬判请求数与字节数**；耗时在共享 runner 上会抖 2 倍，
+本地想看时间门禁加 `--enforce-timing`。
+
+三条结构性约束：
+
+- **露面要等首屏块。** 启动台、笔记外壳、工作区都是按需块，`firstScreen()` 等到货
+  之后才叫醒窗口——否则用户先看见一张空画布，卡片随后弹进来。启动台保持独立块，
+  不是并进入口：并进去会让每个模式的静态闭包都背上它的模块依赖。
+- **首屏之前只做画像素的事。** 快捷键、生命周期副作用、右键菜单与 tooltip 挂在
+  `ShellRuntime` 里，由 `main.tsx` 在窗口露面后置位（`src/app/boot.ts`）。
+- **预取不排队。** 首帧之后 3 路并发拉编辑器与各面板，失败无所谓。
 
 ## 提交与分支
 
@@ -173,7 +278,8 @@ issue 关闭后由 `.github/workflows/issue-labels.yml` 自动收尾（逻辑在
 
 ## 重构
 
-本项目曾今尝试过使用GPUI重构，但由于UI的复杂性和精力有限，重构以较为失败的结局告终。因此，为避免精力浪费，在本条目被移除之前不要向项目提交任何与应用框架重构有关的PR（会被立即关闭）
+本项目曾尝试用 GPUI 重构，但因 UI 复杂性与精力有限，结果并不理想。在本条目移除之前，
+不要提交应用框架重构相关的 PR（会被立即关闭）。
 
 ## 许可
 
