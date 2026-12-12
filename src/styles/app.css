@@ -30,13 +30,10 @@
 .tb-right {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: 1 1 0;
-  min-width: 0;
-}
-.tb-right {
   justify-content: flex-end;
   gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* 品牌：滑石 + 描线字样 */
@@ -464,14 +461,19 @@ body.is-tab-dragging .tip {
   align-items: center;
   gap: 7px;
   font-size: 11px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
-  opacity: 0.55;
+  /* text-3 再叠 0.55 只剩约 1.8:1，等于看不见；这里改用 text-2 + 0.75，
+     静止时约 3.5:1、悬停回满——仍然退在后面，但读得出 */
+  opacity: 0.75;
   pointer-events: none;
   transition: opacity var(--t-mid) var(--ease);
 }
 .ws--simple:hover .simple-foot {
-  opacity: 0.9;
+  opacity: 1;
+}
+.simple-foot .is-dirty {
+  color: var(--modified);
 }
 .simple-foot__dot {
   width: 3px;
@@ -906,24 +908,25 @@ body.is-resizing-row {
   padding: 2px 4px 12px;
 }
 .site__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
   align-items: baseline;
   gap: 8px;
   padding: 6px 8px;
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
 }
-.site__row span {
-  flex: none;
-  width: 52px;
-  color: var(--text-3);
+/* 只认直接子元素：内容根那一行的路径写在 <b> 里，别再被当成标签列压成 76px */
+.site__row > span {
+  color: var(--text-2);
 }
 .site__row b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 400;
-  color: var(--text-2);
+  font-size: var(--fs-ui);
+  color: var(--text-1);
 }
 
 /* ── Daily panel ────────────────────────────────────────── */
@@ -1079,7 +1082,7 @@ body.is-dragging * {
   align-items: center;
   gap: 6px;
   min-height: 20px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
 }
 .wcard__mode {
@@ -1094,7 +1097,7 @@ body.is-dragging * {
 }
 .wcard__count {
   margin-left: auto;
-  font-size: 10px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -1128,7 +1131,7 @@ body.is-dragging * {
 .wcard__doc {
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1177,7 +1180,7 @@ body.is-dragging * {
   max-width: 110px;
   padding: 4px 8px;
   border-radius: var(--r-sm);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-2);
   background: var(--bg-hover);
   transition:
@@ -1241,7 +1244,7 @@ body.is-dragging * {
   color: var(--text-1);
 }
 .ocard__action {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
 }
 .ocard:hover .ocard__action {
@@ -1350,7 +1353,7 @@ body.is-dragging * {
   white-space: nowrap;
 }
 .fav__time {
-  font-size: 10px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
 }
 .fav__empty {
@@ -1382,11 +1385,11 @@ body.is-dragging * {
   align-items: center;
   justify-content: space-between;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
 }
 .cal__month {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
 }
 .cal__nav {
@@ -1417,7 +1420,7 @@ body.is-dragging * {
 }
 .cal__weekdays span {
   text-align: center;
-  font-size: 9.5px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
 }
 .cal__grid {
@@ -1432,7 +1435,7 @@ body.is-dragging * {
   place-items: center;
   height: 18px;
   border-radius: 5px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
@@ -1473,7 +1476,7 @@ body.is-dragging * {
 }
 .cal__scale em {
   font-style: normal;
-  font-size: 9px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
 }
 .cal__scale i {
@@ -1654,7 +1657,7 @@ body.is-dragging * {
   background: color-mix(in srgb, var(--accent) 10%, var(--bg-bar));
 }
 .minimal__label {
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
 }
 .minimal__name {
@@ -1675,7 +1678,7 @@ body.is-dragging * {
   position: absolute;
   top: 15px;
   right: 18px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--text-meta);
 }
 .minimal__card--new .minimal__name {
@@ -1771,7 +1774,7 @@ body.is-dragging * {
   flex: none;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   color: var(--modified);
   background: rgba(255, 159, 10, 0.14);
 }

@@ -1002,7 +1002,7 @@
   border-radius: 3px;
   background: var(--bg-active);
   color: var(--text-3);
-  font-size: 10px;
+  font-size: var(--fs-meta);
 }
 
 .noutline__row {
@@ -1138,7 +1138,7 @@
   border: 0;
   background: transparent;
   color: var(--text-3);
-  font-size: 9px;
+  font-size: var(--fs-meta);
   line-height: 1;
   cursor: default;
   transition: transform var(--t-fast) var(--ease);

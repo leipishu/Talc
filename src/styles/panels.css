@@ -663,9 +663,9 @@
 .git-list li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   height: 24px;
-  padding: 0 4px;
+  padding: 0 2px 0 0;
   border-radius: 4px;
   font-size: var(--fs-ui);
   color: var(--text-2);
@@ -676,7 +676,7 @@
 .git-flag {
   width: 12px;
   text-align: center;
-  font-size: 10px;
+  font-size: var(--fs-meta);
   color: var(--modified);
 }
 .git-path {
@@ -799,7 +799,8 @@
 .art-meta {
   flex: none;
   font-size: var(--fs-meta);
-  color: var(--text-3);
+  /* 日期是信息，不是装饰：text-3 在深浅两套主题下都低于 4.5:1 */
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 .art-hint {
@@ -908,7 +909,7 @@
   border-radius: 3px;
   background: var(--bg-active);
   color: var(--text-2);
-  font-size: 10px;
+  font-size: var(--fs-meta);
 }
 .bsearch__date {
   flex: none;
@@ -1028,50 +1029,60 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 2px 4px 8px;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
+  font-size: var(--fs-ui);
+  color: var(--text-1);
 }
-.check__run {
+/* 分组标题：严重度就是阅读顺序，不再按后端返回顺序平铺 */
+.check__title {
+  margin: 12px 4px 2px;
   font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-.check__run:hover {
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--text-2);
 }
 .check__item {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 8px;
   padding: 6px 8px;
+  border-left: 2px solid transparent;
   border-radius: var(--r-sm);
   font-size: var(--fs-ui);
 }
 .check__item:hover {
   background: var(--bg-hover);
 }
-.check__level {
-  flex: none;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
+/* 行与行之间留一道缝：贴在一起时整组读作一块，等级色条会连成一条长线，
+   hover 的底色也糊成一片。只加在相邻行之间，组尾不多出空白。 */
+.check__item + .check__item {
+  margin-top: 4px;
 }
-.check__item.is-error .check__level {
-  color: var(--danger);
+/* 等级只留在左边线上：一行里再塞一个 11px 的等级词，等级和消息会互相抢视线 */
+.check__item[data-level="error"] {
+  border-left-color: var(--danger);
 }
-.check__item.is-warn .check__level {
-  color: var(--modified);
+.check__item[data-level="warn"] {
+  border-left-color: var(--modified);
 }
+.check__item[data-level="note"] {
+  border-left-color: var(--accent-blue);
+}
+/* 消息最多两行：侧栏可用宽只有约 178px，单行省略会把整句吞掉 */
 .check__message {
   flex: 1;
-  color: var(--text-2);
+  min-width: 0;
+  color: var(--text-1);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .check__line {
   flex: none;
+  font-family: var(--font-mono);
   font-size: var(--fs-meta);
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1356,7 +1367,7 @@
   border-radius: 999px;
   background: var(--danger);
   color: #fff;
-  font-size: 9.5px;
+  font-size: var(--fs-meta);
   line-height: 14px;
 }
 .git-day {
@@ -1364,7 +1375,7 @@
   top: 0;
   z-index: 1;
   padding: 8px 8px 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.04em;
   color: var(--text-3);
   background: linear-gradient(var(--bg-sidebar) 72%, transparent);
@@ -1381,7 +1392,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: var(--accent-soft);
-  font-size: 9.5px;
+  font-size: var(--fs-meta);
   color: var(--text-1);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1490,13 +1501,13 @@
 }
 .git-branch__date {
   flex: none;
-  font-size: 10px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
 }
 .git-mini.is-wide {
   width: auto;
   padding: 0 7px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   opacity: 0;
 }
 .git-branch:hover .git-mini.is-wide,
@@ -1663,14 +1674,10 @@
 .git-group {
   margin: 10px 0 2px;
   padding: 0 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-3);
-}
-.git-list li {
-  gap: 2px;
-  padding: 0 2px 0 0;
 }
 .git-row {
   flex: 1;
@@ -1728,9 +1735,6 @@
 .git-commit:hover {
   background: var(--bg-hover);
 }
-.git-history li {
-  padding: 0;
-}
 .git-history li:hover {
   background: none;
 }
@@ -1773,7 +1777,7 @@
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--bg-inset);
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.04em;
   color: var(--text-2);
 }
@@ -1863,7 +1867,7 @@
 }
 .dvs__flag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   text-align: center;
   color: var(--modified);
@@ -1882,7 +1886,7 @@
   display: flex;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
 }
 .dvs__railstats b {
@@ -2005,7 +2009,7 @@
 .dvr__no {
   padding-right: 6px;
   text-align: right;
-  font-size: 10.5px;
+  font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
   user-select: none;
