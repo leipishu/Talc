@@ -935,18 +935,6 @@ body.is-resizing-row {
   gap: 10px;
   padding: var(--sp-3);
 }
-.daily__date {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-ui);
-  color: var(--text-2);
-}
-.daily__hint {
-  margin: 0;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
 
 /* ── Launcher ───────────────────────────────────────────── */
 /* 两种视图：卡片是 4 列网格（可改尺寸），列表是紧凑索引。
@@ -1136,11 +1124,6 @@ body.is-dragging * {
   font-size: 11.5px;
   color: var(--text-meta);
 }
-.wcard__pin {
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-}
 .wcard__path,
 .wcard__doc {
   overflow: hidden;
@@ -1158,11 +1141,6 @@ body.is-dragging * {
   align-items: center;
   gap: 10px;
   margin-top: auto;
-}
-.wcard__meta {
-  font-size: 10.5px;
-  color: var(--text-meta);
-  font-variant-numeric: tabular-nums;
 }
 .ws-cta {
   display: inline-flex;
@@ -1705,28 +1683,6 @@ body.is-dragging * {
   color: var(--text-2);
 }
 
-/* 浮岛里的视图切换 */
-.island__views {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  margin-bottom: 4px;
-  background: var(--bg-canvas);
-  border: 1px solid var(--stroke);
-  border-radius: 6px;
-}
-.island__views button {
-  flex: 1;
-  height: 22px;
-  border-radius: 4px;
-  font-size: 10.5px;
-  color: var(--text-3);
-}
-.island__views button.is-on {
-  color: var(--text-1);
-  background: var(--bg-active);
-}
-
 @media (max-width: 820px) {
   .launcher__stage {
     padding: 36px 20px 88px;
@@ -1756,13 +1712,6 @@ body.is-dragging * {
   }
   .wcard {
     grid-column: span min(var(--w, 1), 2);
-  }
-  .heat__body {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .heat__stats {
-    margin-left: 0;
   }
 }
 
