@@ -4,6 +4,9 @@
 全部细节。架构约定与 AI 代理约定见 [AGENTS.md](AGENTS.md)，许可证见
 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
+安全漏洞**不要开公开 Issue**，请按 [SECURITY.md](SECURITY.md) 走私密报告；安全边界、
+已知取舍与依赖门禁也写在那份文档里。
+
 ## 开发环境
 
 | 要求     | 版本                                                            |
