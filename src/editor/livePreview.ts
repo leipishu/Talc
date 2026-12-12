@@ -2,7 +2,12 @@ import { syntaxTree } from "@codemirror/language";
 import { frontMatterField, frontMatterRange } from "./frontMatterField";
 import { lineOf, markOf } from "./deco";
 import { TaskWidget } from "./taskWidget";
-import { EmbedWidget, scanEmbeds, type Embed } from "./embed";
+import { scanEmbeds } from "./embedScan";
+import type { EmbedRef } from "./embedRef";
+import { ImageWidget } from "./embed";
+import { NoteEmbedWidget } from "./noteEmbed";
+import { notePathReader } from "./notePath";
+import { embedRevealField, isRevealed } from "./embedReveal";
 import { handleInline, INLINE, isWikiMark } from "./inline";
 import { silentJump } from "./silent";
 import type { FeatureMode } from "../app/features";
@@ -33,25 +38,49 @@ function pushTask(sink: Sink, hideMarks: boolean, from: number, to: number): voi
   sink.out.push(Decoration.replace({ widget: new TaskWidget(done, from, to) }).range(from, to));
 }
 
-/** 图片引用整段换成图片。先于语法树处理：换成图片之后，
+/** 嵌入引用整段换成本体。先于语法树处理：换掉之后，
  *  里面的 `![`、`](`、URL 这些标记就都不该再单独上装饰了。
- *  混合模式也走这条路：那两档都是"看得见排版"的视图，图片没有理由还留着源码。 */
-function pushEmbeds(sink: Sink, embeds: Embed[]): void {
-  for (const embed of embeds) {
-    if (!inside(embed.from, sink.clip)) continue;
+ *  混合模式也走这条路：那两档都是"看得见排版"的视图，嵌入没有理由还留着源码。
+ *
+ *  图片与笔记在这里分岔：图片去 `ImageWidget`，笔记去 `NoteEmbedWidget`。
+ *  笔记嵌入只在笔记模式里渲染——博客与简单模式没有库和索引，保持纯文本
+ *  （以前它会被当成图片，于是博客里出现一张指向 `.md` 的破图）。
+ *
+ *  返回真正画出来的区间：只有这些区间里的语法节点需要跳过。 */
+function pushEmbeds(sink: Sink, refs: EmbedRef[], mode: FeatureMode): Clip[] {
+  const drawn: Clip[] = [];
+  const path = sink.state.facet(notePathReader);
+
+  for (const ref of refs) {
+    if (!inside(ref.from, sink.clip)) continue;
+
+    if (ref.kind === "image") {
+      sink.out.push(
+        Decoration.replace({ widget: new ImageWidget(ref), atomic: true }).range(ref.from, ref.to),
+      );
+      drawn.push({ from: ref.from, to: ref.to });
+      continue;
+    }
+
+    if (mode !== "notes") continue;
+    // 右键「编辑嵌入」把这一段露成源码时不再替换
+    if (isRevealed(sink.state, ref.from, ref.to)) continue;
     sink.out.push(
       Decoration.replace({
-        widget: new EmbedWidget(embed.src, embed.alt, embed.from, embed.to),
+        widget: new NoteEmbedWidget(ref, path()),
         atomic: true,
-      }).range(embed.from, embed.to),
+      }).range(ref.from, ref.to),
     );
+    drawn.push({ from: ref.from, to: ref.to });
   }
+  return drawn;
 }
 
 /** 在 [from, to] 里收集装饰。整篇重算与增量重算共用这一段。 */
 function collect(
   state: EditorState,
   level: PreviewLevel,
+  mode: FeatureMode,
   clip: Clip,
   out: Range<Decoration>[],
 ): void {
@@ -59,12 +88,11 @@ function collect(
   const hideMarks = level === "wysiwyg";
   const front = frontMatterRange(state);
 
-  // 混合与直观两档都把图片整段换成图片本体；源码模式保留语法，
-  // 靠悬停预览看效果（见 `imageHover`）。
-  const embeds = scanEmbeds(state, clip);
-  pushEmbeds(sink, embeds);
+  // 混合与直观两档都把嵌入整段换成本体；源码模式保留语法，
+  // 图片靠悬停预览看效果（见 `imageHover`）。
+  const drawn = pushEmbeds(sink, scanEmbeds(state, clip), mode);
   const inEmbed = (from: number, to: number) =>
-    embeds.some((embed) => from >= embed.from && to <= embed.to);
+    drawn.some((span) => from >= span.from && to <= span.to);
 
   // 块级逻辑整段收起的标记（围栏）登记在这里，行内那套跳过它们
   const hidden = new Set<number>();
@@ -76,7 +104,7 @@ function collect(
       const name = node.name;
       // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
       if (front && node.from >= front.from && node.to <= front.to) return;
-      if (embeds.length > 0 && inEmbed(node.from, node.to)) return;
+      if (drawn.length > 0 && inEmbed(node.from, node.to)) return;
       if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden })) return;
 
       if (name === "TaskMarker") {
@@ -102,11 +130,11 @@ function collect(
   });
 }
 
-function buildDecorations(view: EditorView, level: PreviewLevel): DecorationSet {
+function buildDecorations(view: EditorView, level: PreviewLevel, mode: FeatureMode): DecorationSet {
   const { state } = view;
   const clip = { from: view.viewport.from, to: view.viewport.to };
   const out: Range<Decoration>[] = [];
-  collect(state, level, clip, out);
+  collect(state, level, mode, clip, out);
   pushTableLines({ state, out, clip }, level === "wysiwyg");
   return Decoration.set(out, true);
 }
@@ -124,6 +152,7 @@ function intersects(set: DecorationSet, range: Clip): boolean {
 function rebuild(
   state: EditorState,
   level: PreviewLevel,
+  mode: FeatureMode,
   previous: DecorationSet,
   lines: number[],
 ): DecorationSet {
@@ -137,7 +166,7 @@ function rebuild(
   if (ranges.length === 0) return previous;
 
   const out: Range<Decoration>[] = [];
-  for (const range of ranges) collect(state, level, range, out);
+  for (const range of ranges) collect(state, level, mode, range, out);
   if (level !== "wysiwyg") {
     for (const range of ranges) pushTableLines({ state, out, clip: range }, false);
   }
@@ -187,14 +216,14 @@ function touchedLines(update: ViewUpdate, previousHead: number): number[] {
   return [...lines];
 }
 
-function pluginFor(level: PreviewLevel) {
+function pluginFor(level: PreviewLevel, mode: FeatureMode) {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
       head: number;
 
       constructor(view: EditorView) {
-        this.decorations = buildDecorations(view, level);
+        this.decorations = buildDecorations(view, level, mode);
         this.head = view.state.selection.main.head;
       }
 
@@ -203,8 +232,13 @@ function pluginFor(level: PreviewLevel) {
         const jumped = update.transactions.some((tr) => tr.annotation(silentJump) !== undefined);
         // 后台解析推进也算：大文件首帧只解析了一部分，行内装饰要跟着补上
         const grew = syntaxTree(update.state) !== syntaxTree(update.startState);
-        if (jumped || update.viewportChanged || grew) {
-          this.decorations = buildDecorations(update.view, level);
+        // 嵌入的"就地改源码"变了：光标可能一点没动（右键菜单直接露出），
+        // 只看 docChanged / selectionSet 会漏掉这一下
+        const revealed =
+          update.startState.field(embedRevealField, false) !==
+          update.state.field(embedRevealField, false);
+        if (jumped || update.viewportChanged || grew || revealed) {
+          this.decorations = buildDecorations(update.view, level, mode);
           this.head = update.state.selection.main.head;
           return;
         }
@@ -215,12 +249,13 @@ function pluginFor(level: PreviewLevel) {
         if (update.docChanged) {
           // 结构字符 → 整段重算；纯正文 → 只重算改动行与光标行
           if (structural(update)) {
-            this.decorations = buildDecorations(update.view, level);
+            this.decorations = buildDecorations(update.view, level, mode);
             return;
           }
           this.decorations = rebuild(
             update.state,
             level,
+            mode,
             this.decorations.map(update.changes),
             touchedLines(update, previousHead),
           );
@@ -229,7 +264,7 @@ function pluginFor(level: PreviewLevel) {
 
         if (!update.selectionSet) return;
         // 光标移动只影响"标记要不要露出来"，而这件事只和所在行有关
-        this.decorations = rebuild(update.state, level, this.decorations, [
+        this.decorations = rebuild(update.state, level, mode, this.decorations, [
           lineOfPos(update.startState, previousHead),
           lineOfPos(update.state, update.state.selection.main.head),
         ]);
@@ -263,11 +298,13 @@ function atomicOf(blockSet: DecorationSet, markSet: DecorationSet): DecorationSe
 }
 
 export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
-  const plugin = pluginFor(level);
+  const plugin = pluginFor(level, mode);
   const blocks = blockField(level, mode);
   return [
     frontMatterField,
     openLineField,
+    // 嵌入的"就地改源码"状态：只有这一段露着源码，其余照常渲染
+    embedRevealField,
     blocks,
     plugin,
     extBlockClick,

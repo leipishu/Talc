@@ -339,6 +339,13 @@
   border: 1px solid var(--stroke);
   border-radius: 6px;
 }
+/* 笔记嵌入占满一整行：它是"一篇文章里嵌进来的另一篇"，不是行内元素。
+   卡片本身的样式在 kit.css（`.pv-embed`），与预览共用一份。 */
+.cm-embed.is-note {
+  display: block;
+  vertical-align: baseline;
+  padding: 6px 0;
+}
 .cm-strong {
   font-weight: 650;
 }
@@ -593,18 +600,6 @@
   border: 0;
   border-top: 1px solid var(--stroke);
   margin: 2em 0;
-}
-.pv table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1.3em 0;
-  font-size: 0.9em;
-}
-.pv th,
-.pv td {
-  border-bottom: 1px solid var(--stroke);
-  padding: 7px 10px;
-  text-align: left;
 }
 .pv th {
   font-weight: 600;

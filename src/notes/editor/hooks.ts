@@ -13,6 +13,7 @@ import { EditorSession } from "../../editor/kit/session";
 import { useEditorSync } from "../../editor/kit/tabSync";
 import type { SessionStore } from "../../editor/kit/session";
 import { createMirror } from "../../editor/mirror";
+import { notePathReader } from "../../editor/notePath";
 import { mark, measure } from "../../perf/marks";
 import { saveAttachmentBytes, saveAttachmentFile } from "../fs";
 import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
@@ -72,6 +73,8 @@ export function notesBuild(
       editable: true,
       comps: COMPS,
       extra: [
+        // 嵌入按"这一篇所在目录"解析相对目标：闭包每次读当前标签，换篇不用重配
+        notePathReader.of(() => workspace.tabs[tabId()]?.path ?? ""),
         completions({
           names: noteNames,
           wiki: notesWikiSource(() => workspace.tabs[tabId()]?.path ?? ""),
