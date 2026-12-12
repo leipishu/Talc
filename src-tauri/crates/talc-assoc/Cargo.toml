@@ -12,7 +12,7 @@ serde.workspace = true
 ts-rs.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-winreg = "0.55"
+winreg = "0.56"
 
 [lints]
 workspace = true
