@@ -10,7 +10,7 @@
 // 量的是「从页面导航开始到窗口该露面的时刻」：
 //   reveal  —— `app:revealed` 埋点，首屏块到货且画进 DOM 之后
 //   boot    —— `app:boot`，入口模块开始求值（之前是下载 + 解析）
-//   resources/transfer —— 首屏之前的请求数与字节数
+//   resources/transfer —— 首屏之前（`app:revealed` 之前开始）的请求数与字节数
 //
 // 只依赖本机 Chrome 与 Node 22 的 WebSocket，不装浏览器。
 //
@@ -95,7 +95,10 @@ class Cdp {
 const PROBE = `(() => {
   const marks = Object.fromEntries(performance.getEntriesByType('mark').map((e) => [e.name, e.startTime]));
   const paint = Object.fromEntries(performance.getEntriesByType('paint').map((e) => [e.name, e.startTime]));
-  const resources = performance.getEntriesByType('resource');
+  // 只算「首屏之前」开始的请求：预取是刻意推到露面之后的，把它算进来量到的就不是
+  // 首屏成本了，而是「首屏 + 预热」——那条线只会随着功能增加一路涨。
+  const revealed = marks['app:revealed'] ?? Infinity;
+  const resources = performance.getEntriesByType('resource').filter((e) => e.startTime <= revealed);
   return {
     reveal: marks['app:revealed'] ?? null,
     boot: marks['app:boot'] ?? null,

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { App } from "./app/App";
 import { markRevealed } from "./app/boot";
 import { firstScreen } from "./app/firstScreen";
+import { REVEALED_EVENT } from "./app/preload";
 import { isDesktop } from "./ipc/desktop";
 import { mark, measure, measureFromOrigin } from "./perf/marks";
 /* 样式引入顺序是契约，不要改成"谁 import 谁在前"：
@@ -48,6 +49,8 @@ function reveal(): void {
 
   mark("app:revealed");
   measureFromOrigin("app:reveal");
+  // 预取等这个信号：窗口已经露面，再去抢带宽就不划算了
+  window.dispatchEvent(new Event(REVEALED_EVENT));
 
   // 窗口已经露面，这时再把快捷键、生命周期与覆盖层挂上去
   markRevealed();

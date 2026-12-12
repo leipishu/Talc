@@ -4,6 +4,31 @@ import { PRELOAD } from "./modes/registry";
  *  3 路在两者之间——本地 dev server 上通常两三轮就取完。 */
 const LANES = 3;
 
+/** 窗口露面的信号。`main.tsx` 在 `app:revealed` 之后派发一次。 */
+export const REVEALED_EVENT = "talc:revealed";
+
+/** 露面信号万一没来（首屏块取不回来走兜底路径），也别把预取永远挂着。 */
+const FALLBACK_MS = 3000;
+
+/** 露面之后再动手：预取的意义是"下一步不用等"，而不是"和首屏抢那几百 KB"。
+ *  实测（`pnpm bench:boot`）里，提前预取会让启动阶段的请求数从个位数涨到七十多，
+ *  首屏字节数也跟着上去——用户第一眼看到界面的时间反而更晚。 */
+function afterReveal(run: () => void): void {
+  let fired = false;
+  const fire = (): void => {
+    if (fired) return;
+    fired = true;
+    window.clearTimeout(timer);
+    run();
+  };
+  const timer = window.setTimeout(fire, FALLBACK_MS);
+  if (performance.getEntriesByName("app:revealed", "mark").length > 0) {
+    fire();
+    return;
+  }
+  window.addEventListener(REVEALED_EVENT, fire, { once: true });
+}
+
 /** 首帧之后把「下一步会用到」的 chunk 提前取回来。
  *
  *  启动包只留外壳，启动台、编辑器与各面板都成了独立块；如果什么都不做，
@@ -12,9 +37,9 @@ const LANES = 3;
  *
  *  失败无所谓：预取只是提前量，真正用到时 `Async` 会自己再请求一次。 */
 export function prefetchChunks(): void {
-  const run = () => {
+  const run = (): void => {
     const queue = [...PRELOAD];
-    const lane = async () => {
+    const lane = async (): Promise<void> => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         try {
           await next();
@@ -26,9 +51,13 @@ export function prefetchChunks(): void {
     for (let i = 0; i < LANES; i += 1) void lane();
   };
 
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 1500 });
-  } else {
-    window.setTimeout(run, 400);
-  }
+  const idle = (): void => {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      window.setTimeout(run, 400);
+    }
+  };
+
+  afterReveal(idle);
 }

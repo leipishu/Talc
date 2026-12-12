@@ -1,10 +1,10 @@
 {
-  "note": "冷启动基线：无头 Chrome、禁用缓存、3 次中位数。超过 10% 视为回归。",
+  "note": "冷启动基线：无头 Chrome、禁用缓存、3 次中位数。超过 10% 视为回归。resources / transferKb 只统计 app:revealed 之前开始的请求——预取被刻意排在露面之后，不算首屏成本。",
   "prod": {
     "reveal": 150,
     "boot": 45,
-    "resources": 45,
-    "transferKb": 420
+    "resources": 20,
+    "transferKb": 200
   },
   "dev": {
     "reveal": 230,
