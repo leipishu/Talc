@@ -1,6 +1,10 @@
 import type { MarkdownIt } from "markdown-it";
 import type { FeatureFlags } from "../app/features";
 import { escapeHtml } from "./html";
+import { installFootnotes } from "./footnotes";
+import { installHtml } from "./htmlRules";
+import { installTaskList } from "./taskList";
+import { inlineMathAt } from "./mathScan";
 import type { ExtKind } from "./blockSource";
 
 /** 渲染时由 `md.render(src, { flags })` 带进来：开关是模式级的，
@@ -99,26 +103,11 @@ function installMathBlock(md: MarkdownIt): void {
 function installMathInline(md: MarkdownIt): void {
   md.inline.ruler.before("escape", "talc_math_inline", (state, silent) => {
     if (!envFlags(state.env)?.math) return false;
-    if (state.src.charCodeAt(state.pos) !== 0x24) return false;
-    if (state.src.charCodeAt(state.pos + 1) === 0x24) return false;
-
-    let end = state.pos + 1;
-    while (end < state.posMax) {
-      const ch = state.src.charCodeAt(end);
-      if (ch === 0x5c) {
-        end += 2;
-        continue;
-      }
-      if (ch === 0x24) break;
-      if (ch === 0x0a) return false;
-      end++;
-    }
-    if (end >= state.posMax || end === state.pos + 1) return false;
-
-    const tex = state.src.slice(state.pos + 1, end);
-    if (/^\s|\s$/.test(tex) || /^[\d\s.,]+$/.test(tex)) return false;
-    if (!silent) state.push("math_inline", "math", 0).content = tex;
-    state.pos = end + 1;
+    // 与编辑器共用同一套识别口径：两边各写一份正则迟早会漂移
+    const span = inlineMathAt(state.src, state.pos, state.posMax);
+    if (!span) return false;
+    if (!silent) state.push("math_inline", "math", 0).content = span.tex;
+    state.pos = span.to;
     return true;
   });
 }
@@ -133,4 +122,7 @@ export function installExtensions(md: MarkdownIt): void {
   installMathBlock(md);
   installMathInline(md);
   installRenderers(md);
+  installFootnotes(md);
+  installHtml(md);
+  installTaskList(md);
 }

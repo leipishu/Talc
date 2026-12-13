@@ -9,6 +9,10 @@ import { NoteEmbedWidget } from "./noteEmbed";
 import { notePathReader } from "./notePath";
 import { embedRevealField, isRevealed } from "./embedReveal";
 import { handleInline, INLINE, isWikiMark } from "./inline";
+import { isFootnoteRef, pushFootnotes, scanFootnotes } from "./footnotes";
+import { pushInlineMath, scanInlineMath } from "./mathInline";
+import { pushComments, pushHtml } from "./htmlInline";
+import { featureOn } from "../ext/features";
 import { silentJump } from "./silent";
 import type { FeatureMode } from "../app/features";
 import { extBlockClick } from "./extClick";
@@ -94,17 +98,38 @@ function collect(
   const inEmbed = (from: number, to: number) =>
     drawn.some((span) => from >= span.from && to <= span.to);
 
+  // 脚注与行内公式都不在 lezer 的语法树里，按原文扫一遍再挂装饰。
+  // 这两段必须排在语法树之前：它们换掉/收起的区间，树里的节点不能再盖一层。
+  const footnotes = scanFootnotes(state, clip);
+  pushFootnotes(sink, hideMarks, footnotes);
+  const math = featureOn(mode, "math") ? scanInlineMath(state, clip) : [];
+  pushInlineMath(sink, hideMarks, math);
+
+  // 原始 HTML：标签收起来、内容按标签名上样式。注释整段收起。
+  pushHtml(sink, hideMarks);
+  pushComments(sink, hideMarks);
+  const claimed = (from: number, to: number) =>
+    footnotes.refs.some((span) => from >= span.from && to <= span.to) ||
+    math.some((span) => from >= span.from && to <= span.to);
+
   // 块级逻辑整段收起的标记（围栏）登记在这里，行内那套跳过它们
   const hidden = new Set<number>();
+
+  // 这一段已经被别的机制接管：front-matter、嵌入、脚注、行内公式
+  const skip = (from: number, to: number, name: string): boolean => {
+    if (front && from >= front.from && to <= front.to) return true;
+    if (drawn.length > 0 && inEmbed(from, to)) return true;
+    if (claimed(from, to)) return true;
+    // `[^1]` 被解析器读成 Link（还带着后面的正文），整棵子树跳过
+    return name === "Link" && isFootnoteRef(state, from);
+  };
 
   syntaxTree(state).iterate({
     from: clip.from,
     to: clip.to,
     enter: (node) => {
       const name = node.name;
-      // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
-      if (front && node.from >= front.from && node.to <= front.to) return;
-      if (drawn.length > 0 && inEmbed(node.from, node.to)) return;
+      if (skip(node.from, node.to, name)) return;
       if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden })) return;
 
       if (name === "TaskMarker") {
@@ -125,7 +150,13 @@ function collect(
         out.push(markOf(inline).range(node.from, node.to));
         return;
       }
-      handleInline(name, node.from, node.to, { state, out, hideMarks, hidden });
+      handleInline(
+        name,
+        node.from,
+        node.to,
+        { state, out, hideMarks, hidden },
+        node.node.parent?.name,
+      );
     },
   });
 }

@@ -374,6 +374,35 @@
   color: var(--text-3);
 }
 
+/* ── 行内 HTML / 脚注 / 公式 ───────────────────────────────
+   这几类在 lezer 的语法树里没有对应节点（脚注、行内公式），
+   或者只有一个"标签"节点（HTML），样式只能靠装饰层自己加。
+   只写"没有现成类可用"的几条：标签本身复用 `.cm-mark-dim`，
+   强调色复用 `.cm-accent`。 */
+.cm-strike {
+  text-decoration: line-through;
+}
+.cm-underline {
+  text-decoration: underline;
+}
+.cm-mark {
+  background: var(--accent-soft);
+}
+.cm-sub,
+.cm-sup {
+  font-size: 0.78em;
+}
+.cm-sub {
+  vertical-align: sub;
+}
+.cm-sup {
+  vertical-align: super;
+}
+.cm-fn {
+  color: var(--accent);
+  font-size: 0.78em;
+  vertical-align: super;
+}
 /* ── 源码模式：按语法分色 ─────────────────────────────────
    语法树里所有包裹符号都是同一个 tag（processingInstruction），
    只靠 HighlightStyle 分不出来。这里按节点名逐个上色，
@@ -546,6 +575,27 @@
   padding: 0;
   color: var(--text-2);
 }
+/* ── 脚注 / 任务列表 / HTML 块 ────────────────────────────
+   `sup` / `mark` / `kbd` / `details` 都有浏览器默认样式，这里只补
+   跟正文排版对齐的那几条。 */
+.pv .footnotes {
+  margin-top: 2em;
+  color: var(--text-2);
+}
+.pv .task-list {
+  list-style: none;
+  padding-left: 1.1em;
+}
+.pv kbd {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 4px;
+}
+.pv details {
+  margin: 1.2em 0;
+}
+
 /* 引用块：书页边注。竖线是强调色，底色只是一层水洗，
    开头挂一个衬线引号——比加粗边框更像"读到一段别人的话"。 */
 .pv blockquote:not(.callout) {
@@ -1189,27 +1239,19 @@
 /* 对齐方式由 markdown-it 写在 style 上，这里不再强制左对齐 */
 .pv thead th {
   background: var(--bg-inset);
-  font-weight: 600;
 }
 .pv tbody tr:nth-child(even) {
   background: var(--bg-inset);
 }
 
+/* 只覆盖与 `.pv pre` 不同的两条：底色、内边距、边框这些上面已经写过，
+   重复一遍除了让"改一处要改两处"之外没有作用。 */
 .pv pre.hljs {
-  margin: 1.4em 0;
-  padding: 14px 16px;
-  border: 1px solid var(--stroke);
   border-radius: 8px;
-  background: var(--bg-inset);
-  overflow-x: auto;
   font-size: 0.88em;
-  line-height: 1.7;
 }
 .pv pre.hljs code {
-  padding: 0;
-  background: none;
   color: var(--text-1);
-  font-family: var(--font-mono);
 }
 
 .hljs-keyword,

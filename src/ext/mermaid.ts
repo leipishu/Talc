@@ -276,6 +276,52 @@ function exportVariables(dark: boolean): Record<string, string> {
   };
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** 把 `<foreignObject>` 里的 HTML 标签压成 SVG `<text>`。
+ *
+ *  mermaid 12 的 `htmlLabels: false` 只对部分图表生效：流程图照样把标签塞进
+ *  `foreignObject`。浏览器里没问题，resvg（DOCX 位图）与 Typst（PDF）都画不出
+ *  外来命名空间里的 HTML——产物里就是一串空框，也就是"图表丢文字"。
+ *
+ *  这里按 foreignObject 的尺寸把文字摆到正中；多行标签拆成 `<tspan>`。
+ *  颜色与字号由 mermaid 自己写进根 `<style>` 的选择器继承下来，不另设。 */
+function flattenLabels(svg: string): string {
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const boxes = Array.from(doc.querySelectorAll("foreignObject"));
+  for (const box of boxes) {
+    const width = Number(box.getAttribute("width") ?? 0);
+    const height = Number(box.getAttribute("height") ?? 0);
+    const text = (box.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!text) {
+      box.remove();
+      continue;
+    }
+
+    const node = doc.createElementNS(SVG_NS, "text");
+    node.setAttribute("x", String(width / 2));
+    node.setAttribute("y", String(height / 2));
+    node.setAttribute("text-anchor", "middle");
+    node.setAttribute("dominant-baseline", "central");
+    const lineHeight = 18;
+    const lines = text.split(/\s{2,}|\n/).filter(Boolean);
+    if (lines.length <= 1) {
+      node.textContent = text;
+    } else {
+      const start = height / 2 - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, index) => {
+        const span = doc.createElementNS(SVG_NS, "tspan");
+        span.setAttribute("x", String(width / 2));
+        span.setAttribute("y", String(start + index * lineHeight));
+        span.textContent = line;
+        node.append(span);
+      });
+    }
+    box.replaceWith(node);
+  }
+  return new XMLSerializer().serializeToString(doc.documentElement);
+}
+
 let exportKey = "";
 
 /** 导出用的静态渲染。
@@ -307,7 +353,7 @@ export function renderMermaidStatic(code: string, dark: boolean): Promise<string
 
   const job = queue
     .then(() => mermaid.render(`talc-mermaid-${++seq}`, code))
-    .then((result) => result.svg);
+    .then((result) => flattenLabels(result.svg));
   queue = job.catch(() => undefined);
   return job;
 }
