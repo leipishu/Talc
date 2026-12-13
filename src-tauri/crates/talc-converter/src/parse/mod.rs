@@ -4,6 +4,7 @@
 //! 这里只做两件额外的事：把围栏识别成扩展块、把 `[[note]]` 拆成链接或图片。
 
 mod ext;
+pub(crate) mod html;
 mod inline;
 #[cfg(test)]
 mod tests;
@@ -31,6 +32,10 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
         .filter(|value| !value.is_empty());
 
     let body = if front.present { &front.body } else { text };
+    // `$$` 块交给围栏解析：pulldown 的块级公式遇到 `\end{bmatrix}` 这类行会
+    // 退化成标题（`{bmatrix}` 被当成标题属性），整段公式连同后面的正文一起变形。
+    // 先统一换成 ```math 围栏，解析结果与块级公式完全一致。
+    let body = normalize_math(body);
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
@@ -40,7 +45,7 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
     options.insert(Options::ENABLE_GFM);
     options.insert(Options::ENABLE_HEADING_ATTRIBUTES);
 
-    let events: Vec<Event> = Parser::new_ext(body, options).collect();
+    let events: Vec<Event> = Parser::new_ext(&body, options).collect();
     let mut cur = Cursor {
         events: &events,
         at: 0,
@@ -56,6 +61,46 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
         },
         warnings,
     }
+}
+
+/// 把 `$$` 块换成 ```math 围栏。围栏里的 `$$` 与行内 `$$x$$` 都不动。
+fn normalize_math(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut fence: Option<String> = None;
+    let mut in_math = false;
+
+    for line in body.split_inclusive('\n') {
+        let trimmed = line.trim_end_matches(['\r', '\n']).trim();
+        if let Some(marker) = fence.as_deref() {
+            if trimmed.starts_with(marker) {
+                fence = None;
+            }
+            out.push_str(line);
+            continue;
+        }
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fence = Some(trimmed[..3].to_string());
+            out.push_str(line);
+            continue;
+        }
+        if trimmed == "$$" {
+            if in_math {
+                in_math = false;
+                out.push_str("```\n");
+            } else {
+                in_math = true;
+                out.push_str("```math\n");
+            }
+            continue;
+        }
+        out.push_str(line);
+    }
+
+    // 没闭合就按原样还回去，避免把后面整篇都变成代码块
+    if in_math {
+        return body.to_string();
+    }
+    out
 }
 
 /// front-matter 的标量可能带引号，去掉再当标题用。
@@ -164,17 +209,41 @@ fn blocks(
                         });
                     }
                     // 块级位置出现的行内容器：收进一个段落
-                    Tag::HtmlBlock
-                    | Tag::Emphasis
+                    Tag::Emphasis
                     | Tag::Strong
                     | Tag::Strikethrough
                     | Tag::Link { .. }
                     | Tag::Image { .. } => {
+                        // `inlines` 自己会消费掉这个 Start 与配对的 End。
+                        // 以前这里多补了一次 `bump`，于是把条目/段落的 End 也吃掉了——
+                        // 列表项以 `**粗体**` 开头时，整个列表后面的正文全部消失。
                         let inner = inlines(cur);
-                        cur.bump();
                         if !inner.is_empty() {
                             out.push(Block::Para(inner));
                         }
+                    }
+                    Tag::HtmlBlock => {
+                        cur.bump();
+                        let mut raw = String::new();
+                        while let Some(event) = cur.peek() {
+                            match event {
+                                Event::Html(chunk) | Event::InlineHtml(chunk) => {
+                                    raw.push_str(chunk);
+                                    cur.bump();
+                                }
+                                Event::End(_) => break,
+                                _ => {
+                                    cur.bump();
+                                }
+                            }
+                        }
+                        // 消费 `End(HtmlBlock)`。以前这里漏了一步，结束事件留在流里，
+                        // 外层 `blocks` 把它当成自己的结束——第一个 HTML 注释之后
+                        // 的整篇正文就这样消失了。
+                        if matches!(cur.peek(), Some(Event::End(_))) {
+                            cur.bump();
+                        }
+                        push_html(&raw, &mut out);
                     }
                     _ => {
                         cur.bump();
@@ -207,6 +276,33 @@ fn blocks(
         }
     }
     out
+}
+
+/// 一块原始 HTML：注释与脚本丢掉；`<table>` 转成 IR 表格；
+/// 其余按白名单保留——HTML 后端原样输出，Word/PDF 降级成文字，内容不丢。
+fn push_html(raw: &str, out: &mut Vec<Block>) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || html::is_comment(trimmed) || html::is_dangerous(trimmed) {
+        return;
+    }
+    if trimmed.to_ascii_lowercase().starts_with("<table") {
+        if let Some(table) = html::table(trimmed) {
+            out.push(Block::Table(table));
+            return;
+        }
+    }
+
+    let text = html::to_text(trimmed);
+    // 只有结束标签（`</details>`）或空块：IR 里没有它的位置
+    if text.is_empty() {
+        return;
+    }
+    let sanitized = html::sanitize(trimmed);
+    if sanitized.trim().is_empty() {
+        out.push(Block::Para(vec![Inline::Text(text)]));
+        return;
+    }
+    out.push(Block::Html(sanitized));
 }
 
 fn heading_level(level: HeadingLevel) -> u8 {

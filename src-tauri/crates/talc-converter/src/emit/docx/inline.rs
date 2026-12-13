@@ -1,6 +1,6 @@
 //! 行内元素 → docx 的 run。粗体、斜体、行内代码、链接、行内公式都在这里。
 
-use docx_rs::{BreakType, Paragraph, Run, RunFonts};
+use docx_rs::{BreakType, Paragraph, Run, RunFonts, VertAlignType};
 
 use crate::ir::Inline;
 use crate::theme::{Rgb, Theme};
@@ -14,6 +14,10 @@ pub(super) struct TextStyle {
     pub bold: bool,
     pub italic: bool,
     pub strike: bool,
+    pub underline: bool,
+    pub mark: bool,
+    /// `Some(true)` 上标、`Some(false)` 下标；`None` 是基线
+    pub script: Option<bool>,
     pub code: bool,
     pub color: Option<Rgb>,
     pub size_pt: Option<f32>,
@@ -47,6 +51,26 @@ pub(super) fn children(emit: &mut Emit, inlines: &[Inline], style: &TextStyle) -
             Inline::Strike(inner) => {
                 let mut next = style.clone();
                 next.strike = true;
+                out.extend(children(emit, inner, &next));
+            }
+            Inline::Underline(inner) => {
+                let mut next = style.clone();
+                next.underline = true;
+                out.extend(children(emit, inner, &next));
+            }
+            Inline::Mark(inner) => {
+                let mut next = style.clone();
+                next.mark = true;
+                out.extend(children(emit, inner, &next));
+            }
+            Inline::Sub(inner) => {
+                let mut next = style.clone();
+                next.script = Some(false);
+                out.extend(children(emit, inner, &next));
+            }
+            Inline::Sup(inner) => {
+                let mut next = style.clone();
+                next.script = Some(true);
                 out.extend(children(emit, inner, &next));
             }
             Inline::Link { href, children } => {
@@ -118,6 +142,19 @@ fn run(emit: &Emit, text: &str, style: &TextStyle) -> Run {
     }
     if style.strike {
         run = run.strike();
+    }
+    if style.underline {
+        run = run.underline("single");
+    }
+    if style.mark {
+        run = run.highlight("yellow");
+    }
+    if let Some(sup) = style.script {
+        run.run_property = run.run_property.vert_align(if sup {
+            VertAlignType::SuperScript
+        } else {
+            VertAlignType::SubScript
+        });
     }
     run
 }

@@ -54,6 +54,7 @@ fn kind_of(block: &ir::Block) -> String {
         }
         ir::Block::Image(_) => "image".into(),
         ir::Block::FootnoteDef { label, .. } => format!("fn:{label}"),
+        ir::Block::Html(_) => "html".into(),
     }
 }
 

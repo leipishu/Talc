@@ -167,6 +167,8 @@ impl Ctx<'_> {
                 }
                 String::new()
             }
+            // 解析阶段已经按白名单重建过，这里原样输出即可
+            Block::Html(raw) => format!("{raw}\n"),
         }
     }
 
@@ -259,6 +261,10 @@ impl Ctx<'_> {
             Inline::Strong(inner) => format!("<strong>{}</strong>", self.inlines(inner)),
             Inline::Emph(inner) => format!("<em>{}</em>", self.inlines(inner)),
             Inline::Strike(inner) => format!("<del>{}</del>", self.inlines(inner)),
+            Inline::Underline(inner) => format!("<u>{}</u>", self.inlines(inner)),
+            Inline::Mark(inner) => format!("<mark>{}</mark>", self.inlines(inner)),
+            Inline::Sub(inner) => format!("<sub>{}</sub>", self.inlines(inner)),
+            Inline::Sup(inner) => format!("<sup>{}</sup>", self.inlines(inner)),
             Inline::Link { href, children } => {
                 let body = self.inlines(children);
                 if safe_href(href) {

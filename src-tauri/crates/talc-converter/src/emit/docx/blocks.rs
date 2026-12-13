@@ -110,7 +110,21 @@ impl<'a> Emit<'a> {
             Block::Diagram { kind, source, svg } => self.diagram(*kind, source, svg.as_deref()),
             Block::Image(image) => self.image(image),
             Block::FootnoteDef { label, blocks } => self.footnote(label, blocks),
+            Block::Html(raw) => self.html(raw),
         }
+    }
+
+    /// 块级 HTML：Word 里没有 `details` 这种东西，降级成一段文字。
+    /// 内容一个字都不丢——这是"HTML 阻断导出"最不该出现的失败。
+    fn html(&mut self, raw: &str) {
+        let text = crate::parse::html::to_text(raw);
+        if text.is_empty() {
+            return;
+        }
+        let paragraph = Paragraph::new()
+            .line_spacing(line_spacing(&self.theme))
+            .add_run(Run::new().add_text(text).color(self.theme.ink.hex()));
+        self.push(DocumentChild::Paragraph(Box::new(paragraph)));
     }
 
     fn rule(&mut self) {

@@ -1,4 +1,4 @@
-//! 行内节点：强调、链接、图片、公式、脚注引用、双链。
+//! 行内节点：强调、链接、图片、公式、脚注引用、双链、行内 HTML。
 //!
 //! 与块级解析共用同一个游标：遇到任何 `End` 就返回，由调用方消费那个结束事件。
 
@@ -6,10 +6,21 @@ use pulldown_cmark::{Event, Tag};
 
 use crate::ir::{Image, Inline};
 
-use super::{wikilink, Cursor};
+use super::{html, wikilink, Cursor};
 
 pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
+    inlines_until(cur, None, 0)
+}
+
+/// 收集行内内容。`stop` 是行内 HTML 的结束标签名：遇到它就把游标停在标签前，
+/// 由调用方消费——`<b>a <i>b</i></c>` 这种嵌套才不会各层互相抢标签。
+fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize) -> Vec<Inline> {
     let mut out = Vec::new();
+    // 防御畸形输入：嵌套过深直接停手
+    if depth > 32 {
+        return out;
+    }
+
     while let Some(event) = cur.peek() {
         match event {
             Event::End(_) => break,
@@ -52,35 +63,36 @@ pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
                 out.push(Inline::FootnoteRef(label));
             }
             Event::Html(raw) | Event::InlineHtml(raw) => {
-                // 预览里原始 HTML 一律按文本显示（ADR-0002），导出保持同一口径
                 let raw = raw.to_string();
-                cur.bump();
-                out.push(Inline::Text(raw));
+                if handle_html(cur, &raw, stop, depth, &mut out) {
+                    continue;
+                }
+                break;
             }
             Event::Start(tag) => {
                 let tag = tag.clone();
                 match tag {
                     Tag::Emphasis => {
                         cur.bump();
-                        let inner = inlines(cur);
+                        let inner = inlines_until(cur, stop, depth);
                         cur.bump();
                         out.push(Inline::Emph(inner));
                     }
                     Tag::Strong => {
                         cur.bump();
-                        let inner = inlines(cur);
+                        let inner = inlines_until(cur, stop, depth);
                         cur.bump();
                         out.push(Inline::Strong(inner));
                     }
                     Tag::Strikethrough => {
                         cur.bump();
-                        let inner = inlines(cur);
+                        let inner = inlines_until(cur, stop, depth);
                         cur.bump();
                         out.push(Inline::Strike(inner));
                     }
                     Tag::Link { dest_url, .. } => {
                         cur.bump();
-                        let inner = inlines(cur);
+                        let inner = inlines_until(cur, stop, depth);
                         cur.bump();
                         out.push(Inline::Link {
                             href: dest_url.to_string(),
@@ -91,7 +103,7 @@ pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
                         dest_url, title, ..
                     } => {
                         cur.bump();
-                        let alt = crate::ir::flatten(&inlines(cur));
+                        let alt = crate::ir::flatten(&inlines_until(cur, stop, depth));
                         cur.bump();
                         out.push(Inline::Image(Image {
                             src: dest_url.to_string(),
@@ -131,4 +143,102 @@ pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
         }
     }
     out
+}
+
+/// 行内 HTML。返回 `true` 表示已处理、继续循环；`false` 表示遇到调用方的
+/// 结束标签，行内循环应当停下（游标不消费它）。
+fn handle_html(
+    cur: &mut Cursor,
+    raw: &str,
+    stop: Option<&str>,
+    depth: usize,
+    out: &mut Vec<Inline>,
+) -> bool {
+    if html::is_comment(raw) {
+        cur.bump();
+        return true;
+    }
+    // 脚本 / 样式这类整段丢掉：预览不执行，导出也不该把它带进产物
+    if html::is_dangerous(raw) {
+        cur.bump();
+        return true;
+    }
+    let Some(tag) = html::tag(raw) else {
+        cur.bump();
+        return true;
+    };
+
+    if tag.closing {
+        // 是调用方等的那个结束标签：停在这里，由调用方消费
+        if stop.is_some_and(|name| name == tag.name) {
+            return false;
+        }
+        // 多余的结束标签（没配对的 `</b>`）只丢标签
+        cur.bump();
+        return true;
+    }
+
+    match tag.name.as_str() {
+        "br" => {
+            cur.bump();
+            out.push(Inline::HardBreak);
+            return true;
+        }
+        "img" => {
+            cur.bump();
+            if let Some(image) = html::image(raw) {
+                out.push(image);
+            }
+            return true;
+        }
+        "hr" => {
+            cur.bump();
+            out.push(Inline::HardBreak);
+            return true;
+        }
+        _ => {}
+    }
+
+    if tag.self_closing {
+        cur.bump();
+        return true;
+    }
+
+    // 认识的排版标签：递归收集内容，再按标签包一层
+    let known = matches!(
+        tag.name.as_str(),
+        "b" | "strong"
+            | "i"
+            | "em"
+            | "s"
+            | "del"
+            | "strike"
+            | "u"
+            | "mark"
+            | "sub"
+            | "sup"
+            | "kbd"
+            | "code"
+            | "a"
+    );
+    if !known {
+        // 未知标签只丢标签，内容照常解析
+        cur.bump();
+        return true;
+    }
+
+    cur.bump();
+    let inner = inlines_until(cur, Some(&tag.name), depth + 1);
+    // 消费配对的结束标签（没有就当作到段落末尾）
+    if let Some(Event::Html(close)) | Some(Event::InlineHtml(close)) = cur.peek() {
+        let closing =
+            html::tag(close).is_some_and(|parsed| parsed.closing && parsed.name == tag.name);
+        if closing {
+            cur.bump();
+        }
+    }
+    if let Some(inline) = html::wrap(&tag.name, raw, inner) {
+        out.push(inline);
+    }
+    true
 }

@@ -82,8 +82,25 @@ impl Parser {
                     out.push(' ');
                 }
                 _ => {
-                    self.at += 1;
-                    out.push(ch);
+                    // Typst 的数学模式把连续字母当成一个标识符：`mc` 会报
+                    // "unknown variable: mc"。TeX 里 `mc` 是两个变量，这里拆开。
+                    if ch.is_ascii_alphabetic() {
+                        let start = self.at;
+                        while matches!(self.peek(), Some(next) if next.is_ascii_alphabetic()) {
+                            self.at += 1;
+                        }
+                        let run: String = self.chars[start..self.at].iter().collect();
+                        if run.chars().count() > 1 {
+                            out.push_str(
+                                &run.chars().map(String::from).collect::<Vec<_>>().join(" "),
+                            );
+                        } else {
+                            out.push_str(&run);
+                        }
+                    } else {
+                        self.at += 1;
+                        out.push(ch);
+                    }
                 }
             }
         }
@@ -273,11 +290,12 @@ impl Parser {
             self.at += 1;
         }
 
+        // Typst 的数学模式把 `(` 当成分组，数组要显式切到代码模式（`#(...)`）
         let delimiter = match env.trim() {
-            "pmatrix" => "(\"(\", \")\")",
-            "bmatrix" => "(\"[\", \"]\")",
-            "vmatrix" => "(\"|\", \"|\")",
-            "Bmatrix" => "(\"{\", \"}\")",
+            "pmatrix" => "#(\"(\", \")\")",
+            "bmatrix" => "#(\"[\", \"]\")",
+            "vmatrix" => "#(\"|\", \"|\")",
+            "Bmatrix" => "#(\"{\", \"}\")",
             _ => "none",
         };
         let body = rows
@@ -320,7 +338,7 @@ mod tests {
     #[test]
     fn matrix_uses_mat() {
         let out = body(r"\begin{pmatrix} a & b \\ c & d \end{pmatrix}");
-        assert!(out.starts_with("mat(delim: (\"(\", \")\")"));
+        assert!(out.starts_with("mat(delim: #(\"(\", \")\")"));
         assert!(out.contains("; "));
     }
 

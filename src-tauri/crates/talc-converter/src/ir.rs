@@ -53,6 +53,9 @@ pub enum Block {
         label: String,
         blocks: Vec<Block>,
     },
+    /// 原样保留的块级 HTML（`<details>`、`<div>` 之类）。
+    /// HTML 后端原样输出；Word/PDF 降级成文字，内容不丢。
+    Html(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -90,7 +93,17 @@ pub enum Inline {
     Strong(Vec<Inline>),
     Emph(Vec<Inline>),
     Strike(Vec<Inline>),
-    Link { href: String, children: Vec<Inline> },
+    /// `<u>`：Word 与 PDF 都有原生下划线，HTML 直接用标签。
+    Underline(Vec<Inline>),
+    /// `<mark>`
+    Mark(Vec<Inline>),
+    /// `<sub>` / `<sup>`
+    Sub(Vec<Inline>),
+    Sup(Vec<Inline>),
+    Link {
+        href: String,
+        children: Vec<Inline>,
+    },
     Image(Image),
     Math(String),
     FootnoteRef(String),
@@ -161,7 +174,13 @@ pub fn flatten(inlines: &[Inline]) -> String {
     for inline in inlines {
         match inline {
             Inline::Text(text) | Inline::Code(text) => out.push_str(text),
-            Inline::Strong(inner) | Inline::Emph(inner) | Inline::Strike(inner) => {
+            Inline::Strong(inner)
+            | Inline::Emph(inner)
+            | Inline::Strike(inner)
+            | Inline::Underline(inner)
+            | Inline::Mark(inner)
+            | Inline::Sub(inner)
+            | Inline::Sup(inner) => {
                 out.push_str(&flatten(inner));
             }
             Inline::Link { children, .. } => out.push_str(&flatten(children)),

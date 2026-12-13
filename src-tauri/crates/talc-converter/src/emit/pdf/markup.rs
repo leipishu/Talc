@@ -153,6 +153,15 @@ impl Ctx<'_> {
             Block::Diagram { kind, source, svg } => self.diagram(*kind, source, svg.as_deref()),
             Block::Image(image) => self.image(image),
             Block::FootnoteDef { .. } => String::new(),
+            // Typst 里没有 HTML：按纯文字排，内容不丢
+            Block::Html(raw) => {
+                let text = crate::parse::html::to_text(raw);
+                if text.is_empty() {
+                    String::new()
+                } else {
+                    format!("#par({})\n", quoted(&text))
+                }
+            }
         }
     }
 
@@ -327,6 +336,10 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
             Inline::Strong(inner) => format!("#strong[{}]", self.inlines(inner)),
             Inline::Emph(inner) => format!("#emph[{}]", self.inlines(inner)),
             Inline::Strike(inner) => format!("#strike[{}]", self.inlines(inner)),
+            Inline::Underline(inner) => format!("#underline[{}]", self.inlines(inner)),
+            Inline::Mark(inner) => format!("#highlight[{}]", self.inlines(inner)),
+            Inline::Sub(inner) => format!("#sub[{}]", self.inlines(inner)),
+            Inline::Sup(inner) => format!("#super[{}]", self.inlines(inner)),
             Inline::Link { href, children } => {
                 let body = self.inlines(children);
                 if is_external(href) {

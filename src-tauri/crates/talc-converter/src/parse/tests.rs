@@ -70,3 +70,65 @@ fn nested_list_keeps_following_blocks() {
     assert!(matches!(blocks[1], Block::List { ordered: true, .. }));
     assert!(matches!(blocks[2], Block::Para(_)));
 }
+
+/// 回归：第一个 HTML 块之后的整篇正文曾经全部消失（`End(HtmlBlock)` 被当成
+/// 外层容器的结束）。
+#[test]
+fn html_block_does_not_swallow_the_rest() {
+    let blocks = blocks_of("<!-- 注释 -->\n\n## 标题\n\n正文\n");
+    assert_eq!(blocks.len(), 2, "{blocks:?}");
+    assert!(matches!(blocks[0], Block::Heading { .. }));
+    assert!(matches!(blocks[1], Block::Para(_)));
+}
+
+/// 回归：条目以 `**粗体**` 开头时，列表后面的正文曾经全部消失。
+#[test]
+fn list_item_starting_with_strong_keeps_following_blocks() {
+    let blocks = blocks_of("- **粗体**\n- `代码`\n\n段落\n");
+    assert_eq!(blocks.len(), 2, "{blocks:?}");
+    assert!(matches!(blocks[0], Block::List { .. }));
+    assert!(matches!(blocks[1], Block::Para(_)));
+}
+
+/// 回归：两个连续的 `$$` 块里，第二个曾经被 pulldown 解析成标题。
+#[test]
+fn consecutive_display_math_both_parse() {
+    let text = "$$\na\n$$\n\n$$\n\\begin{bmatrix}\n1 & 0 \\\\\n0 & 1\n\\end{bmatrix}\n$$\n";
+    let blocks = blocks_of(text);
+    let math: Vec<_> = blocks
+        .iter()
+        .filter(|block| matches!(block, Block::Math { display: true, .. }))
+        .collect();
+    assert_eq!(math.len(), 2, "{blocks:?}");
+}
+
+#[test]
+fn inline_html_becomes_formatting() {
+    let blocks =
+        blocks_of("<b>粗</b>、<i>斜</i>、<kbd>Ctrl</kbd>、H<sub>2</sub>O、x<sup>2</sup>\n");
+    let Block::Para(inlines) = &blocks[0] else {
+        panic!("{blocks:?}");
+    };
+    assert!(inlines.iter().any(|item| matches!(item, Inline::Strong(_))));
+    assert!(inlines.iter().any(|item| matches!(item, Inline::Emph(_))));
+    assert!(inlines.iter().any(|item| matches!(item, Inline::Code(_))));
+    assert!(inlines.iter().any(|item| matches!(item, Inline::Sub(_))));
+    assert!(inlines.iter().any(|item| matches!(item, Inline::Sup(_))));
+}
+
+#[test]
+fn html_table_becomes_table_block() {
+    let text = "<table><thead><tr><th>分组</th><th>项目</th></tr></thead>\
+<tbody><tr><td>研发</td><td>后端</td></tr></tbody></table>\n";
+    let blocks = blocks_of(text);
+    assert!(matches!(blocks[0], Block::Table(_)), "{blocks:?}");
+}
+
+#[test]
+fn details_block_keeps_html_and_content() {
+    let blocks = blocks_of("<details>\n<summary>展开</summary>\n\n- 条目\n\n</details>\n");
+    assert!(matches!(blocks[0], Block::Html(_)), "{blocks:?}");
+    assert!(matches!(blocks[1], Block::List { .. }));
+    // `</details>` 只是一个结束标签，不该单独占一块
+    assert_eq!(blocks.len(), 2, "{blocks:?}");
+}
