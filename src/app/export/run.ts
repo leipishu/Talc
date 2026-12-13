@@ -19,14 +19,12 @@ import type { ExportTarget } from "./target";
 export function baseOptions(): ExportOptions {
   return {
     target: null,
-    includeFrontMatter: false,
     theme: "print",
     paper: "a4",
     marginMm: 20,
     toc: false,
     pageNumbers: true,
     embedImages: true,
-    mathMode: "mathml",
     scale: 1,
     labels: {
       note: t("callout.note"),

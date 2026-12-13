@@ -16,7 +16,6 @@ export type { ExportReport } from "./bindings/ExportReport";
 export type { ExportRequest } from "./bindings/ExportRequest";
 export type { ExportTheme } from "./bindings/ExportTheme";
 export type { ExportWarning } from "./bindings/ExportWarning";
-export type { MathMode } from "./bindings/MathMode";
 export type { Paper } from "./bindings/Paper";
 export type { RenderedAsset } from "./bindings/RenderedAsset";
 export type { TableExportRequest } from "./bindings/TableExportRequest";

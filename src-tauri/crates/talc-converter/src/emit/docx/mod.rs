@@ -18,8 +18,8 @@ mod table;
 mod tex;
 
 use docx_rs::{
-    AlignmentType, DocumentChild, Docx, LineSpacing, LineSpacingType, PageMargin, Paragraph, Run,
-    RunFonts, Style, StyleType, TableOfContents,
+    AlignmentType, DocumentChild, Docx, FieldCharType, Footer, InstrPAGE, InstrText, LineSpacing,
+    LineSpacingType, PageMargin, Paragraph, Run, RunFonts, Style, StyleType, TableOfContents,
 };
 
 use crate::api::{ExportRequest, ExportWarning};
@@ -79,6 +79,9 @@ pub fn render(
     for style in heading_styles(theme) {
         docx = docx.add_style(style);
     }
+    if req.options.page_numbers {
+        docx = docx.footer(page_footer(theme));
+    }
 
     let (children, math) = emit.into_parts();
     for child in children {
@@ -95,6 +98,18 @@ pub fn render(
         .pack(&mut cursor)
         .map_err(|error| error.to_string())?;
     patch::rewrite(cursor.into_inner(), &math, warnings)
+}
+
+/// 页脚居中的页码。用 PAGE 域而不是静态数字：Word 打开后翻页会自己更新。
+fn page_footer(theme: &Theme) -> Footer {
+    let paragraph = Paragraph::new()
+        .align(AlignmentType::Center)
+        .add_run(Run::new().add_field_char(FieldCharType::Begin, false))
+        .add_run(Run::new().add_instr_text(InstrText::PAGE(InstrPAGE::new())))
+        .add_run(Run::new().add_field_char(FieldCharType::End, false))
+        .size(half_points(theme.body_pt * 0.85))
+        .color(theme.muted.hex());
+    Footer::new().add_paragraph(paragraph)
 }
 
 fn page_size(req: &ExportRequest) -> (i32, i32) {

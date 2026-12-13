@@ -34,16 +34,6 @@ pub enum Paper {
     Letter,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../../../../src/ipc/bindings/")]
-pub enum MathMode {
-    /// 内联 KaTeX 的 HTML 与字体，和预览完全一致。
-    Katex,
-    /// MathML：零字体零脚本，浏览器原生渲染。
-    Mathml,
-}
-
 /// callout 标题文案由前端给：Rust 不持有面向用户的字符串。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -98,7 +88,6 @@ pub struct RenderedAsset {
 pub struct ExportOptions {
     /// 目标路径。None 表示"同目录、同名、换扩展名"。
     pub target: Option<String>,
-    pub include_front_matter: bool,
     pub theme: ExportTheme,
     pub paper: Paper,
     pub margin_mm: f32,
@@ -106,7 +95,6 @@ pub struct ExportOptions {
     pub page_numbers: bool,
     /// 仅 HTML：把图片读成 base64 内嵌，产物是单文件。
     pub embed_images: bool,
-    pub math_mode: MathMode,
     /// 正文缩放，0.85–1.25。
     pub scale: f32,
     pub labels: CalloutLabels,
@@ -119,14 +107,12 @@ impl Default for ExportOptions {
     fn default() -> Self {
         Self {
             target: None,
-            include_front_matter: false,
             theme: ExportTheme::Print,
             paper: Paper::A4,
             margin_mm: 20.0,
             toc: false,
             page_numbers: true,
             embed_images: true,
-            math_mode: MathMode::Katex,
             scale: 1.0,
             labels: CalloutLabels::default(),
             extra_css: None,

@@ -19,7 +19,7 @@ use std::time::Instant;
 
 pub use api::{
     CalloutLabels, ExportFormat, ExportOptions, ExportReport, ExportRequest, ExportTheme,
-    ExportWarning, MathMode, Paper, RenderedAsset, TableExportRequest,
+    ExportWarning, Paper, RenderedAsset, TableExportRequest,
 };
 pub use ir::Document;
 pub use parse::Parsed;
