@@ -103,11 +103,28 @@ pub fn export(request: &ExportRequest) -> Result<ExportReport, AppError> {
 }
 
 /// 表格导出（xlsx）。输入是编辑器里那张表的行列，不经过 Markdown 解析。
-pub fn export_table(_request: &TableExportRequest) -> Result<ExportReport, AppError> {
-    Err(AppError::new(
-        codes::EXPORT_UNSUPPORTED,
-        "xlsx 后端尚未接入",
-    ))
+pub fn export_table(request: &TableExportRequest) -> Result<ExportReport, AppError> {
+    let started = Instant::now();
+    let bytes = emit::xlsx::render(request)
+        .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?;
+
+    // 目标：源笔记旁边、同名 `.xlsx`；同名已存在就加序号
+    let base = match request.target.as_deref() {
+        Some(target) if !target.trim().is_empty() => PathBuf::from(target.trim()),
+        _ => match request.path.as_deref() {
+            Some(path) => Path::new(path).with_extension("xlsx"),
+            None => return Err(AppError::new(codes::PATH_EMPTY, "表格导出缺少目标路径")),
+        },
+    };
+    let target = unique(base);
+    write(&target, &bytes)?;
+
+    Ok(ExportReport {
+        path: target.to_string_lossy().to_string(),
+        bytes: bytes.len() as u64,
+        elapsed_ms: started.elapsed().as_millis() as u64,
+        warnings: Vec::new(),
+    })
 }
 
 /// 预热：把字体扫描这类一次性成本挪到启动后的空闲窗口。

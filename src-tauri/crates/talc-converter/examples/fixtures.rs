@@ -8,7 +8,9 @@
 
 use std::path::{Path, PathBuf};
 
-use talc_converter::{export, ExportFormat, ExportOptions, ExportRequest, RenderedAsset};
+use talc_converter::{
+    export, ExportFormat, ExportOptions, ExportRequest, RenderedAsset, TableExportRequest,
+};
 
 fn main() {
     // 与桌面端一致：启动后先预热（字体索引），再看导出的真实耗时
@@ -91,6 +93,48 @@ fn main() {
                 ),
             }
         }
+        export_table(&out, &source);
+    }
+}
+
+/// 表格导出：样张里那张四列表格，产物落在同目录的 `sample-table.xlsx`。
+fn export_table(out: &Path, source: &Path) {
+    let rows = vec![
+        vec![
+            "左对齐".to_string(),
+            "居中".to_string(),
+            "右对齐".to_string(),
+            "说明".to_string(),
+        ],
+        vec!["短".into(), "中".into(), "12".into(), "普通单元格".into()],
+        vec![
+            "一个明显更长的单元格".into(),
+            "数据".into(),
+            "3456".into(),
+            "用来验证列宽估算".into(),
+        ],
+        vec!["code".into(), "粗".into(), "0".into(), "行内格式".into()],
+    ];
+    let target = out.join("sample-table.xlsx");
+    let _ = std::fs::remove_file(&target);
+    let request = TableExportRequest {
+        path: Some(source.to_string_lossy().to_string()),
+        rows,
+        align: vec![
+            "left".into(),
+            "center".into(),
+            "right".into(),
+            "left".into(),
+        ],
+        header: true,
+        target: Some(target.to_string_lossy().to_string()),
+    };
+    match talc_converter::export_table(&request) {
+        Ok(report) => println!(
+            "xlsx → {} ({} B, {} ms)",
+            report.path, report.bytes, report.elapsed_ms
+        ),
+        Err(error) => println!("xlsx 失败: {} {}", error.code, error.detail),
     }
 }
 
