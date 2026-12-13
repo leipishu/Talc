@@ -126,6 +126,13 @@ README 与 ADR 记录的是意图，不是当前实现；冲突时以代码为�
   `doc`、`git`、`vault` 等），header ≤ 72 字符：`feat(editor): 表格支持 Tab 导航`。
 - 分支：trunk-based，`main` 保持可发布；工作分支 `feat/<scope>-<slug>`、`fix/`、
   `refactor/`、`docs/`，合并用 squash。
+- `main` 挂着规则集 `main-protection`：**禁止 force push 与删除**，且 `bypass_actors` 为空——
+  管理员也绕不过。要改写历史得先去 Settings → Rules 临时停用，别指望 `--force` 能过。
+- 依赖更新按月（`interval: monthly`）成组：npm 四个组（`codemirror` / `solid` /
+  `tauri-js` / `tooling`）、cargo 两个组（`tauri` / `rust`）、actions 一个组，**主版本也进组**
+  （互相有 peer 约束的包必须同 PR 落地，比如 commitlint 的 cli 与 config）。
+  体积敏感的 mermaid / mathlive / katex / markdown-it / highlight.js 不进组，
+  逐个看 `pnpm bench:bundle` 的结果。
 - CI job：`changes`（判定是不是只动了文档）、`web`（Ubuntu：lint / format / test / build）、
   `rust-lint`（Ubuntu：fmt / clippy / 全部 crate 单测，`talc` 应用壳除外）、`rust-app`
   （Windows：`pnpm build` + 应用壳的 clippy，docs-only PR 跳过）、`licenses`（cargo-deny 与
