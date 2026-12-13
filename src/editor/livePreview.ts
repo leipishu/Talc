@@ -13,7 +13,6 @@ import { isFootnoteRef, pushFootnotes, scanFootnotes } from "./footnotes";
 import { pushInlineMath, scanInlineMath } from "./mathInline";
 import { pushComments, pushHtml } from "./htmlInline";
 import { htmlRevealField } from "./htmlReveal";
-import { htmlRevealClick } from "./htmlRevealClick";
 import { pushShortcodes } from "./emojiMarks";
 import { pushMentions } from "./mentions";
 import { featureOn } from "../ext/features";
@@ -168,7 +167,10 @@ function collect(
     to: clip.to,
     enter: (node) => {
       const name = node.name;
-      if (skip(node.from, node.to, name)) return;
+      // 返回 false 才是"整棵子树跳过"；返回 undefined 只是不处理这一个节点，
+      // 子节点照样会进来——脚注的 `[^1]` 于是被当成链接再收一遍，两层替换
+      // 叠在同一个区间上，脚注编号就渲染不出来。
+      if (skip(node.from, node.to, name)) return false;
       if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden })) return;
 
       enterInline(
@@ -363,7 +365,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     // 拖拽排序只在"看得见排版"的两档里给：源码模式是纯文本编辑，行号与语法色才是主角
     listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
-    level === "wysiwyg" ? [linkEditor(), htmlRevealClick()] : [],
+    level === "wysiwyg" ? linkEditor() : [],
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

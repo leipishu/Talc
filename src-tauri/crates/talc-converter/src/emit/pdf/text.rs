@@ -69,6 +69,7 @@ mod tests {
             align: vec![Align::None],
             head: vec![vec![Inline::Text("abc".into())]],
             rows: Vec::new(),
+            spans: Vec::new(),
         };
         let out = column_fractions(&table, 1);
         assert_eq!(out, vec!["4.00fr".to_string()]);

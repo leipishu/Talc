@@ -194,7 +194,8 @@ export const markdownHighlight = syntaxHighlighting(
     { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-3)" },
     { tag: t.monospace, fontFamily: "var(--font-mono)", color: "var(--code-string)" },
     { tag: t.link, color: "var(--accent)" },
-    { tag: t.url, color: "var(--text-3)" },
+    // 裸 URL 默认淡色；自动链接在装饰层把 --talc-url 改写成强调色
+    { tag: t.url, color: "var(--talc-url)" },
     { tag: [t.processingInstruction, t.contentSeparator], color: "var(--text-3)" },
     { tag: t.quote, color: "var(--text-2)", fontStyle: "italic" },
     // 列表正文不再压暗：条目是一段正常内容，灰一档只会让人以为它不可编辑。

@@ -6,12 +6,12 @@
 
 use crate::api::{CalloutLabels, ExportRequest, ExportWarning};
 use crate::assets::{self, Store};
-use crate::ir::{Align, Block, CalloutKind, DiagramKind, Document, Image, Inline, ListItem, Table};
+use crate::ir::{Block, CalloutKind, DiagramKind, Document, Image, Inline, ListItem};
 use crate::theme::Theme;
 
 use super::math;
 use super::paper::{paper_mm, preamble};
-use super::text::{column_fractions, image_px, is_external, lit, quoted};
+use super::text::{image_px, is_external, lit, quoted};
 
 pub struct Rendered {
     pub source: String,
@@ -62,8 +62,8 @@ pub fn document(
     }
 }
 
-struct Ctx<'a> {
-    theme: &'a Theme,
+pub(super) struct Ctx<'a> {
+    pub(super) theme: &'a Theme,
     labels: &'a CalloutLabels,
     store: Store,
     files: Vec<(String, Vec<u8>)>,
@@ -128,7 +128,7 @@ impl Ctx<'_> {
             ),
             Block::Callout { kind, blocks } => self.callout(*kind, blocks),
             Block::Code { lang, text } => self.code(lang.as_deref(), text),
-            Block::Table(table) => self.table(table),
+            Block::Table(table) => super::table::render(self, table),
             Block::Rule => format!(
                 "#line(length: 100%, stroke: 0.6pt + rgb(\"{}\"))\n#v(0.6em)\n",
                 self.theme.stroke.css()
@@ -198,57 +198,6 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
         super::code::block(self.theme, lang, text)
     }
 
-    fn table(&mut self, table: &Table) -> String {
-        let columns = table.columns();
-        let align: Vec<&str> = (0..columns)
-            .map(
-                |index| match table.align.get(index).copied().unwrap_or(Align::None) {
-                    Align::Center => "center",
-                    Align::Right => "right",
-                    _ => "left",
-                },
-            )
-            .collect();
-        let widths: Vec<String> = column_fractions(table, columns);
-        let stroke = format!(
-            "(x: 0.5pt + rgb(\"{0}\"), y: 0.5pt + rgb(\"{0}\"))",
-            self.theme.stroke.css()
-        );
-
-        let mut out = format!(
-            "#table(columns: ({}), align: ({}), stroke: {stroke}, inset: (x: 7pt, y: 5pt),\n",
-            widths.join(", "),
-            align.join(", ")
-        );
-        if !table.head.is_empty() {
-            let mut header = String::from("  table.header(");
-            for index in 0..columns {
-                let cell = table
-                    .head
-                    .get(index)
-                    .map(|value| self.inlines(value))
-                    .unwrap_or_default();
-                header.push_str(&format!(
-                    "table.cell(fill: rgb(\"{}\"), inset: (x: 7pt, y: 5pt))[#text(weight: \"bold\")[{cell}]], ",
-                    self.theme.inset.css()
-                ));
-            }
-            header.push_str("),\n");
-            out.push_str(&header);
-        }
-        for row in &table.rows {
-            for index in 0..columns {
-                let cell = row
-                    .get(index)
-                    .map(|value| self.inlines(value))
-                    .unwrap_or_default();
-                out.push_str(&format!("  [{cell}],\n"));
-            }
-        }
-        out.push_str(")\n");
-        out
-    }
-
     fn diagram(&mut self, kind: DiagramKind, source: &str, svg: Option<&str>) -> String {
         let Some(svg) = svg else {
             self.warnings.push(ExportWarning {
@@ -315,7 +264,7 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
         format!("#figure(image(\"{virtual_path}\", width: {width:.1}pt), kind: \"image\", supplement: none)\n")
     }
 
-    fn inlines(&mut self, inlines: &[Inline]) -> String {
+    pub(super) fn inlines(&mut self, inlines: &[Inline]) -> String {
         let mut out = String::new();
         for inline in inlines {
             out.push_str(&self.inline(inline));

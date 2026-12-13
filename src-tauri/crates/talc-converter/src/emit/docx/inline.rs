@@ -93,7 +93,7 @@ pub(super) fn children(emit: &mut Emit, inlines: &[Inline], style: &TextStyle) -
                 out.push(InlineChild::Run(run(emit, &marker, style)));
             }
             Inline::FootnoteRef(label) => {
-                out.push(InlineChild::Run(run(emit, &format!("[{label}]"), style)));
+                out.push(InlineChild::Run(footnote_run(emit, label, style)));
             }
             Inline::SoftBreak => out.push(InlineChild::Run(Run::new().add_text(" "))),
             Inline::HardBreak => out.push(InlineChild::Run(
@@ -189,4 +189,36 @@ pub(super) fn tight_spacing(theme: &Theme) -> docx_rs::LineSpacing {
         .line_rule(docx_rs::LineSpacingType::Auto)
         .before(0)
         .after(0)
+}
+
+/// 脚注引用：Word 的原生脚注（`w:footnoteReference`），不是上标文字。
+///
+/// 以前这里输出 `[1]` 三个字符，导出的文档里既不能跳转、也没有页脚注释。
+/// 内容取自 `emit.footnotes`——定义在文末，渲染到引用时已经把表填好了。
+fn footnote_run(emit: &mut Emit, label: &str, style: &TextStyle) -> Run {
+    let mut footnote = docx_rs::Footnote::new();
+    let blocks = emit.footnotes.get(label).cloned().unwrap_or_default();
+
+    let mut paragraph = docx_rs::Paragraph::new();
+    if blocks.is_empty() {
+        paragraph = paragraph.add_run(Run::new().add_text(label));
+    }
+    // 定义里的段落逐条塞进脚注：Word 的脚注可以有多个段落
+    let mut first = true;
+    for block in &blocks {
+        if let crate::ir::Block::Para(inlines) = block {
+            if !first {
+                footnote = footnote.add_content(paragraph);
+                paragraph = docx_rs::Paragraph::new();
+            }
+            first = false;
+            for child in children(emit, inlines, style) {
+                if let InlineChild::Run(run) = child {
+                    paragraph = paragraph.add_run(run);
+                }
+            }
+        }
+    }
+    footnote = footnote.add_content(paragraph);
+    Run::new().add_footnote_reference(footnote)
 }

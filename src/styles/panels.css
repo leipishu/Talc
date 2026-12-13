@@ -359,6 +359,12 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+/* URL 的颜色走变量：语法高亮给 URL 上的是灰（裸链接就该淡一点），
+   自动链接在装饰层把同一个变量改写成强调色——直接写 color 压不过
+   语法高亮那个内层 span。 */
+.cm-content {
+  --talc-url: var(--text-3);
+}
 /* 直观模式里链接是唯一的"可点开去改"的行内对象，hover 给一点回应 */
 .cm-link:hover {
   text-decoration-color: var(--accent);

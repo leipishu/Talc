@@ -372,7 +372,13 @@ fn table(cur: &mut Cursor, aligns: &[pulldown_cmark::Alignment]) -> Table {
     }
     cur.bump();
 
-    Table { align, head, rows }
+    Table {
+        align,
+        head,
+        rows,
+        // markdown 的 `| a | b |` 没有合并语法
+        spans: Vec::new(),
+    }
 }
 
 /// 一行里的单元格。调用前光标停在 `TableRow` 之后。

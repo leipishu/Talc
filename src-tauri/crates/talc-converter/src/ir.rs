@@ -68,6 +68,17 @@ pub struct Table {
     pub align: Vec<Align>,
     pub head: Vec<Vec<Inline>>,
     pub rows: Vec<Vec<Vec<Inline>>>,
+    /// 合并信息，与 `head` / `rows` 同形：
+    /// `None` = 被上方或左侧的单元格覆盖（渲染时跳过这一格），
+    /// `Some(1,1)` = 普通格。空向量表示"整张表没有合并"。
+    pub spans: Vec<Vec<Option<CellSpan>>>,
+}
+
+/// 一个单元格跨几行几列。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellSpan {
+    pub rowspan: usize,
+    pub colspan: usize,
 }
 
 impl Table {

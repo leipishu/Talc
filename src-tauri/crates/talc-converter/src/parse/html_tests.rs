@@ -39,3 +39,17 @@ fn html_table_becomes_ir() {
     assert_eq!(table.rows.len(), 1);
     assert_eq!(crate::ir::flatten(&table.rows[0][1]), "后端");
 }
+
+#[test]
+fn table_spans_layout() {
+    let raw = "<table><thead><tr><th>分组</th><th>项目</th><th>Q1</th></tr></thead><tbody>\
+<tr><td rowspan=\"2\">研发</td><td>后端</td><td>100</td></tr>\
+<tr><td>前端</td><td>90</td></tr>\
+<tr><td colspan=\"2\">合计</td><td>190</td></tr></tbody></table>";
+    let table = table(raw).unwrap();
+    // 表头 + 三行正文；`研发` 跨两行、`合计` 跨两列，被覆盖的位置是 None
+    assert_eq!(table.rows.len(), 3);
+    assert_eq!(table.spans[2][0], None);
+    assert_eq!(table.spans[3][0].map(|span| span.colspan), Some(2));
+    assert_eq!(table.spans[1][0].map(|span| span.rowspan), Some(2));
+}

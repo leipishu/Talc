@@ -26,6 +26,9 @@ pub(super) struct Emit<'a> {
     /// (占位标记, OMML)：落盘后由 `patch` 换掉
     pub math: Vec<(String, String)>,
     pub warnings: &'a mut Vec<ExportWarning>,
+    /// 脚注定义：label → 内容块。Word 的脚注是文档级的，
+    /// 引用处要能拿到正文，所以先把定义收进来再渲染。
+    pub footnotes: std::collections::HashMap<String, Vec<Block>>,
     seq: usize,
 }
 
@@ -44,7 +47,17 @@ impl<'a> Emit<'a> {
             children: Vec::new(),
             math: Vec::new(),
             warnings,
+            footnotes: std::collections::HashMap::new(),
             seq: 0,
+        }
+    }
+
+    /// 先把脚注定义收进表里：渲染到引用处时才知道那条脚注写了什么。
+    pub fn collect_footnotes(&mut self, blocks: &[Block]) {
+        for block in blocks {
+            if let Block::FootnoteDef { label, blocks } = block {
+                self.footnotes.insert(label.clone(), blocks.clone());
+            }
         }
     }
 
@@ -109,7 +122,8 @@ impl<'a> Emit<'a> {
             Block::Math { tex, display } => self.math(tex, *display),
             Block::Diagram { kind, source, svg } => self.diagram(*kind, source, svg.as_deref()),
             Block::Image(image) => self.image(image),
-            Block::FootnoteDef { label, blocks } => self.footnote(label, blocks),
+            // 定义已经收进 `footnotes`，由引用处的 Word 脚注带出来
+            Block::FootnoteDef { .. } => {}
             Block::Html(raw) => self.html(raw),
         }
     }
@@ -321,25 +335,6 @@ impl<'a> Emit<'a> {
         Paragraph::new()
             .align(AlignmentType::Center)
             .add_run(Run::new().add_image(pic))
-    }
-
-    fn footnote(&mut self, label: &str, blocks: &[Block]) {
-        let mut paragraph = Paragraph::new()
-            .line_spacing(line_spacing(&self.theme))
-            .add_run(
-                Run::new()
-                    .add_text(format!("[{label}] "))
-                    .size(half_points(self.theme.body_pt * 0.9))
-                    .color(self.theme.muted.hex()),
-            );
-        for child in self.blocks_into(blocks) {
-            if let DocumentChild::Paragraph(inner) = child {
-                for run in runs_of(&inner) {
-                    paragraph = paragraph.add_run(run);
-                }
-            }
-        }
-        self.push(DocumentChild::Paragraph(Box::new(paragraph)));
     }
 
     /// 行内序列 → 段落。`decorate` 用来加样式、缩进这类段落级设置。

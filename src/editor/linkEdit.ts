@@ -138,12 +138,17 @@ export function linkEditor(): Extension {
   });
 }
 
-/** 链接元素指向的地址。语法树里的链接目标优先；自动链接 / 裸 URL 没有
- *  "目标"这一层，直接取元素上的文字。 */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** 链接元素指向的地址。语法树里的链接目标优先；自动链接没有"目标"这一层，
+ *  直接取元素上的文字——邮箱要补 `mailto:`，否则系统浏览器不认。 */
 function hrefAt(view: EditorView, element: HTMLElement): string | null {
   const pos = view.posAtDOM(element);
   const link = linkAt(view.state, pos);
-  if (link && link.target) return link.target;
+  if (link && link.target) {
+    return EXTERNAL.test(link.target) ? link.target : `mailto:${link.target}`;
+  }
   const text = element.textContent?.trim() ?? "";
-  return EXTERNAL.test(text) ? text : null;
+  if (EXTERNAL.test(text)) return text;
+  return EMAIL.test(text) ? `mailto:${text}` : null;
 }

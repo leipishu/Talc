@@ -44,6 +44,8 @@ pub fn render(
     let content = width - margin * 2;
 
     let mut emit = Emit::new(req, *theme, content, warnings);
+    // 脚注定义先收进表：引用处要能拿到正文
+    emit.collect_footnotes(&doc.blocks);
 
     if let Some(title) = &doc.title {
         emit.push(DocumentChild::Paragraph(Box::new(title_paragraph(

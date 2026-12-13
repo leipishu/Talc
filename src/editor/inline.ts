@@ -2,6 +2,15 @@ import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, WidgetType } from "@codemirror/view";
 import { HIDE, markOf } from "./deco";
 
+/** 自动链接：语法高亮给 URL 上的是灰，这里把配色变量改写成强调色。
+ *  不能直接写 `color`——高亮类落在这个 span 的内层，内层的 color 永远赢。 */
+const AUTOLINK = Decoration.mark({
+  class: "cm-link",
+  attributes: {
+    style: "--talc-url: var(--accent); text-decoration: underline; text-underline-offset: 2px",
+  },
+});
+
 /** 无序列表的标记换成一个真正的圆点，所见即所得下才像个列表。 */
 class BulletWidget extends WidgetType {
   override toDOM(): HTMLElement {
@@ -113,9 +122,14 @@ export function handleInline(
     return true;
   }
 
-  // 裸 URL / 裸域名 / 自动链接里的地址：它就是正文，藏掉等于把这句话删了
+  // 裸 URL / 裸域名 / 自动链接里的地址：它就是正文，藏掉等于把这句话删了。
+  // `<https://…>` 与 `<a@b.c>` 按链接样式（和 markdown 链接一致）；
+  // 裸 URL 保持原来的淡色——它在正文里只是"一个地址"，不是可点的链接。
   if (name === "URL" && !isDestination(ctx.state, from)) {
-    ctx.out.push(markOf("cm-link").range(from, to));
+    // 自动链接：把 URL 的配色变量改写成强调色，并补下划线
+    if (parent === "Autolink") {
+      ctx.out.push(AUTOLINK.range(from, to));
+    }
     return true;
   }
 

@@ -1,7 +1,8 @@
 //! 表格：列宽估算、表头底色、单元格对齐。
 
 use docx_rs::{
-    Shading, Table, TableBorder, TableBorderPosition, TableBorders, TableCell, TableRow, WidthType,
+    Shading, Table, TableBorder, TableBorderPosition, TableBorders, TableCell, TableRow,
+    VMergeType, WidthType,
 };
 
 use crate::ir::{Align, Table as IrTable};
@@ -20,39 +21,16 @@ pub(super) fn build(emit: &mut Emit, table: &IrTable) -> Table {
 
     let mut rows: Vec<TableRow> = Vec::new();
     if !table.head.is_empty() {
-        let mut cells = Vec::new();
-        for (index, width) in grid.iter().enumerate().take(columns) {
-            let align = table.align.get(index).copied().unwrap_or(Align::None);
-            let inlines = table.head.get(index);
-            let paragraph = match inlines {
-                Some(inlines) => emit.cell_paragraph(inlines, align, true),
-                None => emit.cell_paragraph(&[], align, true),
-            };
-            cells.push(
-                TableCell::new()
-                    .width(*width, WidthType::Dxa)
-                    .shading(Shading::new().fill(emit.theme.inset.hex()))
-                    .add_paragraph(paragraph),
-            );
-        }
-        rows.push(TableRow::new(cells).cant_split());
+        rows.push(TableRow::new(cells_of(emit, table, 0, &grid, true)).cant_split());
     }
-
-    for row in &table.rows {
-        let mut cells = Vec::new();
-        for (index, width) in grid.iter().enumerate().take(columns) {
-            let align = table.align.get(index).copied().unwrap_or(Align::None);
-            let paragraph = match row.get(index) {
-                Some(inlines) => emit.cell_paragraph(inlines, align, false),
-                None => emit.cell_paragraph(&[], align, false),
-            };
-            cells.push(
-                TableCell::new()
-                    .width(*width, WidthType::Dxa)
-                    .add_paragraph(paragraph),
-            );
-        }
-        rows.push(TableRow::new(cells));
+    for index in 0..table.rows.len() {
+        rows.push(TableRow::new(cells_of(
+            emit,
+            table,
+            index + 1,
+            &grid,
+            false,
+        )));
     }
 
     let border = |position: TableBorderPosition| {
@@ -121,4 +99,94 @@ fn char_width(ch: char) -> i32 {
     } else {
         14
     }
+}
+
+/// 一行单元格。合并信息翻译成 Word 的两组属性：
+///   - `colspan` → `w:gridSpan`（横向合并）；
+///   - `rowspan` → 第一格 `w:vMerge restart`，被覆盖的格子 `w:vMerge continue`
+///     （纵向合并要求被覆盖的格子仍然存在，只是不画内容）。
+fn cells_of(
+    emit: &mut Emit,
+    table: &IrTable,
+    row: usize,
+    grid: &[usize],
+    header: bool,
+) -> Vec<TableCell> {
+    let columns = table.columns();
+    let mut cells = Vec::new();
+
+    for index in 0..columns {
+        let span = table
+            .spans
+            .get(row)
+            .and_then(|row| row.get(index))
+            .copied()
+            .flatten();
+        let Some(span) = span else {
+            // 被左边跨列的格子盖住：这一格在 Word 里根本不存在（gridSpan 已经占了）
+            if covered_from_left(table, row, index) {
+                continue;
+            }
+            // 被上面跨行的格子盖住：仍然要占一格，只写 vMerge continue
+            let width = grid.get(index).copied().unwrap_or(0);
+            cells.push(
+                TableCell::new()
+                    .width(width, WidthType::Dxa)
+                    .vertical_merge(VMergeType::Continue)
+                    .add_paragraph(docx_rs::Paragraph::new()),
+            );
+            continue;
+        };
+
+        let width = grid
+            .iter()
+            .skip(index)
+            .take(span.colspan)
+            .sum::<usize>()
+            .max(MIN_COLUMN as usize);
+        let align = table.align.get(index).copied().unwrap_or(Align::None);
+        let inlines: &[crate::ir::Inline] = if header {
+            table.head.get(index).map(Vec::as_slice).unwrap_or(&[])
+        } else {
+            table
+                .rows
+                .get(row - 1)
+                .and_then(|line| line.get(index))
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+        };
+        let paragraph = emit.cell_paragraph(inlines, align, header);
+
+        let mut cell = TableCell::new()
+            .width(width, WidthType::Dxa)
+            .add_paragraph(paragraph);
+        if span.colspan > 1 {
+            cell = cell.grid_span(span.colspan);
+        }
+        if span.rowspan > 1 {
+            cell = cell.vertical_merge(VMergeType::Restart);
+        }
+        if header {
+            cell = cell.shading(Shading::new().fill(emit.theme.inset.hex()));
+        }
+        cells.push(cell);
+    }
+    cells
+}
+
+/// 这一格是不是被左边某个 `colspan` 盖住的。
+fn covered_from_left(table: &IrTable, row: usize, col: usize) -> bool {
+    let Some(line) = table.spans.get(row) else {
+        return false;
+    };
+    let mut at = col;
+    while at > 0 {
+        at -= 1;
+        match line.get(at).copied().flatten() {
+            Some(span) => return at + span.colspan > col,
+            // 继续往左找：中间那些也是被盖住的
+            None => continue,
+        }
+    }
+    false
 }
