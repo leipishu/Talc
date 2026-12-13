@@ -197,13 +197,8 @@ function walk(trace: Int32Array[], last: number, n: number, m: number): number[]
       x--;
       y--;
     }
-    if (x === prevX) {
-      ops.push(INS);
-      y--;
-    } else {
-      ops.push(DEL);
-      x--;
-    }
+    // 只记方向：x / y 随后就退回上一条蛇的末端，这里的自减没有读者
+    ops.push(x === prevX ? INS : DEL);
     x = prevX;
     y = prevY;
   }

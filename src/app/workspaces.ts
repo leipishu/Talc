@@ -155,7 +155,7 @@ export function forgetWorkspace(mode: ModeId, root: string): void {
 
 /** 第一次升级：种子块按需下载，只跑一次；用户删掉的条目不会在下次启动时复活。 */
 function seedIfMissing(): void {
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = window.localStorage.getItem(KEY);
   } catch {
