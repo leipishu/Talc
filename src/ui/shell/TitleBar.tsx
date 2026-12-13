@@ -82,7 +82,7 @@ export function TitleBar() {
             <IconButton
               label={t("export.action")}
               title={t("export.actionHint")}
-              disabled={focusedTarget() === null}
+              disabled={!isDesktop || focusedTarget() === null}
               onClick={openExportForActive}
             >
               <IconExport size={14} />

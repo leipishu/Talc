@@ -18,7 +18,6 @@ impl Rgb {
         Self { r, g, b }
     }
 
-    #[allow(dead_code)] // DOCX / PDF 后端接入后启用
     /// `RRGGBB`，Word 的颜色属性要这个格式。
     pub fn hex(self) -> String {
         format!("{:02X}{:02X}{:02X}", self.r, self.g, self.b)
@@ -28,7 +27,6 @@ impl Rgb {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
     }
 
-    #[allow(dead_code)] // DOCX / PDF 后端接入后启用
     /// 与另一色按 `t`（0–1）线性混合：callout 底色就是类型色兑白。
     pub fn mix(self, other: Rgb, t: f32) -> Rgb {
         let t = t.clamp(0.0, 1.0);
@@ -40,7 +38,6 @@ impl Rgb {
         )
     }
 
-    #[allow(dead_code)] // DOCX / PDF 后端接入后启用
     pub fn lighten(self, t: f32) -> Rgb {
         self.mix(Rgb::new(255, 255, 255), t)
     }
@@ -128,7 +125,6 @@ impl Theme {
         out
     }
 
-    #[allow(dead_code)] // DOCX / PDF 后端接入后启用
     pub fn callout(&self, kind: CalloutKind) -> Rgb {
         match kind {
             CalloutKind::Note => self.callouts[0],
@@ -140,12 +136,10 @@ impl Theme {
     }
 
     /// callout 的底色：类型色 12% 兑纸色，与 `panels.css` 的 `--callout-bg` 同浓度。
-    #[allow(dead_code)] // DOCX / PDF 后端接入后启用
     pub fn callout_wash(&self, kind: CalloutKind) -> Rgb {
         self.paper.mix(self.callout(kind), 0.12)
     }
 
-    #[allow(dead_code)] // DOCX / PDF 后端接入后启用
     pub fn heading_pt(&self, level: u8) -> f32 {
         let base = self.body_pt;
         match level {

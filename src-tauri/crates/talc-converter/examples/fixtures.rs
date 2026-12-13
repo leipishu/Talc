@@ -201,7 +201,6 @@ fn assets_for(root: &Path, text: &str) -> Vec<RenderedAsset> {
                 kind: kind.to_string(),
                 source,
                 svg: Some(svg),
-                html: None,
             });
         }
     }

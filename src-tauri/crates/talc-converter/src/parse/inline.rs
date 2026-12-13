@@ -4,7 +4,6 @@
 
 use pulldown_cmark::{Event, Tag};
 
-use crate::api::RenderedAsset;
 use crate::ir::{Image, Inline};
 
 use super::{wikilink, Cursor};
@@ -132,17 +131,4 @@ pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
         }
     }
     out
-}
-
-/// 供 emit 阶段用：按内容找前端预渲染产物。
-#[allow(dead_code)] // DOCX / PDF 后端按内容取预渲染产物时用
-pub fn asset_of<'a>(
-    assets: &'a [RenderedAsset],
-    kind: &str,
-    source: &str,
-) -> Option<&'a RenderedAsset> {
-    let needle = source.trim();
-    assets
-        .iter()
-        .find(|item| item.kind == kind && item.source.trim() == needle)
 }

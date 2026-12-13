@@ -1,5 +1,6 @@
 import { t, type MessageKey } from "../../i18n";
 import { asErrorCode } from "../../ipc/codes";
+import { isDesktop } from "../../ipc";
 import { exportTable } from "../../ipc/export";
 import type { TableData } from "../../editor/tableWidget";
 import { showToast } from "../store";
@@ -15,6 +16,10 @@ function errorText(error: unknown): string {
  *  输入是编辑器里已经解析好的行列，不经过 Markdown——少一次解析就少一处
  *  可能对不上的地方。默认落在源笔记旁边，同名冲突由 Rust 自动加序号。 */
 export async function exportTableFromEditor(path: string | null, data: TableData): Promise<void> {
+  if (!isDesktop) {
+    showToast(t("export.desktopOnly"));
+    return;
+  }
   if (!path) {
     showToast(t("export.table.unsaved"));
     return;

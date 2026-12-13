@@ -9,6 +9,7 @@ import {
   type FormatId,
 } from "../../app/export/run";
 import { t } from "../../i18n";
+import { isDesktop } from "../../ipc";
 import type { ExportOptions } from "../../ipc/export";
 import { Button } from "../kit/core/Button";
 import { Field } from "../kit/core/Field";
@@ -134,6 +135,9 @@ function OptionsBody(props: {
       </Show>
 
       <p class="imgd__note">{t("export.targetHint", { ext: ext() })}</p>
+      <Show when={!isDesktop}>
+        <p class="imgd__note">{t("export.desktopOnly")}</p>
+      </Show>
     </div>
   );
 }
@@ -178,7 +182,7 @@ export function ExportDialog() {
           <Button appearance="ghost" onClick={closeExport}>
             {t("export.cancel")}
           </Button>
-          <Button tone="accent" disabled={busy()} onClick={() => void submit()}>
+          <Button tone="accent" disabled={busy() || !isDesktop} onClick={() => void submit()}>
             {busy() ? t("export.running") : t("export.run")}
           </Button>
         </footer>

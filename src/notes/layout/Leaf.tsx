@@ -10,6 +10,7 @@ import { useFlip, useReveal } from "../../ui/shell/stripMotion";
 import { ConflictBar } from "./ConflictBar";
 import { pickNote } from "../io";
 import { openNotesExport } from "../export";
+import { isDesktop } from "../../ipc";
 import { openNewNote } from "../templates/store";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
 import { closeLeaf, focusLeaf } from "../store/pane";
@@ -120,7 +121,7 @@ function StripMenu(props: { menu: NoteStripMenuState | null; ids: string[]; onDo
     return [
       {
         label: t("export.action"),
-        disabled: !tab || !tab.path || tab.kind !== "note",
+        disabled: !isDesktop || !tab || !tab.path || tab.kind !== "note",
         run: () => openNotesExport(tabId),
       },
       { label: t("ctx.closeTab"), run: () => closeTab(tabId) },

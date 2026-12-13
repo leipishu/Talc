@@ -85,7 +85,7 @@ export function TopBar() {
       <IconButton
         label={t("export.action")}
         title={t("export.actionHint")}
-        disabled={notesActiveTarget() === null}
+        disabled={!isDesktop || notesActiveTarget() === null}
         onClick={() => openNotesExport()}
       >
         <IconExport size={14} />

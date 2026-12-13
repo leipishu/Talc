@@ -61,13 +61,12 @@ export async function collectAssets(text: string, dark: boolean): Promise<Render
         kind: "canvas",
         source: block.source,
         svg: sceneSvg(scene, { standalone: true }),
-        html: null,
       });
       continue;
     }
     try {
       const svg = await renderMermaidStatic(block.source, dark);
-      assets.push({ kind: "mermaid", source: block.source, svg, html: null });
+      assets.push({ kind: "mermaid", source: block.source, svg });
     } catch {
       // 语法错误：不塞资产，Rust 那边会按代码块导出并给一条告警
     }

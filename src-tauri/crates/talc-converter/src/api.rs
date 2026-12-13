@@ -81,8 +81,8 @@ impl CalloutLabels {
     }
 }
 
-/// 前端预渲染产物。`kind` 是 `mermaid` / `canvas` / `math`，
-/// `source` 是原始围栏内容或 TeX——按内容配对，不引入哈希，两边不会算错。
+/// 前端预渲染产物。`kind` 是 `mermaid` / `canvas`，`source` 是围栏里的原文——
+/// 按内容配对，不引入哈希，两边不会算错。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -90,7 +90,6 @@ pub struct RenderedAsset {
     pub kind: String,
     pub source: String,
     pub svg: Option<String>,
-    pub html: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -65,7 +65,6 @@ pub fn warm() {
 }
 
 /// SVG 的自然尺寸（像素）。用来算 DOCX 里的显示宽度。
-#[allow(dead_code)] // PDF 后端按版心缩放矢量图时会用
 pub fn svg_size(svg: &str) -> Option<(f32, f32)> {
     let tree = Tree::from_str(svg, options(), resolvers()).ok()?;
     let size = tree.size();

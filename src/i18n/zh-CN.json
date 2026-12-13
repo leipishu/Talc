@@ -796,6 +796,7 @@
   "export.running": "正在导出…",
   "export.done": "已导出 {name}",
   "export.readFailed": "读不到这个文件，导出已取消",
+  "export.desktopOnly": "导出只在桌面版可用",
   "export.table.unsaved": "先保存这篇笔记，才能导出表格",
   "errors.export.failed": "导出失败，请查看日志",
   "errors.export.unsupported": "这个格式还不支持",

@@ -20,6 +20,7 @@ import { t } from "../../i18n";
 import { IconPlus, IconSplitRight, IconX } from "../icons";
 import { attachStrip } from "./stripScroll";
 import { openExport } from "../../app/export/state";
+import { isDesktop } from "../../ipc";
 import { targetOf } from "../../app/export/target";
 import { TabMenu } from "./TabMenu";
 import type { TabMenuItem } from "./TabMenu";
@@ -236,7 +237,7 @@ function StripMenu(props: { menu: StripMenuState | null; onDone: () => void }) {
     return [
       {
         label: t("export.action"),
-        disabled: !tab.path || tab.virtual !== undefined,
+        disabled: !isDesktop || !tab.path || tab.virtual !== undefined,
         run: () => openExport(targetOf(mode, tab.id)),
       },
       { label: t("ctx.closeTab"), run: () => warn(closeTab(mode, tab.id)) },

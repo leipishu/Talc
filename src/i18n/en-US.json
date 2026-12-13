@@ -796,6 +796,7 @@
   "export.running": "Exporting…",
   "export.done": "Exported {name}",
   "export.readFailed": "Could not read that file; export cancelled",
+  "export.desktopOnly": "Export is only available in the desktop app",
   "export.table.unsaved": "Save the note before exporting a table",
   "errors.export.failed": "Export failed, see the log",
   "errors.export.unsupported": "That format is not supported yet",
