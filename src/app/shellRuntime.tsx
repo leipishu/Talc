@@ -1,9 +1,16 @@
-import { onMount } from "solid-js";
+import { Show, onMount } from "solid-js";
 import { ContextMenu } from "../ui/shell/ContextMenu";
 import { TooltipLayer } from "../ui/shell/TooltipLayer";
+import { Async } from "./async";
+import { chunk } from "./chunks";
+import { target } from "./export/state";
 import { watchExternalOpen } from "./externalOpen";
 import { useLifecycle } from "./lifecycle";
 import { useGlobalKeys } from "./useGlobalKeys";
+
+/** 导出弹窗按需加载：选项面板与格式清单不该进启动包。
+ *  目标为空时不挂它，模块也就不会下载。 */
+const ExportDialog = Async("chunk:export-dialog", chunk.exportDialog, () => null);
 
 /** 首帧之后才挂上的外壳运行时：快捷键、生命周期副作用、右键菜单与 tooltip 层。
  *
@@ -23,6 +30,9 @@ export function ShellRuntime() {
     <>
       <TooltipLayer />
       <ContextMenu />
+      <Show when={target()}>
+        <ExportDialog />
+      </Show>
     </>
   );
 }

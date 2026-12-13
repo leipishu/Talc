@@ -53,6 +53,10 @@ pub fn run() {
                 }
             });
 
+            // 导出的字体扫描与样式表编译放在启动后的空闲窗口：
+            // 第一次点"导出"时不必再等这几百毫秒。
+            std::thread::spawn(talc_converter::warm);
+
             // 索引对账：监听会丢事件，30 秒拉一次磁盘与索引的差集
             let host = app.state::<IndexHost>().inner().clone();
             let ticker = app.handle().clone();
@@ -129,6 +133,8 @@ pub fn run() {
             commands::site::site_theme_cancel,
             commands::site::site_git_available,
             commands::site::site_theme_update,
+            commands::export::export_document,
+            commands::export::export_table,
             commands::dev::dev_command,
             commands::dev::dev_run_task,
             commands::dev::site_scripts,

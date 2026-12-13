@@ -6,6 +6,22 @@ import { boundsOf, type Rect, type Scene, type SceneElement } from "./scene";
 
 const HANDLE = 12;
 
+/** 独立导出（DOCX/PDF/HTML）用的固定色板。
+ *
+ *  应用里的颜色来自 CSS（`--shape` 与 `color-mix()`），而 resvg 与 Typst 的
+ *  SVG 渲染器都不认 CSS 自定义属性，也不认 `color-mix()`。导出时把颜色写成
+ *  内联属性，白板才不会变成一堆没有填充的线框。 */
+const EXPORT_PALETTE: Record<string, string> = {
+  accent: "#5e7a66",
+  blue: "#6f9df0",
+  amber: "#d9a441",
+  rose: "#d9708a",
+  green: "#4f9d6b",
+  violet: "#8f7bd8",
+};
+const EXPORT_INK = "#2b2b2e";
+const EXPORT_FONT = "'PingFang SC','Microsoft YaHei',sans-serif";
+
 function label(value: string | undefined): string {
   if (!value) return "";
   const one = value.replace(/\s+/g, " ").trim();
@@ -21,46 +37,99 @@ function attrs(index: number, interactive: boolean, active: boolean): string {
   return ` data-el="${index}"${active ? ' class="is-on"' : ""}`;
 }
 
-function rect(el: SceneElement, index: number, interactive: boolean, active: boolean): string {
+function tone(el: SceneElement): string {
+  return EXPORT_PALETTE[color(el)] ?? EXPORT_PALETTE.accent;
+}
+
+function shapeStyle(el: SceneElement, standalone: boolean): string {
+  if (!standalone) return ' class="ext-canvas__shape"';
+  return ` fill="${tone(el)}" fill-opacity="0.16" stroke="${tone(el)}" stroke-width="1.6"`;
+}
+
+function lineStyle(el: SceneElement, standalone: boolean): string {
+  if (!standalone) return ' class="ext-canvas__line"';
+  return ` fill="none" stroke="${tone(el)}" stroke-width="1.8"`;
+}
+
+function headStyle(el: SceneElement, standalone: boolean): string {
+  if (!standalone) return ' class="ext-canvas__head"';
+  return ` fill="${tone(el)}"`;
+}
+
+function labelStyle(standalone: boolean, centered: boolean): string {
+  if (!standalone) {
+    return centered ? ' class="ext-canvas__label"' : ' class="ext-canvas__text"';
+  }
+  const anchor = centered ? ' text-anchor="middle" dominant-baseline="middle"' : "";
+  return ` fill="${EXPORT_INK}" font-family="${EXPORT_FONT}" font-size="15"${anchor}`;
+}
+
+function rect(
+  el: SceneElement,
+  index: number,
+  interactive: boolean,
+  active: boolean,
+  plain: boolean,
+): string {
   const w = el.w ?? 160;
   const h = el.h ?? 90;
   const body = label(el.text);
   const caption = body
-    ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}" class="ext-canvas__label">${body}</text>`
+    ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}"${labelStyle(plain, true)}>${body}</text>`
     : "";
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="10" class="ext-canvas__shape"/>${caption}</g>`;
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="10"${shapeStyle(el, plain)}/>${caption}</g>`;
 }
 
-function ellipse(el: SceneElement, index: number, interactive: boolean, active: boolean): string {
+function ellipse(
+  el: SceneElement,
+  index: number,
+  interactive: boolean,
+  active: boolean,
+  plain: boolean,
+): string {
   const w = el.w ?? 160;
   const h = el.h ?? 90;
   const body = label(el.text);
   const caption = body
-    ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}" class="ext-canvas__label">${body}</text>`
+    ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}"${labelStyle(plain, true)}>${body}</text>`
     : "";
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${w / 2}" ry="${h / 2}" class="ext-canvas__shape"/>${caption}</g>`;
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${w / 2}" ry="${h / 2}"${shapeStyle(el, plain)}/>${caption}</g>`;
 }
 
-function arrowHead(x1: number, y1: number, x2: number, y2: number): string {
+function arrowHead(el: SceneElement, x2: number, y2: number, plain: boolean): string {
+  const x1 = el.x;
+  const y1 = el.y;
   const angle = Math.atan2(y2 - y1, x2 - x1);
   const size = 10;
   const left = `${x2 - size * Math.cos(angle - 0.45)},${y2 - size * Math.sin(angle - 0.45)}`;
   const right = `${x2 - size * Math.cos(angle + 0.45)},${y2 - size * Math.sin(angle + 0.45)}`;
-  return `<polygon points="${x2},${y2} ${left} ${right}" class="ext-canvas__head"/>`;
+  return `<polygon points="${x2},${y2} ${left} ${right}"${headStyle(el, plain)}/>`;
 }
 
-function arrow(el: SceneElement, index: number, interactive: boolean, active: boolean): string {
+function arrow(
+  el: SceneElement,
+  index: number,
+  interactive: boolean,
+  active: boolean,
+  plain: boolean,
+): string {
   const x2 = el.x2 ?? el.x + 120;
   const y2 = el.y2 ?? el.y;
   const body = label(el.text);
   const caption = body
-    ? `<text x="${(el.x + x2) / 2}" y="${(el.y + y2) / 2 - 8}" class="ext-canvas__label">${body}</text>`
+    ? `<text x="${(el.x + x2) / 2}" y="${(el.y + y2) / 2 - 8}"${labelStyle(plain, true)}>${body}</text>`
     : "";
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}" class="ext-canvas__line"/>${arrowHead(el.x, el.y, x2, y2)}${caption}</g>`;
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}"${lineStyle(el, plain)}/>${arrowHead(el, x2, y2, plain)}${caption}</g>`;
 }
 
-function textNode(el: SceneElement, index: number, interactive: boolean, active: boolean): string {
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><text x="${el.x}" y="${el.y}" class="ext-canvas__text">${label(el.text) || "文本"}</text></g>`;
+function textNode(
+  el: SceneElement,
+  index: number,
+  interactive: boolean,
+  active: boolean,
+  plain: boolean,
+): string {
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><text x="${el.x}" y="${el.y}"${labelStyle(plain, false)}>${label(el.text) || "文本"}</text></g>`;
 }
 
 function elementSvg(
@@ -68,11 +137,12 @@ function elementSvg(
   index: number,
   interactive: boolean,
   active: boolean,
+  plain: boolean,
 ): string {
-  if (el.t === "rect") return rect(el, index, interactive, active);
-  if (el.t === "ellipse") return ellipse(el, index, interactive, active);
-  if (el.t === "arrow") return arrow(el, index, interactive, active);
-  return textNode(el, index, interactive, active);
+  if (el.t === "rect") return rect(el, index, interactive, active, plain);
+  if (el.t === "ellipse") return ellipse(el, index, interactive, active, plain);
+  if (el.t === "arrow") return arrow(el, index, interactive, active, plain);
+  return textNode(el, index, interactive, active, plain);
 }
 
 function handle(x: number, y: number, id: string, index: number): string {
@@ -123,13 +193,16 @@ export interface SceneSvgOptions {
   selected?: number[];
   /** 是否画缩放手柄；默认交互态下画 */
   handles?: boolean;
+  /** 独立导出：颜色与字体写成内联属性，不依赖应用样式表。 */
+  standalone?: boolean;
 }
 
 export function sceneSvg(scene: Scene, options: SceneSvgOptions = {}): string {
   const interactive = options.interactive === true;
+  const plain = options.standalone === true;
   const selected = new Set(options.selected ?? []);
   const parts = scene.elements.map((el, index) =>
-    elementSvg(el, index, interactive, selected.has(index)),
+    elementSvg(el, index, interactive, selected.has(index), plain),
   );
 
   if (interactive && selected.size > 0) {
@@ -143,5 +216,6 @@ export function sceneSvg(scene: Scene, options: SceneSvgOptions = {}): string {
     else if (first && options.handles !== false) parts.push(handlesFor(first, index));
   }
 
-  return `<svg class="ext-canvas__svg" viewBox="0 0 ${scene.w} ${scene.h}" preserveAspectRatio="xMidYMid meet" role="img">${parts.join("")}</svg>`;
+  const cls = plain ? "" : ' class="ext-canvas__svg"';
+  return `<svg${cls} viewBox="0 0 ${scene.w} ${scene.h}" preserveAspectRatio="xMidYMid meet" role="img">${parts.join("")}</svg>`;
 }

@@ -1,0 +1,189 @@
+//! 跨 IPC 的契约类型。Rust 是唯一事实源：前端只 `export type` 再导出，
+//! 不手写 interface（见 AGENTS.md 第 2 条）。
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub enum ExportFormat {
+    Md,
+    Html,
+    Docx,
+    Pdf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub enum ExportTheme {
+    /// 白底黑字，屏幕阅读用。
+    Light,
+    /// 深色底：只对 HTML 生效，Word/PDF 固定走打印主题。
+    Dark,
+    /// 打印主题：与 Light 一致，但去掉交互元素与阴影。
+    Print,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub enum Paper {
+    A4,
+    Letter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub enum MathMode {
+    /// 内联 KaTeX 的 HTML 与字体，和预览完全一致。
+    Katex,
+    /// MathML：零字体零脚本，浏览器原生渲染。
+    Mathml,
+}
+
+/// callout 标题文案由前端给：Rust 不持有面向用户的字符串。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct CalloutLabels {
+    pub note: String,
+    pub tip: String,
+    pub important: String,
+    pub warning: String,
+    pub caution: String,
+}
+
+impl Default for CalloutLabels {
+    fn default() -> Self {
+        Self {
+            note: "Note".into(),
+            tip: "Tip".into(),
+            important: "Important".into(),
+            warning: "Warning".into(),
+            caution: "Caution".into(),
+        }
+    }
+}
+
+impl CalloutLabels {
+    pub fn of(&self, kind: crate::ir::CalloutKind) -> &str {
+        use crate::ir::CalloutKind;
+        match kind {
+            CalloutKind::Note => &self.note,
+            CalloutKind::Tip => &self.tip,
+            CalloutKind::Important => &self.important,
+            CalloutKind::Warning => &self.warning,
+            CalloutKind::Caution => &self.caution,
+        }
+    }
+}
+
+/// 前端预渲染产物。`kind` 是 `mermaid` / `canvas` / `math`，
+/// `source` 是原始围栏内容或 TeX——按内容配对，不引入哈希，两边不会算错。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct RenderedAsset {
+    pub kind: String,
+    pub source: String,
+    pub svg: Option<String>,
+    pub html: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct ExportOptions {
+    /// 目标路径。None 表示"同目录、同名、换扩展名"。
+    pub target: Option<String>,
+    pub include_front_matter: bool,
+    pub theme: ExportTheme,
+    pub paper: Paper,
+    pub margin_mm: f32,
+    pub toc: bool,
+    pub page_numbers: bool,
+    /// 仅 HTML：把图片读成 base64 内嵌，产物是单文件。
+    pub embed_images: bool,
+    pub math_mode: MathMode,
+    /// 正文缩放，0.85–1.25。
+    pub scale: f32,
+    pub labels: CalloutLabels,
+    /// 仅 HTML：附加样式表。前端用它塞 KaTeX 的 CSS（字体已内联成 data URI），
+    /// Rust 不持有任何前端资源。
+    pub extra_css: Option<String>,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        Self {
+            target: None,
+            include_front_matter: false,
+            theme: ExportTheme::Print,
+            paper: Paper::A4,
+            margin_mm: 20.0,
+            toc: false,
+            page_numbers: true,
+            embed_images: true,
+            math_mode: MathMode::Katex,
+            scale: 1.0,
+            labels: CalloutLabels::default(),
+            extra_css: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct ExportRequest {
+    /// 源文件绝对路径：默认输出名、相对图片解析、库根推断都靠它。
+    pub path: String,
+    /// 库根。None 时取源文件所在目录。
+    pub root: Option<String>,
+    /// 编辑器缓冲（含未保存改动）。
+    pub text: String,
+    pub format: ExportFormat,
+    #[serde(default)]
+    pub options: ExportOptions,
+    #[serde(default)]
+    pub assets: Vec<RenderedAsset>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct ExportWarning {
+    /// 稳定的点分标识，前端按 `export.warn.<code>` 查文案。
+    pub code: String,
+    /// 仅开发者可读，不进界面正文。
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct ExportReport {
+    pub path: String,
+    #[ts(type = "number")]
+    pub bytes: u64,
+    #[ts(type = "number")]
+    pub elapsed_ms: u64,
+    pub warnings: Vec<ExportWarning>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct TableExportRequest {
+    /// 源笔记路径：只用来推默认文件名。
+    pub path: Option<String>,
+    pub rows: Vec<Vec<String>>,
+    /// `""` / `left` / `center` / `right`，与 `TableData.align` 同口径。
+    pub align: Vec<String>,
+    /// 首行是否表头。
+    pub header: bool,
+    pub target: Option<String>,
+}

@@ -9,6 +9,8 @@ export const ERROR_CODES = [
   "assoc.unsupported",
   "dev.proxy_failed",
   "dev.spawn_failed",
+  "export.failed",
+  "export.unsupported",
   "file.bad_base64",
   "file.empty",
   "file.encoding_unknown",

@@ -15,6 +15,7 @@ import {
   sessions,
 } from "./modes";
 import { MODES } from "./modes/registry";
+import { openExportForActive } from "./export/state";
 import { focusSearchPanel } from "./searchFocus";
 import { immersive, setSettingsOpen, settingsOpen, toggleImmersive } from "./settings";
 import {
@@ -29,6 +30,7 @@ import {
 import { splitPane } from "./modes/layout";
 import { newLeafId } from "./modes/migrate";
 import { t } from "../i18n";
+import { openNotesExport } from "../notes/export";
 
 function togglePanel(): void {
   const id = currentMode();
@@ -64,6 +66,13 @@ function openSearch(): boolean {
   return true;
 }
 
+/** Ctrl+Shift+E：导出当前文件。三个模式都认（笔记另有自己的分发）。 */
+function handleExport(key: string, shift: boolean): boolean {
+  if (key !== "e" || !shift) return false;
+  openExportForActive();
+  return true;
+}
+
 function handleChrome(key: string, shift: boolean): boolean {
   if ((key === "k" && !shift) || (key === "p" && shift)) return openSearch();
   if (key === "h" && shift) {
@@ -78,6 +87,7 @@ function handleChrome(key: string, shift: boolean): boolean {
     toggleImmersive();
     return true;
   }
+  if (handleExport(key, shift)) return true;
   if (key === "," && !shift) {
     setSettingsOpen(true);
     return true;
@@ -150,6 +160,9 @@ function handleNotesGlobal(event: KeyboardEvent): void {
   if (key === "," && !event.shiftKey) {
     event.preventDefault();
     setSettingsOpen(true);
+  } else if (key === "e" && event.shiftKey) {
+    event.preventDefault();
+    openNotesExport();
   } else if (key === "h" && event.shiftKey) {
     event.preventDefault();
     enterRoute("home");

@@ -101,6 +101,12 @@ export class EditorSession {
     this.observe();
   }
 
+  /** 当前视图。表格导出要按视图登记处理器（分屏时两栏各是各的），
+   *  只读地暴露这一个句柄，别的地方仍然走 `current`。 */
+  viewOf(): EditorView | null {
+    return this.view;
+  }
+
   /** 切文档：先存档，再取目标的状态；目标没有状态就按当前正文新建。 */
   open(): void {
     const view = this.view;

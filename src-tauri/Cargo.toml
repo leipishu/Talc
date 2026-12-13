@@ -31,6 +31,7 @@ talc-index = { path = "crates/talc-index" }
 talc-watch = { path = "crates/talc-watch" }
 talc-dev = { path = "crates/talc-dev" }
 talc-job = { path = "crates/talc-job" }
+talc-converter = { path = "crates/talc-converter" }
 
 [lints]
 workspace = true

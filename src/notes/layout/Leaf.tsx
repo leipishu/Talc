@@ -9,6 +9,7 @@ import type { TabMenuItem } from "../../ui/shell/TabMenu";
 import { useFlip, useReveal } from "../../ui/shell/stripMotion";
 import { ConflictBar } from "./ConflictBar";
 import { pickNote } from "../io";
+import { openNotesExport } from "../export";
 import { openNewNote } from "../templates/store";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
 import { closeLeaf, focusLeaf } from "../store/pane";
@@ -115,7 +116,13 @@ interface NoteStripMenuState {
 function StripMenu(props: { menu: NoteStripMenuState | null; ids: string[]; onDone: () => void }) {
   const items = (tabId: string): TabMenuItem[] => {
     const at = props.ids.indexOf(tabId);
+    const tab = workspace.tabs[tabId];
     return [
+      {
+        label: t("export.action"),
+        disabled: !tab || !tab.path || tab.kind !== "note",
+        run: () => openNotesExport(tabId),
+      },
       { label: t("ctx.closeTab"), run: () => closeTab(tabId) },
       {
         label: t("ctx.closeOthers"),

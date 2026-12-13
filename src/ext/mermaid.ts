@@ -194,3 +194,120 @@ export function fitMermaid(root: ParentNode): void {
   const svg = root.querySelector("svg");
   if (svg instanceof SVGSVGElement) fit(svg);
 }
+
+/* ── 导出专用 ───────────────────────────────────────────── */
+
+/** 导出用的固定配色：导出时不该跟着用户当前的深浅色偏好走——
+ *  Word/PDF 是打印主题，HTML 由调用方显式指定。 */
+const EXPORT_PALETTE = {
+  light: {
+    body: "#2b2b2e",
+    muted: "#6e6e73",
+    inset: "#ebebed",
+    elevated: "#ffffff",
+    accent: "#5e7a66",
+    stroke: "rgba(0,0,0,0.10)",
+    strokeStrong: "rgba(0,0,0,0.18)",
+  },
+  dark: {
+    body: "#e7e7ec",
+    muted: "#9a9aa2",
+    inset: "#2a2a2d",
+    elevated: "#242426",
+    accent: "#93b29a",
+    stroke: "rgba(255,255,255,0.10)",
+    strokeStrong: "rgba(255,255,255,0.18)",
+  },
+} as const;
+
+function exportVariables(dark: boolean): Record<string, string> {
+  const tone = dark ? EXPORT_PALETTE.dark : EXPORT_PALETTE.light;
+  const palette = [tone.accent, ...PIE];
+  const pie: Record<string, string> = {};
+  for (let index = 1; index <= 12; index += 1) {
+    pie[`pie${index}`] = palette[(index - 1) % palette.length] ?? tone.accent;
+  }
+  return {
+    ...pie,
+    background: "transparent",
+    fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+    fontSize: "14px",
+    primaryColor: tone.inset,
+    primaryTextColor: tone.body,
+    primaryBorderColor: tone.accent,
+    secondaryColor: tone.inset,
+    secondaryTextColor: tone.body,
+    secondaryBorderColor: tone.strokeStrong,
+    tertiaryColor: tone.inset,
+    tertiaryTextColor: tone.body,
+    tertiaryBorderColor: tone.stroke,
+    mainBkg: tone.inset,
+    nodeBorder: tone.accent,
+    nodeTextColor: tone.body,
+    textColor: tone.body,
+    lineColor: tone.muted,
+    clusterBkg: "transparent",
+    clusterBorder: tone.stroke,
+    edgeLabelBackground: tone.elevated,
+    titleColor: tone.body,
+    actorBkg: tone.inset,
+    actorBorder: tone.accent,
+    actorTextColor: tone.body,
+    signalColor: tone.muted,
+    signalTextColor: tone.body,
+    labelBoxBkgColor: tone.inset,
+    labelBoxBorderColor: tone.accent,
+    labelTextColor: tone.body,
+    loopTextColor: tone.body,
+    noteBkgColor: tone.inset,
+    noteBorderColor: tone.strokeStrong,
+    noteTextColor: tone.body,
+    sectionBkgColor: tone.inset,
+    altSectionBkgColor: "transparent",
+    gridColor: tone.stroke,
+    taskBkgColor: tone.accent,
+    taskTextColor: tone.elevated,
+    taskTextOutsideColor: tone.body,
+    pieStrokeColor: tone.elevated,
+    pieOuterStrokeColor: tone.strokeStrong,
+    pieTitleTextColor: tone.body,
+    pieSectionTextColor: tone.body,
+    pieLegendTextColor: tone.body,
+  };
+}
+
+let exportKey = "";
+
+/** 导出用的静态渲染。
+ *
+ *  与预览的唯一实质差别是 `htmlLabels: false`：默认的 `foreignObject` 在
+ *  resvg（DOCX 位图）与 Typst（PDF）里都渲染不出来，产物会是一个空白框。
+ *  配色也换成固定的一套，导出不受当前界面深浅影响。
+ *
+ *  渲染仍然串行：`mermaid.render` 会往 body 插临时节点，和预览的调用撞上
+ *  就会互相踩 id。 */
+export function renderMermaidStatic(code: string, dark: boolean): Promise<string> {
+  const key = `export|${dark ? "dark" : "light"}`;
+  if (exportKey !== key) {
+    exportKey = key;
+    // 让下一次预览渲染重新 initialize 回应用主题
+    themeKey = "";
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      suppressErrorRendering: true,
+      theme: "base",
+      themeVariables: exportVariables(dark),
+      themeCSS: THEME_CSS,
+      fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+      flowchart: { htmlLabels: false, curve: "basis", padding: 12, useMaxWidth: false },
+      gantt: { useWidth: 720 },
+    });
+  }
+
+  const job = queue
+    .then(() => mermaid.render(`talc-mermaid-${++seq}`, code))
+    .then((result) => result.svg);
+  queue = job.catch(() => undefined);
+  return job;
+}

@@ -1,4 +1,5 @@
 import { EditorView, WidgetType } from "@codemirror/view";
+import { requestTableExport } from "./tableExport";
 
 export interface TableData {
   rows: string[][];
@@ -161,7 +162,28 @@ function buildBar(ctx: Ctx): HTMLElement {
     }),
   );
 
+  bar.appendChild(exportButton(ctx));
   return bar;
+}
+
+/** 导出这一张表：读回 DOM 再交出去，单元格里刚敲的字不会被落下。
+ *  与上面五个"改结构"的按钮不是一类操作，所以拉开一点距离。 */
+function exportButton(ctx: Ctx): HTMLButtonElement {
+  const dump = document.createElement("button");
+  dump.type = "button";
+  dump.title = "导出为 Excel（.xlsx）";
+  dump.setAttribute("aria-label", "导出为 Excel");
+  dump.style.marginLeft = "6px";
+  dump.innerHTML =
+    '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M8 2.4v7.2M5.2 6.8L8 9.6l2.8-2.8"/>' +
+    '<path d="M2.8 11.2v1.4a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1v-1.4"/></svg>';
+  dump.addEventListener("mousedown", (event) => event.preventDefault());
+  dump.addEventListener("click", () => {
+    requestTableExport(ctx.view, { rows: readDom(ctx.table), align: ctx.data.align });
+  });
+  return dump;
 }
 
 function attachEditing(ctx: Ctx): void {
