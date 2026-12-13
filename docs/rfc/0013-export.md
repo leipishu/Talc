@@ -433,3 +433,54 @@ pdf ≤ 250 ms、其余 ≤ 30 ms）。
 - 递归展开 `![[note]]` 嵌入；
 - 导出过程改写源文件（导出是纯读）；
 - 浏览器模式（`pnpm dev`）下的真实导出：按钮可见但禁用，提示"桌面版可用"。
+
+---
+
+## 14. 落地记录（实现后回填）
+
+四步都已完成，PR 栈见 #167 / #168 / #169 / #170。与上面方案的差异只有三处，
+其余按原计划执行。
+
+### 14.1 与方案的差异
+
+| 项           | 方案                  | 落地                                 | 原因                                                                                                                              |
+| ------------ | --------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| HTML 公式    | KaTeX HTML + 内嵌字体 | **MathML**（Rust 侧 `latex2mathml`） | KaTeX 的视觉版依赖它的 woff2 字体，单文件导出要内嵌约 500KB 字体；字体缺席时字形会叠在一起。MathML 由浏览器原生排版，零字体零脚本 |
+| 数学资产通道 | 前端预渲染公式 HTML   | **删除**                             | 公式改在 Rust 侧转，`RenderedAsset` 只剩 mermaid / canvas                                                                         |
+| DOCX 公式    | v1 位图，v2 OMML      | **直接 OMML**                        | TeX→OMML 的常用子集实现下来约 500 行，比"先位图再返工"省事，且公式可编辑                                                          |
+
+### 14.2 实测性能（release，2 页样张含 2 张图）
+
+| 格式 | 耗时   | 说明                     |
+| ---- | ------ | ------------------------ |
+| md   | 0 ms   | 直出                     |
+| html | < 1 ms | 含 CSS 生成与图片 base64 |
+| docx | 53 ms  | 含 2 张 SVG 的 2× 栅格化 |
+| pdf  | 24 ms  | Typst 编译               |
+| xlsx | 4 ms   | 4×4 表格                 |
+
+预热（字体索引 + 空文档编译）113 ms，在 `setup` 之后的独立线程里跑。
+
+### 14.3 踩到的三个坑（都写进了代码注释）
+
+1. **Typst 0.15 的公式不吃外层 `#set text`**：数学内容按基础样式排版，必须额外
+   `#show math.equation: set text(...)`，否则报 `no font could be found`。
+2. **Typst 的 FontBook 键是小写**：`#set text(font: "Microsoft YaHei")` 选不到字体，
+   要写 `"microsoft yahei"`。
+3. **docx-rs 不声明 `xmlns:m`**：注入 `<m:oMath>` 前必须给根元素补命名空间，
+   否则 Word 打开会报"内容有问题"。
+
+### 14.4 测试产物
+
+统一在 `test/export/`（该目录不入库）：
+
+```
+test/export/
+  sample.md               原稿：五种 callout、表格、代码、公式、图表、脚注
+  assets/{mermaid,canvas}-1.svg   图表替身（前端不在场时的预渲染结果）
+  out/sample.{md,html,docx,pdf}
+  out/sample-table.xlsx
+```
+
+重新生成：`cargo run -p talc-converter --example fixtures`
+（`/test/` 在 `.gitignore` 里，产物只用于本地目视核对与 Word/Excel 打开验证。）

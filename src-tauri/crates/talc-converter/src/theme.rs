@@ -37,10 +37,6 @@ impl Rgb {
             blend(self.b, other.b),
         )
     }
-
-    pub fn lighten(self, t: f32) -> Rgb {
-        self.mix(Rgb::new(255, 255, 255), t)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -181,6 +181,7 @@ export function useNotesSession(args: {
     const view = session.viewOf();
     if (view) {
       const off = setTableExport(view, (data) => {
+        // 标签是活的：路径要现取，不能闭包挂载时那一篇
         const tab = workspace.tabs[tabId()];
         void exportTableFromEditor(tab?.path ?? null, data);
       });

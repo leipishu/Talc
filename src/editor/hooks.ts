@@ -224,9 +224,10 @@ function useExtRefresh(session: () => EditorSession | undefined): void {
 function useTableExport(ctx: ModeContextValue, pane: () => LeafId, session: EditorSession): void {
   const view = session.viewOf();
   if (!view) return;
-  const tab = tabById(ctx.id, paneTab(ctx.id, pane()));
   onCleanup(
     setTableExport(view, (data) => {
+      // 标签是活的：这里不能把挂载时那一篇的路径闭包进来
+      const tab = tabById(ctx.id, paneTab(ctx.id, pane()));
       void exportTableFromEditor(tab?.path ?? null, data);
     }),
   );
