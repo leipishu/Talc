@@ -5,7 +5,11 @@
 
 mod ext;
 pub(crate) mod html;
+#[cfg(test)]
+#[path = "html_tests.rs"]
+mod html_tests;
 mod inline;
+mod normalize;
 #[cfg(test)]
 mod tests;
 mod wikilink;
@@ -15,6 +19,7 @@ use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
 use crate::api::{ExportWarning, RenderedAsset};
 use crate::ir::{Align, Block, CalloutKind, Document, Inline, ListItem, Table};
 use inline::inlines;
+use normalize::{normalize_math, push_html};
 
 pub struct Parsed {
     pub doc: Document,
@@ -61,46 +66,6 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
         },
         warnings,
     }
-}
-
-/// 把 `$$` 块换成 ```math 围栏。围栏里的 `$$` 与行内 `$$x$$` 都不动。
-fn normalize_math(body: &str) -> String {
-    let mut out = String::with_capacity(body.len());
-    let mut fence: Option<String> = None;
-    let mut in_math = false;
-
-    for line in body.split_inclusive('\n') {
-        let trimmed = line.trim_end_matches(['\r', '\n']).trim();
-        if let Some(marker) = fence.as_deref() {
-            if trimmed.starts_with(marker) {
-                fence = None;
-            }
-            out.push_str(line);
-            continue;
-        }
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = Some(trimmed[..3].to_string());
-            out.push_str(line);
-            continue;
-        }
-        if trimmed == "$$" {
-            if in_math {
-                in_math = false;
-                out.push_str("```\n");
-            } else {
-                in_math = true;
-                out.push_str("```math\n");
-            }
-            continue;
-        }
-        out.push_str(line);
-    }
-
-    // 没闭合就按原样还回去，避免把后面整篇都变成代码块
-    if in_math {
-        return body.to_string();
-    }
-    out
 }
 
 /// front-matter 的标量可能带引号，去掉再当标题用。
@@ -276,33 +241,6 @@ fn blocks(
         }
     }
     out
-}
-
-/// 一块原始 HTML：注释与脚本丢掉；`<table>` 转成 IR 表格；
-/// 其余按白名单保留——HTML 后端原样输出，Word/PDF 降级成文字，内容不丢。
-fn push_html(raw: &str, out: &mut Vec<Block>) {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() || html::is_comment(trimmed) || html::is_dangerous(trimmed) {
-        return;
-    }
-    if trimmed.to_ascii_lowercase().starts_with("<table") {
-        if let Some(table) = html::table(trimmed) {
-            out.push(Block::Table(table));
-            return;
-        }
-    }
-
-    let text = html::to_text(trimmed);
-    // 只有结束标签（`</details>`）或空块：IR 里没有它的位置
-    if text.is_empty() {
-        return;
-    }
-    let sanitized = html::sanitize(trimmed);
-    if sanitized.trim().is_empty() {
-        out.push(Block::Para(vec![Inline::Text(text)]));
-        return;
-    }
-    out.push(Block::Html(sanitized));
 }
 
 fn heading_level(level: HeadingLevel) -> u8 {
