@@ -101,7 +101,7 @@ fn format_name(format: ExportFormat) -> &'static str {
 }
 
 /// 样张里的图表：优先用 `assets/` 下的替身 SVG，没有就跳过（导出会降级成代码块）。
-fn assets_for(root: &PathBuf, text: &str) -> Vec<RenderedAsset> {
+fn assets_for(root: &Path, text: &str) -> Vec<RenderedAsset> {
     let mut out = Vec::new();
     let dir = root.join("assets");
     let Ok(entries) = std::fs::read_dir(&dir) else {
