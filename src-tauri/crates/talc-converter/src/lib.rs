@@ -11,6 +11,7 @@ mod assets;
 mod emit;
 mod ir;
 mod parse;
+mod raster;
 mod theme;
 
 use std::path::{Path, PathBuf};
@@ -70,11 +71,15 @@ pub fn export(request: &ExportRequest) -> Result<ExportReport, AppError> {
             let theme = theme::Theme::web(request.options.theme, request.options.scale);
             emit::html::render(&parsed.doc, request, &theme, &mut warnings).into_bytes()
         }
-        ExportFormat::Docx | ExportFormat::Pdf => {
-            return Err(AppError::new(
-                codes::EXPORT_UNSUPPORTED,
-                format!("{:?} 后端尚未接入", request.format),
-            ))
+        ExportFormat::Docx => {
+            let parsed = parse::parse(&request.text, &request.assets);
+            warnings.extend(parsed.warnings);
+            let theme = emit::print_theme(&request.options);
+            emit::docx::render(&parsed.doc, request, &theme, &mut warnings)
+                .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?
+        }
+        ExportFormat::Pdf => {
+            return Err(AppError::new(codes::EXPORT_UNSUPPORTED, "PDF 后端尚未接入"))
         }
     };
 
@@ -101,9 +106,13 @@ pub fn export_table(_request: &TableExportRequest) -> Result<ExportReport, AppEr
     ))
 }
 
-/// 预热：把字体扫描、样式表这类一次性成本挪到启动后的空闲窗口。
-/// 后端还没接的时候是个空函数，调用方不必知道这一点。
-pub fn warm() {}
+/// 预热：把字体扫描这类一次性成本挪到启动后的空闲窗口。
+///
+/// 目前只有 resvg 的系统字体索引（首次栅格化要几百毫秒）。PDF 的 Typst
+/// 字体库也挂在这里，调用方不必知道底下有几个引擎。
+pub fn warm() {
+    raster::warm();
+}
 
 pub fn extension_of(format: ExportFormat) -> &'static str {
     match format {

@@ -51,6 +51,8 @@ fn main() {
                     .unwrap_or("sample"),
                 extension(format)
             ));
+            // 每次都覆盖同一份产物：带序号的副本会让"看一眼生成结果"变成翻目录
+            let _ = std::fs::remove_file(&target);
             let request = ExportRequest {
                 path: source.to_string_lossy().to_string(),
                 root: Some(root.to_string_lossy().to_string()),

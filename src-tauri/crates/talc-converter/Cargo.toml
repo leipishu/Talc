@@ -29,3 +29,4 @@ typst-pdf = "0.15.1"
 base64 = "0.23.1"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 latex2mathml = "0.2.3"
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }

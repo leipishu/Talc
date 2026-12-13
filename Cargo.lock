@@ -5064,6 +5064,7 @@ dependencies = [
  "ts-rs",
  "typst",
  "typst-pdf",
+ "zip 8.6.0",
 ]
 
 [[package]]
