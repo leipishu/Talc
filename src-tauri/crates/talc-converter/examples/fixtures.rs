@@ -11,6 +11,11 @@ use std::path::{Path, PathBuf};
 use talc_converter::{export, ExportFormat, ExportOptions, ExportRequest, RenderedAsset};
 
 fn main() {
+    // 与桌面端一致：启动后先预热（字体索引），再看导出的真实耗时
+    let warm_started = std::time::Instant::now();
+    talc_converter::warm();
+    println!("预热 {} ms", warm_started.elapsed().as_millis());
+
     let root =
         std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/export"))
             .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/export"));
@@ -65,14 +70,19 @@ fn main() {
                 assets: assets.clone(),
             };
             match export(&request) {
-                Ok(report) => println!(
-                    "{} → {} ({} B, {} ms, {} warnings)",
-                    format_name(format),
-                    report.path,
-                    report.bytes,
-                    report.elapsed_ms,
-                    report.warnings.len()
-                ),
+                Ok(report) => {
+                    println!(
+                        "{} → {} ({} B, {} ms, {} warnings)",
+                        format_name(format),
+                        report.path,
+                        report.bytes,
+                        report.elapsed_ms,
+                        report.warnings.len()
+                    );
+                    for warning in &report.warnings {
+                        println!("      · {} {}", warning.code, warning.detail);
+                    }
+                }
                 Err(error) => println!(
                     "{} 失败: {} {}",
                     format_name(format),

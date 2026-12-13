@@ -5052,6 +5052,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "docx-rs",
+ "fontdb 0.24.0",
  "image",
  "latex2mathml",
  "pulldown-cmark",
@@ -5063,6 +5064,8 @@ dependencies = [
  "talc-md",
  "ts-rs",
  "typst",
+ "typst-layout",
+ "typst-library",
  "typst-pdf",
  "zip 8.6.0",
 ]

@@ -79,7 +79,11 @@ pub fn export(request: &ExportRequest) -> Result<ExportReport, AppError> {
                 .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?
         }
         ExportFormat::Pdf => {
-            return Err(AppError::new(codes::EXPORT_UNSUPPORTED, "PDF 后端尚未接入"))
+            let parsed = parse::parse(&request.text, &request.assets);
+            warnings.extend(parsed.warnings);
+            let theme = emit::print_theme(&request.options);
+            emit::pdf::render(&parsed.doc, request, &theme, &mut warnings)
+                .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?
         }
     };
 
@@ -112,6 +116,7 @@ pub fn export_table(_request: &TableExportRequest) -> Result<ExportReport, AppEr
 /// 字体库也挂在这里，调用方不必知道底下有几个引擎。
 pub fn warm() {
     raster::warm();
+    emit::pdf::warm();
 }
 
 pub fn extension_of(format: ExportFormat) -> &'static str {

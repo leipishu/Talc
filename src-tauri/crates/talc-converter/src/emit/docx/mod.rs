@@ -13,7 +13,7 @@ mod inline;
 mod media;
 mod omml;
 mod patch;
-mod symbols;
+pub(super) mod symbols;
 mod table;
 mod tex;
 

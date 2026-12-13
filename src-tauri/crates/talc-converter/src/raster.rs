@@ -58,8 +58,10 @@ pub fn svg_to_png(svg: &str, scale: f32) -> Result<Raster, String> {
 /// 预热：把系统字体索引建起来。`FontdbResolver::system()` 是惰性的，
 /// 第一次栅格化才会扫盘（几百毫秒）；导出前先垫一次，用户点按钮时就不用等。
 pub fn warm() {
-    const TINY: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#000"/></svg>"##;
-    let _ = svg_to_png(TINY, 1.0);
+    // 必须带一段文字：resvg 的字体索引是"第一次排字"时才建的，
+    // 只画一个矩形不会触发扫盘，预热就白做了。
+    const SAMPLE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#000"/><text x="4" y="14" font-size="10" fill="#fff">Talc 预热</text></svg>"##;
+    let _ = svg_to_png(SAMPLE, 1.0);
 }
 
 /// SVG 的自然尺寸（像素）。用来算 DOCX 里的显示宽度。
@@ -83,6 +85,24 @@ mod tests {
         assert_eq!(raster.width, 80);
         assert_eq!(raster.height, 40);
         assert!(raster.png.starts_with(&[137, 80, 78, 71]));
+    }
+
+    /// 只验证"能连续渲染、不炸"：耗时断言在 debug 构建下没有意义，
+    /// 真实数字看 `cargo run --release --example fixtures`。
+    #[test]
+    fn raster_repeats() {
+        warm();
+        let svg = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../test/export/assets/mermaid-1.svg"),
+        )
+        .unwrap_or_else(|_| SQUARE.to_string());
+        let started = std::time::Instant::now();
+        for _ in 0..5 {
+            let _ = svg_to_png(&svg, 2.0).expect("raster");
+        }
+        let per = started.elapsed().as_millis() / 5;
+        eprintln!("每张 {per} ms（debug 构建）");
     }
 
     #[test]
