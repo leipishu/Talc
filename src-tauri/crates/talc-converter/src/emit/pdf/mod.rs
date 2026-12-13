@@ -179,17 +179,30 @@ mod tests {
         }
     }
 
+    /// 字体是系统资源：CI 的 Ubuntu runner 上没有雅黑，测试必须用
+    /// "当前机器真有的族"，否则换个环境就红。
+    fn sample_family() -> Option<String> {
+        fonts::families().first().map(|name| (*name).to_string())
+    }
+
     #[test]
     fn plain_text_compiles() {
-        compile("#set text(font: (\"microsoft yahei\", \"georgia\"))\n你好 world\n")
-            .expect("纯文本应当能编译");
+        let Some(family) = sample_family() else {
+            return;
+        };
+        compile(&format!("#set text(font: \"{family}\")\n你好 world\n")).expect("纯文本应当能编译");
     }
 
     #[test]
     fn math_compiles() {
-        compile(
-            "#set text(font: (\"microsoft yahei\", \"georgia\"))\n#show math.equation: set text(font: (\"cambria math\", \"microsoft yahei\"))\n$ frac(a, b) + sqrt(x) $\n",
-        )
-            .expect("公式应当能编译");
+        let Some(family) = sample_family() else {
+            return;
+        };
+        compile(&format!(
+            "#set text(font: \"{family}\")\n\
+#show math.equation: set text(font: (\"{family}\"))\n\
+$ frac(a, b) + sqrt(x) $\n"
+        ))
+        .expect("公式应当能编译");
     }
 }
