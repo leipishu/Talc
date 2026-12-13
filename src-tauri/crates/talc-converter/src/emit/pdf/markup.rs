@@ -193,14 +193,38 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
         )
     }
 
+    /// 代码块：底色 + 语言标签 + 逐 token 着色。
+    ///
+    /// 不用 `#raw(.., lang: ..)`：Typst 的语法高亮会把 token 之间的空格吃掉
+    /// （`fn main` 变成 `fnmain`），代码直接读不了。这里自己拼：
+    ///   - 每个 token 走 `#text(lit(..), fill: ..)`，字符串实参不解析排版标记；
+    ///   - 空格换成 `#h(0.55em)`，缩进才不会被 markup 折成一个空格；
+    ///   - 行尾 `\` 强制换行，最后一行的 `\` 去掉。
     fn code(&mut self, lang: Option<&str>, text: &str) -> String {
-        let _ = lang;
+        let mut body = String::new();
+        if let Some(lang) = lang {
+            // 标签自成一行：`\` 是 Typst 的强制换行，单写 `\n` 只会变成空格
+            body.push_str(&format!(
+                "#text(lit({}), size: 7.5pt, fill: rgb(\"{}\"))\\\n",
+                quoted(lang),
+                self.theme.muted.css()
+            ));
+        }
+        let lines = crate::emit::highlight::lines(lang, text);
+        for (index, spans) in lines.iter().enumerate() {
+            if index > 0 {
+                body.push_str("\\\n");
+            }
+            for span in spans {
+                let color = span.color.clone().unwrap_or_else(|| self.theme.ink.css());
+                push_code_text(&mut body, &span.text, &color);
+            }
+        }
         format!(
             "#block(width: 100%, fill: rgb(\"{}\"), radius: 4pt, inset: 10pt, above: 1em, below: 1em)[\
-#text(font: \"consolas\", size: {:.1}pt)[#raw({})]]\n",
+#text(font: \"consolas\", size: {:.1}pt)[{body}]]\n",
             self.theme.inset.css(),
             self.theme.code_pt,
-            quoted(text)
         )
     }
 
@@ -272,7 +296,8 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
     }
 
     fn image(&mut self, image: &Image) -> String {
-        let Ok((path, bytes)) = self.store.read(&image.src) else {
+        // 与 DOCX 共用一套来源解析：本地文件、远程 URL、data URL 都落成字节
+        let Ok((kind, bytes)) = self.store.load(&image.src) else {
             self.warnings.push(ExportWarning {
                 code: "image_missing".into(),
                 detail: image.src.clone(),
@@ -282,7 +307,6 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
                 quoted(&format!("[图片：{}]", image.alt))
             );
         };
-        let kind = assets::Kind::of(&path);
         let ext = match kind {
             assets::Kind::Png => "png",
             assets::Kind::Jpeg => "jpg",
@@ -365,5 +389,21 @@ radius: 3pt, inset: (left: 12pt, right: 10pt, top: 9pt, bottom: 9pt), above: 1em
             Inline::SoftBreak => " ".into(),
             Inline::HardBreak => "#linebreak()\n".into(),
         }
+    }
+}
+
+/// 代码里的一段文字：空格单独换成水平间距，其余走字符串实参。
+fn push_code_text(out: &mut String, text: &str, color: &str) {
+    for (index, piece) in text.split(' ').enumerate() {
+        if index > 0 {
+            out.push_str("#h(0.55em)");
+        }
+        if piece.is_empty() {
+            continue;
+        }
+        out.push_str(&format!(
+            "#text(lit({}), fill: rgb(\"{color}\"))",
+            quoted(piece)
+        ));
     }
 }

@@ -1,8 +1,8 @@
 //! 块级与行内元素 → docx-rs 的段落 / 表格。
 
 use docx_rs::{
-    AlignmentType, BreakType, DocumentChild, Hyperlink, HyperlinkType, Paragraph, Run, RunFonts,
-    Shading, Table, TableBorders, TableCell, TableRow, WidthType,
+    AlignmentType, BreakType, DocumentChild, Hyperlink, HyperlinkType, Paragraph, Run, Shading,
+    Table, TableBorders, TableCell, TableRow, WidthType,
 };
 
 use crate::api::{CalloutLabels, ExportRequest, ExportWarning};
@@ -12,8 +12,9 @@ use crate::theme::Theme;
 
 pub(super) use super::inline::{InlineChild, TextStyle};
 
-use super::inline::{self, runs_of, tight_spacing};
+use super::inline::{self, code_fonts as media_code_fonts, runs_of, tight_spacing};
 use super::{callout, caption, half_points, line_spacing, media, table, tex};
+use crate::emit::highlight;
 
 pub(super) struct Emit<'a> {
     pub theme: Theme,
@@ -221,8 +222,25 @@ impl<'a> Emit<'a> {
         }
     }
 
+    /// 代码块：底色 + 语言标签 + 逐 token 着色。
+    ///
+    /// 以前只输出等宽黑字，导出的 PDF/DOCX 里所有语言长得一样，
+    /// 读者分不清 `rust` 与 `bash`。高亮在 `emit::highlight` 里算一次，
+    /// 三个后端共用同一份颜色。
     fn code(&mut self, lang: Option<&str>, text: &str) {
-        let _ = lang;
+        let mut cell = TableCell::new().shading(Shading::new().fill(self.theme.inset.hex()));
+        if let Some(lang) = lang {
+            cell = cell.add_paragraph(
+                Paragraph::new().add_run(
+                    Run::new()
+                        .add_text(lang)
+                        .fonts(media_code_fonts())
+                        .size(half_points(self.theme.code_pt * 0.82))
+                        .color(self.theme.muted.hex()),
+                ),
+            );
+        }
+
         let mut paragraph = Paragraph::new().line_spacing(
             docx_rs::LineSpacing::new()
                 .line(240)
@@ -230,23 +248,27 @@ impl<'a> Emit<'a> {
                 .before(0)
                 .after(0),
         );
-        for (index, line) in text.split('\n').enumerate() {
+        for (index, spans) in highlight::lines(lang, text).iter().enumerate() {
             if index > 0 {
                 paragraph = paragraph.add_run(Run::new().add_break(BreakType::TextWrapping));
             }
-            paragraph = paragraph.add_run(
-                Run::new()
-                    .add_text(line)
-                    .fonts(RunFonts::new().ascii("Consolas").hi_ansi("Consolas"))
-                    .size(half_points(self.theme.code_pt))
-                    .color(self.theme.ink.hex()),
-            );
+            if spans.is_empty() {
+                paragraph = paragraph.add_run(Run::new().add_text(" "));
+                continue;
+            }
+            for span in spans {
+                let color = span.color.clone().unwrap_or_else(|| self.theme.ink.hex());
+                paragraph = paragraph.add_run(
+                    Run::new()
+                        .add_text(&span.text)
+                        .fonts(media_code_fonts())
+                        .size(half_points(self.theme.code_pt))
+                        .color(color),
+                );
+            }
         }
 
-        let cell = TableCell::new()
-            .shading(Shading::new().fill(self.theme.inset.hex()))
-            .add_paragraph(paragraph);
-        let table = Table::new(vec![TableRow::new(vec![cell])])
+        let table = Table::new(vec![TableRow::new(vec![cell.add_paragraph(paragraph)])])
             .width(self.content as usize, WidthType::Dxa)
             .set_grid(vec![self.content as usize])
             .set_borders(TableBorders::with_empty());

@@ -33,3 +33,13 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 typst-layout = "0.15.1"
 typst-library = "0.15.1"
 fontdb = "0.24"
+# 代码块高亮：typst 已经带着 syntect，这里只是打开默认语法与主题
+syntect = { version = "5.3", default-features = false, features = [
+    "parsing",
+    "regex-fancy",
+    "plist-load",
+    "yaml-load",
+    "default-syntaxes",
+    "default-themes",
+] }
+ureq = { version = "3.6.0", features = ["rustls"] }

@@ -1,6 +1,7 @@
 //! 各格式的渲染后端。IR 进来，字节出去——写盘与路径策略在 `lib.rs`。
 
 pub mod docx;
+pub mod highlight;
 pub mod html;
 pub mod html_css;
 pub mod html_util;

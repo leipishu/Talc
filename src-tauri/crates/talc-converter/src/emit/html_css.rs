@@ -112,6 +112,14 @@ pre {
   line-height: 1.55;
 }
 pre code { background: none; padding: 0; font-size: var(--code); }
+/* 代码块的语言标签：单独一行压在代码上方，不挤在第一行里 */
+.code-lang {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.78em;
+  color: var(--muted);
+  text-transform: lowercase;
+}
 
 .table-wrap { margin: 1.2em 0; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 0.96em; }

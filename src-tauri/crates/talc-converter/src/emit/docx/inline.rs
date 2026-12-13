@@ -159,7 +159,7 @@ fn run(emit: &Emit, text: &str, style: &TextStyle) -> Run {
     run
 }
 
-fn code_fonts() -> RunFonts {
+pub(super) fn code_fonts() -> RunFonts {
     RunFonts::new()
         .ascii("Consolas")
         .hi_ansi("Consolas")

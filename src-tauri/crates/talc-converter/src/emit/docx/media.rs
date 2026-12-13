@@ -34,8 +34,10 @@ pub fn from_svg(svg: &str) -> Result<ImageBox, String> {
 }
 
 pub fn load(store: &Store, src: &str) -> Result<ImageBox, ()> {
-    let (path, bytes) = store.read(src).map_err(|_| ())?;
-    match Kind::of(&path) {
+    // `Store::load` 同时覆盖本地文件、远程 URL 与 data URL：Word 里没有
+    // "链接图片"这回事，三种来源都必须落成字节。
+    let (kind, bytes) = store.load(src).map_err(|_| ())?;
+    match kind {
         Kind::Png => dimensions(&bytes),
         Kind::Jpeg | Kind::Gif | Kind::Webp | Kind::Other => transcode(&bytes),
         Kind::Svg => {
