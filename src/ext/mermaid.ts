@@ -286,7 +286,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  *
  *  这里按 foreignObject 的尺寸把文字摆到正中；多行标签拆成 `<tspan>`。
  *  颜色与字号由 mermaid 自己写进根 `<style>` 的选择器继承下来，不另设。 */
-function flattenLabels(svg: string): string {
+function flattenLabels(svg: string, ink: string): string {
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   const boxes = Array.from(doc.querySelectorAll("foreignObject"));
   for (const box of boxes) {
@@ -299,10 +299,10 @@ function flattenLabels(svg: string): string {
     }
 
     const node = doc.createElementNS(SVG_NS, "text");
-    // `currentColor`：HTML 里跟随正文色（浅底深字 / 深底浅字都对），
-    // resvg / Typst 栅格化时按初始值落成黑色，白纸上同样清楚。
-    // 以前靠继承根 `<style>` 的 fill，主题一换就可能浅底浅字，整张图看不见。
-    node.setAttribute("fill", "currentColor");
+    // 颜色必须写死：`currentColor` 在 resvg / Typst 里解析不出来，
+    // PDF 与 Word 里的节点标签会整片消失（只剩空框）。
+    // `ink` 由调用方按导出主题给（浅色主题给深墨色，深色主题给浅墨色）。
+    node.setAttribute("fill", ink);
     node.setAttribute("x", String(width / 2));
     node.setAttribute("y", String(height / 2));
     node.setAttribute("text-anchor", "middle");
@@ -357,7 +357,8 @@ export function renderMermaidStatic(code: string, dark: boolean): Promise<string
 
   const job = queue
     .then(() => mermaid.render(`talc-mermaid-${++seq}`, code))
-    .then((result) => flattenLabels(result.svg));
+    // 与导出的正文用同一个墨色：浅色主题深字、深色主题浅字
+    .then((result) => flattenLabels(result.svg, dark ? "#e7e7ec" : "#2b2b2e"));
   queue = job.catch(() => undefined);
   return job;
 }
