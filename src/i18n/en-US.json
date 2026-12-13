@@ -1423,5 +1423,8 @@
   "notes.tree.insertEmbed": "Insert note embed",
   "notes.tree.insertEmbedNoDoc": "Open a note first so the embed has a cursor to go to",
   "notes.tree.insertImage": "Insert at cursor",
-  "notes.tree.insertImageNoDoc": "Open a note first so the image has a cursor to go to"
+  "notes.tree.insertImageNoDoc": "Open a note first so the image has a cursor to go to",
+  "editor.mention.loading": "Loading GitHub profile…",
+  "editor.mention.offline": "Could not reach GitHub",
+  "editor.mention.empty": "This user has no bio."
 }

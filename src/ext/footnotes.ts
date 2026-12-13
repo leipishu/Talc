@@ -58,7 +58,11 @@ function referenceRule(state: StateInline, silent: boolean): boolean {
   if (state.src.charCodeAt(state.pos) !== 0x5b) return false;
   const match = REF.exec(state.src.slice(state.pos, state.posMax));
   if (!match) return false;
-  if (silent) return true;
+  // silent 也要推进游标：markdown-it 用它探测链接标签，原地不动会直接抛错
+  if (silent) {
+    state.pos += match[0].length;
+    return true;
+  }
 
   const label = match[1];
   const footnotes = envOf(state);

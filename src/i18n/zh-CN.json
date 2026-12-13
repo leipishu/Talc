@@ -1423,5 +1423,8 @@
   "notes.tree.insertEmbed": "插入笔记嵌入",
   "notes.tree.insertEmbedNoDoc": "先打开一篇笔记，嵌入才能插到光标处",
   "notes.tree.insertImage": "插入当前位置",
-  "notes.tree.insertImageNoDoc": "先打开一篇笔记，图片才能插到光标处"
+  "notes.tree.insertImageNoDoc": "先打开一篇笔记，图片才能插到光标处",
+  "editor.mention.loading": "正在读取 GitHub 资料…",
+  "editor.mention.offline": "读不到 GitHub 资料（可能未联网）",
+  "editor.mention.empty": "这个人没有填写简介。"
 }

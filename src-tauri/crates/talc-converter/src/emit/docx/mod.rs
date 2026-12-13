@@ -9,6 +9,7 @@
 
 mod blocks;
 mod callout;
+mod code;
 mod inline;
 mod media;
 mod omml;

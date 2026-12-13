@@ -126,31 +126,14 @@ impl Ctx<'_> {
             Block::Quote(inner) => format!("<blockquote>\n{}</blockquote>\n", self.blocks(inner)),
             Block::Callout { kind, blocks } => self.callout(*kind, blocks),
             Block::Code { lang, text } => {
-                // 颜色直接写进 span 的 style：单文件产物不该再依赖一份主题 CSS，
-                // 三个后端也共用同一份高亮结果（见 emit::highlight）
                 let label = lang
                     .as_ref()
                     .map(|lang| format!("<span class=\"code-lang\">{}</span>", escape(lang)))
                     .unwrap_or_default();
-                let mut body = String::new();
-                for (index, spans) in crate::emit::highlight::lines(lang.as_deref(), text)
-                    .iter()
-                    .enumerate()
-                {
-                    if index > 0 {
-                        body.push('\n');
-                    }
-                    for span in spans {
-                        match &span.color {
-                            Some(color) => body.push_str(&format!(
-                                "<span style=\"color:{color}\">{}</span>",
-                                escape(&span.text)
-                            )),
-                            None => body.push_str(&escape(&span.text)),
-                        }
-                    }
-                }
-                format!("<pre class=\"code\">{label}<code>{body}</code></pre>\n")
+                format!(
+                    "<pre class=\"code\">{label}<code>{}</code></pre>\n",
+                    crate::emit::highlight::html(lang.as_deref(), text)
+                )
             }
             Block::Table(table) => self.table(table),
             Block::Rule => "<hr>\n".into(),

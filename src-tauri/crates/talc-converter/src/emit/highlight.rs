@@ -97,6 +97,27 @@ pub fn lines(lang: Option<&str>, code: &str) -> Vec<Vec<Span>> {
     out
 }
 
+/// HTML 用：把一行行 token 拼成带 `style="color:…"` 的片段。
+/// 颜色直接写进产物，单文件导出不再依赖任何主题 CSS。
+pub fn html(lang: Option<&str>, code: &str) -> String {
+    let mut out = String::new();
+    for (index, spans) in lines(lang, code).iter().enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        for span in spans {
+            match &span.color {
+                Some(color) => out.push_str(&format!(
+                    "<span style=\"color:{color}\">{}</span>",
+                    crate::emit::html_util::escape(&span.text)
+                )),
+                None => out.push_str(&crate::emit::html_util::escape(&span.text)),
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

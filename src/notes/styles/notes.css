@@ -824,9 +824,7 @@
   user-select: none;
 }
 
-.nstatus__item {
-  white-space: nowrap;
-}
+/* 宽度与省略号在下面那条 `.nstatus__item` 里统一写，这里不再重复 white-space */
 
 .nstatus__item.is-dirty {
   color: var(--modified);

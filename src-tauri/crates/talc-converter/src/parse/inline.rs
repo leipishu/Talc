@@ -6,15 +6,15 @@ use pulldown_cmark::{Event, Tag};
 
 use crate::ir::{Image, Inline};
 
-use super::{html, wikilink, Cursor};
+use super::{emoji, html, mention, wikilink, Cursor};
 
 pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
-    inlines_until(cur, None, 0)
+    inlines_until(cur, None, 0, false)
 }
 
 /// 收集行内内容。`stop` 是行内 HTML 的结束标签名：遇到它就把游标停在标签前，
 /// 由调用方消费——`<b>a <i>b</i></c>` 这种嵌套才不会各层互相抢标签。
-fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize) -> Vec<Inline> {
+fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize, in_link: bool) -> Vec<Inline> {
     let mut out = Vec::new();
     // 防御畸形输入：嵌套过深直接停手
     if depth > 32 {
@@ -27,7 +27,22 @@ fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize) -> Vec<Inli
             Event::Text(text) => {
                 let text = text.to_string();
                 cur.bump();
-                out.extend(wikilink::split(&text));
+                // 双链先拆，再把 `:rocket:` 换成字符——两者互不影响，
+                // 但顺序反了会让 `[[a:b]]` 里的冒号先被当成 shortcode
+                for item in wikilink::split(&text) {
+                    match item {
+                        // 提及只在普通文字里认：链接文字里再套一层链接是无效结构
+                        Inline::Text(value) => {
+                            let replaced = emoji::replace(&value);
+                            if in_link {
+                                out.push(Inline::Text(replaced));
+                            } else {
+                                out.extend(mention::split(&replaced));
+                            }
+                        }
+                        other => out.push(other),
+                    }
+                }
             }
             Event::Code(code) => {
                 let code = code.to_string();
@@ -64,7 +79,7 @@ fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize) -> Vec<Inli
             }
             Event::Html(raw) | Event::InlineHtml(raw) => {
                 let raw = raw.to_string();
-                if handle_html(cur, &raw, stop, depth, &mut out) {
+                if handle_html(cur, &raw, stop, depth, in_link, &mut out) {
                     continue;
                 }
                 break;
@@ -74,25 +89,25 @@ fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize) -> Vec<Inli
                 match tag {
                     Tag::Emphasis => {
                         cur.bump();
-                        let inner = inlines_until(cur, stop, depth);
+                        let inner = inlines_until(cur, stop, depth, in_link);
                         cur.bump();
                         out.push(Inline::Emph(inner));
                     }
                     Tag::Strong => {
                         cur.bump();
-                        let inner = inlines_until(cur, stop, depth);
+                        let inner = inlines_until(cur, stop, depth, in_link);
                         cur.bump();
                         out.push(Inline::Strong(inner));
                     }
                     Tag::Strikethrough => {
                         cur.bump();
-                        let inner = inlines_until(cur, stop, depth);
+                        let inner = inlines_until(cur, stop, depth, in_link);
                         cur.bump();
                         out.push(Inline::Strike(inner));
                     }
                     Tag::Link { dest_url, .. } => {
                         cur.bump();
-                        let inner = inlines_until(cur, stop, depth);
+                        let inner = inlines_until(cur, stop, depth, true);
                         cur.bump();
                         out.push(Inline::Link {
                             href: dest_url.to_string(),
@@ -103,7 +118,7 @@ fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize) -> Vec<Inli
                         dest_url, title, ..
                     } => {
                         cur.bump();
-                        let alt = crate::ir::flatten(&inlines_until(cur, stop, depth));
+                        let alt = crate::ir::flatten(&inlines_until(cur, stop, depth, in_link));
                         cur.bump();
                         out.push(Inline::Image(Image {
                             src: dest_url.to_string(),
@@ -152,6 +167,7 @@ fn handle_html(
     raw: &str,
     stop: Option<&str>,
     depth: usize,
+    in_link: bool,
     out: &mut Vec<Inline>,
 ) -> bool {
     if html::is_comment(raw) {
@@ -228,7 +244,7 @@ fn handle_html(
     }
 
     cur.bump();
-    let inner = inlines_until(cur, Some(&tag.name), depth + 1);
+    let inner = inlines_until(cur, Some(&tag.name), depth + 1, in_link);
     // 消费配对的结束标签（没有就当作到段落末尾）
     if let Some(Event::Html(close)) | Some(Event::InlineHtml(close)) = cur.peek() {
         let closing =

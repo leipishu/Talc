@@ -3,12 +3,14 @@
 //! 事件流来自 `pulldown-cmark`（开 GFM 后 `> [!TIP]` 直接给 `BlockQuoteKind`），
 //! 这里只做两件额外的事：把围栏识别成扩展块、把 `[[note]]` 拆成链接或图片。
 
+mod emoji;
 mod ext;
 pub(crate) mod html;
 #[cfg(test)]
 #[path = "html_tests.rs"]
 mod html_tests;
 mod inline;
+mod mention;
 mod normalize;
 #[cfg(test)]
 mod tests;

@@ -7,6 +7,7 @@
 //! 字体来自系统（雅黑 / Consolas / Georgia），扫一次缓存起来；`warm()` 会把
 //! 这次扫描挪到启动后的空闲窗口，用户点"导出"时不必再等。
 
+mod code;
 mod fonts;
 mod markup;
 mod math;
