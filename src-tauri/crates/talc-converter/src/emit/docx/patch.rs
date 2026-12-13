@@ -22,10 +22,6 @@ pub fn rewrite(
     math: &[(String, String)],
     warnings: &mut Vec<ExportWarning>,
 ) -> Result<Vec<u8>, String> {
-    if math.is_empty() {
-        return Ok(bytes);
-    }
-
     let mut archive =
         ZipArchive::new(Cursor::new(bytes)).map_err(|error| format!("解包 docx 失败：{error}"))?;
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
@@ -38,6 +34,22 @@ pub fn rewrite(
         let options = SimpleFileOptions::default()
             .compression_method(entry.compression())
             .last_modified_time(entry.last_modified().unwrap_or_default());
+
+        if name == "word/footnotes.xml" {
+            // Word 要求脚注部件里先有两条"分隔符"脚注（id -1 / 0），
+            // 缺了它们整份脚注会被丢掉——正文里连编号都看不见。
+            let mut xml = String::new();
+            entry
+                .read_to_string(&mut xml)
+                .map_err(|error| format!("读取脚注失败：{error}"))?;
+            writer
+                .start_file(name, options)
+                .map_err(|error| error.to_string())?;
+            writer
+                .write_all(patch_footnotes(&xml).as_bytes())
+                .map_err(|error| error.to_string())?;
+            continue;
+        }
 
         if name == "word/document.xml" {
             let mut xml = String::new();
@@ -124,6 +136,29 @@ fn replace_run(xml: &str, marker: &str, omml: &str) -> Option<String> {
     out.push_str(omml);
     out.push_str(&xml[end..]);
     Some(out)
+}
+
+/// 给脚注部件补上分隔符。已经有 `w:type="separator"` 就原样返回。
+fn patch_footnotes(xml: &str) -> String {
+    if xml.contains("w:type=\"separator\"") {
+        return xml.to_string();
+    }
+    let Some(open) = xml.find("<w:footnotes") else {
+        return xml.to_string();
+    };
+    let Some(end) = xml[open..].find('>') else {
+        return xml.to_string();
+    };
+    let at = open + end + 1;
+    let separators = concat!(
+        r#"<w:footnote w:type="separator" w:id="-1"><w:p><w:pPr>"#,
+        r#"<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>"#,
+        r#"<w:r><w:separator/></w:r></w:p></w:footnote>"#,
+        r#"<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:pPr>"#,
+        r#"<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>"#,
+        r#"<w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"#
+    );
+    format!("{}{}{}", &xml[..at], separators, &xml[at..])
 }
 
 #[cfg(test)]

@@ -8,11 +8,11 @@
 //! 这次扫描挪到启动后的空闲窗口，用户点"导出"时不必再等。
 
 mod code;
-mod table;
 mod fonts;
 mod markup;
 mod math;
 mod paper;
+mod table;
 mod text;
 
 use std::collections::HashMap;

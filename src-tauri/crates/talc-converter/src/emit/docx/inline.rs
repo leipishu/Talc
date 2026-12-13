@@ -213,8 +213,10 @@ fn footnote_run(emit: &mut Emit, label: &str, style: &TextStyle) -> Run {
             }
             first = false;
             for child in children(emit, inlines, style) {
-                if let InlineChild::Run(run) = child {
-                    paragraph = paragraph.add_run(run);
+                // 脚注里没有超链接对象，链接只保留文字（`和 链接。` 的"链接"）
+                match child {
+                    InlineChild::Run(run) => paragraph = paragraph.add_run(run),
+                    InlineChild::Link { run, .. } => paragraph = paragraph.add_run(run),
                 }
             }
         }
@@ -223,6 +225,8 @@ fn footnote_run(emit: &mut Emit, label: &str, style: &TextStyle) -> Run {
     // 编号必须是上标：样式表里没有 `FootnoteReference` 时 Word 会把编号排成
     // 普通字号，看起来就是正文里的一个数字。直接写在 run 上最稳。
     let mut run = Run::new().add_footnote_reference(footnote);
-    run.run_property = run.run_property.vert_align(docx_rs::VertAlignType::SuperScript);
+    run.run_property = run
+        .run_property
+        .vert_align(docx_rs::VertAlignType::SuperScript);
     run
 }

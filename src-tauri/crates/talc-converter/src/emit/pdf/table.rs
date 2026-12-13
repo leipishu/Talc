@@ -9,40 +9,40 @@ use super::markup::Ctx;
 use super::text::column_fractions;
 
 pub(super) fn render(ctx: &mut Ctx, table: &Table) -> String {
-        let columns = table.columns();
-        let align: Vec<&str> = (0..columns)
-            .map(
-                |index| match table.align.get(index).copied().unwrap_or(Align::None) {
-                    Align::Center => "center",
-                    Align::Right => "right",
-                    _ => "left",
-                },
-            )
-            .collect();
-        let widths: Vec<String> = column_fractions(table, columns);
-        let stroke = format!(
-            "(x: 0.5pt + rgb(\"{0}\"), y: 0.5pt + rgb(\"{0}\"))",
-            ctx.theme.stroke.css()
-        );
+    let columns = table.columns();
+    let align: Vec<&str> = (0..columns)
+        .map(
+            |index| match table.align.get(index).copied().unwrap_or(Align::None) {
+                Align::Center => "center",
+                Align::Right => "right",
+                _ => "left",
+            },
+        )
+        .collect();
+    let widths: Vec<String> = column_fractions(table, columns);
+    let stroke = format!(
+        "(x: 0.5pt + rgb(\"{0}\"), y: 0.5pt + rgb(\"{0}\"))",
+        ctx.theme.stroke.css()
+    );
 
-        let mut out = format!(
-            "#table(columns: ({}), align: ({}), stroke: {stroke}, inset: (x: 7pt, y: 5pt),\n",
-            widths.join(", "),
-            align.join(", ")
-        );
-        if !table.head.is_empty() {
-            let mut header = String::from("  table.header(");
-            for index in 0..columns {
-                header.push_str(&ctx.cell(table, 0, index, true));
-            }
-            header.push_str("),\n");
-            out.push_str(&header);
+    let mut out = format!(
+        "#table(columns: ({}), align: ({}), stroke: {stroke}, inset: (x: 7pt, y: 5pt),\n",
+        widths.join(", "),
+        align.join(", ")
+    );
+    if !table.head.is_empty() {
+        let mut header = String::from("  table.header(");
+        for index in 0..columns {
+            header.push_str(&ctx.cell(table, 0, index, true));
         }
-        for row in 0..table.rows.len() {
-            for index in 0..columns {
-                out.push_str(&ctx.cell(table, row + 1, index, false));
-            }
+        header.push_str("),\n");
+        out.push_str(&header);
+    }
+    for row in 0..table.rows.len() {
+        for index in 0..columns {
+            out.push_str(&ctx.cell(table, row + 1, index, false));
         }
+    }
     out.push_str(")\n");
     out
 }
@@ -101,4 +101,3 @@ impl Ctx<'_> {
         }
     }
 }
-
