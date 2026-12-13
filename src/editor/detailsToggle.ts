@@ -47,7 +47,7 @@ class DetailsToggle extends WidgetType {
     button.textContent = folded(view.state, this.from, this.to) ? "▸" : "▾";
     button.title = t("editor.html.fold");
     button.style.cssText =
-      "background:none;border:0;padding:0 6px 0 0;color:var(--text-3);font-size:12px;cursor:pointer";
+      "background:none;border:0;padding:0 7px 0 0;color:var(--text-3);font-size:14px;line-height:1;cursor:pointer;vertical-align:middle";
     button.addEventListener("mousedown", (event) => event.preventDefault());
     button.addEventListener("click", (event) => {
       event.preventDefault();
