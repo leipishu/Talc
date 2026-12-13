@@ -1,5 +1,6 @@
 import { onCleanup, onMount } from "solid-js";
-import { openFile, openFolder, saveFile } from "./document";
+import { openFolder, saveFile } from "./document";
+import { openFile } from "./openFiles";
 import { runFormat } from "../editor/format";
 import {
   activeView,
@@ -45,6 +46,8 @@ function handleFile(key: string, shift: boolean): boolean {
     return true;
   }
   if (key === "o" && shift) {
+    // 简单模式的单位是文件：它没有"换文件夹"这个动作，按键落空
+    if (currentMode() === "simple") return false;
     void openFolder();
     return true;
   }

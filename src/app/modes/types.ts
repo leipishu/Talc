@@ -68,7 +68,8 @@ export interface TabState {
 
 /** 一个模式的全部可变状态。模式之间互不共享，切走再切回原样恢复。 */
 export interface ModeSession {
-  /** 仓库 / vault 根目录；简单模式为 null */
+  /** 仓库 / vault 根目录。简单模式没有工作区，这里是当前文件所在的目录：
+   *  相对图片按它解析，历史与"继续写"则按文件记（见 `app/workspaces`）。 */
   root: string | null;
   /** 打开的全部文件；第一个是启动时恢复的，之后按打开顺序追加 */
   tabs: TabState[];

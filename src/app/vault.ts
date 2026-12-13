@@ -31,10 +31,11 @@ async function load(root: string | null): Promise<VaultData | null> {
   return { root, nodes, site, assets };
 }
 
-/** 只跟随当前模式的根目录；切模式即重新探测，不会串仓库。 */
+/** 只跟随当前模式的根目录；切模式即重新探测，不会串仓库。
+ *  简单模式没有工作区（它的根只是文件的父目录），不必去遍历一棵树。 */
 const [vault, { refetch }] = createResource(() => {
   const id = currentMode();
-  return id ? sessions[id].root : null;
+  return id && id !== "simple" ? sessions[id].root : null;
 }, load);
 
 export { vault };

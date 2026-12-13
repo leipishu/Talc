@@ -1,7 +1,8 @@
 import { Match, Show, Switch } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { focusPane, paneView, tabVirtual } from "../../app/modes/store";
+import { focusPane, paneText, paneView, tabVirtual } from "../../app/modes/store";
 import { reloadFromDisk } from "../../app/document";
+import { splitFrontMatter } from "../../doc/frontmatter";
 import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { Async } from "../../app/async";
@@ -66,9 +67,16 @@ function EditorPane(props: { leafId: LeafId }) {
     if (path) void reloadFromDisk(path);
   };
 
+  /** 属性条只在有 front-matter 时出现：简单模式的文件大多没有元数据，
+   *  空着的一条「无 frontmatter」只是噪声。有了 front-matter 之后它照旧是
+   *  那份可视化编辑区，与博客、笔记共用同一套表单。 */
+  const showProps = () => ctx.id !== "simple" || splitFrontMatter(paneText(ctx.id, pane())).present;
+
   return (
     <>
-      <PropsBar leafId={pane()} />
+      <Show when={showProps()}>
+        <PropsBar leafId={pane()} />
+      </Show>
       <Show when={paneView(ctx.id, pane()) === "wysiwyg"}>
         <Toolbar leafId={pane()} />
       </Show>

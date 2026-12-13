@@ -2,11 +2,14 @@ import { createStore } from "solid-js/store";
 import type { ModeId } from "./modes/types";
 import { baseName } from "./paths";
 
-/** 启动台上的一个工作区：博客仓库、笔记库，或简单模式的普通文件夹。
+/** 启动台上的一个工作区：博客仓库、笔记库，或简单模式里的那一篇文件。
  *
  *  历史只记「打开过哪些根」，不记标签页。标签仍由各模式的会话保存，
  *  但换根会清空该模式的标签（`modes/root.resetRoot`）：一组标签只对一棵树有意义。
- *  启动台不复制第二套会话模型。 */
+ *  启动台不复制第二套会话模型。
+ *
+ *  简单模式的单位是文件：条目里的 `root` 就是那一篇的绝对路径，`name` 是文件名。
+ *  它的会话 `root` 只是文件的父目录（相对图片按它解析），不是"工作区"。 */
 export interface WorkspaceEntry {
   mode: ModeId;
   root: string;
@@ -37,6 +40,27 @@ export function workspaceKey(entry: WorkspaceEntry): string {
   return `${entry.mode}|${normalizeRoot(entry.root)}`;
 }
 
+/** 历史条目的身份：博客与笔记记根目录，简单模式记那一篇文件。
+ *  写历史时统一走这里，三处调用点不会各自记错一层。 */
+export function historyOf(mode: ModeId, root: string | null, doc: string | null): string | null {
+  return mode === "simple" ? doc || null : root;
+}
+
+const DOC_EXT = /\.(?:md|markdown|mdx|txt)$/i;
+
+/** 简单模式的老条目记的是文件夹：就地折算成它上次停留的那一篇。
+ *  没有文件可开的条目直接丢掉——点开也只会在文件树上撞一次错。 */
+function simpleFile(entry: WorkspaceEntry): WorkspaceEntry | null {
+  if (entry.mode !== "simple") return entry;
+  const doc = DOC_EXT.test(entry.root)
+    ? entry.root
+    : DOC_EXT.test(entry.lastDoc)
+      ? entry.lastDoc
+      : "";
+  if (!doc) return null;
+  return { ...entry, root: doc, name: baseName(doc), lastDoc: doc, tabs: 1 };
+}
+
 function isMode(value: unknown): value is ModeId {
   return value === "blog" || value === "notes" || value === "simple";
 }
@@ -48,7 +72,7 @@ function parse(raw: unknown): WorkspaceEntry[] {
     if (!item || typeof item !== "object") continue;
     const row = item as Record<string, unknown>;
     if (!isMode(row.mode) || typeof row.root !== "string" || !row.root) continue;
-    out.push({
+    const entry = simpleFile({
       mode: row.mode,
       root: row.root,
       name: typeof row.name === "string" && row.name ? row.name : baseName(row.root),
@@ -57,6 +81,7 @@ function parse(raw: unknown): WorkspaceEntry[] {
       lastDoc: typeof row.lastDoc === "string" ? row.lastDoc : "",
       tabs: typeof row.tabs === "number" ? row.tabs : 0,
     });
+    if (entry) out.push(entry);
   }
   return out;
 }

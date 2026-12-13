@@ -21,6 +21,7 @@ import {
   openDoc,
   openInSplit,
   paneTab,
+  patch,
   reloadDoc,
   replaceDocIn,
   resetRoot,
@@ -31,9 +32,9 @@ import {
   setTabScroll,
   tabScroll,
 } from "./modes/store";
-import { absoluteOf } from "./paths";
+import { absoluteOf, parentOf } from "./paths";
 import { recordWriting } from "./activity";
-import { recordWorkspace } from "./workspaces";
+import { historyOf, recordWorkspace } from "./workspaces";
 import { ignoreTalcDir } from "./vaultIgnore";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
@@ -41,7 +42,7 @@ import { markSaved, noteStamp } from "./watch";
 import { forgetSnapshot, rememberSnapshot, snapshotOf } from "./snapshots";
 import { loadTabText } from "./hydrate";
 
-const MARKDOWN = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
+export const MARKDOWN_FILTER = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
 /** 读一篇文档：统一换行，并把指纹记下来交给监视器比对。 */
 export async function loadDocument(path: string): Promise<string> {
@@ -52,34 +53,6 @@ export async function loadDocument(path: string): Promise<string> {
     .then((stamp) => noteStamp(path, stamp))
     .catch(() => undefined);
   return text;
-}
-
-export async function openFile(): Promise<void> {
-  const id = currentMode();
-  if (!id) return;
-  if (!isDesktop) {
-    showToast(t("toast.noFs"));
-    return;
-  }
-  // 多选：一次可以开多个标签
-  const picked = await open({ multiple: true, directory: false, filters: [MARKDOWN] });
-  const paths = typeof picked === "string" ? [picked] : Array.isArray(picked) ? picked : [];
-  if (paths.length === 0) return;
-
-  try {
-    // 多选时并发读：一次系统调用一次往返，串行读十篇就是十次等待
-    const contents = await Promise.all(paths.map((path) => loadDocument(path)));
-    paths.forEach((path, index) => {
-      openDoc(path, contents[index]);
-    });
-    recordWorkspace(id, sessions[id].root, {
-      lastDoc: sessions[id].docPath ?? paths[paths.length - 1],
-      tabs: sessions[id].tabs.length,
-    });
-    showToast(t("toast.opened"));
-  } catch (error) {
-    showToast(t("toast.openFailed", { reason: errorText(error) }));
-  }
 }
 
 /** 保存的两种调用方式：显式保存（Ctrl+S / 存盘按钮）与自动保存。
@@ -108,7 +81,7 @@ function canSave(tab: TabState, auto: boolean): boolean {
 
 /** 未命名文档的第一次保存：让用户挑位置。取消返回 null。 */
 async function pickTarget(): Promise<string | null> {
-  const picked = await save({ filters: [MARKDOWN], defaultPath: "未命名.md" });
+  const picked = await save({ filters: [MARKDOWN_FILTER], defaultPath: "未命名.md" });
   return picked ?? null;
 }
 
@@ -141,7 +114,11 @@ async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
     markSaved(target);
     // 另存为会换路径：历史里「上次停在哪一篇」跟着更新
     if (!auto) {
-      recordWorkspace(id, sessions[id].root, {
+      // 简单模式第一次存盘之后，根跟着文件走：相对图片要按它的目录解析
+      if (id === "simple" && !samePath(sessions[id].root, parentOf(target))) {
+        patch(id, { root: parentOf(target) });
+      }
+      recordWorkspace(id, historyOf(id, sessions[id].root, target), {
         lastDoc: target,
         tabs: sessions[id].tabs.length,
       });
@@ -195,10 +172,13 @@ export async function saveFile(options: SaveOptions = {}): Promise<void> {
  *  只能问一次：悄悄丢掉别人写下的字，是这里唯一不能接受的失败。
  *
  *  返回 false 表示用户取消，调用方应保持原样（连模式都不切）。
- *  同一个文件夹再点一次不算"换"：不清标签，只刷新历史。 */
+ *  同一个文件夹再点一次不算"换"：不清标签，只刷新历史。
+ *
+ *  简单模式只借它换"文件所在的目录"：那里的根不是工作区，历史按文件记，
+ *  所以两种情况下都不写历史（见 `openSimpleFile`）。 */
 export async function switchRoot(mode: ModeId, root: string): Promise<boolean> {
   if (samePath(sessions[mode].root, root)) {
-    recordWorkspace(mode, root, { tabs: sessions[mode].tabs.length });
+    if (mode !== "simple") recordWorkspace(mode, root, { tabs: sessions[mode].tabs.length });
     return true;
   }
 
@@ -210,7 +190,7 @@ export async function switchRoot(mode: ModeId, root: string): Promise<boolean> {
   }
 
   resetRoot(mode, root);
-  recordWorkspace(mode, root, { tabs: 0 });
+  if (mode !== "simple") recordWorkspace(mode, root, { tabs: 0 });
   // 删除文件同样会把回收站写进 `<根>/.talc/`
   ignoreTalcDir(root);
   return true;

@@ -47,7 +47,8 @@ Windows 的默认程序分两层，边界很清楚：
 5. **外部打开走单实例 + 队列。** 冷启动把命令行里的 `.md` 排队，前端画完第一帧
    `take_open_files` 取走；运行中由单实例插件转交参数并推 `talc://open-files`。
    打开策略按"这篇属于谁"分三档：笔记库内 → 笔记模式；某模式的根内 → 切过去；
-   都不在 → 以所在目录为根进简单模式。绝不把库外文件塞进正在编辑的仓库。
+   都不在 → 用简单模式打开这一篇（根取它所在的目录，历史按文件记）。绝不把
+   库外文件塞进正在编辑的仓库。
 6. **macOS / Linux 仍用 `fileAssociations`**，写在平台覆盖文件里
    （`tauri.macos.conf.json` / `tauri.linux.conf.json`）。macOS 的双击走
    `RunEvent::Opened`，与 Windows 的命令行是两条入口、同一个队列。

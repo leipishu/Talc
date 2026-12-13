@@ -18,7 +18,7 @@ export function BlogWorkspace() {
       <div class="ws" classList={{ "side-off": !ctx.session.panelOpen }}>
         <Sidebar />
         <div class="ws__main">
-          <Stage preview />
+          <Stage />
           <BlogStatus />
         </div>
       </div>

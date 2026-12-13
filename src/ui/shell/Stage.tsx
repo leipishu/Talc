@@ -11,6 +11,8 @@ import {
   patchPreview,
   previewOf,
   setFocusPane,
+  tabById,
+  tabName,
 } from "../../app/modes/store";
 import type { LeafId } from "../../app/modes/types";
 import { resizeSplit } from "../../app/modes/layout";
@@ -40,7 +42,7 @@ function boxOf(rect: Rect | undefined): Record<string, string> {
 }
 
 /** 一栏的预览状态：开合、方向、尺寸、上限，各叶各算各的。 */
-function useLeafPreview(leafId: LeafId, width: () => number, enabled?: boolean) {
+function useLeafPreview(leafId: LeafId, width: () => number) {
   const ctx = useMode();
   const state = () => previewOf(ctx.id, leafId);
 
@@ -54,8 +56,9 @@ function useLeafPreview(leafId: LeafId, width: () => number, enabled?: boolean) 
   const resize = (next: number) =>
     patchPreview(ctx.id, leafId, stacked() ? { height: next } : { size: next });
 
+  // 窄到放不下并排时自动收起：博客与简单模式共用同一条规则
   createEffect(() => {
-    if (enabled && tiny() && open()) setOpen(false);
+    if (tiny() && open()) setOpen(false);
   });
 
   return { open, setOpen, stacked, max, size, resize };
@@ -63,6 +66,8 @@ function useLeafPreview(leafId: LeafId, width: () => number, enabled?: boolean) 
 
 interface PanePreviewProps {
   text: () => string;
+  /** 没有 front-matter 标题时的兜底：这一栏的文件名 */
+  title: string;
   mode: FeatureMode;
   open: () => boolean;
   setOpen: (value: boolean) => void;
@@ -101,6 +106,7 @@ function PanePreview(props: PanePreviewProps) {
 
       <Preview
         text={props.text}
+        title={props.title}
         mode={props.mode}
         open={props.open}
         size={props.size}
@@ -113,14 +119,19 @@ function PanePreview(props: PanePreviewProps) {
 
 /** 一叶：自己的标签条 + 属性条 + 格式栏 + 编辑器，源码模式下还能带自己的预览。
  *  每一叶完全对称，谁都可以单独关掉。 */
-function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
+function PaneSurface(props: { leafId: LeafId }) {
   const ctx = useMode();
   let host: HTMLDivElement | undefined;
   const width = useWidth(() => host);
 
   // 空窗格只留提示：没有文档就没有属性条、格式栏和编辑器
   const hasDoc = () => paneTab(ctx.id, props.leafId) !== "";
-  const view = useLeafPreview(props.leafId, () => width(), props.preview);
+  const view = useLeafPreview(props.leafId, () => width());
+  // 预览顶部没有 front-matter 标题时退回文件名，不写"无标题"
+  const title = () => {
+    const tab = tabById(ctx.id, paneTab(ctx.id, props.leafId));
+    return tab ? tabName(tab).replace(/\.mdx?$/i, "") : "";
+  };
 
   return (
     <main
@@ -143,9 +154,10 @@ function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
           <PaperEmpty leafId={props.leafId} />
         </div>
 
-        <Show when={props.preview && hasDoc() && paneView(ctx.id, props.leafId) === "source"}>
+        <Show when={hasDoc() && paneView(ctx.id, props.leafId) === "source"}>
           <PanePreview
             text={() => paneText(ctx.id, props.leafId)}
+            title={title()}
             mode={ctx.id}
             open={view.open}
             setOpen={view.setOpen}
@@ -165,7 +177,7 @@ function PaneSurface(props: { leafId: LeafId; preview?: boolean }) {
  *  刻意不做递归组件。分屏意味着"某个叶子换了父节点"，递归写法会逼 Solid 把整棵
  *  子树销毁重建——编辑器、滚动位置、撤销栈全跟着丢。这里按 id 列出叶子：
  *  分屏只是多一个格子，原来的叶子原地不动。 */
-export function Stage(props: { preview?: boolean }) {
+export function Stage() {
   const ctx = useMode();
   const ids = createMemo(() => leafIds(ctx.id));
   const rects = createMemo(() => boundsOf(ctx.session.layout));
@@ -183,7 +195,7 @@ export function Stage(props: { preview?: boolean }) {
       <For each={ids()}>
         {(leafId) => (
           <div class="stage__cell" style={boxOf(rects().get(leafId))}>
-            <PaneSurface leafId={leafId} preview={props.preview} />
+            <PaneSurface leafId={leafId} />
           </div>
         )}
       </For>

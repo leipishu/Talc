@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { createStore } from "solid-js/store";
-import { recordWorkspace } from "../workspaces";
+import { recordWorkspace, historyOf } from "../workspaces";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
@@ -248,15 +248,16 @@ export function enterRoute(next: Route): void {
   setRoute(next);
 }
 
-/** 把某个模式当前的根写进启动台的历史。没有根就不记，避免写入空条目。 */
+/** 把某个模式当前的"打开对象"写进启动台的历史。
+ *  博客与笔记记根目录；简单模式的单位是文件，记的是当前那一篇。
+ *  没有可记的东西就不写，避免留下点开也没内容的空条目。 */
 function rememberRoot(id: ModeId): void {
   const session = sessions[id];
-  if (!session.root) return;
   const active = session.tabs.find((tab) => tab.id === session.activeTab);
-  recordWorkspace(id, session.root, {
-    lastDoc: active?.path ?? session.docPath ?? "",
-    tabs: session.tabs.length,
-  });
+  const doc = active?.path ?? session.docPath ?? "";
+  const target = historyOf(id, session.root, doc);
+  if (!target) return;
+  recordWorkspace(id, target, { lastDoc: doc, tabs: session.tabs.length });
 }
 
 /** 标签条上的文件名：只看路径最后一段，没有路径就当未命名。 */

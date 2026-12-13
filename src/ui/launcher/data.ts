@@ -1,5 +1,5 @@
 import { MODE_IDS, type ModeId } from "../../app/modes/types";
-import { relativeTo } from "../../app/paths";
+import { parentOf, relativeTo } from "../../app/paths";
 import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { locale, t } from "../../i18n";
 
@@ -38,6 +38,8 @@ export function today(): string {
 }
 
 export function docOf(entry: WorkspaceEntry): string {
+  // 简单模式的条目本身就是那一篇：第二行给目录，别再重复一次文件名
+  if (entry.mode === "simple") return parentOf(entry.root);
   if (!entry.lastDoc) return t("launcher.blank");
   return relativeTo(entry.root, entry.lastDoc) || entry.lastDoc;
 }
@@ -47,13 +49,16 @@ export function tabsOf(entry: WorkspaceEntry): string {
 }
 
 export function metaOf(entry: WorkspaceEntry): string {
+  // 简单模式的条目就是一篇文件，"几个标签"在这里没有意义，只留时间
+  if (entry.mode === "simple") return ago(entry.lastUsed);
   return t("launcher.rowMeta", { tabs: tabsOf(entry), time: ago(entry.lastUsed) });
 }
 
 export function openLabel(mode: ModeId): string {
   if (mode === "blog") return t("launcher.openRepo");
   if (mode === "notes") return t("launcher.openVault");
-  return t("cmd.openFolder");
+  // 简单模式的单位是文件，只有"打开文件"
+  return t("cmd.openFile");
 }
 
 /** 「新建」卡里每一行右侧的动作说明：三行都不是"打开"。 */

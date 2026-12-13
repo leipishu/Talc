@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { openFile } from "../../app/document";
+import { openFile } from "../../app/openFiles";
 import {
   activateTab,
   closeGroup,

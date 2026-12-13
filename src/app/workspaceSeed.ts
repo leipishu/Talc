@@ -27,7 +27,23 @@ function seedSessions(out: WorkspaceEntry[], now: number): void {
     for (const mode of ["blog", "simple"] as const) {
       const session = raw[mode] as
         { root?: unknown; tabs?: unknown; docPath?: unknown } | undefined;
-      if (!session || typeof session.root !== "string" || !session.root) continue;
+      if (!session) continue;
+      if (mode === "simple") {
+        // 简单模式的单位是文件：种子里记那一篇，不记它所在的目录
+        const doc = typeof session.docPath === "string" ? session.docPath : "";
+        if (!doc) continue;
+        out.push({
+          mode,
+          root: doc,
+          name: baseName(doc),
+          lastUsed: now - out.length * 60_000,
+          pinned: false,
+          lastDoc: doc,
+          tabs: 1,
+        });
+        continue;
+      }
+      if (typeof session.root !== "string" || !session.root) continue;
       out.push({
         mode,
         root: session.root,
