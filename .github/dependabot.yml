@@ -44,6 +44,12 @@ updates:
       - dependency-name: "vite"
         update-types:
           - "version-update:semver-major"
+      # solid-js 2.0 把 web 运行时拆成 @solidjs/web、JSX 运行时路径变了、`on` 等导出也没了，
+      # 是一次整套 UI 的迁移（每个组件的导入与 11 处 ref 简写都要动），不是能顺带合的 bump。
+      # 迁移时手动开分支，这里同步删掉这条。
+      - dependency-name: "solid-js"
+        update-types:
+          - "version-update:semver-major"
     groups:
       # 编辑器与解析器绑在一条链上（lang-markdown 依赖 lezer），必须一起升
       codemirror:
