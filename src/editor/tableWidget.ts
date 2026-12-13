@@ -1,5 +1,7 @@
 import { EditorView, WidgetType } from "@codemirror/view";
 import { requestTableExport } from "./tableExport";
+import { fromTableData, htmlTable, merge } from "./htmlTableModel";
+import { t } from "../i18n";
 
 export interface TableData {
   rows: string[][];
@@ -162,6 +164,8 @@ function buildBar(ctx: Ctx): HTMLElement {
     }),
   );
 
+  button(t("editor.table.toHtmlTitle"), t("editor.table.toHtmlHint"), () => mergeIntoHtml(ctx));
+
   bar.appendChild(exportButton(ctx));
   return bar;
 }
@@ -318,4 +322,26 @@ export class TableWidget extends WidgetType {
     attachEditing(ctx);
     return wrap;
   }
+}
+
+/** 把这张 GFM 表格转成 HTML，并合并当前格与右邻格。
+ *
+ *  markdown 的 `| a | b |` 表达不了跨行跨列，所以合并只能换语法。
+ *  这是"改语法"的动作，先说清楚再动手。 */
+function mergeIntoHtml(ctx: Ctx): void {
+  if (!window.confirm(t("editor.table.toHtml"))) return;
+  const rows = readDom(ctx.table);
+  const columns = columnsOf(ctx);
+  const next = fromTableData(rows, [...ctx.data.align]);
+  const from = Math.min(ctx.active.col, columns - 1);
+  const merged = merge(next, {
+    r1: ctx.active.row,
+    r2: ctx.active.row,
+    c1: from,
+    c2: Math.min(from + 1, columns - 1),
+  });
+  ctx.dead.value = true;
+  ctx.view.dispatch({
+    changes: { from: ctx.from, to: ctx.to, insert: htmlTable(merged ?? next) },
+  });
 }

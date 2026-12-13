@@ -1,5 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import { Decoration, WidgetType } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { HIDE, lineOf, markOf } from "./deco";
 import type { Clip, Sink } from "./marks";
 
@@ -72,17 +73,32 @@ class FootnoteWidget extends WidgetType {
     return other.label === this.label;
   }
 
-  override toDOM(): HTMLElement {
+  /** 点一下跳到定义：脚注是"引用 ↔ 定义"的两头结构，
+   *  只显示编号不能跳的话，长文里等于没有这个功能。 */
+  override toDOM(view: EditorView): HTMLElement {
     const sup = document.createElement("sup");
     sup.className = "cm-fn";
     sup.textContent = this.label;
     sup.title = `脚注 ${this.label}`;
+    sup.addEventListener("mousedown", (event) => event.preventDefault());
+    sup.addEventListener("click", (event) => {
+      event.preventDefault();
+      const target = definitionOf(view.state, this.label);
+      if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
+    });
     return sup;
   }
 
   override ignoreEvent(): boolean {
     return false;
   }
+}
+
+/** 找到 `[^label]:` 那一行的起点。 */
+function definitionOf(state: EditorState, label: string): number | null {
+  const needle = `[^${label}]:`;
+  const at = state.doc.toString().indexOf(needle);
+  return at < 0 ? null : at + needle.length;
 }
 
 /** 把脚注引用与定义挂上装饰。直观模式把 `[^1]` 换成上标数字，

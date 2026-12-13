@@ -9,6 +9,9 @@ import { pushExtBlocks } from "./extBlocks";
 import { fenceClosed } from "./fence";
 import { mayCreateBlock } from "./structural";
 import { parseTable, TableWidget } from "./tableWidget";
+import { HtmlTableWidget } from "./htmlTable";
+import { scanHtmlTable } from "./htmlTableModel";
+import { isHtmlRevealed, revealHtml } from "./htmlReveal";
 import { EditorView, Decoration, WidgetType, type DecorationSet } from "@codemirror/view";
 import { StateField, type EditorState, type Range, type Transaction } from "@codemirror/state";
 import {
@@ -83,6 +86,25 @@ function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode)
       if (node.name === "Table") {
         const deco = tableDecoration(state, node.from, node.to);
         if (deco) out.push(deco);
+        return;
+      }
+      // HTML 表格：`<table>` 是原始 HTML，GFM 的解析管不到它。
+      // 块级装饰只能由 StateField 提供（ViewPlugin 里放 block 装饰会直接抛错），
+      // 所以它和 GFM 表格一样挂在这里。
+      if (node.name === "HTMLBlock") {
+        // 正露着源码的块不画 widget：用户要在原位改标签
+        if (isHtmlRevealed(state, node.from, node.to)) return;
+        const raw = state.doc.sliceString(node.from, node.to);
+        if (!/^<table/i.test(raw.trim())) return;
+        const data = scanHtmlTable(raw);
+        if (!data) return;
+        out.push(
+          Decoration.replace({
+            block: true,
+            widget: new HtmlTableWidget(data, node.from, node.to),
+            atomic: true,
+          }).range(node.from, node.to),
+        );
       }
     },
   });
@@ -166,6 +188,11 @@ export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<D
     update: (value, tr) => {
       const before = tr.startState.field(openLineField, false) ?? -1;
       const after = tr.state.field(openLineField, false) ?? -1;
+
+      // 露出 / 收起 HTML 源码：整块装饰要跟着换（widget ↔ 源码）
+      if (tr.effects.some((effect) => effect.is(revealHtml))) {
+        return buildBlocks(tr.state, level, mode);
+      }
 
       if (!tr.docChanged) {
         if (treeGrew(tr)) return buildBlocks(tr.state, level, mode);

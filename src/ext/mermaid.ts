@@ -299,6 +299,10 @@ function flattenLabels(svg: string): string {
     }
 
     const node = doc.createElementNS(SVG_NS, "text");
+    // `currentColor`：HTML 里跟随正文色（浅底深字 / 深底浅字都对），
+    // resvg / Typst 栅格化时按初始值落成黑色，白纸上同样清楚。
+    // 以前靠继承根 `<style>` 的 fill，主题一换就可能浅底浅字，整张图看不见。
+    node.setAttribute("fill", "currentColor");
     node.setAttribute("x", String(width / 2));
     node.setAttribute("y", String(height / 2));
     node.setAttribute("text-anchor", "middle");

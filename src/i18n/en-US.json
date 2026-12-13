@@ -1426,5 +1426,15 @@
   "notes.tree.insertImageNoDoc": "Open a note first so the image has a cursor to go to",
   "editor.mention.loading": "Loading GitHub profile…",
   "editor.mention.offline": "Could not reach GitHub",
-  "editor.mention.empty": "This user has no bio."
+  "editor.mention.empty": "This user has no bio.",
+  "editor.html.source": "Source",
+  "editor.html.sourceHint": "Show this HTML block's source in place",
+  "editor.html.merge": "Merge",
+  "editor.html.mergeHint": "Merge the selected rectangle into one cell",
+  "editor.html.split": "Split",
+  "editor.html.splitHint": "Split a merged cell back",
+  "editor.table.toHtml": "Merging cells converts this table to HTML syntax. Continue?",
+  "editor.table.toHtmlTitle": "Convert to HTML table",
+  "editor.table.toHtmlHint": "Merge / split cells (converts the table to HTML)",
+  "editor.html.fold": "Collapse / expand"
 }

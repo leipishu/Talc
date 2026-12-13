@@ -325,8 +325,12 @@ impl Parser {
     }
 
     /// `\begin{matrix} ... \end{matrix}`，`&` 分列、`\\` 分行。
+    ///
+    /// `bmatrix` / `pmatrix` 这些"带括号"的环境要把网格包进 `m:d`：
+    /// OMML 的 `m:m` 只是一个网格，括号是外层 delimiter 的属性。少了这一层，
+    /// Word 里看到的就是一串挤在一起的数字（矩阵的括号整个消失）。
     fn matrix(&mut self) -> String {
-        let _env = self.raw_group();
+        let env = self.raw_group();
         let mut rows: Vec<Vec<String>> = Vec::new();
         let mut row: Vec<String> = Vec::new();
         loop {
@@ -355,6 +359,15 @@ impl Parser {
             // 兜底：不认识的分隔，往前挪一格免得死循环
             self.at += 1;
         }
-        omml::matrix(&rows)
+        let grid = omml::matrix(&rows);
+        match env.trim() {
+            "pmatrix" => omml::delim("(", ")", &grid),
+            "bmatrix" => omml::delim("[", "]", &grid),
+            "Bmatrix" => omml::delim("{", "}", &grid),
+            "vmatrix" => omml::delim("|", "|", &grid),
+            "Vmatrix" => omml::delim("‖", "‖", &grid),
+            "cases" => omml::delim("{", "", &grid),
+            _ => grid,
+        }
     }
 }

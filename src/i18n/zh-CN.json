@@ -1426,5 +1426,15 @@
   "notes.tree.insertImageNoDoc": "先打开一篇笔记，图片才能插到光标处",
   "editor.mention.loading": "正在读取 GitHub 资料…",
   "editor.mention.offline": "读不到 GitHub 资料（可能未联网）",
-  "editor.mention.empty": "这个人没有填写简介。"
+  "editor.mention.empty": "这个人没有填写简介。",
+  "editor.html.source": "源码",
+  "editor.html.sourceHint": "在原位显示这一块 HTML 的源码",
+  "editor.html.merge": "合并",
+  "editor.html.mergeHint": "把选中的矩形区域合并成一个单元格",
+  "editor.html.split": "拆分",
+  "editor.html.splitHint": "把合并过的单元格拆回单格",
+  "editor.table.toHtml": "合并单元格会把这张表转成 HTML 语法，继续？",
+  "editor.table.toHtmlTitle": "转为 HTML 表格",
+  "editor.table.toHtmlHint": "合并 / 拆分单元格（会转成 HTML 语法）",
+  "editor.html.fold": "折叠 / 展开"
 }

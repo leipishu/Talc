@@ -1,6 +1,7 @@
 import { EditorView } from "@codemirror/view";
 import type { EditorState, Extension } from "@codemirror/state";
 import { linkSpan } from "./kit/linkSpan";
+import { openExternal } from "../ipc";
 
 /** 直观模式不显示 `[]()`，所以地址不能靠改源码来改。
  *
@@ -104,12 +105,27 @@ class Popover {
  *
  *  用 click 而不是 mousedown：从链接里起手拖选文字也要能选中，
  *  按下就弹浮层会把拖选打断。 */
+const EXTERNAL = /^(https?:|mailto:)/i;
+
 export function linkEditor(): Extension {
   return EditorView.domEventHandlers({
     click(event, view) {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey) return false;
-      const element = (event.target as HTMLElement | null)?.closest(".cm-link, .cm-wikilink");
+      if (event.button !== 0) return false;
+      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        ".cm-link, .cm-wikilink",
+      );
       if (!element) return false;
+
+      // Ctrl / Cmd + 点击：外链交给系统浏览器。双链不在这里处理——
+      // 它要跳到另一篇笔记，属于笔记模块的跳转。
+      if (event.ctrlKey || event.metaKey) {
+        const href = hrefAt(view, element);
+        if (!href || !EXTERNAL.test(href)) return false;
+        event.preventDefault();
+        void openExternal(href).catch(() => undefined);
+        return true;
+      }
+
       const link = linkAt(view.state, view.posAtDOM(element));
       if (!link) return false;
       // 锚点用链接元素自己的矩形：URL 那段在直观模式下是隐藏的，
@@ -120,4 +136,14 @@ export function linkEditor(): Extension {
       return true;
     },
   });
+}
+
+/** 链接元素指向的地址。语法树里的链接目标优先；自动链接 / 裸 URL 没有
+ *  "目标"这一层，直接取元素上的文字。 */
+function hrefAt(view: EditorView, element: HTMLElement): string | null {
+  const pos = view.posAtDOM(element);
+  const link = linkAt(view.state, pos);
+  if (link && link.target) return link.target;
+  const text = element.textContent?.trim() ?? "";
+  return EXTERNAL.test(text) ? text : null;
 }

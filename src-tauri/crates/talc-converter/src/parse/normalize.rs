@@ -62,11 +62,15 @@ pub(super) fn push_html(raw: &str, out: &mut Vec<Block>) {
     }
 
     let text = html::to_text(trimmed);
-    // 只有结束标签（`</details>`）或空块：IR 里没有它的位置
+    let sanitized = html::sanitize(trimmed);
+    // 只有结束标签（`</details>`）的块：文字是空的，但标签本身必须留下——
+    // 丢掉它，`<details>` 就永远合不上，导出 HTML 里会一路折叠到文末。
     if text.is_empty() {
+        if sanitized.contains("</") {
+            out.push(Block::Html(sanitized));
+        }
         return;
     }
-    let sanitized = html::sanitize(trimmed);
     if sanitized.trim().is_empty() {
         out.push(Block::Para(vec![Inline::Text(text)]));
         return;

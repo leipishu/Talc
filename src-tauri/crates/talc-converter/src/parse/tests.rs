@@ -129,6 +129,8 @@ fn details_block_keeps_html_and_content() {
     let blocks = blocks_of("<details>\n<summary>展开</summary>\n\n- 条目\n\n</details>\n");
     assert!(matches!(blocks[0], Block::Html(_)), "{blocks:?}");
     assert!(matches!(blocks[1], Block::List { .. }));
-    // `</details>` 只是一个结束标签，不该单独占一块
-    assert_eq!(blocks.len(), 2, "{blocks:?}");
+    // 结束标签也要留着：丢掉它，HTML 产物里的 <details> 永远合不上，
+    // 后面整篇都被折叠进去
+    assert!(matches!(blocks[2], Block::Html(_)), "{blocks:?}");
+    assert_eq!(blocks.len(), 3, "{blocks:?}");
 }

@@ -32,14 +32,25 @@ const INLINE: Record<string, string> = {
 const VOID = new Set(["br", "img", "hr"]);
 
 /** 块级 HTML：整块原样输出，但只留白名单标签与属性。 */
+/** 能**开启**一个 HTML 块的标签。行内标签（`<b>`、`<kbd>`、`<a>`）不在这里：
+ *  它们出现在行首也只是行内语法，按块处理会把整行当成原始 HTML 吐出去。 */
 const BLOCK_TAGS = new Set([
   "details",
   "summary",
   "div",
   "span",
+  "center",
+  "section",
+  "article",
+  "figure",
+  "figcaption",
   "p",
-  "br",
-  "hr",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
   "table",
   "thead",
   "tbody",
@@ -54,9 +65,42 @@ const BLOCK_TAGS = new Set([
   "ul",
   "ol",
   "li",
+  "pre",
 ]);
 
-const BLOCK_ATTRS = new Set(["rowspan", "colspan", "align", "width", "height", "class"]);
+/** 块内允许原样保留的标签（含行内）。 */
+const KEEP = new Set([
+  ...BLOCK_TAGS,
+  "br",
+  "hr",
+  "img",
+  "a",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "del",
+  "code",
+  "kbd",
+  "mark",
+  "sub",
+  "sup",
+]);
+
+const BLOCK_ATTRS = new Set([
+  "rowspan",
+  "colspan",
+  "align",
+  "width",
+  "height",
+  "class",
+  "href",
+  "src",
+  "alt",
+  "title",
+]);
 
 const TAG = /^<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/;
 
@@ -150,16 +194,17 @@ export function installHtml(md: MarkdownIt): void {
     if (!BLOCK_TAGS.has(name)) return false;
     if (silent) return true;
 
-    // 只有表格要整段吃到 `</table>`：表格里没有空行，中间的 `|` 不是 Markdown。
-    // `<details>` 相反——它的内容（空行之后）本来就是 Markdown，必须留给
-    // 块级解析，只把开闭标签各自当成一块 HTML。
+    // 一个 HTML 块一直吃到空行为止（CommonMark 的 type 6/7 行为）。
+    // 按行切会把 `<p>` 与里面的 `<img>`、`</p>` 拆成三块，中间那些行就变成
+    // 普通段落，尖括号原样漏进产物——README 顶部整段都坏在这里。
     let last = startLine;
-    if (name === "table" && match[1] !== "/") {
-      const close = "</table>";
-      while (last < endLine - 1) {
-        const text = state.src.slice(state.bMarks[last], state.eMarks[last]);
-        if (text.includes(close)) break;
+    if (match[1] !== "/") {
+      const close = `</${name}>`;
+      while (last + 1 < endLine) {
+        const next = state.src.slice(state.bMarks[last + 1], state.eMarks[last + 1]);
+        if (next.trim() === "") break;
         last++;
+        if (next.includes(close)) break;
       }
     }
 
@@ -179,7 +224,7 @@ export function sanitizeBlock(raw: string): string {
     /<\/?([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g,
     (whole, name: string, attrs: string) => {
       const lower = name.toLowerCase();
-      if (!BLOCK_TAGS.has(lower)) return "";
+      if (!KEEP.has(lower)) return "";
       const closing = whole.startsWith("</");
       if (closing) return `</${lower}>`;
       const kept: string[] = [];

@@ -398,10 +398,14 @@
 .cm-sup {
   vertical-align: super;
 }
+/* 脚注编号：上标要留出行高，否则字号缩小 + 上移之后会被行盒裁掉上半截 */
 .cm-fn {
   color: var(--accent);
-  font-size: 0.78em;
+  font-size: 0.74em;
   vertical-align: super;
+  line-height: 1.6;
+  padding: 0 1px;
+  cursor: pointer;
 }
 /* ── 源码模式：按语法分色 ─────────────────────────────────
    语法树里所有包裹符号都是同一个 tag（processingInstruction），
@@ -1631,6 +1635,10 @@
   font-weight: 600;
   /* 浏览器默认把 th 居中，这里统一左对齐；列对齐由行内 style 覆盖 */
   text-align: left;
+}
+/* 合并单元格的拖选范围：与单元格聚焦同一个底色 */
+.cm-table .is-sel {
+  background: var(--accent-soft);
 }
 .cm-table td:focus,
 .cm-table th:focus {

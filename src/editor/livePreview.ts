@@ -12,6 +12,8 @@ import { handleInline, INLINE, isWikiMark } from "./inline";
 import { isFootnoteRef, pushFootnotes, scanFootnotes } from "./footnotes";
 import { pushInlineMath, scanInlineMath } from "./mathInline";
 import { pushComments, pushHtml } from "./htmlInline";
+import { htmlRevealField } from "./htmlReveal";
+import { htmlRevealClick } from "./htmlRevealClick";
 import { pushShortcodes } from "./emojiMarks";
 import { pushMentions } from "./mentions";
 import { featureOn } from "../ext/features";
@@ -139,7 +141,7 @@ function collect(
   const math = featureOn(mode, "math") ? scanInlineMath(state, clip) : [];
   pushInlineMath(sink, hideMarks, math);
   pushHtml(sink, hideMarks);
-  pushComments(sink, hideMarks);
+  pushComments(sink);
   const shortcodes = pushShortcodes(sink, hideMarks);
 
   const claimed = (from: number, to: number) =>
@@ -352,6 +354,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
   return [
     frontMatterField,
     openLineField,
+    htmlRevealField,
     // 嵌入的"就地改源码"状态：只有这一段露着源码，其余照常渲染
     embedRevealField,
     blocks,
@@ -360,7 +363,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     // 拖拽排序只在"看得见排版"的两档里给：源码模式是纯文本编辑，行号与语法色才是主角
     listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
-    level === "wysiwyg" ? linkEditor() : [],
+    level === "wysiwyg" ? [linkEditor(), htmlRevealClick()] : [],
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

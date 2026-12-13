@@ -25,27 +25,72 @@ export function pushMentions(sink: Sink, claimed: (from: number, to: number) => 
   }
 }
 
-/** 名片只用内联样式 + 设计令牌：一次性的浮层，不值得在全局 CSS 里占预算。 */
+/** 名字 + 账号两行。账号在拿到资料前先占位成 "GitHub"。 */
+function nameBlock(login: string): {
+  names: HTMLElement;
+  name: HTMLElement;
+  handle: HTMLElement;
+} {
+  const names = document.createElement("div");
+  names.style.cssText = "display:flex;flex-direction:column;min-width:0;line-height:1.3";
+  const name = document.createElement("strong");
+  name.style.cssText = "font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  name.textContent = `@${login}`;
+  const handle = document.createElement("span");
+  handle.style.cssText = "font-size:11px;color:var(--text-3)";
+  handle.textContent = "GitHub";
+  names.append(name, handle);
+  return { names, name, handle };
+}
+
+/** 名片只用内联样式 + 设计令牌：一次性的浮层，不值得在全局 CSS 里占预算。
+ *
+ *  版式三行：头像 + 名字/账号、简介、主页地址。宽度钉死 260，
+ *  长简介按两行截断，地址单行省略——不然一张名片会把浮层撑到屏幕外。 */
 function card(login: string): HTMLElement {
   const box = document.createElement("div");
-  box.style.cssText = "max-width:260px;display:flex;flex-direction:column;gap:6px";
+  box.style.cssText = [
+    "display:flex",
+    "flex-direction:column",
+    "gap:8px",
+    "width:260px",
+    "padding:2px 0",
+  ].join(";");
 
   const head = document.createElement("div");
-  head.style.cssText = "display:flex;align-items:center;gap:8px";
+  head.style.cssText = "display:flex;align-items:center;gap:10px;min-width:0";
+
   const avatar = document.createElement("img");
-  avatar.style.cssText = "width:28px;height:28px;border-radius:50%";
+  avatar.style.cssText =
+    "width:32px;height:32px;border-radius:50%;flex:none;object-fit:cover;background:var(--bg-inset)";
   avatar.alt = "";
   avatar.hidden = true;
-  const name = document.createElement("strong");
-  name.textContent = `@${login}`;
-  head.append(avatar, name);
+
+  const { names, name, handle } = nameBlock(login);
+  head.append(avatar, names);
 
   const bio = document.createElement("p");
-  bio.style.cssText = "margin:0;color:var(--text-2)";
+  bio.style.cssText = [
+    "margin:0",
+    "font-size:12px",
+    "line-height:1.5",
+    "color:var(--text-2)",
+    "display:-webkit-box",
+    "-webkit-line-clamp:2",
+    "-webkit-box-orient:vertical",
+    "overflow:hidden",
+  ].join(";");
   bio.textContent = t("editor.mention.loading");
 
   const link = document.createElement("a");
-  link.style.cssText = "color:var(--accent)";
+  link.style.cssText = [
+    "font-size:11px",
+    "color:var(--accent)",
+    "text-decoration:none",
+    "overflow:hidden",
+    "text-overflow:ellipsis",
+    "white-space:nowrap",
+  ].join(";");
   link.href = profileUrl(login);
   link.textContent = profileUrl(login);
 
@@ -60,7 +105,10 @@ function card(login: string): HTMLElement {
       avatar.src = profile.avatar;
       avatar.hidden = false;
     }
-    name.textContent = profile.name ? `${profile.name} · @${profile.login}` : `@${profile.login}`;
+    if (profile.name) {
+      name.textContent = profile.name;
+      handle.textContent = `@${profile.login}`;
+    }
     bio.textContent = profile.bio ?? t("editor.mention.empty");
   });
 
