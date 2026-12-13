@@ -1,5 +1,6 @@
 import { EditorView, WidgetType } from "@codemirror/view";
 import { requestTableExport } from "./tableExport";
+import { escapeCell, splitRow } from "./tableText";
 import { fromTableData, htmlTable, merge } from "./htmlTableModel";
 import { t } from "../i18n";
 
@@ -9,15 +10,6 @@ export interface TableData {
 }
 
 const ALIGN_CYCLE = ["", "left", "center", "right"];
-
-function splitRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
-}
 
 /** 把 GFM 表格的源码解析成行列。 */
 export function parseTable(source: string): TableData | null {
@@ -47,7 +39,7 @@ export function serializeTable(data: TableData): string {
   const width = Math.max(data.align.length, ...data.rows.map((row) => row.length), 1);
   const pad = (cells: string[]) => Array.from({ length: width }, (_, index) => cells[index] ?? "");
 
-  const line = (cells: string[]) => `| ${pad(cells).join(" | ")} |`;
+  const line = (cells: string[]) => `| ${pad(cells).map(escapeCell).join(" | ")} |`;
   const delimiter = Array.from({ length: width }, (_, index) => {
     const item = data.align[index] ?? "";
     if (item === "center") return ":---:";

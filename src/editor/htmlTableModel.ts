@@ -153,6 +153,19 @@ function stripTags(raw: string): string {
     .replace(/&amp;/g, "&");
 }
 
+/** 单元格里的行内 Markdown → HTML（代码 / 链接 / 粗体 / 斜体）。
+ *  GFM 单元格存的是原文，换成 HTML 表格后不会再有解析器处理它们。 */
+function inlineHtml(raw: string): string {
+  const escaped = escapeHtml(raw);
+  return escaped
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_whole, text: string, href: string) =>
+      /^(https?:|mailto:|#|\/|\.)/i.test(href) ? `<a href="${href}">${text}</a>` : text,
+    )
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -194,7 +207,7 @@ function cell(data: HtmlTableData, rowIndex: number, col: number, tag: "th" | "t
     span.rowspan > 1 ? ` rowspan="${span.rowspan}"` : "",
     span.colspan > 1 ? ` colspan="${span.colspan}"` : "",
   ].join("");
-  return `<${tag}${attrs}>${escapeHtml(text)}</${tag}>`;
+  return `<${tag}${attrs}>${inlineHtml(text)}</${tag}>`;
 }
 
 /** 合并矩形区域。区域里只要有一格已经是跨行/跨列，就放弃。 */
