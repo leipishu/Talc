@@ -197,6 +197,37 @@ function table(view: EditorView): void {
   insertBlock(view, `${row}\n${divider}\n${empty}\n${empty}\n`);
 }
 
+/** 下一个可用脚注编号：取现有编号的最大值 +1。 */
+function nextFootnote(doc: string): string {
+  let max = 0;
+  for (const match of doc.matchAll(/\[\^([^\]\s]+)\]/g)) {
+    const value = Number(match[1]);
+    if (Number.isFinite(value)) max = Math.max(max, value);
+  }
+  return String(max + 1);
+}
+
+/** 插入脚注：正文留编号，文末补定义行，光标落在定义处。
+ *  不这么写就得记住 `[^1]` 与 `[^1]:` 两处语法。 */
+function footnote(view: EditorView): void {
+  const { state } = view;
+  const label = nextFootnote(state.doc.toString());
+  const { from, to } = state.selection.main;
+  const tail = state.doc.length;
+  const glue = state.doc.length > 0 && !state.doc.sliceString(tail - 1).endsWith("\n") ? "\n" : "";
+  const definition = `${glue}\n[^${label}]: `;
+
+  view.dispatch({
+    changes: [
+      { from, to, insert: `[^${label}]` },
+      { from: tail, to: tail, insert: definition },
+    ],
+    selection: { anchor: tail + definition.length },
+    scrollIntoView: true,
+  });
+  view.focus();
+}
+
 const ACTIONS = {
   h1: (view) => toggleBlock(view, "h1"),
   h2: (view) => toggleBlock(view, "h2"),
@@ -212,6 +243,7 @@ const ACTIONS = {
   ordered: (view) => toggleBlock(view, "ordered"),
   task: (view) => toggleBlock(view, "task"),
   codeblock: codeBlock,
+  footnote,
   table,
   rule: (view) => insertBlock(view, "\n---\n"),
 } satisfies Record<string, (view: EditorView) => void>;

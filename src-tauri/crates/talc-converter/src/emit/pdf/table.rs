@@ -3,7 +3,7 @@
 //! 合并信息翻译成 Typst 的 `table.cell(colspan:, rowspan:)`；被覆盖的格子
 //! 直接不输出——Typst 自己按跨行跨列占位。
 
-use crate::ir::{Align, Table};
+use crate::ir::{Align, CellSpan, Table};
 
 use super::markup::Ctx;
 use super::text::column_fractions;
@@ -51,12 +51,20 @@ impl Ctx<'_> {
     /// 一个单元格。合并信息翻译成 Typst 的 `colspan` / `rowspan`；
     /// 被覆盖的格子（`spans` 里是 None）直接不输出——Typst 自己按跨行跨列占位。
     pub(super) fn cell(&mut self, table: &Table, row: usize, col: usize, header: bool) -> String {
-        let span = table
-            .spans
-            .get(row)
-            .and_then(|line| line.get(col))
-            .copied()
-            .flatten();
+        // markdown 表格没有合并信息：每一格都是 1×1
+        let span = if table.spans.is_empty() {
+            Some(CellSpan {
+                rowspan: 1,
+                colspan: 1,
+            })
+        } else {
+            table
+                .spans
+                .get(row)
+                .and_then(|line| line.get(col))
+                .copied()
+                .flatten()
+        };
         let Some(span) = span else {
             return String::new();
         };

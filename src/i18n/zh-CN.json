@@ -1436,5 +1436,7 @@
   "editor.table.toHtml": "合并单元格会把这张表转成 HTML 语法，继续？",
   "editor.table.toHtmlTitle": "转为 HTML 表格",
   "editor.table.toHtmlHint": "合并 / 拆分单元格（会转成 HTML 语法）",
-  "editor.html.fold": "折叠 / 展开"
+  "editor.html.fold": "折叠 / 展开",
+  "fmt.footnote": "脚注",
+  "editor.footnote.hint": "脚注"
 }

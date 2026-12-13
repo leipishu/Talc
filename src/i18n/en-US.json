@@ -1436,5 +1436,7 @@
   "editor.table.toHtml": "Merging cells converts this table to HTML syntax. Continue?",
   "editor.table.toHtmlTitle": "Convert to HTML table",
   "editor.table.toHtmlHint": "Merge / split cells (converts the table to HTML)",
-  "editor.html.fold": "Collapse / expand"
+  "editor.html.fold": "Collapse / expand",
+  "fmt.footnote": "Footnote",
+  "editor.footnote.hint": "Footnote"
 }

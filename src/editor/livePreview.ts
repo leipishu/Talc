@@ -13,6 +13,7 @@ import { isFootnoteRef, pushFootnotes, scanFootnotes } from "./footnotes";
 import { pushInlineMath, scanInlineMath } from "./mathInline";
 import { pushComments, pushHtml } from "./htmlInline";
 import { htmlRevealField } from "./htmlReveal";
+import { footnoteBacklink, footnoteHover } from "./footnoteEdit";
 import { pushShortcodes } from "./emojiMarks";
 import { pushMentions } from "./mentions";
 import { featureOn } from "../ext/features";
@@ -365,7 +366,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     // 拖拽排序只在"看得见排版"的两档里给：源码模式是纯文本编辑，行号与语法色才是主角
     listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
-    level === "wysiwyg" ? linkEditor() : [],
+    level === "wysiwyg" ? [linkEditor(), footnoteBacklink(), footnoteHover()] : [],
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

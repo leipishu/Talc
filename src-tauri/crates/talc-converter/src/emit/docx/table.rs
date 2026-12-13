@@ -5,7 +5,7 @@ use docx_rs::{
     VMergeType, WidthType,
 };
 
-use crate::ir::{Align, Table as IrTable};
+use crate::ir::{Align, CellSpan, Table as IrTable};
 
 use super::blocks::Emit;
 
@@ -116,12 +116,21 @@ fn cells_of(
     let mut cells = Vec::new();
 
     for index in 0..columns {
-        let span = table
-            .spans
-            .get(row)
-            .and_then(|row| row.get(index))
-            .copied()
-            .flatten();
+        // markdown 表格没有合并信息（`spans` 是空表）：每一格都是 1×1。
+        // 不区分这一点，整张表会被当成"全被覆盖"，导出成一张空白表格。
+        let span = if table.spans.is_empty() {
+            Some(CellSpan {
+                rowspan: 1,
+                colspan: 1,
+            })
+        } else {
+            table
+                .spans
+                .get(row)
+                .and_then(|line| line.get(index))
+                .copied()
+                .flatten()
+        };
         let Some(span) = span else {
             // 被左边跨列的格子盖住：这一格在 Word 里根本不存在（gridSpan 已经占了）
             if covered_from_left(table, row, index) {
