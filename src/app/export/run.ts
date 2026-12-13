@@ -72,9 +72,11 @@ export async function runExport(
   options: ExportOptions,
 ): Promise<ExportReport | null> {
   try {
-    // 只有会用到图的格式才去渲染：md 与纯文本导出不该为了两秒钟的图表白等
-    const assets =
-      format === "md" ? [] : await collectAssets(target.text, options.theme === "dark");
+    // 只有会用到图的格式才去渲染：md 与纯文本导出不该为了两秒钟的图表白等。
+    // 深色主题只对 HTML 生效——Word / PDF 固定走打印主题，图也必须用浅色墨，
+    // 否则就是白底白字：节点框在、文字看不见。
+    const dark = format === "html" && options.theme === "dark";
+    const assets = format === "md" ? [] : await collectAssets(target.text, dark);
     const report = await exportDocument({
       path: target.path,
       root: target.root,
