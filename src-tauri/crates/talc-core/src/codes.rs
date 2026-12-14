@@ -26,6 +26,8 @@ error_codes! {
     ASSOC_UNSUPPORTED => "assoc.unsupported",
     DEV_PROXY_FAILED => "dev.proxy_failed",
     DEV_SPAWN_FAILED => "dev.spawn_failed",
+    EXPORT_FAILED => "export.failed",
+    EXPORT_UNSUPPORTED => "export.unsupported",
     FILE_BAD_BASE64 => "file.bad_base64",
     FILE_EMPTY => "file.empty",
     FILE_ENCODING_UNKNOWN => "file.encoding_unknown",

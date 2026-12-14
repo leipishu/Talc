@@ -1,0 +1,50 @@
+[package]
+name = "talc-converter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+talc-core = { path = "../talc-core" }
+talc-md = { path = "../talc-md" }
+serde.workspace = true
+serde_json.workspace = true
+ts-rs.workspace = true
+docx-rs = "0.4.22"
+rust_xlsxwriter = "0.105.0"
+resvg = "0.51.0"
+image = { version = "0.25.10", default-features = false, features = [
+    "png",
+    "jpeg",
+    "gif",
+    "webp",
+    "bmp",
+] }
+typst = "0.15.1"
+typst-pdf = "0.15.1"
+base64 = "0.23.1"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+latex2mathml = "0.2.3"
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
+typst-layout = "0.15.1"
+typst-library = "0.15.1"
+fontdb = "0.24"
+# 代码块高亮：typst 已经带着 syntect，这里只是打开默认语法与主题
+syntect = { version = "5.3", default-features = false, features = [
+    "parsing",
+    "regex-fancy",
+    "plist-load",
+    "yaml-load",
+    "default-syntaxes",
+    "default-themes",
+] }
+# 远程图片下载。TLS 走系统原生实现（Windows 是 schannel，macOS 是 Security.framework）：
+# `rustls` 默认把 aws-lc-sys 拉进来，它要 CMake / NASM 与一整套 MSVC 工具链，
+# 在 MSVC 14.51 预览版上直接编译失败（cl.exe exit code 2）。原生 TLS 不需要 C 构建。
+# `gzip` 显式保留：`default-features = false` 会连同 gzip 一起关掉，
+# 而服务器对 SVG 这类文本图片仍可能返回压缩内容。
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls", "gzip"] }

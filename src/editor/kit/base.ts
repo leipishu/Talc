@@ -3,7 +3,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
-import { bracketMatching, indentUnit } from "@codemirror/language";
+import { bracketMatching, codeFolding, indentUnit } from "@codemirror/language";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { settings } from "../../app/settings";
 import type { Extension } from "@codemirror/state";
@@ -41,6 +41,8 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
     doc,
     extensions: [
       history(),
+      // 折叠状态：块级 HTML 的折叠动作靠它（foldEffect）
+      codeFolding(),
       // diff 行标的两个槽：基线文本 + 折好的标记。字段本身常驻，
       // 行号槽只在源码模式挂；重算是同步的，跟着每次文档变化走
       gitBaselineField,

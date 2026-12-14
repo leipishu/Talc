@@ -1,0 +1,9 @@
+# Windows 上让 cc 优先用 clang-cl 而不是 cl。
+#
+# MSVC 14.51 预览版的 cl 在这台机器上有两个缺陷，都只发生在 cargo 的构建脚本里：
+#   - 给 C 文件加 `/Z7` 时报 `D8050: 无法执行 c1.dll`（命令行塞不进调试记录）；
+#   - `lib.exe` 偶发 `LNK1104`，打不开自己的临时文件。
+# clang-cl 用同一套 MSVC 头文件与库，但不受这两个问题影响；cc 找不到 clang-cl 时
+# 会自动退回 cl，所以这条对没装 LLVM 的机器也是安全的。
+[env]
+CC_PREFER_CLANG_CL_OVER_MSVC = "1"

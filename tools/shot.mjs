@@ -15,6 +15,7 @@ const arg = (name, fallback) => {
 const url = arg("url");
 const out = arg("out", ".perf/shot.png");
 const click = arg("click");
+const hover = arg("hover");
 const evaluate = arg("eval");
 const width = Number(arg("width", "1280"));
 const height = Number(arg("height", "820"));
@@ -99,6 +100,22 @@ await sleep(2600);
 if (evaluate) {
   await send("Runtime.evaluate", { expression: evaluate, returnByValue: true });
   await sleep(700);
+}
+
+if (hover) {
+  await send("Runtime.evaluate", {
+    expression: `(() => {
+      const el = document.querySelector(${JSON.stringify(hover)});
+      if (!el) return "missing";
+      const r = el.getBoundingClientRect();
+      for (const type of ["mousemove", "mouseover"]) {
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
+      }
+      return "ok";
+    })()`,
+    returnByValue: true,
+  });
+  await sleep(1200);
 }
 
 if (click) {

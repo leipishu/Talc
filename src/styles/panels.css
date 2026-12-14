@@ -359,6 +359,12 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+/* URL 的颜色走变量：语法高亮给 URL 上的是灰（裸链接就该淡一点），
+   自动链接在装饰层把同一个变量改写成强调色——直接写 color 压不过
+   语法高亮那个内层 span。 */
+.cm-content {
+  --talc-url: var(--text-3);
+}
 /* 直观模式里链接是唯一的"可点开去改"的行内对象，hover 给一点回应 */
 .cm-link:hover {
   text-decoration-color: var(--accent);
@@ -374,6 +380,39 @@
   color: var(--text-3);
 }
 
+/* ── 行内 HTML / 脚注 / 公式 ───────────────────────────────
+   这几类在 lezer 的语法树里没有对应节点（脚注、行内公式），
+   或者只有一个"标签"节点（HTML），样式只能靠装饰层自己加。
+   只写"没有现成类可用"的几条：标签本身复用 `.cm-mark-dim`，
+   强调色复用 `.cm-accent`。 */
+.cm-strike {
+  text-decoration: line-through;
+}
+.cm-underline {
+  text-decoration: underline;
+}
+.cm-mark {
+  background: var(--accent-soft);
+}
+.cm-sub,
+.cm-sup {
+  font-size: 0.78em;
+}
+.cm-sub {
+  vertical-align: sub;
+}
+.cm-sup {
+  vertical-align: super;
+}
+/* 脚注编号：上标要留出行高，否则字号缩小 + 上移之后会被行盒裁掉上半截 */
+.cm-fn {
+  color: var(--accent);
+  font-size: 0.74em;
+  vertical-align: super;
+  line-height: 1.6;
+  padding: 0 1px;
+  cursor: pointer;
+}
 /* ── 源码模式：按语法分色 ─────────────────────────────────
    语法树里所有包裹符号都是同一个 tag（processingInstruction），
    只靠 HighlightStyle 分不出来。这里按节点名逐个上色，
@@ -546,6 +585,27 @@
   padding: 0;
   color: var(--text-2);
 }
+/* ── 脚注 / 任务列表 / HTML 块 ────────────────────────────
+   `sup` / `mark` / `kbd` / `details` 都有浏览器默认样式，这里只补
+   跟正文排版对齐的那几条。 */
+.pv .footnotes {
+  margin-top: 2em;
+  color: var(--text-2);
+}
+.pv .task-list {
+  list-style: none;
+  padding-left: 1.1em;
+}
+.pv kbd {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 4px;
+}
+.pv details {
+  margin: 1.2em 0;
+}
+
 /* 引用块：书页边注。竖线是强调色，底色只是一层水洗，
    开头挂一个衬线引号——比加粗边框更像"读到一段别人的话"。 */
 .pv blockquote:not(.callout) {
@@ -1189,27 +1249,19 @@
 /* 对齐方式由 markdown-it 写在 style 上，这里不再强制左对齐 */
 .pv thead th {
   background: var(--bg-inset);
-  font-weight: 600;
 }
 .pv tbody tr:nth-child(even) {
   background: var(--bg-inset);
 }
 
+/* 只覆盖与 `.pv pre` 不同的两条：底色、内边距、边框这些上面已经写过，
+   重复一遍除了让"改一处要改两处"之外没有作用。 */
 .pv pre.hljs {
-  margin: 1.4em 0;
-  padding: 14px 16px;
-  border: 1px solid var(--stroke);
   border-radius: 8px;
-  background: var(--bg-inset);
-  overflow-x: auto;
   font-size: 0.88em;
-  line-height: 1.7;
 }
 .pv pre.hljs code {
-  padding: 0;
-  background: none;
   color: var(--text-1);
-  font-family: var(--font-mono);
 }
 
 .hljs-keyword,
@@ -1590,6 +1642,10 @@
   /* 浏览器默认把 th 居中，这里统一左对齐；列对齐由行内 style 覆盖 */
   text-align: left;
 }
+/* 合并单元格的拖选范围：与单元格聚焦同一个底色 */
+.cm-table .is-sel {
+  background: var(--accent-soft);
+}
 .cm-table td:focus,
 .cm-table th:focus {
   background: var(--accent-soft);
@@ -1622,6 +1678,15 @@
 .cm-table__bar button:hover {
   color: var(--text-1);
   background: var(--bg-active);
+}
+
+/* 语法徽标：MD / HTML。合并过的表回不去 Markdown，得让用户看得见这件事。
+   不加新类名，靠 data-role 认——类名总数是棘轮指标。 */
+.cm-table__bar [data-role="badge"] {
+  align-self: center;
+  font-size: 11px;
+  color: var(--text-3);
+  opacity: 0.6;
 }
 
 /* ── 编辑器内的 GitHub 提示块 ──────────────────────────── */

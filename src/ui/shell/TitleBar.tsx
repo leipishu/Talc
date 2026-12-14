@@ -4,6 +4,8 @@ import { currentMode, leafIds, paneView, setViewAll } from "../../app/modes";
 import { MODES } from "../../app/modes/registry";
 import { commonView } from "../../app/modes/types";
 import type { ModeId, ViewMode } from "../../app/modes/types";
+import { openExportForActive } from "../../app/export/state";
+import { focusedTarget } from "../../app/export/target";
 import { newFor } from "../../app/newMode";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
@@ -11,6 +13,7 @@ import { t } from "../../i18n";
 import { isDesktop } from "../../ipc/desktop";
 import { TalcMark, TalcWordmark } from "../brand";
 import { IconGear, IconMoon, IconSun } from "../icons";
+import { IconExport } from "../export/icon";
 import { Segmented } from "../kit/core/Segmented";
 import { ModeMenu } from "./ModeMenu";
 import { NewButton } from "./NewButton";
@@ -70,7 +73,23 @@ export function TitleBar() {
 
       <ModeMenu />
       <RootSwitch />
-      <Show when={id()}>{(mode) => <NewButton onClick={() => newFor(mode())} />}</Show>
+      <Show when={id()}>
+        {(mode) => (
+          <>
+            <NewButton onClick={() => newFor(mode())} />
+            {/* 导出紧跟新建：两者都是"对当前这篇动手"，放在同一组。
+                没有打开文件时置灰——导出只针对编辑器里的那一篇，不猜目标。 */}
+            <IconButton
+              label={t("export.action")}
+              title={t("export.actionHint")}
+              disabled={!isDesktop || focusedTarget() === null}
+              onClick={openExportForActive}
+            >
+              <IconExport size={14} />
+            </IconButton>
+          </>
+        )}
+      </Show>
 
       <div class="tb-right">
         <Show when={id()}>{(mode) => <ViewSwitch id={mode()} />}</Show>

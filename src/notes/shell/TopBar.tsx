@@ -8,11 +8,13 @@ import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
 import { TalcMark, TalcWordmark } from "../../ui/brand";
 import { IconChevronDown, IconGear, IconMoon, IconSun } from "../../ui/icons";
+import { IconExport } from "../../ui/export/icon";
 import { Segmented } from "../../ui/kit/core/Segmented";
 import { ModeMenu } from "../../ui/shell/ModeMenu";
 import { NewButton } from "../../ui/shell/NewButton";
 import { WindowControls } from "../../ui/shell/WindowControls";
 import { pickVault } from "../io";
+import { notesActiveTarget, openNotesExport } from "../export";
 import { requestVaultCreate } from "../onboarding/store";
 import { NOTES_VIEWS, setModeAll } from "../store/tabs";
 import { vaultName, workspace } from "../store/workspace";
@@ -79,6 +81,15 @@ export function TopBar() {
       </button>
 
       <NewButton onClick={requestVaultCreate} />
+      {/* 与共享顶栏同一位置：新建右侧，没有打开笔记时置灰 */}
+      <IconButton
+        label={t("export.action")}
+        title={t("export.actionHint")}
+        disabled={!isDesktop || notesActiveTarget() === null}
+        onClick={() => openNotesExport()}
+      >
+        <IconExport size={14} />
+      </IconButton>
 
       <div class="ntop__drag" />
 

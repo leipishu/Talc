@@ -9,6 +9,14 @@ import { NoteEmbedWidget } from "./noteEmbed";
 import { notePathReader } from "./notePath";
 import { embedRevealField, isRevealed } from "./embedReveal";
 import { handleInline, INLINE, isWikiMark } from "./inline";
+import { isFootnoteRef, pushFootnotes, scanFootnotes } from "./footnotes";
+import { pushInlineMath, scanInlineMath } from "./mathInline";
+import { pushComments, pushHtml } from "./htmlInline";
+import { htmlRevealField } from "./htmlReveal";
+import { footnoteBacklink, footnoteHover } from "./footnoteEdit";
+import { pushShortcodes } from "./emojiMarks";
+import { pushMentions } from "./mentions";
+import { featureOn } from "../ext/features";
 import { silentJump } from "./silent";
 import type { FeatureMode } from "../app/features";
 import { extBlockClick } from "./extClick";
@@ -76,6 +84,37 @@ function pushEmbeds(sink: Sink, refs: EmbedRef[], mode: FeatureMode): Clip[] {
   return drawn;
 }
 
+/** 行内节点：任务方框、列表行、强调 / 链接的类名、标记的收起。
+ *  返回 true 表示这个节点已经处理完，调用方不必再看。 */
+function enterInline(
+  node: { name: string; from: number; to: number; parent: string | undefined },
+  sink: Sink,
+  hideMarks: boolean,
+  hidden: Set<number>,
+): void {
+  const { name, from, to, parent } = node;
+  const { state, out, clip } = sink;
+  if (name === "TaskMarker") {
+    pushTask(sink, hideMarks, from, to);
+    return;
+  }
+
+  // 列表条目挂个行类：条目之间的间距与"抓取区"都靠它，装饰本身不改内容
+  if (name === "ListItem") {
+    const line = state.doc.lineAt(from);
+    if (inside(line.from, clip)) out.push(lineOf("cm-list-line").range(line.from));
+  }
+
+  const inline = INLINE[name];
+  if (inline) {
+    // 双链不是 markdown 链接：整段交给笔记自己的装饰，别套 cm-link
+    if (name === "Link" && isWikiMark(state, from, from + 1)) return;
+    out.push(markOf(inline).range(from, to));
+    return;
+  }
+  handleInline(name, from, to, { state, out, hideMarks, hidden }, parent);
+}
+
 /** 在 [from, to] 里收集装饰。整篇重算与增量重算共用这一段。 */
 function collect(
   state: EditorState,
@@ -94,38 +133,53 @@ function collect(
   const inEmbed = (from: number, to: number) =>
     drawn.some((span) => from >= span.from && to <= span.to);
 
+  // 脚注 / 行内公式 / 原始 HTML / shortcode 都不在 lezer 的语法树里（或只有
+  // 一个"标签"节点），按原文扫一遍再挂装饰。必须排在语法树之前：
+  // 它们换掉/收起的区间，树里的节点不能再盖一层。
+  const footnotes = scanFootnotes(state, clip);
+  pushFootnotes(sink, hideMarks, footnotes);
+  const math = featureOn(mode, "math") ? scanInlineMath(state, clip) : [];
+  pushInlineMath(sink, hideMarks, math);
+  pushHtml(sink, hideMarks);
+  pushComments(sink);
+  const shortcodes = pushShortcodes(sink, hideMarks);
+
+  const claimed = (from: number, to: number) =>
+    footnotes.refs.some((span) => from >= span.from && to <= span.to) ||
+    math.some((span) => from >= span.from && to <= span.to) ||
+    shortcodes.some((span) => from >= span.from && to <= span.to);
+
+  // `@octocat`：与预览同一套判定，链接样式 + 悬停名片（见 mentions.ts）
+  pushMentions(sink, claimed);
+
   // 块级逻辑整段收起的标记（围栏）登记在这里，行内那套跳过它们
   const hidden = new Set<number>();
+
+  // 这一段已经被别的机制接管：front-matter、嵌入、脚注、行内公式、shortcode
+  const skip = (from: number, to: number, name: string): boolean =>
+    (front !== null && from >= front.from && to <= front.to) ||
+    (drawn.length > 0 && inEmbed(from, to)) ||
+    claimed(from, to) ||
+    // `[^1]` 被解析器读成 Link（还带着后面的正文），整棵子树跳过
+    (name === "Link" && isFootnoteRef(state, from));
 
   syntaxTree(state).iterate({
     from: clip.from,
     to: clip.to,
     enter: (node) => {
       const name = node.name;
-      // front-matter 已经被整块折叠，里面的 --- 不能再当成分割线
-      if (front && node.from >= front.from && node.to <= front.to) return;
-      if (drawn.length > 0 && inEmbed(node.from, node.to)) return;
+      // 返回 false 才是"整棵子树跳过"；返回 undefined 只是不处理这一个节点，
+      // 子节点照样会进来——脚注的 `[^1]` 于是被当成链接再收一遍，两层替换
+      // 叠在同一个区间上，脚注编号就渲染不出来。
+      if (skip(node.from, node.to, name)) return false;
       if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden })) return;
 
-      if (name === "TaskMarker") {
-        pushTask(sink, hideMarks, node.from, node.to);
-        return;
-      }
-
-      // 列表条目挂个行类：条目之间的间距与"抓取区"都靠它，装饰本身不改内容
-      if (name === "ListItem") {
-        const line = state.doc.lineAt(node.from);
-        if (inside(line.from, clip)) out.push(lineOf("cm-list-line").range(line.from));
-      }
-
-      const inline = INLINE[name];
-      if (inline) {
-        // 双链不是 markdown 链接：整段交给笔记自己的装饰，别套 cm-link
-        if (name === "Link" && isWikiMark(state, node.from, node.from + 1)) return;
-        out.push(markOf(inline).range(node.from, node.to));
-        return;
-      }
-      handleInline(name, node.from, node.to, { state, out, hideMarks, hidden });
+      enterInline(
+        { name, from: node.from, to: node.to, parent: node.node.parent?.name },
+        sink,
+        hideMarks,
+        hidden,
+      );
     },
   });
 }
@@ -303,6 +357,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
   return [
     frontMatterField,
     openLineField,
+    htmlRevealField,
     // 嵌入的"就地改源码"状态：只有这一段露着源码，其余照常渲染
     embedRevealField,
     blocks,
@@ -311,7 +366,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     // 拖拽排序只在"看得见排版"的两档里给：源码模式是纯文本编辑，行号与语法色才是主角
     listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
-    level === "wysiwyg" ? linkEditor() : [],
+    level === "wysiwyg" ? [linkEditor(), footnoteBacklink(), footnoteHover()] : [],
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

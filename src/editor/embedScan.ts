@@ -17,7 +17,12 @@ interface Rule {
   /** 行里没有这个子串就不必跑正则 */
   test: string;
   re: RegExp;
-  make: (match: RegExpExecArray, from: number, to: number) => EmbedRef;
+  make: (
+    match: RegExpExecArray,
+    from: number,
+    to: number,
+    defs: Map<string, string>,
+  ) => EmbedRef | null;
 }
 
 const RULES: Rule[] = [
@@ -25,6 +30,25 @@ const RULES: Rule[] = [
     test: "![",
     re: /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/g,
     make: (match, from, to) => embedOfImage(match[2], match[1], from, to),
+  },
+  {
+    // `![说明][标签]`：目标在别处的 `[标签]: 路径` 定义行里
+    test: "![",
+    re: /!\[([^\]]*)\]\[([^\]]*)\]/g,
+    make: (match, from, to, defs) => {
+      const label = (match[2] || match[1]).trim().toLowerCase();
+      const target = defs.get(label);
+      return target ? embedOfImage(target, match[1], from, to) : null;
+    },
+  },
+  {
+    // `![说明]` 简写：同样去定义表里找，找不到就当普通文字
+    test: "![",
+    re: /!\[([^\]]*)\](?!\()/g,
+    make: (match, from, to, defs) => {
+      const target = defs.get(match[1].trim().toLowerCase());
+      return target ? embedOfImage(target, match[1], from, to) : null;
+    },
   },
   {
     test: "![[",
@@ -52,8 +76,20 @@ function inCode(state: EditorState, pos: number): boolean {
 
 /** 扫描这个窗口里的嵌入引用。按行扫而不是按语法树走：
  *  后两种写法在 markdown 里只是普通文字，语法树根本不会给节点。 */
+/** 引用式图片的目标表：`[标签]: 路径`。扫整篇——定义可以写在文末。 */
+function definitions(state: EditorState): Map<string, string> {
+  const map = new Map<string, string>();
+  const def = /^\s{0,3}\[([^\]]+)\]:\s*(\S+)/;
+  for (const line of state.doc.toString().split("\n")) {
+    const match = def.exec(line);
+    if (match) map.set(match[1].trim().toLowerCase(), match[2]);
+  }
+  return map;
+}
+
 export function scanEmbeds(state: EditorState, clip: Clip): EmbedRef[] {
   const out: EmbedRef[] = [];
+  const defs = definitions(state);
   const first = state.doc.lineAt(clip.from).number;
   const last = state.doc.lineAt(Math.min(clip.to, state.doc.length)).number;
 
@@ -68,7 +104,10 @@ export function scanEmbeds(state: EditorState, clip: Clip): EmbedRef[] {
       let match: RegExpExecArray | null = rule.re.exec(line.text);
       while (match) {
         const from = line.from + match.index;
-        if (!inCode(state, from)) out.push(rule.make(match, from, from + match[0].length));
+        const ref = inCode(state, from)
+          ? null
+          : rule.make(match, from, from + match[0].length, defs);
+        if (ref) out.push(ref);
         match = rule.re.exec(line.text);
       }
     }

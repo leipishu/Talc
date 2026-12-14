@@ -19,6 +19,7 @@ export const chunk = {
   devPreview: () => import("../ui/blog/DevPreview").then((module) => module.DevPreview),
   checkPanel: () => import("../ui/CheckPanel").then((module) => module.CheckPanel),
   settings: () => import("../ui/settings/SettingsDialog").then((module) => module.SettingsDialog),
+  exportDialog: () => import("../ui/export/ExportDialog").then((module) => module.ExportDialog),
   create: () => import("../ui/create/CreateDialog").then((module) => module.CreateDialog),
   extEditor: () => import("../ui/ext/ExtEditorHost").then((module) => module.ExtEditorHost),
   image: () => import("../ui/editor/ImageDialog").then((module) => module.ImageDialog),

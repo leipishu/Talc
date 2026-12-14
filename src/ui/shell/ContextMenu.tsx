@@ -1,6 +1,7 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { EditorView } from "@codemirror/view";
 import { trashFile } from "../../app/document";
+import { openExportForPath } from "../../app/export/open";
 import { setRenaming } from "../../app/fileOps";
 import { openExternal } from "../../ipc";
 import { settings } from "../../app/settings";
@@ -30,6 +31,7 @@ function writeField(field: Field, text: string): void {
 function FileMenu(props: { path: string; onDone: () => void }) {
   const name = () => props.path.split(/[\\/]/).pop() ?? props.path;
   const items = [
+    { label: t("export.action"), run: () => void openExportForPath(props.path) },
     { label: t("ctx.rename"), run: () => setRenaming(props.path) },
     { label: t("ctx.copyPath"), run: () => void copyText(props.path) },
     { label: t("ctx.copyName"), run: () => void copyText(name()) },

@@ -2,6 +2,7 @@ import { isImagePath } from "../../editor/assets";
 import { baseName, relativeOf } from "../fs";
 import { insertImageAtCursor, insertNoteEmbedAtCursor } from "../imageInsert";
 import { t } from "../../i18n";
+import { openNotesExportForPath } from "../export";
 import { openDaily } from "../daily/daily";
 import { createFolderIn, revealNoteFile, trashNoteFile } from "../fileOps";
 import { openGraph } from "../graph/store";
@@ -91,6 +92,10 @@ export function menuItems(target: Target | null, actions: MenuActions): MenuItem
     // 笔记：同一种写法（`![[路径]]`），渲染成正文而不是一张图
     ...(target.kind === "file" && !image
       ? [{ label: t("notes.tree.insertEmbed"), run: () => insertNoteEmbedAtCursor(target.path) }]
+      : []),
+    // 导出只对 Markdown 正文有意义：图片、目录没有可导出的文档
+    ...(target.kind === "file" && !image
+      ? [{ label: t("export.action"), run: () => void openNotesExportForPath(target.path) }]
       : []),
     ...copyItems(target, image),
     // 图谱与历史版本只对正文有意义
