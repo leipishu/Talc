@@ -43,8 +43,17 @@
 }
 
 .ext-block--editor {
+  /* CM 的高度图只认 border-box：纵向 margin 它看不见，点到后面的行就会错位。
+     预览的 16px 间距移到各类型自己的 padding 里，高度图与鼠标坐标一起算。 */
+  margin: 0;
   cursor: pointer;
   transition: box-shadow var(--t-fast) var(--ease);
+}
+
+/* KaTeX 的 display 公式自带 1em 上下 margin，同样会撑破 CM 的高度图。
+   属性选择器避开新类名，权重又高于 katex.min.css 的单类选择器。 */
+.ext-block--editor [class~="katex-display"] {
+  margin: 0;
 }
 
 .ext-block--editor:hover {
@@ -52,14 +61,14 @@
 }
 
 .ext-block--math {
-  padding: 10px 4px;
+  padding: 16px 4px;
   text-align: center;
   overflow-x: auto;
   background: var(--bg-inset);
 }
 
 .ext-block--mermaid {
-  padding: 12px;
+  padding: 16px 12px;
   overflow-x: auto;
   background: var(--bg-inset);
 }

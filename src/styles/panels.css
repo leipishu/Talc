@@ -253,36 +253,39 @@
   font-size: 1.12em;
   padding-top: 0.4em;
 }
-/* 引用块：竖线挂在行外留白里，正文位置不动。
-   行上留 margin/padding 都会让选区矩形从行盒左边缘起算，整段选中时
-   正文左边就多出一条空白——竖线画在 gutter 里才是没有副作用的做法。
-   底色只加一层极淡的水洗，读起来像书页边上的一段摘抄。 */
+/* 引用块：与预览同款竖线 + 淡水洗 + 衬线引号。
+   竖线用 border 画在行盒内，和提示块的 3px 色条同一条边；横向 padding 仍为 0，
+   选区不会从行盒左边缘多涂一条空白。引号是绝对定位的伪元素，不占排版宽度。 */
 .cm-quote {
   position: relative;
   padding-left: 0 !important;
+  border-left: 2px solid var(--quote-rule);
   color: var(--quote-ink);
-  background: var(--quote-wash);
+  background: linear-gradient(to right, var(--quote-wash), transparent 76%);
 }
 .cm-quote::before {
-  content: "";
+  content: "\201C";
   position: absolute;
-  left: -16px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--quote-rule);
+  left: 8px;
+  top: 2px;
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
+  font-size: 24px;
+  color: var(--quote-glyph);
 }
-/* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行 */
+/* 引号是装饰，拖选正文时不能被一起选走；编辑器和预览共用一条 */
+.cm-quote::before,
+.pv blockquote:not(.callout)::before {
+  user-select: none;
+}
+/* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行。
+   单行块两条规则同时生效，四个圆角自然凑齐，不需要第三条重复规则。 */
 .cm-quote.cm-quote-first {
   border-radius: 6px 6px 0 0;
-  padding-top: 2px !important;
+  padding-top: 6px !important;
 }
 .cm-quote.cm-quote-last {
   border-radius: 0 0 6px 6px;
-  padding-bottom: 2px !important;
-}
-.cm-quote.cm-quote-first.cm-quote-last {
-  border-radius: 6px;
+  padding-bottom: 6px !important;
 }
 .cm-code-line {
   background: var(--bg-inset);
@@ -365,9 +368,12 @@
 .cm-content {
   --talc-url: var(--text-3);
 }
-/* 直观模式里链接是唯一的"可点开去改"的行内对象，hover 给一点回应 */
-.cm-link:hover {
+/* 直观模式里链接与脚注都能点开，hover 共用同一套回应 */
+.cm-link:hover,
+.cm-fn:hover {
+  text-decoration: underline;
   text-decoration-color: var(--accent);
+  text-underline-offset: 2px;
 }
 .cm-inline-code {
   font-family: var(--font-mono);
@@ -412,15 +418,11 @@
   padding: 0 1px;
   cursor: pointer;
 }
-.cm-fn:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-underline-offset: 2px;
-}
-/* 两个脚注之间的正文：抵消 Superscript 扩展把整段误判成链接带上的链接色 */
-.cm-fn-gap {
+/* 两个脚注之间的正文：抵消 Superscript 扩展把整段误判成链接带上的链接色。
+   高亮样式会给内层 span 单独上色，只写外层类挡不住，必须连后代一起压回。 */
+.cm-fn-gap,
+.cm-fn-gap * {
   color: var(--text);
-  text-decoration: none;
 }
 /* 脚注定义行：整行点回引用，悬停给一点反馈（提示文案走 title） */
 .cm-fn-def {
@@ -604,9 +606,11 @@
 /* ── 脚注 / 任务列表 / HTML 块 ────────────────────────────
    `sup` / `mark` / `kbd` / `details` 都有浏览器默认样式，这里只补
    跟正文排版对齐的那几条。 */
+/* 底部脚注区：和正文之间留一条细线，读起来是一节附注而不是又一个段落 */
 .pv .footnotes {
-  margin-top: 2em;
-  color: var(--text-2);
+  margin-top: 2.8em;
+  border-top: 1px solid var(--stroke);
+  color: var(--text-3);
 }
 .pv .task-list {
   list-style: none;
@@ -642,7 +646,6 @@
   font-size: 24px;
   line-height: 1;
   color: var(--quote-glyph);
-  user-select: none;
 }
 .pv blockquote:not(.callout) p {
   margin-bottom: 0.6em;
@@ -1372,7 +1375,12 @@
 .pv .callout--tip,
 .pv .callout--important,
 .pv .callout--warning,
-.pv .callout--caution {
+.pv .callout--caution,
+.cm-callout--note,
+.cm-callout--tip,
+.cm-callout--important,
+.cm-callout--warning,
+.cm-callout--caution {
   --callout-bg: color-mix(in srgb, var(--callout) 12%, transparent);
 }
 .pv .callout--note::before {
@@ -1713,18 +1721,10 @@
   background: var(--callout-bg);
   border-left: 3px solid var(--callout);
   border-radius: 6px;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+  padding-inline: 10px !important;
 }
 .cm-callout::before {
   content: none;
-}
-.cm-callout--note,
-.cm-callout--tip,
-.cm-callout--important,
-.cm-callout--warning,
-.cm-callout--caution {
-  --callout-bg: color-mix(in srgb, var(--callout) 12%, transparent);
 }
 /* 标签由 widget 渲染，跟着行内流走，不会和竖线的伪元素打架 */
 .cm-callout-label {
