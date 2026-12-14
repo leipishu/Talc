@@ -136,10 +136,13 @@ function collect(
   // 脚注 / 行内公式 / 原始 HTML / shortcode 都不在 lezer 的语法树里（或只有
   // 一个"标签"节点），按原文扫一遍再挂装饰。必须排在语法树之前：
   // 它们换掉/收起的区间，树里的节点不能再盖一层。
+  // 脚注与行内公式在混合模式也按渲染结果画：它们是"语义单元"，
+  // 留着 `[^1]` / `$x$` 源码既不能读也不能点，和直观模式割裂。
+  // （collect 只在直观 / 混合两档跑，源码模式走另一条高亮路径。）
   const footnotes = scanFootnotes(state, clip);
-  pushFootnotes(sink, hideMarks, footnotes);
+  pushFootnotes(sink, true, footnotes);
   const math = featureOn(mode, "math") ? scanInlineMath(state, clip) : [];
-  pushInlineMath(sink, hideMarks, math);
+  pushInlineMath(sink, true, math);
   pushHtml(sink, hideMarks);
   pushComments(sink);
   const shortcodes = pushShortcodes(sink, hideMarks);
@@ -161,7 +164,10 @@ function collect(
     (drawn.length > 0 && inEmbed(from, to)) ||
     claimed(from, to) ||
     // `[^1]` 被解析器读成 Link（还带着后面的正文），整棵子树跳过
-    (name === "Link" && isFootnoteRef(state, from));
+    (name === "Link" && isFootnoteRef(state, from)) ||
+    // `[^1]: 正文` 会被解析成 LinkReference，正文那段还被当成 URL：
+    // 脚注定义整行交给 pushFootnotes 统一处理，别让语法树再叠一层样式
+    (name === "LinkReference" && isFootnoteRef(state, from));
 
   syntaxTree(state).iterate({
     from: clip.from,
@@ -366,7 +372,10 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     // 拖拽排序只在"看得见排版"的两档里给：源码模式是纯文本编辑，行号与语法色才是主角
     listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
-    level === "wysiwyg" ? [linkEditor(), footnoteBacklink(), footnoteHover()] : [],
+    level === "wysiwyg" ? [linkEditor()] : [],
+    // 点定义行跳回引用、悬停看正文：两档都要有，混合模式一样需要能点回去
+    footnoteBacklink(),
+    footnoteHover(),
     EditorView.atomicRanges.of((view) =>
       atomicOf(
         view.state.field(blocks, false) ?? Decoration.none,

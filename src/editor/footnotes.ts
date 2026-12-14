@@ -1,7 +1,8 @@
 import type { EditorState } from "@codemirror/state";
 import { Decoration, WidgetType } from "@codemirror/view";
 import type { EditorView } from "@codemirror/view";
-import { HIDE, lineOf, markOf } from "./deco";
+import { t } from "../i18n";
+import { HIDE, markOf } from "./deco";
 import type { Clip, Sink } from "./marks";
 
 /** 脚注：`[^1]` 是引用，`[^1]: 正文` 是定义。
@@ -77,11 +78,15 @@ class FootnoteWidget extends WidgetType {
    *  只显示编号不能跳的话，长文里等于没有这个功能。 */
   override toDOM(view: EditorView): HTMLElement {
     const sup = document.createElement("sup");
-    sup.className = "cm-fn";
+    // `cm-sup` 提供字号与上标位移，`cm-fn` 只负责脚注自己的配色与内边距
+    sup.className = "cm-fn cm-sup";
     sup.textContent = this.label;
     sup.title = `脚注 ${this.label}`;
     sup.addEventListener("mousedown", (event) => event.preventDefault());
     sup.addEventListener("click", (event) => {
+      // 拖着选文字松手时也会派发 click：这时不能跳走，否则选到一半整页就跑了
+      const picked = window.getSelection();
+      if (picked && !picked.isCollapsed) return;
       event.preventDefault();
       const target = definitionOf(view.state, this.label);
       if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
@@ -101,9 +106,39 @@ function definitionOf(state: EditorState, label: string): number | null {
   return at < 0 ? null : at + needle.length;
 }
 
+/** 定义行：类名负责悬停反馈，title 负责说清楚"点了会怎样"。 */
+const DEF_LINE = Decoration.line({
+  class: "cm-fn-def",
+  attributes: { title: t("editor.footnote.back") },
+});
+
+/** 同一行里连着两个脚注时，`[^1]，还有第二个[^2]` 会被 Superscript 扩展
+ *  解析成一个横跨整段的 Link，中间那句普通文字也跟着套上链接色。
+ *  两个引用之间的区间单独压回正文颜色，把这段"假链接"抵消掉。 */
+function pushGaps(sink: Sink, refs: FootnoteRef[]): void {
+  const byLine = new Map<number, FootnoteRef[]>();
+  for (const ref of refs) {
+    const line = sink.state.doc.lineAt(ref.from).number;
+    const list = byLine.get(line) ?? [];
+    list.push(ref);
+    byLine.set(line, list);
+  }
+  for (const list of byLine.values()) {
+    list.sort((a, b) => a.from - b.from);
+    for (let index = 1; index < list.length; index += 1) {
+      const prev = list[index - 1];
+      const next = list[index];
+      if (!prev || !next || next.from <= prev.to) continue;
+      sink.out.push(markOf("cm-fn-gap").range(prev.to, next.from));
+    }
+  }
+}
+
 /** 把脚注引用与定义挂上装饰。直观模式把 `[^1]` 换成上标数字，
  *  定义行只把 `[^1]:` 收起来、正文照常显示——和 Obsidian 的阅读视图一致。 */
 export function pushFootnotes(sink: Sink, hideMarks: boolean, found: Footnotes): void {
+  pushGaps(sink, found.refs);
+
   for (const ref of found.refs) {
     if (sink.out.some((range) => range.from === ref.from)) continue;
     sink.out.push(
@@ -116,7 +151,8 @@ export function pushFootnotes(sink: Sink, hideMarks: boolean, found: Footnotes):
   for (const def of found.defs) {
     const line = sink.state.doc.lineAt(def.from);
     if (line.from >= sink.clip.from && line.from <= sink.clip.to) {
-      sink.out.push(lineOf("cm-fn-def").range(line.from));
+      // 整行可点回引用：title 是最省事的显式提示，不占版面
+      sink.out.push(DEF_LINE.range(line.from));
     }
     if (!hideMarks) continue;
     sink.out.push(HIDE.range(def.from, def.to));

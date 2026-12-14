@@ -404,14 +404,30 @@
 .cm-sup {
   vertical-align: super;
 }
-/* 脚注编号：上标要留出行高，否则字号缩小 + 上移之后会被行盒裁掉上半截 */
+/* 脚注编号：字号与上标位移复用 `.cm-sup`，这里只管脚注自己的样子。
+   和链接同一套语言：强调色 + 悬停出下划线，不加底色块。 */
 .cm-fn {
   color: var(--accent);
-  font-size: 0.74em;
-  vertical-align: super;
   line-height: 1.6;
   padding: 0 1px;
   cursor: pointer;
+}
+.cm-fn:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 2px;
+}
+/* 两个脚注之间的正文：抵消 Superscript 扩展把整段误判成链接带上的链接色 */
+.cm-fn-gap {
+  color: var(--text);
+  text-decoration: none;
+}
+/* 脚注定义行：整行点回引用，悬停给一点反馈（提示文案走 title） */
+.cm-fn-def {
+  cursor: pointer;
+}
+.cm-fn-def:hover {
+  background: var(--accent-soft);
 }
 /* ── 源码模式：按语法分色 ─────────────────────────────────
    语法树里所有包裹符号都是同一个 tag（processingInstruction），

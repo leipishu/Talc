@@ -93,8 +93,9 @@ class MathWidget extends WidgetType {
     return el;
   }
 
+  /** 点它要能进可视化编辑器（`extClick` 接 mousedown），所以别把事件吞掉 */
   override ignoreEvent(): boolean {
-    return true;
+    return false;
   }
 }
 

@@ -110,8 +110,9 @@ function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode)
     },
   });
 
-  // 公式 / 图表 / 白板：整块换成渲染结果，点击进可视化编辑器
-  if (level === "wysiwyg") pushExtBlocks(state, mode, out);
+  // 公式 / 图表 / 白板：整块换成渲染结果，点击进可视化编辑器。
+  // 混合模式也渲染：这几类块"看得见排版"才有意义，留着源码既不能看也不能点。
+  if (level === "wysiwyg" || level === "hybrid") pushExtBlocks(state, mode, out);
 
   return Decoration.set(out, true);
 }

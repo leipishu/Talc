@@ -209,20 +209,25 @@ function nextFootnote(doc: string): string {
 }
 
 /** 插入脚注：正文留编号，文末补定义行，光标落在定义处。
- *  不这么写就得记住 `[^1]` 与 `[^1]:` 两处语法。 */
+ *  不这么写就得记住 `[^1]` 与 `[^1]:` 两处语法。
+ *
+ *  选中一段文字时把这段搬进定义里——"选中 → 点脚注"是最自然的用法，
+ *  否则用户还得先剪切再粘到文末。多行选区压成一行（脚注是单段）。 */
 function footnote(view: EditorView): void {
   const { state } = view;
   const label = nextFootnote(state.doc.toString());
   const { from, to } = state.selection.main;
+  const picked = state.sliceDoc(from, to).replace(/\s+/g, " ").trim();
   const tail = state.doc.length;
   const glue = state.doc.length > 0 && !state.doc.sliceString(tail - 1).endsWith("\n") ? "\n" : "";
-  const definition = `${glue}\n[^${label}]: `;
+  const definition = `${glue}\n[^${label}]: ${picked}`;
 
   view.dispatch({
     changes: [
       { from, to, insert: `[^${label}]` },
       { from: tail, to: tail, insert: definition },
     ],
+    // 选中过文字时，光标落在定义正文末尾（继续写这条脚注）；否则落在冒号后面
     selection: { anchor: tail + definition.length },
     scrollIntoView: true,
   });

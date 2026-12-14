@@ -1461,5 +1461,6 @@
   "editor.table.toMarkdownHint": "这张表没有合并，可以改回 Markdown 语法",
   "editor.table.menuTitle": "表格",
   "editor.table.copyHtml": "复制为 HTML",
-  "editor.table.copyMarkdown": "复制为 Markdown"
+  "editor.table.copyMarkdown": "复制为 Markdown",
+  "editor.footnote.back": "点击回到引用"
 }

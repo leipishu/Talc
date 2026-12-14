@@ -29,6 +29,7 @@ export const INLINE_ENTRIES: FormatEntry[] = [
   { id: "code", label: "fmt.code" },
   { id: "link", label: "fmt.link" },
   { id: "wiki", label: "fmt.wiki" },
+  { id: "footnote", label: "fmt.footnote" },
 ];
 
 export const BLOCK_ENTRIES: FormatEntry[] = [

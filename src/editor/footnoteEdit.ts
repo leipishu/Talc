@@ -26,6 +26,9 @@ export function footnoteBacklink(): Extension {
   return EditorView.domEventHandlers({
     click(event, view) {
       if (event.button !== 0 || event.ctrlKey || event.metaKey) return false;
+      // 在定义行里拖着选文字时不要跳走（松手那一下也会触发 click）
+      const picked = window.getSelection();
+      if (picked && !picked.isCollapsed) return false;
       const line = (event.target as HTMLElement | null)?.closest(".cm-fn-def");
       if (!line) return false;
       const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });

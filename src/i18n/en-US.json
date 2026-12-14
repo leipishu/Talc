@@ -1461,5 +1461,6 @@
   "editor.table.toMarkdownHint": "No merged cells here, so it can go back to Markdown",
   "editor.table.menuTitle": "Table",
   "editor.table.copyHtml": "Copy as HTML",
-  "editor.table.copyMarkdown": "Copy as Markdown"
+  "editor.table.copyMarkdown": "Copy as Markdown",
+  "editor.footnote.back": "Click to jump back to the reference"
 }
