@@ -28,6 +28,36 @@ describe("parseScene", () => {
     expect(scene?.elements[1]).toMatchObject({ t: "arrow", x2: 30, y2: 40 });
   });
 
+  it("行式写法：矩形、箭头、文字与颜色", () => {
+    const scene = parseScene(
+      [
+        'rect 40 40 200 100 "写作"',
+        "arrow 240 90 360 90",
+        'rect 360 40 200 100 "导出" blue',
+        'text 40 200 "说明"',
+      ].join("\n"),
+    );
+    expect(scene).not.toBeNull();
+    expect(scene?.elements).toHaveLength(4);
+    expect(scene?.elements[0]).toMatchObject({
+      t: "rect",
+      x: 40,
+      y: 40,
+      w: 200,
+      h: 100,
+      text: "写作",
+    });
+    expect(scene?.elements[1]).toMatchObject({ t: "arrow", x: 240, y: 90, x2: 360, y2: 90 });
+    expect(scene?.elements[2]).toMatchObject({ t: "rect", color: "blue" });
+    expect(scene?.elements[3]).toMatchObject({ t: "text", text: "说明" });
+    // 画布按内容外扩：最右 560 + 48
+    expect(scene?.w).toBe(608);
+  });
+
+  it("行式写法认不出图元时返回 null", () => {
+    expect(parseScene("画点什么吧")).toBeNull();
+  });
+
   it("JSON 往返稳定", () => {
     const scene = { w: 960, h: 540, elements: [{ t: "text" as const, x: 5, y: 6, text: "嗨" }] };
     expect(parseScene(sceneToJson(scene))).toEqual(scene);

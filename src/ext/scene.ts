@@ -68,12 +68,9 @@ function parseElement(raw: unknown): SceneElement | null {
   return element;
 }
 
-/** 解析失败返回 null：调用方决定是显示原文还是提示。空串视为一张空画布。 */
-export function parseScene(src: string): Scene | null {
-  const trimmed = src.trim();
-  if (!trimmed) return emptyScene();
+function parseJson(src: string): Scene | null {
   try {
-    const raw = object(JSON.parse(trimmed));
+    const raw = object(JSON.parse(src));
     const elements = Array.isArray(raw.elements)
       ? raw.elements.map(parseElement).filter((item): item is SceneElement => item !== null)
       : [];
@@ -85,6 +82,83 @@ export function parseScene(src: string): Scene | null {
   } catch {
     return null;
   }
+}
+
+/** 行式写法：一行一个图元，手写比 JSON 省事得多。
+ *
+ *      rect 40 40 200 100 "写作"
+ *      arrow 240 90 360 90
+ *      ellipse 400 40 120 80 "决策"
+ *      text 40 200 "说明文字"
+ *
+ *  坐标与尺寸是画布坐标；末尾可以再跟一个颜色名（accent/blue/amber/…）。
+ *  画布大小按内容自动外扩，不用手写 w/h。 */
+const SCRIPT = /^(rect|ellipse|arrow|text)\s+(.+)$/i;
+
+function words(line: string): string[] {
+  const out: string[] = [];
+  for (const match of line.matchAll(/"([^"]*)"|(\S+)/g)) out.push(match[1] ?? match[2] ?? "");
+  return out;
+}
+
+function colorOf(token: string | undefined): string | undefined {
+  return token && (SCENE_COLORS as readonly string[]).includes(token) ? token : undefined;
+}
+
+function scriptElement(line: string): SceneElement | null {
+  const head = SCRIPT.exec(line);
+  if (!head) return null;
+  const shape = head[1].toLowerCase() as SceneShape;
+  const parts = words(head[2]);
+  const numbers = parts.map((part) => Number(part));
+  if (numbers.slice(0, 2).some((value) => !Number.isFinite(value))) return null;
+
+  const label = parts.find((part) => Number.isNaN(Number(part)) && !colorOf(part));
+  const color = parts.map(colorOf).find(Boolean);
+  const [x = 0, y = 0, a = 0, b = 0] = numbers;
+
+  if (shape === "arrow") {
+    return { t: "arrow", x, y, x2: a, y2: b, color };
+  }
+  if (shape === "text") {
+    return { t: "text", x, y, text: label, color };
+  }
+  return { t: shape, x, y, w: Math.max(8, a), h: Math.max(8, b), text: label, color };
+}
+
+function parseScript(src: string): Scene | null {
+  const elements: SceneElement[] = [];
+  for (const raw of src.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const element = scriptElement(line);
+    if (element) elements.push(element);
+  }
+  if (elements.length === 0) return null;
+
+  const right = Math.max(
+    ...elements.map((el) =>
+      el.t === "arrow" ? Math.max(el.x, el.x2 ?? el.x) : el.x + (el.w ?? 0),
+    ),
+  );
+  const bottom = Math.max(
+    ...elements.map((el) =>
+      el.t === "arrow" ? Math.max(el.y, el.y2 ?? el.y) : el.y + (el.h ?? 0),
+    ),
+  );
+  return {
+    w: Math.max(320, Math.ceil(right) + 48),
+    h: Math.max(200, Math.ceil(bottom) + 48),
+    elements: elements.slice(0, MAX_ELEMENTS),
+  };
+}
+
+/** 解析失败返回 null：调用方决定是显示原文还是提示。空串视为一张空画布。
+ *  以 `{` 开头按 JSON 解析（可视化编辑器写回的就是这个），否则按行式写法。 */
+export function parseScene(src: string): Scene | null {
+  const trimmed = src.trim();
+  if (!trimmed) return emptyScene();
+  return trimmed.startsWith("{") ? parseJson(trimmed) : parseScript(trimmed);
 }
 
 export function sceneToJson(scene: Scene): string {

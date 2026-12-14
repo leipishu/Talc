@@ -41,27 +41,28 @@ function tone(el: SceneElement): string {
   return EXPORT_PALETTE[color(el)] ?? EXPORT_PALETTE.accent;
 }
 
-function shapeStyle(el: SceneElement, standalone: boolean): string {
-  if (!standalone) return ' class="ext-canvas__shape"';
+/** 图元配色直接写进 SVG 属性。
+ *
+ *  以前屏幕模式只输出类名（`ext-canvas__shape` 之类），但样式表里从来没有这些类，
+ *  于是填充是 SVG 默认的黑色、文字也是黑色——深色主题下整块看起来像"没解析"。
+ *  属性自带颜色之后，编辑器与预览都能直接显示，也省掉一批只为它存在的声明。 */
+function shapeStyle(el: SceneElement): string {
   return ` fill="${tone(el)}" fill-opacity="0.16" stroke="${tone(el)}" stroke-width="1.6"`;
 }
 
-function lineStyle(el: SceneElement, standalone: boolean): string {
-  if (!standalone) return ' class="ext-canvas__line"';
+function lineStyle(el: SceneElement): string {
   return ` fill="none" stroke="${tone(el)}" stroke-width="1.8"`;
 }
 
-function headStyle(el: SceneElement, standalone: boolean): string {
-  if (!standalone) return ' class="ext-canvas__head"';
+function headStyle(el: SceneElement): string {
   return ` fill="${tone(el)}"`;
 }
 
+/** 文字：导出用固定墨色（纸是浅色），屏幕用 `currentColor` 跟随主题。 */
 function labelStyle(standalone: boolean, centered: boolean): string {
-  if (!standalone) {
-    return centered ? ' class="ext-canvas__label"' : ' class="ext-canvas__text"';
-  }
   const anchor = centered ? ' text-anchor="middle" dominant-baseline="middle"' : "";
-  return ` fill="${EXPORT_INK}" font-family="${EXPORT_FONT}" font-size="15"${anchor}`;
+  const ink = standalone ? EXPORT_INK : "currentColor";
+  return ` fill="${ink}" font-family="${EXPORT_FONT}" font-size="15"${anchor}`;
 }
 
 function rect(
@@ -77,7 +78,7 @@ function rect(
   const caption = body
     ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}"${labelStyle(plain, true)}>${body}</text>`
     : "";
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="10"${shapeStyle(el, plain)}/>${caption}</g>`;
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="10"${shapeStyle(el)}/>${caption}</g>`;
 }
 
 function ellipse(
@@ -93,17 +94,17 @@ function ellipse(
   const caption = body
     ? `<text x="${el.x + w / 2}" y="${el.y + h / 2}"${labelStyle(plain, true)}>${body}</text>`
     : "";
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${w / 2}" ry="${h / 2}"${shapeStyle(el, plain)}/>${caption}</g>`;
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><ellipse cx="${el.x + w / 2}" cy="${el.y + h / 2}" rx="${w / 2}" ry="${h / 2}"${shapeStyle(el)}/>${caption}</g>`;
 }
 
-function arrowHead(el: SceneElement, x2: number, y2: number, plain: boolean): string {
+function arrowHead(el: SceneElement, x2: number, y2: number): string {
   const x1 = el.x;
   const y1 = el.y;
   const angle = Math.atan2(y2 - y1, x2 - x1);
   const size = 10;
   const left = `${x2 - size * Math.cos(angle - 0.45)},${y2 - size * Math.sin(angle - 0.45)}`;
   const right = `${x2 - size * Math.cos(angle + 0.45)},${y2 - size * Math.sin(angle + 0.45)}`;
-  return `<polygon points="${x2},${y2} ${left} ${right}"${headStyle(el, plain)}/>`;
+  return `<polygon points="${x2},${y2} ${left} ${right}"${headStyle(el)}/>`;
 }
 
 function arrow(
@@ -119,7 +120,7 @@ function arrow(
   const caption = body
     ? `<text x="${(el.x + x2) / 2}" y="${(el.y + y2) / 2 - 8}"${labelStyle(plain, true)}>${body}</text>`
     : "";
-  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}"${lineStyle(el, plain)}/>${arrowHead(el, x2, y2, plain)}${caption}</g>`;
+  return `<g${attrs(index, interactive, active)} data-color="${color(el)}"><line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}"${lineStyle(el)}/>${arrowHead(el, x2, y2)}${caption}</g>`;
 }
 
 function textNode(
