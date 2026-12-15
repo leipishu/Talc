@@ -55,8 +55,7 @@ function mountHtml(shadow: ShadowRoot, doc: Document, css: string): void {
   style.textContent = `${css}${HTML_OVERRIDE}`;
   const root = document.createElement("div");
   root.className = "exp-doc";
-  const source = sourceContent(doc);
-  root.append(...Array.from(source.childNodes).map((node) => node.cloneNode(true)));
+  root.append(...Array.from(sourceContent(doc).childNodes));
   shadow.replaceChildren(style, root);
 }
 
@@ -72,6 +71,50 @@ function pageSize(options: PreviewMountOptions): {
   return { ...size, pad, contentH: Math.max(80, size.h - pad * 2 - footer) };
 }
 
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+interface PageBox {
+  page: HTMLElement;
+  content: HTMLElement;
+}
+
+function newPage(pages: HTMLElement): PageBox {
+  const page = document.createElement("div");
+  page.className = "exp-page";
+  const content = document.createElement("div");
+  content.className = "exp-page__content";
+  page.append(content);
+  pages.append(page);
+  return { page, content };
+}
+
+function fitPages(pages: HTMLElement, host: HTMLElement, width: number): void {
+  const avail = Math.max(120, host.clientWidth - 20);
+  pages.style.setProperty("zoom", String(Math.min(1, Math.max(0.35, avail / width))));
+}
+
+function numberPages(pages: HTMLElement): void {
+  pages.querySelectorAll<HTMLElement>(".exp-page").forEach((page, index) => {
+    const num = document.createElement("div");
+    num.className = "exp-page__num";
+    num.textContent = String(index + 1);
+    page.append(num);
+  });
+}
+
+function placeBlock(pages: HTMLElement, box: PageBox, node: Element, contentH: number): PageBox {
+  box.content.append(node);
+  const tooTall = box.content.getBoundingClientRect().height > contentH + 1;
+  if (!tooTall || box.content.childNodes.length <= 1) return box;
+  box.content.removeChild(node);
+  const next = newPage(pages);
+  next.content.append(node);
+  return next;
+}
+
+/** 分页渲染按块分批推进：大文档不会一口气占住主线程，切换选项/关弹窗都能立刻响应。 */
 function mountPages(
   shadow: ShadowRoot,
   host: HTMLElement,
@@ -79,6 +122,8 @@ function mountPages(
   css: string,
   options: PreviewMountOptions,
 ): () => void {
+  let cancelled = false;
+  let observer: ResizeObserver | null = null;
   const style = document.createElement("style");
   style.textContent = `${css}${PAGE_OVERRIDE}`;
   const root = document.createElement("div");
@@ -93,45 +138,32 @@ function mountPages(
   pages.style.setProperty("--content-h", `${size.contentH}px`);
   shadow.replaceChildren(style, root);
 
-  const createPage = (): { page: HTMLElement; content: HTMLElement } => {
-    const page = document.createElement("div");
-    page.className = "exp-page";
-    const content = document.createElement("div");
-    content.className = "exp-page__content";
-    page.append(content);
-    pages.append(page);
-    return { page, content };
-  };
-
-  let current = createPage();
-  for (const node of Array.from(sourceContent(doc).children)) {
-    current.content.append(node);
-    const tooTall = current.content.getBoundingClientRect().height > size.contentH + 1;
-    if (tooTall && current.content.childNodes.length > 1) {
-      current.content.removeChild(node);
-      current = createPage();
-      current.content.append(node);
-    }
-  }
-
-  const list = Array.from(pages.querySelectorAll<HTMLElement>(".exp-page"));
-  if (options.pageNumbers) {
-    list.forEach((page, index) => {
-      const num = document.createElement("div");
-      num.className = "exp-page__num";
-      num.textContent = String(index + 1);
-      page.append(num);
-    });
-  }
-
-  const fit = (): void => {
-    const avail = Math.max(120, host.clientWidth - 20);
-    pages.style.setProperty("zoom", String(Math.min(1, Math.max(0.35, avail / size.w))));
-  };
-  fit();
-  const observer = new ResizeObserver(fit);
+  fitPages(pages, host, size.w);
+  observer = new ResizeObserver(() => fitPages(pages, host, size.w));
   observer.observe(host);
-  return () => observer.disconnect();
+
+  const nodes = Array.from(sourceContent(doc).children);
+  let current = newPage(pages);
+  let index = 0;
+  const chunk = (): void => {
+    if (cancelled) return;
+    const end = Math.min(nodes.length, index + 16);
+    for (; index < end; index += 1) {
+      const node = nodes[index];
+      if (node) current = placeBlock(pages, current, node, size.contentH);
+    }
+    if (index < nodes.length) {
+      void nextFrame().then(chunk);
+      return;
+    }
+    if (options.pageNumbers) numberPages(pages);
+  };
+  chunk();
+  return () => {
+    cancelled = true;
+    observer?.disconnect();
+    observer = null;
+  };
 }
 
 export function mountPreview(

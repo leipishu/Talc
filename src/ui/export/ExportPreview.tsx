@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { collectAssets } from "../../app/export/assets";
 import { mountPreview } from "../../app/export/preview";
 import type { FormatId } from "../../app/export/run";
@@ -18,9 +18,55 @@ interface AssetCache {
   assets: RenderedAsset[];
 }
 
+/** 最近几份预览 HTML：来回切格式/主题时直接复用，不必再走一次 IPC。 */
+const HTML_CACHE = new Map<string, string>();
+const HTML_LIMIT = 4;
+
+function cachedHtml(key: string): string | null {
+  const hit = HTML_CACHE.get(key);
+  if (hit === undefined) return null;
+  HTML_CACHE.delete(key);
+  HTML_CACHE.set(key, hit);
+  return hit;
+}
+
+function rememberHtml(key: string, html: string): void {
+  if (HTML_CACHE.size >= HTML_LIMIT) {
+    const oldest = HTML_CACHE.keys().next().value;
+    if (oldest !== undefined) HTML_CACHE.delete(oldest);
+  }
+  HTML_CACHE.set(key, html);
+}
+
+function textStamp(text: string): string {
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (hash * 31 + text.charCodeAt(index)) | 0;
+  }
+  return `${text.length}:${hash}`;
+}
+
+/** 只有影响正文 HTML 的选项才重新请求；纸张/页边距/页码只改前端分页。 */
+function previewKey(props: PreviewProps, stamp: string): string {
+  const o = props.options;
+  const kind = props.format === "html" ? "html" : props.format === "md" ? "md" : "page";
+  const theme = kind === "html" ? o.theme : "print";
+  return [
+    kind,
+    props.target.path,
+    stamp,
+    theme,
+    o.scale,
+    o.lineHeight,
+    o.imageWidth,
+    o.toc,
+    o.highlightCode,
+  ].join("|");
+}
+
 async function assetsFor(props: PreviewProps, cache: AssetCache | null): Promise<AssetCache> {
   const dark = props.format === "html" && props.options.theme === "dark";
-  const key = `${props.target.path}|${props.target.text.length}|${dark}|${props.options.highlightCode}`;
+  const key = `${props.target.path}|${textStamp(props.target.text)}|${dark}|${props.options.highlightCode}`;
   if (cache?.key === key) return cache;
   const assets = await collectAssets(props.target.text, {
     dark,
@@ -31,18 +77,41 @@ async function assetsFor(props: PreviewProps, cache: AssetCache | null): Promise
   return { key, assets };
 }
 
-/** 请求后端渲染预览 HTML；选项变化后防抖，资产按主题/高亮开关缓存。 */
+interface PreviewResult {
+  html: string;
+  cache: AssetCache;
+}
+
+async function requestPreview(
+  snapshot: PreviewProps,
+  cache: AssetCache | null,
+): Promise<PreviewResult> {
+  const nextCache = await assetsFor(snapshot, cache);
+  const html = await previewExport({
+    path: snapshot.target.path,
+    root: snapshot.target.root,
+    text: snapshot.target.text,
+    format: snapshot.format,
+    options: snapshot.options,
+    assets: nextCache.assets,
+  });
+  return { html, cache: nextCache };
+}
+
+/** 请求后端渲染预览 HTML；选项变化后防抖，HTML 与资产都按 key 缓存。 */
 function usePreviewData(props: PreviewProps) {
   const [html, setHtml] = createSignal("");
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   let cache: AssetCache | null = null;
+  const stamp = createMemo(() => textStamp(props.target.text));
+  const key = createMemo(() => previewKey(props, stamp()));
+  const format = createMemo(() => props.format);
 
   createEffect(() => {
-    const format = props.format;
-    const options = props.options;
-    const target = props.target;
-    if (format === "md") {
+    const requestKey = key();
+    const fmt = format();
+    if (fmt === "md") {
       setHtml("");
       setError(null);
       setLoading(false);
@@ -54,22 +123,28 @@ function usePreviewData(props: PreviewProps) {
       setLoading(false);
       return;
     }
+    const hit = cachedHtml(requestKey);
+    if (hit !== null) {
+      setHtml(hit);
+      setError(null);
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
     setLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        cache = await assetsFor({ target, format, options }, cache);
-        const next = await previewExport({
-          path: target.path,
-          root: target.root,
-          text: target.text,
-          format,
-          options,
-          assets: cache.assets,
-        });
+        const snapshot: PreviewProps = {
+          target: props.target,
+          format: props.format,
+          options: props.options,
+        };
+        const result = await requestPreview(snapshot, cache);
         if (cancelled) return;
-        setHtml(next);
+        cache = result.cache;
+        rememberHtml(requestKey, result.html);
+        setHtml(result.html);
         setError(null);
       } catch {
         if (cancelled) return;
@@ -78,7 +153,7 @@ function usePreviewData(props: PreviewProps) {
       } finally {
         if (!cancelled) setLoading(false);
       }
-    }, 200);
+    }, 220);
 
     onCleanup(() => {
       cancelled = true;
@@ -97,15 +172,23 @@ export function ExportPreview(props: PreviewProps) {
   createEffect(() => {
     const text = html();
     const format = props.format;
-    const options = props.options;
     if (!host || !text || format === "md") return;
-    const dispose = mountPreview(host, text, {
-      mode: format === "html" ? "html" : "page",
-      pageNumbers: format === "docx" && options.pageNumbers,
-      paper: options.paper,
-      marginMm: options.marginMm,
+    const mode = format === "html" ? "html" : "page";
+    const pageNumbers = format === "docx" ? props.options.pageNumbers : false;
+    const paper = mode === "page" ? props.options.paper : "a4";
+    const marginMm = mode === "page" ? props.options.marginMm : 0;
+    let disposed = false;
+    let cleanup: (() => void) | undefined;
+    // 让点击/切选项先画完一帧，再开始解析与分页；连续切换时上一帧直接取消
+    const frame = requestAnimationFrame(() => {
+      if (disposed || !host) return;
+      cleanup = mountPreview(host, text, { mode, pageNumbers, paper, marginMm });
     });
-    onCleanup(dispose);
+    onCleanup(() => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      cleanup?.();
+    });
   });
 
   return (
@@ -114,7 +197,7 @@ export function ExportPreview(props: PreviewProps) {
       <Show when={props.format === "md"}>
         <pre class="is-export-source">{props.target.text}</pre>
       </Show>
-      <Show when={loading() && !html()}>
+      <Show when={loading()}>
         <div class="is-export-status">{t("export.preview.loading")}</div>
       </Show>
       <Show when={error()}>

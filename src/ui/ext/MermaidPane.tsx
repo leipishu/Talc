@@ -5,6 +5,7 @@ import { MermaidBuilder } from "./mermaid/MermaidBuilder";
 import { t, type MessageKey } from "../../i18n";
 import { FlowBuilder } from "./FlowBuilder";
 import { loadPaneMode, savePaneMode, type PaneMode } from "./paneMode";
+import { settings, theme } from "../../app/settings";
 
 const TEMPLATES: { label: MessageKey; code: string }[] = [
   {
@@ -37,9 +38,12 @@ function useMermaidPreview(value: () => string): (el: HTMLDivElement) => void {
 
   createEffect(() => {
     const code = value().trim();
+    // 主题 / 强调色变了要重新渲染：SVG 里的颜色是渲染时写死的
+    const themeSig = `${theme()}|${settings().appearance.accent}`;
     const current = ++token;
     const target = box;
     if (!target) return;
+    target.dataset.mermaidTheme = themeSig;
     if (!code) {
       target.innerHTML = `<span class="ext-empty">${t("ext.mermaid.empty")}</span>`;
       return;

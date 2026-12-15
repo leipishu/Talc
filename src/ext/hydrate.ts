@@ -86,6 +86,41 @@ export function hydrateExt(root: ParentNode, flags: FeatureFlags): void {
 /** 编辑器里的块 widget 自己就是一块容器，不需要经过 querySelector。 */
 export function fillExtElement(el: HTMLElement, kind: ExtKind, code: string): void {
   if (kind === "math") void mathInto(el, code, true);
-  else if (kind === "mermaid") void mermaidInto(el, code);
-  else canvasInto(el, code);
+  else if (kind === "mermaid") {
+    // 打上标记，主题切换时全局刷新能找回这块并重新渲染
+    el.dataset.extMermaid = "";
+    el.dataset.code = code;
+    void mermaidInto(el, code);
+  } else canvasInto(el, code);
+}
+
+function themeSignature(): string {
+  const root = document.documentElement;
+  return `${root.dataset.theme ?? ""}|${root.dataset.accent ?? ""}`;
+}
+
+/** Mermaid 的配色是渲染时写进 SVG 的（主题变量 + 内联样式），切主题后旧 SVG
+ *  不会自己变色。这里统一重渲染所有 `[data-ext-mermaid]` 容器：预览、编辑器
+ *  块、笔记嵌入都带这个标记，一处监听全部生效。 */
+function refreshMermaid(root: ParentNode): void {
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>("[data-ext-mermaid]"))) {
+    const code = el.dataset.code;
+    if (code === undefined) continue;
+    el.classList.remove("is-error");
+    void mermaidInto(el, code);
+  }
+}
+
+if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+  let signature = themeSignature();
+  const observer = new MutationObserver(() => {
+    const next = themeSignature();
+    if (next === signature) return;
+    signature = next;
+    refreshMermaid(document);
+  });
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-accent"],
+  });
 }

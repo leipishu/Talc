@@ -2,7 +2,7 @@
 //! PDF 打印在 `export_pdf` 里（系统浏览器无头打印）。
 
 use talc_converter::{ExportFormat, ExportReport, ExportRequest, TableExportRequest};
-use talc_core::Result;
+use talc_core::{codes, AppError, Result};
 
 /// 把请求里的路径统一成绝对路径：转换器要靠它推默认输出名、找相对图片。
 fn tidy(mut request: ExportRequest) -> Result<ExportRequest> {
@@ -42,10 +42,13 @@ pub fn export_table(request: TableExportRequest) -> Result<ExportReport> {
 }
 
 /// 导出弹窗左侧预览：只渲染 HTML 字符串，不落盘。
+/// 放进阻塞线程池：大文档内嵌图片时编码 HTML 很吃 CPU，不能卡住 IPC/主线程。
 #[tauri::command]
-pub fn preview_export(request: ExportRequest) -> Result<String> {
+pub async fn preview_export(request: ExportRequest) -> Result<String> {
     let request = tidy(request)?;
-    talc_converter::render_preview(&request)
+    tauri::async_runtime::spawn_blocking(move || talc_converter::render_preview(&request))
+        .await
+        .map_err(|error| AppError::new(codes::EXPORT_FAILED, error.to_string()))?
 }
 
 #[cfg(test)]
