@@ -88,7 +88,7 @@ class FootnoteWidget extends WidgetType {
       const picked = window.getSelection();
       if (picked && !picked.isCollapsed) return;
       event.preventDefault();
-      const target = definitionOf(view.state, this.label);
+      const target = locateDefinition(view.state, this.label);
       if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
     });
     return sup;
@@ -99,23 +99,19 @@ class FootnoteWidget extends WidgetType {
   }
 }
 
-/** 找到 `[^label]:` 那一行的起点。 */
-function definitionOf(state: EditorState, label: string): number | null {
-  const needle = `[^${label}]:`;
-  const at = state.doc.toString().indexOf(needle);
-  return at < 0 ? null : at + needle.length;
+/** 在全文脚注里按标签找定义。走与装饰层同一套扫描口径（按行匹配定义），
+ *  避免 `indexOf` 命中正文或代码块里恰好出现的 `[^1]:`。 */
+function locateDefinition(state: EditorState, label: string): number | null {
+  const found = scanFootnotes(state, { from: 0, to: state.doc.length });
+  const def = found.defs.find((item) => item.label === label);
+  return def ? def.to : null;
 }
 
-/** 找到第一个 `[^label]` 引用（跳过 `[^label]:` 定义行）。 */
-function firstReferenceOf(state: EditorState, label: string): number | null {
-  const needle = `[^${label}]`;
-  const text = state.doc.toString();
-  let at = text.indexOf(needle);
-  while (at >= 0) {
-    if (text[at + needle.length] !== ":") return at + needle.length;
-    at = text.indexOf(needle, at + needle.length);
-  }
-  return null;
+/** 在全文脚注里按标签找第一个引用（定义行整行跳过，不会被正文里的同名引用骗到）。 */
+function locateReference(state: EditorState, label: string): number | null {
+  const found = scanFootnotes(state, { from: 0, to: state.doc.length });
+  const ref = found.refs.find((item) => item.label === label);
+  return ref ? ref.to : null;
 }
 
 /** 定义行开头的编号：点击跳回正文里第一个引用。
@@ -139,7 +135,7 @@ class FootnoteDefWidget extends WidgetType {
       const picked = window.getSelection();
       if (picked && !picked.isCollapsed) return;
       event.preventDefault();
-      const target = firstReferenceOf(view.state, this.label);
+      const target = locateReference(view.state, this.label);
       if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
     });
     return sup;

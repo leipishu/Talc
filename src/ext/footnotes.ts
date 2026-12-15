@@ -6,7 +6,7 @@ import { escapeHtml } from "./html";
  *  markdown-it 没有内置脚注。这里补最小可用的一套：
  *    - 定义行收进 `env.footnotes`，正文里不出现；
  *    - 引用按出现顺序编号，渲染成上标链接；
- *    - 文末统一输出一节 `.footnotes`，每条带回链。
+ *    - 文末统一输出一节 `.footnotes`，按编号列出定义正文。
  *  与导出口径一致：编号按"引用出现的顺序"，不是定义顺序。 */
 
 interface Env {
@@ -87,10 +87,7 @@ function sectionRule(state: StateCore): void {
     const body = footnotes.defs.get(label) ?? "";
     const html = body ? state.md.renderInline(body) : "";
     const number = index + 1;
-    return (
-      `<li id="fn-${number}">${html}` +
-      ` <a class="fn-back" href="#fnref-${number}" aria-label="返回正文">↩</a></li>`
-    );
+    return `<li id="fn-${number}">${html}</li>`;
   });
 
   const token = new state.Token("talc_footnotes", "", 0);

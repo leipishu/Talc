@@ -124,8 +124,10 @@ describe("长文格式回归（test/long.md）", () => {
     expect(html).toContain('id="fnref-1"');
     expect(html).toContain('<li id="fn-1">B');
     expect(html).toContain('<li id="fn-2">A');
-    // 定义行本身不该出现在正文里
+    // 定义行本身不该出现在正文里，也不带回链箭头
     expect(html).not.toContain("[^a]:");
+    expect(html).not.toContain("↩");
+    expect(html).not.toContain("fn-back");
   });
 
   it("行内 HTML 映射成排版标签，注释不出现", () => {
