@@ -9,7 +9,7 @@ export type ExportOptions = {
  */
 target: string | null, theme: ExportTheme, paper: Paper, marginMm: number, toc: boolean, pageNumbers: boolean, 
 /**
- * 仅 HTML：把图片读成 base64 内嵌，产物是单文件。
+ * HTML / PDF：把图片读成 base64 内嵌，产物是单文件。
  */
 embedImages: boolean, 
 /**
