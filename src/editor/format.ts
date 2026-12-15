@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import { MARKS, markStats, planRewrite, type MarkId } from "./kit/inlineMark";
 import { linkSpan } from "./kit/linkSpan";
-import { applyTableInline } from "./table/inline";
+import { applyTableInline } from "./table/domFormat";
 
 /** 选区覆盖到的行。选区正好停在行首时，不算下一行——
  *  否则"选中一段"会把下一段一起改掉。 */

@@ -158,6 +158,7 @@ function CustomMenuView(props: { menu: CustomMenu; attach: (el: HTMLDivElement) 
           <Item
             label={item.label}
             danger={item.danger}
+            on={item.on}
             run={() => {
               item.run();
               closeCustomMenu();

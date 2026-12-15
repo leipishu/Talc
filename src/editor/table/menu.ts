@@ -10,6 +10,7 @@ import { htmlTable } from "./html";
 import { serializeGfm } from "./gfm";
 import { applyCommand, canUseMarkdown, convertSyntax, paint, syncEditorSelection } from "./session";
 import type { TableCtx } from "./session";
+import { tableActiveFormats } from "./domFormat";
 import { anchorOf } from "./grid";
 import { isSelected, rectOfSelection } from "./selection";
 import { pointOf, readGrid } from "./cells";
@@ -49,12 +50,21 @@ export function attachMenu(ctx: TableCtx): void {
     const selection = window.getSelection();
     const picked =
       selection !== null && !selection.isCollapsed && ctx.wrap.contains(selection.anchorNode);
+    const active = tableActiveFormats(ctx.view) ?? new Set<string>();
     const inline = picked
       ? [
-          { label: t("fmt.bold"), run: () => runFormat(ctx.view, "bold") },
-          { label: t("fmt.italic"), run: () => runFormat(ctx.view, "italic") },
-          { label: t("fmt.code"), run: () => runFormat(ctx.view, "code") },
-          { label: t("fmt.strike"), run: () => runFormat(ctx.view, "strike") },
+          { label: t("fmt.bold"), on: active.has("bold"), run: () => runFormat(ctx.view, "bold") },
+          {
+            label: t("fmt.italic"),
+            on: active.has("italic"),
+            run: () => runFormat(ctx.view, "italic"),
+          },
+          { label: t("fmt.code"), on: active.has("code"), run: () => runFormat(ctx.view, "code") },
+          {
+            label: t("fmt.strike"),
+            on: active.has("strike"),
+            run: () => runFormat(ctx.view, "strike"),
+          },
         ]
       : [];
     openCustomMenu({

@@ -1,6 +1,8 @@
 import type { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import { blockKind, lineRange, splitIndent } from "../format";
 import type { FormatAction } from "../format";
+import { tableActiveFormats } from "../table/domFormat";
 import { markStats, type MarkId } from "./inlineMark";
 import { linkSpan } from "./linkSpan";
 
@@ -42,4 +44,10 @@ export function activeFormats(state: EditorState): Set<FormatAction> {
   const first = kinds[0];
   if (first && kinds.every((kind) => kind === first)) active.add(first);
   return active;
+}
+
+/** 工具栏 / 右键菜单读的当前样式。焦点在表格单元格里时选区属于浏览器，
+ *  CodeMirror 的选区停在表格块首，必须改从单元格 DOM 读。 */
+export function activeFormatsFor(view: EditorView): Set<FormatAction> {
+  return tableActiveFormats(view) ?? activeFormats(view.state);
 }

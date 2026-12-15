@@ -13,7 +13,7 @@ import { IconImage, IconRedo, IconUndo } from "../../ui/icons";
 import { openImageDialog } from "../../app/imageDialog";
 import { runFormat } from "../format";
 import type { FormatAction } from "../format";
-import { activeFormats } from "./activeFormats";
+import { activeFormatsFor } from "./activeFormats";
 import { editTick } from "./tick";
 import { insertExtBlock } from "../extInsert";
 import { EDITOR_COMMANDS } from "./commands";
@@ -157,7 +157,7 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
   const active = createMemo(() => {
     editTick();
     const view = props.view();
-    return view ? activeFormats(view.state) : new Set<FormatAction>();
+    return view ? activeFormatsFor(view) : new Set<FormatAction>();
   });
 
   return (

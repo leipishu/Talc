@@ -22,3 +22,12 @@ export function bumpEditTick(): void {
 export const tickOnEdit = EditorView.updateListener.of((update) => {
   if (update.selectionSet || update.docChanged) setEditTick((n) => n + 1);
 });
+
+/** 表格单元格的选区属于浏览器：拖选、Shift+方向键都不经过 CodeMirror 事务，
+ *  格式栏的选中态要靠 `selectionchange` 才知道该重算。只在焦点落在表格里时敲。 */
+if (typeof document !== "undefined") {
+  document.addEventListener("selectionchange", () => {
+    const active = document.activeElement;
+    if (active instanceof Element && active.closest(".cm-table")) setEditTick((n) => n + 1);
+  });
+}

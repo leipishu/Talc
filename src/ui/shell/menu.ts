@@ -3,6 +3,8 @@ import { createSignal } from "solid-js";
 export interface MenuItem {
   label: string;
   danger?: boolean;
+  /** 选区已经带着这个格式：菜单项染强调色，点下去是剥离 */
+  on?: boolean;
   run: () => void;
 }
 
