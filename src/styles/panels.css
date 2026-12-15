@@ -613,11 +613,20 @@
 /* ── 脚注 / 任务列表 / HTML 块 ────────────────────────────
    `sup` / `mark` / `kbd` / `details` 都有浏览器默认样式，这里只补
    跟正文排版对齐的那几条。 */
-/* 底部脚注区：和正文之间留一条细线，读起来是一节附注而不是又一个段落 */
+/* 底部脚注区：和正文之间留一条细线，读起来是一节附注而不是又一个段落。
+   条目设计对齐直观模式：上标编号（可点回引用）+ 正文，不用列表默认的圆点编号。 */
 .pv .footnotes {
   margin-top: 2.8em;
   border-top: 1px solid var(--stroke);
   color: var(--text-3);
+}
+.pv .footnotes ol {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+.pv .footnotes a {
+  border-bottom: none;
 }
 .pv .task-list {
   list-style: none;

@@ -122,12 +122,18 @@ describe("长文格式回归（test/long.md）", () => {
   it("脚注按引用顺序编号，文末成节", () => {
     const html = renderArticle("第一[^b]，第二[^a]。\n\n[^a]: A\n[^b]: B\n", NONE).html;
     expect(html).toContain('id="fnref-1"');
-    expect(html).toContain('<li id="fn-1">B');
-    expect(html).toContain('<li id="fn-2">A');
+    expect(html).toContain('<li id="fn-1"><a class="cm-fn cm-sup" href="#fnref-1">1</a> B</li>');
+    expect(html).toContain('<li id="fn-2"><a class="cm-fn cm-sup" href="#fnref-2">2</a> A</li>');
     // 定义行本身不该出现在正文里，也不带回链箭头
     expect(html).not.toContain("[^a]:");
     expect(html).not.toContain("↩");
     expect(html).not.toContain("fn-back");
+  });
+
+  it("同一条脚注被多次引用时，引用元素 id 不重复", () => {
+    const html = renderArticle("第一[^1]，又见[^1]。\n\n[^1]: A\n", NONE).html;
+    expect(html).toContain('id="fnref-1"');
+    expect(html).toContain('id="fnref-1-2"');
   });
 
   it("行内 HTML 映射成排版标签，注释不出现", () => {

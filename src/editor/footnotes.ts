@@ -65,6 +65,90 @@ export function isFootnoteRef(state: EditorState, from: number): boolean {
   return state.doc.sliceString(from, Math.min(from + 2, state.doc.length)) === "[^";
 }
 
+/** 同一个编辑器视图里，每条脚注最近一次被点击的引用位置。
+ *  定义行的编号点回去时优先回到这一处，而不是永远回到全文第一个引用。 */
+const lastReferences = new WeakMap<EditorView, Map<string, number>>();
+
+function rememberReference(view: EditorView, label: string, from: number): void {
+  let map = lastReferences.get(view);
+  if (!map) {
+    map = new Map();
+    lastReferences.set(view, map);
+  }
+  map.set(label, from);
+}
+
+const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const CONTINUATION = /^\s{2,}\S/;
+
+function referenceOnLine(line: { from: number; text: string }, label: string): number | null {
+  REF.lastIndex = 0;
+  let match = REF.exec(line.text);
+  while (match) {
+    if (match[1] === label) return line.from + match.index + match[0].length;
+    match = REF.exec(line.text);
+  }
+  return null;
+}
+
+/** 全文按行查找某条脚注的定义与第一个引用。
+ *  跳过围栏代码块与定义续行：代码块里写 `[^1]: ...` 只是示例，不能把跳转带偏。 */
+function findFootnote(
+  state: EditorState,
+  label: string,
+): { ref: number | null; def: number | null } {
+  let ref: number | null = null;
+  let def: number | null = null;
+  let fence: string | null = null;
+  let continuation = false;
+
+  for (let number = 1; number <= state.doc.lines; number++) {
+    const line = state.doc.line(number);
+    const marker = FENCE.exec(line.text)?.[1];
+    if (marker) {
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      continuation = false;
+      continue;
+    }
+    if (fence !== null) continue;
+    if (continuation) {
+      if (CONTINUATION.test(line.text)) continue;
+      continuation = false;
+    }
+    const defMatch = DEF.exec(line.text);
+    if (defMatch) {
+      continuation = true;
+      if (def === null && defMatch[1] === label) {
+        const start = line.from + line.text.indexOf("[^");
+        const colon = line.text.indexOf("]:", start - line.from);
+        def = line.from + colon + 2;
+      }
+      continue;
+    }
+    if (ref === null) ref = referenceOnLine(line, label);
+  }
+  return { ref, def };
+}
+
+/** 在全文脚注里按标签找定义。 */
+function locateDefinition(state: EditorState, label: string): number | null {
+  return findFootnote(state, label).def;
+}
+
+/** 找要回去的引用：优先回到上次点击的那一处，失效了再退回全文第一个引用。 */
+function locateReference(view: EditorView, label: string): number | null {
+  const needle = `[^${label}]`;
+  const remembered = lastReferences.get(view)?.get(label);
+  if (
+    remembered !== undefined &&
+    view.state.doc.sliceString(remembered, remembered + needle.length) === needle
+  ) {
+    return remembered + needle.length;
+  }
+  return findFootnote(view.state, label).ref;
+}
+
 class FootnoteWidget extends WidgetType {
   constructor(private readonly label: string) {
     super();
@@ -88,6 +172,7 @@ class FootnoteWidget extends WidgetType {
       const picked = window.getSelection();
       if (picked && !picked.isCollapsed) return;
       event.preventDefault();
+      rememberReference(view, this.label, view.posAtDOM(sup));
       const target = locateDefinition(view.state, this.label);
       if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
     });
@@ -97,21 +182,6 @@ class FootnoteWidget extends WidgetType {
   override ignoreEvent(): boolean {
     return false;
   }
-}
-
-/** 在全文脚注里按标签找定义。走与装饰层同一套扫描口径（按行匹配定义），
- *  避免 `indexOf` 命中正文或代码块里恰好出现的 `[^1]:`。 */
-function locateDefinition(state: EditorState, label: string): number | null {
-  const found = scanFootnotes(state, { from: 0, to: state.doc.length });
-  const def = found.defs.find((item) => item.label === label);
-  return def ? def.to : null;
-}
-
-/** 在全文脚注里按标签找第一个引用（定义行整行跳过，不会被正文里的同名引用骗到）。 */
-function locateReference(state: EditorState, label: string): number | null {
-  const found = scanFootnotes(state, { from: 0, to: state.doc.length });
-  const ref = found.refs.find((item) => item.label === label);
-  return ref ? ref.to : null;
 }
 
 /** 定义行开头的编号：点击跳回正文里第一个引用。
@@ -135,7 +205,7 @@ class FootnoteDefWidget extends WidgetType {
       const picked = window.getSelection();
       if (picked && !picked.isCollapsed) return;
       event.preventDefault();
-      const target = locateReference(view.state, this.label);
+      const target = locateReference(view, this.label);
       if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
     });
     return sup;

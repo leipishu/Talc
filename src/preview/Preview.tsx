@@ -90,6 +90,27 @@ function useHydrate(
   });
 }
 
+/** 预览里每条脚注最近一次被点击的引用元素 id：从底部编号点回去时优先回到那一处。 */
+const lastFootnoteRefs = new WeakMap<Element, Map<string, string>>();
+
+function rememberFootnoteRef(root: Element | null, number: string, id: string): void {
+  if (!root || !id) return;
+  let map = lastFootnoteRefs.get(root);
+  if (!map) {
+    map = new Map();
+    lastFootnoteRefs.set(root, map);
+  }
+  map.set(number, id);
+}
+
+function footnoteTarget(href: string, root: Element | null): HTMLElement | null {
+  const back = href.startsWith("#fnref-");
+  const number = href.slice(back ? 7 : 4);
+  const remembered = back && root ? lastFootnoteRefs.get(root)?.get(number) : undefined;
+  const id = remembered ?? href.slice(1);
+  return root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`) ?? null;
+}
+
 /** 预览正文里的链接：双链交给笔记导航，外链交给系统浏览器。
  *  笔记嵌入的标题也走这条路（它的 `data-note-embed` 卡片自己带处理器，
  *  这里只兜住顶层正文里的 `[[链接]]`）。 */
@@ -97,6 +118,7 @@ function followLink(event: MouseEvent, mode: FeatureMode, path: () => string): v
   const anchor = (event.target as HTMLElement | null)?.closest("a");
   if (!anchor) return;
   const href = anchor.getAttribute("href") ?? "";
+  const root = anchor.closest(".pv");
 
   if (href.startsWith("#wikilink:")) {
     if (mode !== "notes") return;
@@ -104,10 +126,10 @@ function followLink(event: MouseEvent, mode: FeatureMode, path: () => string): v
     noteEmbedHost()?.openWiki(path(), decode(href.slice("#wikilink:".length)));
     return;
   }
-  // 脚注引用 → 文末定义：WebView 里直接改 hash 不会滚动预览容器，这里自己定位。
-  if (href.startsWith("#fn-")) {
-    const root = anchor.closest(".pv");
-    const target = root?.querySelector<HTMLElement>(`[id="${CSS.escape(href.slice(1))}"]`);
+  // 脚注引用 ↔ 文末定义：WebView 里直接改 hash 不会滚动预览容器，这里自己定位。
+  if (href.startsWith("#fn-") || href.startsWith("#fnref-")) {
+    if (href.startsWith("#fn-")) rememberFootnoteRef(root, href.slice(4), anchor.id);
+    const target = footnoteTarget(href, root);
     if (!target) return;
     event.preventDefault();
     target.scrollIntoView({ block: "center" });

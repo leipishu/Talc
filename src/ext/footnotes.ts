@@ -13,12 +13,13 @@ interface Env {
   footnotes?: {
     order: string[];
     defs: Map<string, string>;
+    counts: Map<string, number>;
   };
 }
 
 function envOf(state: { env: unknown }): NonNullable<Env["footnotes"]> {
   const env = state.env as Env;
-  env.footnotes ??= { order: [], defs: new Map() };
+  env.footnotes ??= { order: [], defs: new Map(), counts: new Map() };
   return env.footnotes;
 }
 
@@ -71,9 +72,11 @@ function referenceRule(state: StateInline, silent: boolean): boolean {
     footnotes.order.push(label);
     index = footnotes.order.length - 1;
   }
+  const seq = (footnotes.counts.get(label) ?? 0) + 1;
+  footnotes.counts.set(label, seq);
 
   const token = state.push("talc_footnote_ref", "", 0);
-  token.meta = { label, index };
+  token.meta = { label, index, seq };
   state.pos += match[0].length;
   return true;
 }
@@ -87,7 +90,10 @@ function sectionRule(state: StateCore): void {
     const body = footnotes.defs.get(label) ?? "";
     const html = body ? state.md.renderInline(body) : "";
     const number = index + 1;
-    return `<li id="fn-${number}">${html}</li>`;
+    return (
+      `<li id="fn-${number}">` +
+      `<a class="cm-fn cm-sup" href="#fnref-${number}">${number}</a> ${html}</li>`
+    );
   });
 
   const token = new state.Token("talc_footnotes", "", 0);
@@ -104,10 +110,11 @@ export function installFootnotes(md: MarkdownIt): void {
   md.inline.ruler.before("link", "talc_footnote_ref", referenceRule);
 
   md.renderer.rules.talc_footnote_ref = (tokens, idx) => {
-    const meta = tokens[idx].meta as { label: string; index: number };
+    const meta = tokens[idx].meta as { label: string; index: number; seq: number };
     const number = meta.index + 1;
+    const id = meta.seq === 1 ? `fnref-${number}` : `fnref-${number}-${meta.seq}`;
     return (
-      `<sup class="fn-ref"><a href="#fn-${number}" id="fnref-${number}"` +
+      `<sup class="fn-ref"><a href="#fn-${number}" id="${id}"` +
       ` title="${escapeHtml(meta.label)}">${number}</a></sup>`
     );
   };
