@@ -5,11 +5,13 @@
 
 [licenses]
 confidence-threshold = 0.9
-# MIT / Apache-2.0 / BSD / ISC 是默认口径（见 NOTICE.md）。另外两条是**间接依赖**
+# MIT / Apache-2.0 / BSD / ISC 是默认口径（见 NOTICE.md）。另外几条是**间接依赖**
 # 带进来的，不是本仓库直接引入的：
 #   - MPL-2.0：cssparser / selectors / dtoa-short / option-ext / dwrote / cbindgen，
 #     全部来自桌面壳的样式与字体栈、以及构建期工具；
-#   - BSL-1.0：xxhash-rust，宽松许可（Boost）。
+#   - BSL-1.0：xxhash-rust，宽松许可（Boost）；
+#   - CDLA-Permissive-2.0：webpki-root-certs，ureq 的 native-tls 特性随附的
+#     Mozilla CA 根证书数据包（宽松数据许可，仅证书清单，不含可执行代码）。
 # 直接依赖仍按 NOTICE.md 的严格口径加，不因为这里放宽就跟着放宽。
 allow = [
   "MIT",
@@ -20,6 +22,7 @@ allow = [
   "BSD-2-Clause",
   "BSD-3-Clause",
   "BSL-1.0",
+  "CDLA-Permissive-2.0",
   "ISC",
   "Zlib",
   "Unicode-3.0",

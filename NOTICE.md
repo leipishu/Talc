@@ -29,6 +29,11 @@ LGPL-2.1 提供相应源码。本项目通过 cargo registry 获取未修改的 
 不是本仓库直接引入的；它们按 MPL-2.0 原样分发，未修改源码。`deny.toml` 的
 `[licenses]` 里对它们做了放行并注明原因，直接依赖仍按下面的口径评审。
 
+`talc-converter` 下载远程图片时通过 `ureq` 的 `native-tls` 特性间接引入
+`webpki-root-certs`（Mozilla CA 根证书数据包），许可为 CDLA-Permissive-2.0；
+它是宽松的数据许可，只包含证书清单，不包含可执行代码，同样在 `deny.toml` 中
+放行并注明。
+
 ## TypeScript 侧
 
 | 组件                                                                    | 许可              |
