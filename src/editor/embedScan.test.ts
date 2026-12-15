@@ -33,4 +33,25 @@ describe("scanEmbeds", () => {
     const refs = scan("```\n![[笔记]]\n```\n\n行内 `![[图.png]]` 不算\n");
     expect(refs).toEqual([]);
   });
+
+  it("引用式图片按定义表解析，定义可以写在文末", () => {
+    const refs = scan("![引用式图片][ref-image]\n\n[ref-image]: https://example.com/a.png\n");
+    expect(refs).toHaveLength(1);
+    expect(refs[0]).toMatchObject({
+      kind: "image",
+      src: "https://example.com/a.png",
+      alt: "引用式图片",
+    });
+  });
+
+  it("定义地址写成尖括号时去掉尖括号", () => {
+    const refs = scan("![图][r]\n\n[r]: <https://example.com/a b.png>\n");
+    expect(refs[0]).toMatchObject({ kind: "image", src: "https://example.com/a b.png" });
+  });
+
+  it("完整引用式不会被简写规则再匹配一遍", () => {
+    const refs = scan("![说明][r]\n\n[r]: a.png\n[说明]: b.png\n");
+    expect(refs).toHaveLength(1);
+    expect(refs[0]).toMatchObject({ src: "a.png" });
+  });
 });

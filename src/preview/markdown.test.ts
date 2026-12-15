@@ -45,6 +45,19 @@ describe("图片引用", () => {
     expect(html).toContain('width="320"');
     expect(html).not.toContain('alt="320"');
   });
+
+  it("引用式图片按定义解析，alt 保留", () => {
+    const html = renderArticle(
+      "![引用式图片][ref-image]\n\n[ref-image]: https://x.test/ref.png\n",
+      NONE,
+    ).html;
+    expect(html).toContain('src="https://x.test/ref.png"');
+    expect(html).toContain('alt="引用式图片"');
+  });
+
+  it("普通图片的 alt 也进入属性", () => {
+    expect(renderArticle("![说明](https://x.test/a.png)", NONE).html).toContain('alt="说明"');
+  });
 });
 
 describe("笔记嵌入", () => {

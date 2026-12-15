@@ -42,9 +42,10 @@ const RULES: Rule[] = [
     },
   },
   {
-    // `![说明]` 简写：同样去定义表里找，找不到就当普通文字
+    // `![说明]` 简写：同样去定义表里找，找不到就当普通文字。
+    // 后面跟着 `[` 的是完整引用式写法，别把它的前缀再认一遍。
     test: "![",
-    re: /!\[([^\]]*)\](?!\()/g,
+    re: /!\[([^\]]*)\](?!\(|\[)/g,
     make: (match, from, to, defs) => {
       const target = defs.get(match[1].trim().toLowerCase());
       return target ? embedOfImage(target, match[1], from, to) : null;
@@ -76,13 +77,15 @@ function inCode(state: EditorState, pos: number): boolean {
 
 /** 扫描这个窗口里的嵌入引用。按行扫而不是按语法树走：
  *  后两种写法在 markdown 里只是普通文字，语法树根本不会给节点。 */
-/** 引用式图片的目标表：`[标签]: 路径`。扫整篇——定义可以写在文末。 */
+/** 引用式图片的目标表：`[标签]: 路径`。扫整篇——定义可以写在文末。
+ *  路径允许写成 `<...>`（含空格或括号时 Markdown 的写法），去掉尖括号。 */
 function definitions(state: EditorState): Map<string, string> {
   const map = new Map<string, string>();
-  const def = /^\s{0,3}\[([^\]]+)\]:\s*(\S+)/;
+  const def = /^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>\n]+)>|(\S+))/;
   for (const line of state.doc.toString().split("\n")) {
     const match = def.exec(line);
-    if (match) map.set(match[1].trim().toLowerCase(), match[2]);
+    const target = match?.[2] ?? match?.[3];
+    if (match && target) map.set(match[1].trim().toLowerCase(), target);
   }
   return map;
 }

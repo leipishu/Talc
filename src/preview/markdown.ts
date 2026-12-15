@@ -89,10 +89,15 @@ function tables(instance: MarkdownIt): void {
  *  markdown-it 默认把 `src` 原样输出，本地图片在预览里必然 404。
  *  加载失败由 `preview/images.ts` 在挂上 DOM 之后换成占位卡。 */
 function images(instance: MarkdownIt): void {
-  instance.renderer.rules.image = (tokens, index, options, _env, self) => {
+  instance.renderer.rules.image = (tokens, index, options, env, self) => {
     const token = tokens[index];
     const src = String(token.attrGet("src") ?? "");
     if (src) token.attrSet("src", resolveAsset(src));
+    // 默认图片规则会从 children 拼出 alt；自定义规则直接 renderToken 的话，
+    // 引用式图片（以及普通图片）的 alt 会丢成空串，失败占位卡也拿不到说明。
+    if (token.children && token.children.length > 0) {
+      token.attrSet("alt", self.renderInlineAsText(token.children, options, env));
+    }
     token.attrSet("loading", "lazy");
     return self.renderToken(tokens, index, options);
   };
