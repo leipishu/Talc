@@ -113,14 +113,19 @@ impl<'a> Emit<'a> {
             }
             Block::Quote(inner) => self.quote(inner),
             Block::Callout { kind, blocks } => self.callout(*kind, blocks),
-            Block::Code { lang, text } => self.code(lang.as_deref(), text),
+            Block::Code { lang, text, spans } => self.code(lang.as_deref(), text, spans.as_deref()),
             Block::Table(ir) => {
                 let built = table::build(self, ir);
                 self.push(DocumentChild::Table(Box::new(built)));
             }
             Block::Rule => self.rule(),
             Block::Math { tex, display } => self.math(tex, *display),
-            Block::Diagram { kind, source, svg } => self.diagram(*kind, source, svg.as_deref()),
+            Block::Diagram {
+                kind,
+                source,
+                svg,
+                png,
+            } => self.diagram(*kind, source, svg.as_deref(), png.as_deref()),
             Block::Image(image) => self.image(image),
             // 定义已经收进 `footnotes`，由引用处的 Word 脚注带出来
             Block::FootnoteDef { .. } => {}
@@ -236,8 +241,13 @@ impl<'a> Emit<'a> {
     }
 
     /// 代码块：底色 + 语言标签 + 逐 token 着色。细节在 `code.rs`。
-    fn code(&mut self, lang: Option<&str>, text: &str) {
-        let table = super::code::block(&self.theme, self.content, lang, text);
+    fn code(
+        &mut self,
+        lang: Option<&str>,
+        text: &str,
+        spans: Option<&[Vec<crate::api::CodeSpan>]>,
+    ) {
+        let table = super::code::block(&self.theme, self.content, lang, text, spans);
         self.push(DocumentChild::Table(Box::new(table)));
         self.push(DocumentChild::Paragraph(Box::new(
             Paragraph::new().line_spacing(line_spacing(&self.theme)),
@@ -271,16 +281,16 @@ impl<'a> Emit<'a> {
         marker
     }
 
-    fn diagram(&mut self, kind: DiagramKind, source: &str, svg: Option<&str>) {
-        let Some(svg) = svg else {
+    fn diagram(&mut self, kind: DiagramKind, source: &str, _svg: Option<&str>, png: Option<&[u8]>) {
+        let Some(png) = png else {
             self.warnings.push(ExportWarning {
                 code: "diagram_missing".into(),
-                detail: format!("{} 缺少预渲染 SVG，已降级为代码块", kind.id()),
+                detail: format!("{} 缺少预渲染 PNG，已降级为代码块", kind.id()),
             });
-            self.code(Some(kind.id()), source);
+            self.code(Some(kind.id()), source, None);
             return;
         };
-        match media::from_svg(svg) {
+        match media::from_png(png) {
             Ok(image) => {
                 let paragraph = self.image_paragraph(&image);
                 self.push(DocumentChild::Paragraph(Box::new(paragraph)));
@@ -290,7 +300,7 @@ impl<'a> Emit<'a> {
                     code: "diagram_failed".into(),
                     detail: error,
                 });
-                self.code(Some(kind.id()), source);
+                self.code(Some(kind.id()), source, None);
             }
         }
     }

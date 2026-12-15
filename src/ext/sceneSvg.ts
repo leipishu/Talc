@@ -8,7 +8,7 @@ const HANDLE = 12;
 
 /** 独立导出（DOCX/PDF/HTML）用的固定色板。
  *
- *  应用里的颜色来自 CSS（`--shape` 与 `color-mix()`），而 resvg 与 Typst 的
+ *  应用里的颜色来自 CSS（`--shape` 与 `color-mix()`），而导出时的 Canvas 栅格化与浏览器打印的
  *  SVG 渲染器都不认 CSS 自定义属性，也不认 `color-mix()`。导出时把颜色写成
  *  内联属性，白板才不会变成一堆没有填充的线框。 */
 const EXPORT_PALETTE: Record<string, string> = {

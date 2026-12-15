@@ -58,7 +58,7 @@ function HtmlFields(props: { options: ExportOptions; patch: Patch }) {
 }
 
 /** Word / PDF 共用的版式：纸张、页边距、字号缩放、页码。 */
-function PageFields(props: { options: ExportOptions; patch: Patch }) {
+function PageFields(props: { options: ExportOptions; patch: Patch; pageNumbers: boolean }) {
   const number = (value: string, min: number, max: number): number | null => {
     const next = Number(value);
     return Number.isFinite(next) && next >= min && next <= max ? next : null;
@@ -91,13 +91,15 @@ function PageFields(props: { options: ExportOptions; patch: Patch }) {
           }}
         />
       </Field>
-      <Field label={t("export.pageNumbers")}>
-        <Toggle
-          on={props.options.pageNumbers}
-          onChange={(pageNumbers) => props.patch({ pageNumbers })}
-          label={t("export.pageNumbers")}
-        />
-      </Field>
+      <Show when={props.pageNumbers}>
+        <Field label={t("export.pageNumbers")}>
+          <Toggle
+            on={props.options.pageNumbers}
+            onChange={(pageNumbers) => props.patch({ pageNumbers })}
+            label={t("export.pageNumbers")}
+          />
+        </Field>
+      </Show>
     </>
   );
 }
@@ -122,7 +124,11 @@ function OptionsBody(props: {
         <HtmlFields options={props.options} patch={props.patch} />
       </Show>
       <Show when={page()}>
-        <PageFields options={props.options} patch={props.patch} />
+        <PageFields
+          options={props.options}
+          patch={props.patch}
+          pageNumbers={props.format === "docx"}
+        />
       </Show>
       <Show when={props.format !== "md"}>
         <Field label={t("export.toc")} hint={t("export.tocHint")}>

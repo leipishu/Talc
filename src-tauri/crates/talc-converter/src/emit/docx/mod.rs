@@ -189,5 +189,6 @@ pub(super) fn store_for(req: &ExportRequest) -> Store {
     Store::new(
         std::path::Path::new(&req.path),
         req.root.as_deref().map(std::path::Path::new),
+        &req.assets,
     )
 }

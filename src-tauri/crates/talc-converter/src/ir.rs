@@ -35,6 +35,8 @@ pub enum Block {
     Code {
         lang: Option<String>,
         text: String,
+        /// 前端预高亮片段；缺失时后端按纯文本输出。
+        spans: Option<Vec<Vec<crate::api::CodeSpan>>>,
     },
     Table(Table),
     Rule,
@@ -47,6 +49,8 @@ pub enum Block {
         kind: DiagramKind,
         source: String,
         svg: Option<String>,
+        /// DOCX 用的 PNG 字节（前端 Canvas 栅格化）。
+        png: Option<Vec<u8>>,
     },
     Image(Image),
     FootnoteDef {

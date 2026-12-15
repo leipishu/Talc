@@ -6,14 +6,10 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
 
 use base64::Engine;
 
-/// 远程图片的大小与等待上限。导出是同步命令，不能因为一张图卡住整篇。
-const REMOTE_LIMIT: u64 = 12 * 1024 * 1024;
-const REMOTE_TIMEOUT: Duration = Duration::from_secs(8);
+use crate::api::RenderedAsset;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -86,17 +82,31 @@ pub enum ReadError {
 pub struct Store {
     dir: PathBuf,
     root: PathBuf,
+    /// 前端预取的远程图片：URL → 原始字节。
+    remote: HashMap<String, Vec<u8>>,
 }
 
 impl Store {
-    /// `source` 是正在导出的 Markdown 文件路径。
-    pub fn new(source: &Path, root: Option<&Path>) -> Self {
+    /// `source` 是正在导出的 Markdown 文件路径；`assets` 里带前端下载好的远程图片。
+    pub fn new(source: &Path, root: Option<&Path>, assets: &[RenderedAsset]) -> Self {
         let dir = source
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
         let root = root.map(Path::to_path_buf).unwrap_or_else(|| dir.clone());
-        Self { dir, root }
+        let mut remote = HashMap::new();
+        for item in assets {
+            if item.kind != "image" {
+                continue;
+            }
+            let Some(encoded) = item.bytes.as_deref() else {
+                continue;
+            };
+            if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded.trim()) {
+                remote.insert(item.source.clone(), bytes);
+            }
+        }
+        Self { dir, root, remote }
     }
 
     /// 引用 → 磁盘路径。找不到返回 None。
@@ -141,7 +151,11 @@ impl Store {
             return Ok((kind, data));
         }
         if is_remote(trimmed) {
-            let bytes = fetch(trimmed).ok_or(ReadError::Missing)?;
+            let bytes = self
+                .remote
+                .get(trimmed)
+                .cloned()
+                .ok_or(ReadError::Missing)?;
             let kind = Kind::of_bytes(&bytes);
             return Ok((kind, bytes));
         }
@@ -160,42 +174,6 @@ fn data_url(src: &str) -> Option<Vec<u8>> {
     base64::engine::general_purpose::STANDARD
         .decode(body.trim())
         .ok()
-}
-
-/// 下载远程图片。同一地址在一次导出里只会请求一次。
-fn fetch(url: &str) -> Option<Vec<u8>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Option<Vec<u8>>>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(hit) = cache.lock().ok().and_then(|map| map.get(url).cloned()) {
-        return hit;
-    }
-
-    // ureq 3 的 `TlsProvider` 默认是 Rustls，且"不会自动改选"——只开 native-tls
-    // 特性时必须在配置里点名，否则请求会报"provider 未启用"。
-    // 根证书用 ureq 自带的 webpki 根，不依赖各机器的系统证书库：
-    // 同一篇笔记在开发机和 CI 上导出的结果一致。
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(REMOTE_TIMEOUT))
-        .tls_config(
-            ureq::tls::TlsConfig::builder()
-                .provider(ureq::tls::TlsProvider::NativeTls)
-                .build(),
-        )
-        .build()
-        .into();
-    let bytes = agent.get(url).call().ok().and_then(|mut response| {
-        response
-            .body_mut()
-            .with_config()
-            .limit(REMOTE_LIMIT)
-            .read_to_vec()
-            .ok()
-    });
-
-    if let Ok(mut map) = cache.lock() {
-        map.insert(url.to_string(), bytes.clone());
-    }
-    bytes
 }
 
 pub fn is_remote(src: &str) -> bool {

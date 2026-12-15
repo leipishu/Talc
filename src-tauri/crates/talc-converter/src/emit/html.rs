@@ -19,7 +19,7 @@ pub fn render(
     warnings: &mut Vec<ExportWarning>,
 ) -> String {
     let root = req.root.as_deref().map(std::path::Path::new);
-    let store = Store::new(std::path::Path::new(&req.path), root);
+    let store = Store::new(std::path::Path::new(&req.path), root, &req.assets);
     let mut ctx = Ctx {
         store,
         labels: &req.options.labels,
@@ -125,14 +125,14 @@ impl Ctx<'_> {
             } => self.list(*ordered, *start, *tight, items),
             Block::Quote(inner) => format!("<blockquote>\n{}</blockquote>\n", self.blocks(inner)),
             Block::Callout { kind, blocks } => self.callout(*kind, blocks),
-            Block::Code { lang, text } => {
+            Block::Code { lang, text, spans } => {
                 let label = lang
                     .as_ref()
                     .map(|lang| format!("<span class=\"code-lang\">{}</span>", escape(lang)))
                     .unwrap_or_default();
                 format!(
                     "<pre class=\"code\">{label}<code>{}</code></pre>\n",
-                    crate::emit::highlight::html(lang.as_deref(), text)
+                    crate::emit::highlight::html(spans.as_deref(), text)
                 )
             }
             Block::Table(table) => self.table(table),
@@ -146,7 +146,9 @@ impl Ctx<'_> {
                     tag = tag
                 )
             }
-            Block::Diagram { kind, source, svg } => match svg {
+            Block::Diagram {
+                kind, source, svg, ..
+            } => match svg {
                 Some(svg) => format!(
                     "<figure class=\"diagram diagram--{}\">\n{}</figure>\n",
                     kind.id(),
@@ -322,12 +324,12 @@ impl Ctx<'_> {
 
     fn image(&mut self, image: &ir::Image) -> String {
         let alt = escape(&image.alt);
-        if assets::is_remote(&image.src) {
-            return format!("<img src=\"{}\" alt=\"{alt}\">", escape(&image.src));
-        }
+        let remote = assets::is_remote(&image.src);
         if self.embed {
-            if let Ok((path, bytes)) = self.store.read(&image.src) {
-                let kind = assets::Kind::of(&path);
+            if let Ok((mut kind, bytes)) = self.store.load(&image.src) {
+                if kind == assets::Kind::Other {
+                    kind = assets::Kind::of_bytes(&bytes);
+                }
                 let data = base64::engine::general_purpose::STANDARD.encode(bytes);
                 return format!(
                     "<img src=\"data:{};base64,{data}\" alt=\"{alt}\">",
@@ -335,11 +337,16 @@ impl Ctx<'_> {
                 );
             }
         }
+        // 不内嵌（或远程图没取到）时保留原地址：本地路径相对导出文件解析，
+        // 远程图直接外链。以前这里会把关闭内嵌误报成图片缺失。
+        if remote || !self.embed {
+            return format!("<img src=\"{}\" alt=\"{alt}\">", escape(&image.src));
+        }
         self.warnings.push(ExportWarning {
             code: "image_missing".into(),
             detail: image.src.clone(),
         });
-        format!("<span class=\"image-missing\">{alt}</span>",)
+        format!("<span class=\"image-missing\">{alt}</span>")
     }
 
     fn unique_slug(&mut self, text: &str) -> String {

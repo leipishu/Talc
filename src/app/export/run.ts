@@ -76,7 +76,14 @@ export async function runExport(
     // 深色主题只对 HTML 生效——Word / PDF 固定走打印主题，图也必须用浅色墨，
     // 否则就是白底白字：节点框在、文字看不见。
     const dark = format === "html" && options.theme === "dark";
-    const assets = format === "md" ? [] : await collectAssets(target.text, dark);
+    const assets =
+      format === "md"
+        ? []
+        : await collectAssets(target.text, {
+            dark,
+            needPng: format === "docx",
+            needImages: format !== "html" || options.embedImages,
+          });
     const report = await exportDocument({
       path: target.path,
       root: target.root,

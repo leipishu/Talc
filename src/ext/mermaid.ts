@@ -281,7 +281,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 /** 把 `<foreignObject>` 里的 HTML 标签压成 SVG `<text>`。
  *
  *  mermaid 12 的 `htmlLabels: false` 只对部分图表生效：流程图照样把标签塞进
- *  `foreignObject`。浏览器里没问题，resvg（DOCX 位图）与 Typst（PDF）都画不出
+ *  `foreignObject`。浏览器里没问题，但 Canvas 栅格化（DOCX 位图）与浏览器打印（PDF）都画不出
  *  外来命名空间里的 HTML——产物里就是一串空框，也就是"图表丢文字"。
  *
  *  这里按 foreignObject 的尺寸把文字摆到正中；多行标签拆成 `<tspan>`。
@@ -299,7 +299,7 @@ function flattenLabels(svg: string, ink: string): string {
     }
 
     const node = doc.createElementNS(SVG_NS, "text");
-    // 颜色必须写死：`currentColor` 在 resvg / Typst 里解析不出来，
+    // 颜色必须写死：`currentColor` 在 Canvas / 打印路径里解析不出来，
     // PDF 与 Word 里的节点标签会整片消失（只剩空框）。
     // `ink` 由调用方按导出主题给（浅色主题给深墨色，深色主题给浅墨色）。
     node.setAttribute("fill", ink);
@@ -331,7 +331,7 @@ let exportKey = "";
 /** 导出用的静态渲染。
  *
  *  与预览的唯一实质差别是 `htmlLabels: false`：默认的 `foreignObject` 在
- *  resvg（DOCX 位图）与 Typst（PDF）里都渲染不出来，产物会是一个空白框。
+ *  Canvas 栅格化（DOCX 位图）与浏览器打印（PDF）里都渲染不出来，产物会是一个空白框。
  *  配色也换成固定的一套，导出不受当前界面深浅影响。
  *
  *  渲染仍然串行：`mermaid.render` 会往 body 插临时节点，和预览的调用撞上

@@ -10,6 +10,7 @@ import type { TableExportRequest } from "./bindings/TableExportRequest";
  *  一次导出一次往返：不逐块调用，也不让 Rust 去读磁盘上的旧版本。 */
 
 export type { CalloutLabels } from "./bindings/CalloutLabels";
+export type { CodeSpan } from "./bindings/CodeSpan";
 export type { ExportFormat } from "./bindings/ExportFormat";
 export type { ExportOptions } from "./bindings/ExportOptions";
 export type { ExportReport } from "./bindings/ExportReport";
@@ -23,6 +24,12 @@ export type { TableExportRequest } from "./bindings/TableExportRequest";
 export async function exportDocument(request: ExportRequest): Promise<ExportReport> {
   requireDesktop();
   return invoke<ExportReport>("export_document", { request });
+}
+
+/** 导出前抓远程图片：Rust 侧用系统 curl，避开 WebView CORS。 */
+export async function fetchRemoteImage(url: string): Promise<string> {
+  requireDesktop();
+  return invoke<string>("fetch_remote_image", { url });
 }
 
 /** 表格导出：输入是编辑器里那张表的行列，不经过 Markdown。 */

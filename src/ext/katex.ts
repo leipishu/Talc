@@ -40,7 +40,7 @@ export function renderMath(tex: string, display: boolean): string {
  *
  *  HTML 导出是单文件，KaTeX 的视觉版依赖它的 woff2 字体，字体缺席时字形
  *  会挤在一起；MathML 由浏览器原生排版，零字体零脚本。Word/PDF 不走这条路
- *  ——那边是真正的公式对象（OMML / Typst 数学）。 */
+ *  ——那边是真正的公式对象（OMML / MathML / 浏览器打印）。 */
 export function renderMathMl(tex: string, display: boolean): string {
   const key = `ml\u0000${display ? "d" : "i"}\u0000${tex}`;
   const hit = CACHE.get(key);

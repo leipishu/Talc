@@ -484,3 +484,23 @@ test/export/
 
 重新生成：`cargo run -p talc-converter --example fixtures`
 （`/test/` 在 `.gitignore` 里，产物只用于本地目视核对与 Word/Excel 打开验证。）
+
+---
+
+## 附：2026-12-15 体积收敛后的实现（以代码为准）
+
+导出后端最初静态链接 Typst、resvg、syntect、rust_xlsxwriter、ureq 等依赖，主程序从
+4.26MB 涨到约 42.6MB（`Cargo.lock` 445 → 719 包）。现改为：
+
+| 能力     | 现在的实现                                                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| PDF      | 复用单文件 HTML，由系统 Edge/Chrome 无头 `--print-to-pdf` 生成（真文本、矢量图；不依赖 Typst，`pageNumbers` 在 PDF 路径暂不生效） |
+| DOCX     | `docx-rs` + 前端 Canvas 预栅格化的 PNG；本地 SVG 图片与 GIF/WebP 在 Word 里降级为占位                                             |
+| 代码高亮 | 前端 highlight.js（与预览共用注册表）算成逐行色块，经 `RenderedAsset.spans` 传入；后端只负责着色                                  |
+| 远程图片 | 前端调用 Rust 命令 `fetch_remote_image`（系统 `curl`），避开 WebView CORS；`ureq`/TLS 已移除                                      |
+| XLSX     | `emit/xlsx.rs` 直接拼 SpreadsheetML + `zip`，不再依赖 `rust_xlsxwriter`                                                           |
+| 图片处理 | 直接解析 PNG IHDR / 用 `zune-jpeg` + `png` 转码，不再依赖 `image`                                                                 |
+| 数学公式 | HTML 用 `latex2mathml`（MathML）；Word 用 OMML；PDF 由 Chromium 渲染 MathML                                                       |
+
+开发构建产物：`target/debug/talc.exe` 约 9.7MB（9.29 MiB）；`release` 经 LTO 后
+`target/release/talc.exe` 约 7.5MB（7.12 MiB）；`Cargo.lock` 从 719 包降到 493 包。

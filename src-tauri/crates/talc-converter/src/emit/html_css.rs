@@ -39,6 +39,8 @@ body {
     "Segoe UI", system-ui, sans-serif;
   font-size: var(--body);
   line-height: var(--line);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
