@@ -31,6 +31,8 @@ export interface CollectOptions {
   needPng: boolean;
   /** 只有内嵌图片的 HTML 需要远程图字节。 */
   needImages: boolean;
+  /** 代码块是否做语法高亮；关掉后 HTML / Word 走纯文本代码。 */
+  highlight: boolean;
 }
 
 /** 扫出正文里的所有围栏（图表 + 代码块）。 */
@@ -135,32 +137,31 @@ async function svgToPng(svg: string): Promise<string | null> {
   }
 }
 
-/** highlight.js 的类名 → 与导出色板一致的十六进制颜色。 */
+/** highlight.js 的类名 → 与应用浅色代码块一致的颜色（见 tokens.css 的 --code-*）。 */
 const HLJS_COLORS: Record<string, string> = {
-  "hljs-keyword": "#cf222e",
-  "hljs-selector-tag": "#cf222e",
-  "hljs-doctag": "#cf222e",
-  "hljs-string": "#0a3069",
-  "hljs-regexp": "#0a3069",
-  "hljs-addition": "#116329",
-  "hljs-comment": "#6e7781",
-  "hljs-quote": "#6e7781",
-  "hljs-meta": "#6e7781",
-  "hljs-number": "#0550ae",
-  "hljs-literal": "#0550ae",
-  "hljs-built_in": "#0550ae",
-  "hljs-type": "#0550ae",
-  "hljs-attr": "#0550ae",
-  "hljs-attribute": "#0550ae",
-  "hljs-variable": "#953800",
-  "hljs-title": "#8250df",
-  "hljs-section": "#8250df",
-  "hljs-function": "#8250df",
-  "hljs-symbol": "#8250df",
-  "hljs-bullet": "#8250df",
-  "hljs-name": "#116329",
-  "hljs-tag": "#116329",
-  "hljs-deletion": "#82071e",
+  "hljs-keyword": "#a626a4",
+  "hljs-selector-tag": "#a626a4",
+  "hljs-literal": "#a626a4",
+  "hljs-name": "#a626a4",
+  "hljs-doctag": "#a626a4",
+  "hljs-string": "#3f8f4a",
+  "hljs-regexp": "#3f8f4a",
+  "hljs-addition": "#3f8f4a",
+  "hljs-number": "#986801",
+  "hljs-symbol": "#986801",
+  "hljs-bullet": "#986801",
+  "hljs-comment": "#9a9ea6",
+  "hljs-quote": "#9a9ea6",
+  "hljs-meta": "#9a9ea6",
+  "hljs-title": "#3a6fd8",
+  "hljs-section": "#3a6fd8",
+  "hljs-attr": "#b06f00",
+  "hljs-attribute": "#b06f00",
+  "hljs-variable": "#b06f00",
+  "hljs-template-variable": "#b06f00",
+  "hljs-type": "#0b7d99",
+  "hljs-built_in": "#0b7d99",
+  "hljs-deletion": "#d70015",
 };
 
 function classColor(element: Element): string | null {
@@ -266,15 +267,41 @@ function codeAsset(lang: string, body: string): RenderedAsset | null {
   return spans ? { ...emptyAsset(`code:${lang}`, body), spans } : null;
 }
 
-async function imageAssets(text: string): Promise<RenderedAsset[]> {
+function decodeText(encoded: string): string | null {
+  try {
+    const binary = atob(encoded);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** 远程图片：原样保留字节给 HTML/PDF；Word 只吃位图，SVG（比如 shields.io 徽章）
+ *  在这里顺手栅格化成 PNG，随 `png` 字段一起交给后端。 */
+async function imageAsset(url: string, options: CollectOptions): Promise<RenderedAsset | null> {
+  try {
+    const bytes = await fetchRemoteImage(url);
+    const asset: RenderedAsset = { ...emptyAsset("image", url), bytes };
+    if (options.needPng) {
+      const text = decodeText(bytes);
+      if (text && /<svg[\s>]/i.test(text.slice(0, 4096))) {
+        const png = await svgToPng(text);
+        if (png) asset.png = png;
+      }
+    }
+    return asset;
+  } catch {
+    // 单张失败不阻塞整次导出，后端会按缺失降级
+    return null;
+  }
+}
+
+async function imageAssets(text: string, options: CollectOptions): Promise<RenderedAsset[]> {
   const out: RenderedAsset[] = [];
   for (const url of remoteImages(text)) {
-    try {
-      const bytes = await fetchRemoteImage(url);
-      out.push({ ...emptyAsset("image", url), bytes });
-    } catch {
-      // 单张失败不阻塞整次导出，后端会按缺失降级
-    }
+    const asset = await imageAsset(url, options);
+    if (asset) out.push(asset);
   }
   return out;
 }
@@ -295,13 +322,13 @@ export async function collectAssets(
       seen.add(key);
       const asset = await diagramAsset(kind, fence.body, options);
       if (asset) assets.push(asset);
-    } else if (kind !== "math" && fence.lang) {
+    } else if (kind !== "math" && fence.lang && options.highlight) {
       seen.add(key);
       const asset = codeAsset(fence.lang, fence.body);
       if (asset) assets.push(asset);
     }
   }
 
-  if (options.needImages) assets.push(...(await imageAssets(text)));
+  if (options.needImages) assets.push(...(await imageAssets(text, options)));
   return assets;
 }

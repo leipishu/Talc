@@ -10,5 +10,5 @@ pub mod xlsx;
 
 /// 按选项算出的"纸面"主题。HTML 尊重深浅色，Word 永远走打印主题。
 pub fn print_theme(options: &crate::api::ExportOptions) -> crate::theme::Theme {
-    crate::theme::Theme::print(options.scale)
+    crate::theme::Theme::print(options.scale, options.line_height)
 }

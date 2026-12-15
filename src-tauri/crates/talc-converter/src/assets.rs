@@ -84,6 +84,8 @@ pub struct Store {
     root: PathBuf,
     /// 前端预取的远程图片：URL → 原始字节。
     remote: HashMap<String, Vec<u8>>,
+    /// 远程 SVG 的 PNG 栅格化版本：Word 只吃位图。
+    remote_png: HashMap<String, Vec<u8>>,
 }
 
 impl Store {
@@ -95,18 +97,30 @@ impl Store {
             .unwrap_or_else(|| PathBuf::from("."));
         let root = root.map(Path::to_path_buf).unwrap_or_else(|| dir.clone());
         let mut remote = HashMap::new();
+        let mut remote_png = HashMap::new();
         for item in assets {
             if item.kind != "image" {
                 continue;
             }
-            let Some(encoded) = item.bytes.as_deref() else {
-                continue;
-            };
-            if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded.trim()) {
-                remote.insert(item.source.clone(), bytes);
+            if let Some(encoded) = item.bytes.as_deref() {
+                if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded.trim())
+                {
+                    remote.insert(item.source.clone(), bytes);
+                }
+            }
+            if let Some(encoded) = item.png.as_deref() {
+                if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded.trim())
+                {
+                    remote_png.insert(item.source.clone(), bytes);
+                }
             }
         }
-        Self { dir, root, remote }
+        Self {
+            dir,
+            root,
+            remote,
+            remote_png,
+        }
     }
 
     /// 引用 → 磁盘路径。找不到返回 None。
@@ -138,6 +152,17 @@ impl Store {
         let path = self.resolve(src).ok_or(ReadError::Missing)?;
         let bytes = std::fs::read(&path).map_err(|_| ReadError::Unreadable)?;
         Ok((path, bytes))
+    }
+
+    /// Word 用的位图版本：远程 SVG 优先取前端栅格化好的 PNG，其余与 `load` 一致。
+    pub fn load_raster(&self, src: &str) -> Result<(Kind, Vec<u8>), ReadError> {
+        let trimmed = src.trim();
+        if is_remote(trimmed) {
+            if let Some(bytes) = self.remote_png.get(trimmed) {
+                return Ok((Kind::Png, bytes.clone()));
+            }
+        }
+        self.load(src)
     }
 
     /// 图片的字节 + 格式。本地文件按扩展名判断，远程地址按魔数判断。
@@ -191,6 +216,7 @@ fn decode(src: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::*;
 
@@ -207,5 +233,25 @@ mod tests {
         assert_eq!(Kind::of(Path::new("a.jpeg")), Kind::Jpeg);
         assert_eq!(Kind::of(Path::new("a.webp")), Kind::Webp);
         assert_eq!(Kind::of(Path::new("a.unknown")), Kind::Other);
+    }
+
+    #[test]
+    fn raster_prefers_frontend_png_for_remote_svg() {
+        let png = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\n");
+        let svg = base64::engine::general_purpose::STANDARD.encode(b"<svg/>");
+        let assets = vec![RenderedAsset {
+            kind: "image".into(),
+            source: "https://img.shields.io/badge/a".into(),
+            svg: None,
+            png: Some(png),
+            spans: None,
+            bytes: Some(svg),
+        }];
+        let store = Store::new(Path::new("note.md"), None, &assets);
+        let (kind, bytes) = store
+            .load_raster("https://img.shields.io/badge/a")
+            .expect("raster");
+        assert_eq!(kind, Kind::Png);
+        assert!(bytes.starts_with(b"\x89PNG"));
     }
 }

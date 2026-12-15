@@ -115,6 +115,12 @@ pub struct ExportOptions {
     pub embed_images: bool,
     /// 正文缩放，0.85–1.25。
     pub scale: f32,
+    /// 行高倍率，0.85–1.35，1 为默认。
+    pub line_height: f32,
+    /// 代码块是否做语法高亮。
+    pub highlight_code: bool,
+    /// 图片最大宽度占版心的百分比（40–100）。
+    pub image_width: f32,
     pub labels: CalloutLabels,
     /// 仅 HTML：附加样式表。前端用它塞 KaTeX 的 CSS（字体已内联成 data URI），
     /// Rust 不持有任何前端资源。
@@ -132,6 +138,9 @@ impl Default for ExportOptions {
             page_numbers: true,
             embed_images: true,
             scale: 1.0,
+            line_height: 1.0,
+            highlight_code: true,
+            image_width: 80.0,
             labels: CalloutLabels::default(),
             extra_css: None,
         }

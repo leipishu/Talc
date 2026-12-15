@@ -100,25 +100,27 @@ pub const DARK: Theme = Theme {
 };
 
 impl Theme {
+    fn scaled(mut self, scale: f32, line_height: f32) -> Self {
+        let factor = scale.clamp(0.85, 1.25);
+        self.body_pt = (self.body_pt * factor * 10.0).round() / 10.0;
+        self.code_pt = (self.code_pt * factor * 10.0).round() / 10.0;
+        self.line_height =
+            (self.line_height * line_height.clamp(0.85, 1.35) * 100.0).round() / 100.0;
+        self
+    }
+
     /// Word / PDF 永远拿打印主题：深色导出成黑底，打印出来是一张黑纸。
-    pub fn print(scale: f32) -> Self {
-        let mut theme = LIGHT;
-        theme.body_pt = (LIGHT.body_pt * scale.clamp(0.85, 1.25) * 10.0).round() / 10.0;
-        theme.code_pt = (LIGHT.code_pt * scale.clamp(0.85, 1.25) * 10.0).round() / 10.0;
-        theme
+    pub fn print(scale: f32, line_height: f32) -> Self {
+        LIGHT.scaled(scale, line_height)
     }
 
     /// HTML 尊重用户选择。
-    pub fn web(theme: ExportTheme, scale: f32) -> Self {
+    pub fn web(theme: ExportTheme, scale: f32, line_height: f32) -> Self {
         let base = match theme {
             ExportTheme::Dark => DARK,
             ExportTheme::Light | ExportTheme::Print => LIGHT,
         };
-        let mut out = base;
-        let factor = scale.clamp(0.85, 1.25);
-        out.body_pt = (base.body_pt * factor * 10.0).round() / 10.0;
-        out.code_pt = (base.code_pt * factor * 10.0).round() / 10.0;
-        out
+        base.scaled(scale, line_height)
     }
 
     pub fn callout(&self, kind: CalloutKind) -> Rgb {
@@ -162,11 +164,11 @@ mod tests {
 
     #[test]
     fn print_theme_is_always_light() {
-        assert_eq!(Theme::print(1.0).paper, LIGHT.paper);
+        assert_eq!(Theme::print(1.0, 1.0).paper, LIGHT.paper);
     }
 
     #[test]
     fn scale_is_clamped() {
-        assert!(Theme::print(9.0).body_pt <= LIGHT.body_pt * 1.25 + 0.1);
+        assert!(Theme::print(9.0, 1.0).body_pt <= LIGHT.body_pt * 1.25 + 0.1);
     }
 }

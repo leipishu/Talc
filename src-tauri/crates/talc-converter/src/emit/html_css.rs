@@ -27,6 +27,7 @@ const TEMPLATE: &str = r#"
   --body: %%body_px%%px;
   --code: %%code_px%%px;
   --line: %%line%%;
+  --image-width: %%image_width%%;
 }
 * { box-sizing: border-box; }
 html { background: var(--paper); }
@@ -77,6 +78,12 @@ blockquote {
   border-left: 3px solid var(--accent);
   color: var(--muted);
 }
+blockquote blockquote {
+  margin: 0.6em 0;
+  padding-left: 0.9em;
+  border-left: 2px solid var(--stroke);
+  color: var(--ink);
+}
 
 .callout {
   margin: 1.2em 0;
@@ -109,6 +116,7 @@ pre {
   margin: 1.1em 0;
   padding: 14px 16px;
   background: var(--inset);
+  border: 1px solid var(--stroke);
   border-radius: 8px;
   overflow-x: auto;
   line-height: 1.55;
@@ -136,8 +144,9 @@ td { border-bottom: 1px solid var(--stroke); }
 tbody tr:last-child td { border-bottom: 0; }
 
 figure { margin: 1.4em 0; text-align: center; }
-figure img, figure svg { max-width: 100%; height: auto; }
-.diagram svg { max-width: 100%; height: auto; }
+.doc img { max-width: var(--image-width, 100%); height: auto; }
+figure img, figure svg { max-width: var(--image-width, 100%); height: auto; }
+.diagram svg { max-width: var(--image-width, 100%); height: auto; }
 .image-missing {
   display: inline-block;
   padding: 0.4em 0.8em;
@@ -179,10 +188,10 @@ figure img, figure svg { max-width: 100%; height: auto; }
 @page { size: %%page_size%%; margin: %%margin%%mm; }
 "#;
 
-pub fn stylesheet(theme: &Theme, paper: Paper, margin_mm: f32) -> String {
+pub fn stylesheet(theme: &Theme, paper: Paper, margin_mm: f32, image_width: f32) -> String {
     let dark = theme.paper.r < 0x80;
     let mut css = TEMPLATE.to_string();
-    let pairs: [(&str, String); 16] = [
+    let pairs: [(&str, String); 17] = [
         (
             "%%scheme%%",
             if dark { "dark".into() } else { "light".into() },
@@ -202,6 +211,10 @@ pub fn stylesheet(theme: &Theme, paper: Paper, margin_mm: f32) -> String {
         ("%%caution%%", theme.callouts[4].css()),
         ("%%body_px%%", format!("{:.1}", theme.body_pt * 4.0 / 3.0)),
         ("%%code_px%%", format!("{:.1}", theme.code_pt * 4.0 / 3.0)),
+        (
+            "%%image_width%%",
+            format!("{:.0}%", image_width.clamp(40.0, 100.0)),
+        ),
     ];
     for (token, value) in pairs {
         css = css.replace(token, &value);
@@ -229,7 +242,7 @@ mod tests {
 
     #[test]
     fn every_token_is_replaced() {
-        let css = stylesheet(&LIGHT, Paper::A4, 20.0);
+        let css = stylesheet(&LIGHT, Paper::A4, 20.0, 80.0);
         assert!(!css.contains("%%"), "还有没替换掉的占位符");
         assert!(css.contains("#2b2b2e"));
         assert!(css.contains("size: A4"));

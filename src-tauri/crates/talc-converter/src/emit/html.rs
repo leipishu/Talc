@@ -46,7 +46,8 @@ pub fn render(
         String::new()
     };
 
-    let css = html_css::stylesheet(theme, req.options.paper, req.options.margin_mm);
+    let opt = &req.options;
+    let css = html_css::stylesheet(theme, opt.paper, opt.margin_mm, opt.image_width);
     let extra = req.options.extra_css.clone().unwrap_or_default();
 
     format!(

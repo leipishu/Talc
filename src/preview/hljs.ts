@@ -4,6 +4,7 @@ import cpp from "highlight.js/lib/languages/cpp";
 import css from "highlight.js/lib/languages/css";
 import diff from "highlight.js/lib/languages/diff";
 import go from "highlight.js/lib/languages/go";
+import ini from "highlight.js/lib/languages/ini";
 import java from "highlight.js/lib/languages/java";
 import javascript from "highlight.js/lib/languages/javascript";
 import json from "highlight.js/lib/languages/json";
@@ -22,6 +23,7 @@ const LANGS = {
   css,
   diff,
   go,
+  ini,
   java,
   javascript,
   json,
@@ -43,5 +45,6 @@ hljs.registerAliases(["sh", "shell", "zsh"], { languageName: "bash" });
 hljs.registerAliases(["html", "vue"], { languageName: "xml" });
 hljs.registerAliases(["yml"], { languageName: "yaml" });
 hljs.registerAliases(["md"], { languageName: "markdown" });
+hljs.registerAliases(["toml"], { languageName: "ini" });
 
 export default hljs;

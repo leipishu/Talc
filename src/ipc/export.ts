@@ -32,6 +32,12 @@ export async function fetchRemoteImage(url: string): Promise<string> {
   return invoke<string>("fetch_remote_image", { url });
 }
 
+/** 导出弹窗左侧的实时预览：返回一段完整 HTML（Word/PDF 走打印主题的 HTML 近似）。 */
+export async function previewExport(request: ExportRequest): Promise<string> {
+  requireDesktop();
+  return invoke<string>("preview_export", { request });
+}
+
 /** 表格导出：输入是编辑器里那张表的行列，不经过 Markdown。 */
 export async function exportTable(request: TableExportRequest): Promise<ExportReport> {
   requireDesktop();

@@ -24,6 +24,8 @@ pub(super) struct Emit<'a> {
     pub content: i32,
     /// 版心高度（twips），图片自适应时用来限制最大高度
     pub content_h: i32,
+    /// 图片最大宽度占版心百分比（40–100）
+    pub image_width: f32,
     pub children: Vec<DocumentChild>,
     /// (占位标记, OMML)：落盘后由 `patch` 换掉
     pub math: Vec<(String, String)>,
@@ -31,6 +33,8 @@ pub(super) struct Emit<'a> {
     /// 脚注定义：label → 内容块。Word 的脚注是文档级的，
     /// 引用处要能拿到正文，所以先把定义收进来再渲染。
     pub footnotes: std::collections::HashMap<String, Vec<Block>>,
+    /// 当前嵌套引用的层级：每层多缩进 240 twips
+    quote_depth: usize,
     seq: usize,
 }
 
@@ -48,10 +52,12 @@ impl<'a> Emit<'a> {
             store: super::store_for(req),
             content,
             content_h,
+            image_width: req.options.image_width,
             children: Vec::new(),
             math: Vec::new(),
             warnings,
             footnotes: std::collections::HashMap::new(),
+            quote_depth: 0,
             seq: 0,
         }
     }
@@ -160,18 +166,15 @@ impl<'a> Emit<'a> {
     }
 
     fn quote(&mut self, inner: &[Block]) {
-        // 引用块用"缩进 + 压暗"表达，不用表格：跨页更自然，也不会被 Word 当成数据
-        for child in self.blocks_into(inner) {
-            match child {
-                DocumentChild::Paragraph(paragraph) => {
-                    let paragraph = paragraph
-                        .indent(Some(240), None, None, None)
-                        .line_spacing(line_spacing(&self.theme));
-                    self.push(DocumentChild::Paragraph(Box::new(paragraph)));
-                }
-                other => self.push(other),
-            }
-        }
+        // 引用块用"缩进 + 压暗"表达，不用表格：跨页更自然，也不会被 Word 当成数据。
+        // 层级记在 quote_depth 上，嵌套引用才会一层比一层更缩进。
+        self.quote_depth += 1;
+        self.blocks(inner);
+        self.quote_depth -= 1;
+    }
+
+    fn quote_indent(&self) -> i32 {
+        self.quote_depth as i32 * 240
     }
 
     fn callout(&mut self, kind: CalloutKind, blocks: &[Block]) {
@@ -203,17 +206,18 @@ impl<'a> Emit<'a> {
             } else {
                 "• ".to_string()
             };
+            let base = self.quote_indent();
             let inner = self.blocks_into(&item.blocks);
             let mut first = true;
             for child in inner {
                 match child {
                     DocumentChild::Paragraph(paragraph) => {
                         let mut paragraph = paragraph
-                            .indent(Some(360), None, None, None)
+                            .indent(Some(base + 360), None, None, None)
                             .line_spacing(tight_spacing(&self.theme));
                         if first {
                             let mut line = Paragraph::new()
-                                .indent(Some(360), None, None, None)
+                                .indent(Some(base + 360), None, None, None)
                                 .line_spacing(tight_spacing(&self.theme))
                                 .add_run(
                                     Run::new()
@@ -227,7 +231,7 @@ impl<'a> Emit<'a> {
                             first = false;
                         } else {
                             paragraph = paragraph
-                                .indent(Some(720), None, None, None)
+                                .indent(Some(base + 720), None, None, None)
                                 .line_spacing(tight_spacing(&self.theme));
                             self.push(DocumentChild::Paragraph(Box::new(paragraph)));
                         }
@@ -237,7 +241,7 @@ impl<'a> Emit<'a> {
             }
             if first {
                 let line = Paragraph::new()
-                    .indent(Some(360), None, None, None)
+                    .indent(Some(base + 360), None, None, None)
                     .add_run(Run::new().add_text(&marker));
                 self.push(DocumentChild::Paragraph(Box::new(line)));
             }
@@ -334,10 +338,11 @@ impl<'a> Emit<'a> {
         }
     }
 
-    /// 图片的显示尺寸（EMU）：最多占版心宽度的 80%、高度的 60%。
+    /// 图片的显示尺寸（EMU）：宽度按选项（默认 80%）限制、高度最多占版心 60%。
     /// 满宽图会把正文切成两半，长截图则会把整页顶走；留一点余量给图注与前后文。
     pub(super) fn fit_image(&self, px: (u32, u32)) -> (u32, u32) {
-        let max_w = self.content.max(1) as u64 * 635 * 4 / 5;
+        let ratio = f64::from(self.image_width.clamp(40.0, 100.0) / 100.0);
+        let max_w = (self.content.max(1) as f64 * 635.0 * ratio).round() as u64;
         let max_h = self.content_h.max(1) as u64 * 635 * 3 / 5;
         media::fit(px, max_w, max_h)
     }
@@ -357,6 +362,10 @@ impl<'a> Emit<'a> {
         F: FnOnce(Paragraph) -> Paragraph,
     {
         let mut paragraph = Paragraph::new().line_spacing(line_spacing(&self.theme));
+        let indent = self.quote_indent();
+        if indent > 0 {
+            paragraph = paragraph.indent(Some(indent), None, None, None);
+        }
         for child in inline::children(self, inlines, &style) {
             paragraph = match child {
                 InlineChild::Run(run) => paragraph.add_run(run),

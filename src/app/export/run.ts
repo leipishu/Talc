@@ -26,6 +26,9 @@ export function baseOptions(): ExportOptions {
     pageNumbers: true,
     embedImages: true,
     scale: 1,
+    lineHeight: 1,
+    highlightCode: true,
+    imageWidth: 80,
     labels: {
       note: t("callout.note"),
       tip: t("callout.tip"),
@@ -83,6 +86,7 @@ export async function runExport(
             dark,
             needPng: format === "docx",
             needImages: format !== "html" || options.embedImages,
+            highlight: options.highlightCode,
           });
     const report = await exportDocument({
       path: target.path,

@@ -5,7 +5,8 @@
 
 use docx_rs::{
     BreakType, LineSpacing, LineSpacingType, Paragraph, Run, Shading, Table, TableBorders,
-    TableCell, TableRow, WidthType,
+    TableCell, TableCellBorder, TableCellBorderPosition, TableCellBorders, TableCellMargins,
+    TableRow, WidthType,
 };
 
 use crate::theme::Theme;
@@ -22,22 +23,42 @@ pub(super) fn block(
     text: &str,
     spans: Option<&[Vec<crate::api::CodeSpan>]>,
 ) -> Table {
-    let mut cell = TableCell::new().shading(Shading::new().fill(theme.inset.hex()));
+    let border = |position: TableCellBorderPosition| {
+        TableCellBorder::new(position)
+            .size(4)
+            .color(theme.stroke.hex())
+    };
+    let borders = TableCellBorders::with_empty()
+        .set(border(TableCellBorderPosition::Top))
+        .set(border(TableCellBorderPosition::Bottom))
+        .set(border(TableCellBorderPosition::Left))
+        .set(border(TableCellBorderPosition::Right));
+    let mut cell = TableCell::new()
+        .shading(Shading::new().fill(theme.inset.hex()))
+        .set_borders(borders);
     if let Some(lang) = lang {
         cell = cell.add_paragraph(
-            Paragraph::new().add_run(
-                Run::new()
-                    .add_text(lang)
-                    .fonts(code_fonts())
-                    .size(half_points(theme.code_pt * 0.82))
-                    .color(theme.muted.hex()),
-            ),
+            Paragraph::new()
+                .line_spacing(
+                    LineSpacing::new()
+                        .line(240)
+                        .line_rule(LineSpacingType::Auto)
+                        .before(0)
+                        .after(80),
+                )
+                .add_run(
+                    Run::new()
+                        .add_text(lang.to_ascii_lowercase())
+                        .fonts(code_fonts())
+                        .size(half_points(theme.code_pt * 0.82))
+                        .color(theme.muted.hex()),
+                ),
         );
     }
 
     let mut paragraph = Paragraph::new().line_spacing(
         LineSpacing::new()
-            .line(240)
+            .line(324)
             .line_rule(LineSpacingType::Auto)
             .before(0)
             .after(0),
@@ -69,4 +90,11 @@ pub(super) fn block(
         .width(content as usize, WidthType::Dxa)
         .set_grid(vec![content as usize])
         .set_borders(TableBorders::with_empty())
+        .margins(
+            TableCellMargins::new()
+                .margin_left(200, WidthType::Dxa)
+                .margin_right(200, WidthType::Dxa)
+                .margin_top(140, WidthType::Dxa)
+                .margin_bottom(140, WidthType::Dxa),
+        )
 }

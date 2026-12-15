@@ -147,6 +147,7 @@ pub fn run() {
             commands::site::site_theme_update,
             commands::export::export_document,
             commands::export::export_table,
+            commands::export::preview_export,
             commands::export_remote::fetch_remote_image,
             commands::dev::dev_command,
             commands::dev::dev_run_task,

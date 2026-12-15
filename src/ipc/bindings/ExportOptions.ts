@@ -15,7 +15,19 @@ embedImages: boolean,
 /**
  * 正文缩放，0.85–1.25。
  */
-scale: number, labels: CalloutLabels, 
+scale: number, 
+/**
+ * 行高倍率，0.85–1.35，1 为默认。
+ */
+lineHeight: number, 
+/**
+ * 代码块是否做语法高亮。
+ */
+highlightCode: boolean, 
+/**
+ * 图片最大宽度占版心的百分比（40–100）。
+ */
+imageWidth: number, labels: CalloutLabels, 
 /**
  * 仅 HTML：附加样式表。前端用它塞 KaTeX 的 CSS（字体已内联成 data URI），
  * Rust 不持有任何前端资源。

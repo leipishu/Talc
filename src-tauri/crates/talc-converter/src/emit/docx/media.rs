@@ -40,7 +40,7 @@ pub fn from_png(bytes: &[u8]) -> Result<ImageBox, String> {
 pub fn load(store: &Store, src: &str) -> Result<ImageBox, ()> {
     // `Store::load` 同时覆盖本地文件、远程 URL 与 data URL：Word 里没有
     // "链接图片"这回事，三种来源都必须落成字节。
-    let (kind, bytes) = store.load(src).map_err(|_| ())?;
+    let (kind, bytes) = store.load_raster(src).map_err(|_| ())?;
     match kind {
         Kind::Png => dimensions(&bytes),
         Kind::Jpeg => transcode(&bytes),

@@ -41,6 +41,13 @@ pub fn export_table(request: TableExportRequest) -> Result<ExportReport> {
     talc_converter::export_table(&request)
 }
 
+/// 导出弹窗左侧预览：只渲染 HTML 字符串，不落盘。
+#[tauri::command]
+pub fn preview_export(request: ExportRequest) -> Result<String> {
+    let request = tidy(request)?;
+    talc_converter::render_preview(&request)
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {

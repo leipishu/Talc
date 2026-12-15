@@ -97,6 +97,47 @@ fn patch_document(
             }),
         }
     }
+    patch_code_proof(&out)
+}
+
+/// 代码 run 的 rPr 里补 `<w:noProof/>`：Word 默认会对等宽代码做拼写检查，
+/// 满屏红色波浪线非常吵。docx-rs 没有暴露 noProof 字段，只能在打包后补 XML。
+/// 插在 `<w:color>` / `<w:sz>` 之前，保持 OOXML 的 rPr 子元素顺序。
+fn patch_code_proof(xml: &str) -> String {
+    const CLOSE: &str = "</w:rPr>";
+    let mut out = String::with_capacity(xml.len() + 64);
+    let mut at = 0;
+    while let Some(rel) = xml[at..].find("<w:rPr") {
+        let start = at + rel;
+        let Some(open_rel) = xml[start..].find('>') else {
+            break;
+        };
+        let open_end = start + open_rel + 1;
+        let Some(close_rel) = xml[open_end..].find(CLOSE) else {
+            break;
+        };
+        let close = open_end + close_rel;
+        out.push_str(&xml[at..open_end]);
+        let inner = &xml[open_end..close];
+        if inner.contains("w:ascii=\"Consolas\"") && !inner.contains("<w:noProof") {
+            match inner.find("<w:color").or_else(|| inner.find("<w:sz")) {
+                Some(pos) => {
+                    out.push_str(&inner[..pos]);
+                    out.push_str("<w:noProof/>");
+                    out.push_str(&inner[pos..]);
+                }
+                None => {
+                    out.push_str(inner);
+                    out.push_str("<w:noProof/>");
+                }
+            }
+        } else {
+            out.push_str(inner);
+        }
+        out.push_str(CLOSE);
+        at = close + CLOSE.len();
+    }
+    out.push_str(&xml[at..]);
     out
 }
 
@@ -185,5 +226,14 @@ mod tests {
     #[test]
     fn missing_marker_returns_none() {
         assert!(replace_run("<w:p/>", "TALCMATH000009", "<m:oMath/>").is_none());
+    }
+
+    #[test]
+    fn adds_no_proof_to_code_runs() {
+        let xml = r#"<w:r><w:rPr><w:rFonts w:ascii="Consolas"/><w:color w:val="2B2B2E"/><w:sz w:val="18"/></w:rPr><w:t>x</w:t></w:r>"#;
+        let out = patch_code_proof(xml);
+        assert!(out.contains(r#"<w:rFonts w:ascii="Consolas"/><w:noProof/><w:color"#));
+        assert_eq!(out.matches("<w:noProof/>").count(), 1);
+        assert_eq!(patch_code_proof(&out), out);
     }
 }
