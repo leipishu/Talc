@@ -13,7 +13,7 @@ import { isFootnoteRef, pushFootnotes, scanFootnotes } from "./footnotes";
 import { pushInlineMath, scanInlineMath } from "./mathInline";
 import { pushComments, pushHtml } from "./htmlInline";
 import { htmlRevealField } from "./htmlReveal";
-import { footnoteBacklink, footnoteHover } from "./footnoteEdit";
+import { footnoteHover } from "./footnoteEdit";
 import { pushShortcodes } from "./emojiMarks";
 import { pushMentions } from "./mentions";
 import { featureOn } from "../ext/features";
@@ -373,8 +373,7 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
     listDrag,
     // 标记全藏起来之后，链接地址只能点开输入框改；混合模式看得见源码，不需要
     level === "wysiwyg" ? [linkEditor()] : [],
-    // 点定义行跳回引用、悬停看正文：两档都要有，混合模式一样需要能点回去
-    footnoteBacklink(),
+    // 悬停编号看正文：两档都要有，混合模式一样需要
     footnoteHover(),
     EditorView.atomicRanges.of((view) =>
       atomicOf(

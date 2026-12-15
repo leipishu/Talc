@@ -254,11 +254,13 @@
   padding-top: 0.4em;
 }
 /* 引用块：与预览同款竖线 + 淡水洗 + 衬线引号。
-   竖线用 border 画在行盒内，和提示块的 3px 色条同一条边；横向 padding 仍为 0，
-   选区不会从行盒左边缘多涂一条空白。引号是绝对定位的伪元素，不占排版宽度。 */
+   竖线用 border 画在行盒内，和提示块的 3px 色条同一条边；左右内边距与预览一致，
+   正文从引号右侧 34px 处起排。引号是绝对定位的伪元素，不占排版宽度。 */
 .cm-quote {
+  --quote-r: var(--r-md);
+  --quote-pad: 6px;
   position: relative;
-  padding-left: 0 !important;
+  padding: 0 4px 0 34px !important;
   border-left: 2px solid var(--quote-rule);
   color: var(--quote-ink);
   background: linear-gradient(to right, var(--quote-wash), transparent 76%);
@@ -280,12 +282,12 @@
 /* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行。
    单行块两条规则同时生效，四个圆角自然凑齐，不需要第三条重复规则。 */
 .cm-quote.cm-quote-first {
-  border-radius: 6px 6px 0 0;
-  padding-top: 6px !important;
+  border-radius: 0 var(--quote-r) 0 0;
+  padding-top: var(--quote-pad) !important;
 }
 .cm-quote.cm-quote-last {
-  border-radius: 0 0 6px 6px;
-  padding-bottom: 6px !important;
+  border-radius: 0 0 var(--quote-r) 0;
+  padding-bottom: var(--quote-pad) !important;
 }
 .cm-code-line {
   background: var(--bg-inset);
@@ -418,18 +420,23 @@
   padding: 0 1px;
   cursor: pointer;
 }
-/* 两个脚注之间的正文：抵消 Superscript 扩展把整段误判成链接带上的链接色。
-   高亮样式会给内层 span 单独上色，只写外层类挡不住，必须连后代一起压回。 */
-.cm-fn-gap,
-.cm-fn-gap * {
-  color: var(--text);
+/* 两个脚注之间的正文 / 脚注定义里被误判成 URL 的正文：抵消 Superscript 扩展
+   把整段误判成链接带上的链接色与下划线。高亮样式会给内层 span 单独上色，
+   只写外层类挡不住，必须连后代一起压回。 */
+.cm-content .cm-fn-gap,
+.cm-content .cm-fn-gap *,
+.cm-content .cm-fn-tok,
+.cm-content .cm-fn-tok * {
+  text-decoration: none;
 }
-/* 脚注定义行：整行点回引用，悬停给一点反馈（提示文案走 title） */
-.cm-fn-def {
-  cursor: pointer;
+.cm-content .cm-fn-gap,
+.cm-content .cm-fn-gap * {
+  color: var(--text-1);
 }
-.cm-fn-def:hover {
-  background: var(--accent-soft);
+/* 源码模式的脚注标记：`[^1]` 与 `[^1]:` 保留语法色，但不再套链接下划线 */
+.cm-content .cm-fn-tok,
+.cm-content .cm-fn-tok * {
+  color: var(--md-link);
 }
 /* ── 源码模式：按语法分色 ─────────────────────────────────
    语法树里所有包裹符号都是同一个 tag（processingInstruction），
@@ -1718,10 +1725,12 @@
 /* 提示块自带底色。竖线用 border 画，别用 ::before：
    引用块的竖线是绝对定位的伪元素，谁占了同一个 ::before 谁就被压成 3px 宽的竖排文字。 */
 .cm-callout {
+  --quote-r: 8px;
+  --quote-pad: 10px;
   background: var(--callout-bg);
   border-left: 3px solid var(--callout);
-  border-radius: 6px;
-  padding-inline: 10px !important;
+  color: var(--text-1);
+  padding-inline: 14px !important;
 }
 .cm-callout::before {
   content: none;

@@ -2,7 +2,7 @@ import type { EditorState } from "@codemirror/state";
 import { Decoration, WidgetType } from "@codemirror/view";
 import type { EditorView } from "@codemirror/view";
 import { t } from "../i18n";
-import { HIDE, markOf } from "./deco";
+import { markOf } from "./deco";
 import type { Clip, Sink } from "./marks";
 
 /** 脚注：`[^1]` 是引用，`[^1]: 正文` 是定义。
@@ -106,11 +106,49 @@ function definitionOf(state: EditorState, label: string): number | null {
   return at < 0 ? null : at + needle.length;
 }
 
-/** 定义行：类名负责悬停反馈，title 负责说清楚"点了会怎样"。 */
-const DEF_LINE = Decoration.line({
-  class: "cm-fn-def",
-  attributes: { title: t("editor.footnote.back") },
-});
+/** 找到第一个 `[^label]` 引用（跳过 `[^label]:` 定义行）。 */
+function firstReferenceOf(state: EditorState, label: string): number | null {
+  const needle = `[^${label}]`;
+  const text = state.doc.toString();
+  let at = text.indexOf(needle);
+  while (at >= 0) {
+    if (text[at + needle.length] !== ":") return at + needle.length;
+    at = text.indexOf(needle, at + needle.length);
+  }
+  return null;
+}
+
+/** 定义行开头的编号：点击跳回正文里第一个引用。
+ *  只让编号可点，后面的正文保持普通文本，不再整行悬停 / 点击跳转。 */
+class FootnoteDefWidget extends WidgetType {
+  constructor(private readonly label: string) {
+    super();
+  }
+
+  override eq(other: FootnoteDefWidget): boolean {
+    return other.label === this.label;
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const sup = document.createElement("sup");
+    sup.className = "cm-fn cm-sup";
+    sup.textContent = this.label;
+    sup.title = t("editor.footnote.back");
+    sup.addEventListener("mousedown", (event) => event.preventDefault());
+    sup.addEventListener("click", (event) => {
+      const picked = window.getSelection();
+      if (picked && !picked.isCollapsed) return;
+      event.preventDefault();
+      const target = firstReferenceOf(view.state, this.label);
+      if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
+    });
+    return sup;
+  }
+
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
 
 /** 同一行里连着两个脚注时，`[^1]，还有第二个[^2]` 会被 Superscript 扩展
  *  解析成一个横跨整段的 Link，中间那句普通文字也跟着套上链接色。
@@ -150,12 +188,10 @@ export function pushFootnotes(sink: Sink, hideMarks: boolean, found: Footnotes):
 
   for (const def of found.defs) {
     const line = sink.state.doc.lineAt(def.from);
-    if (line.from >= sink.clip.from && line.from <= sink.clip.to) {
-      // 整行可点回引用：title 是最省事的显式提示，不占版面
-      sink.out.push(DEF_LINE.range(line.from));
-    }
     if (!hideMarks) continue;
-    sink.out.push(HIDE.range(def.from, def.to));
+    sink.out.push(
+      Decoration.replace({ widget: new FootnoteDefWidget(def.label) }).range(def.from, def.to),
+    );
     const rest = sink.state.doc.sliceString(def.to, line.to).trim();
     if (rest) {
       const at = line.from + line.text.indexOf(rest);

@@ -104,6 +104,15 @@ function followLink(event: MouseEvent, mode: FeatureMode, path: () => string): v
     noteEmbedHost()?.openWiki(path(), decode(href.slice("#wikilink:".length)));
     return;
   }
+  // 脚注引用 ↔ 文末定义：WebView 里直接改 hash 不会滚动预览容器，这里自己定位。
+  if (href.startsWith("#fn-") || href.startsWith("#fnref-")) {
+    const root = anchor.closest(".pv");
+    const target = root?.querySelector<HTMLElement>(`[id="${CSS.escape(href.slice(1))}"]`);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ block: "center" });
+    return;
+  }
   if (/^https?:/i.test(href)) {
     event.preventDefault();
     void openExternal(href).catch(() => window.open(href, "_blank", "noopener"));
