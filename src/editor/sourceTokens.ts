@@ -6,9 +6,11 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
-import type { Range } from "@codemirror/state";
+import type { EditorState, Range } from "@codemirror/state";
 import { lineOf, markOf } from "./deco";
 import { frontMatterRange } from "./frontMatterField";
+import { isFootnoteRef, scanFootnotes } from "./footnotes";
+import type { FootnoteDef, FootnoteRef, Footnotes } from "./footnotes";
 
 /** 源码模式下按语法节点上色。
  *
@@ -44,10 +46,56 @@ const TOKEN: Record<string, string> = {
 /** front-matter 的键名：`title:`、`tags:` 这类顶格的 `名字 + 冒号`。 */
 const FRONT_KEY = /^([A-Za-z0-9_][\w.-]*)(\s*:)/;
 
+/** 源码模式的脚注标记：`[^1]` / `[^1]:` 用语法色，但不再套链接下划线。
+ *  inclusive 让这层装饰包在语法高亮的内层 span 外面，后代选择器才压得住。 */
+const FN_TOK = Decoration.mark({ class: "cm-fn-tok", inclusive: true });
+/** 假链接覆盖到的普通正文（两个脚注之间、被误判成 URL 的定义正文）压回正文色。 */
+const FN_GAP = Decoration.mark({ class: "cm-fn-gap", inclusive: true });
+
+/** 给脚注引用与定义标记上色，并把同一行里被解析器连成整段 Link 的区间登记出来。 */
+function pushFootnoteMarks(state: EditorState, found: Footnotes, out: Range<Decoration>[]): void {
+  const byLine = new Map<number, FootnoteRef[]>();
+  for (const ref of found.refs) {
+    const line = state.doc.lineAt(ref.from).number;
+    const list = byLine.get(line) ?? [];
+    list.push(ref);
+    byLine.set(line, list);
+  }
+  for (const list of byLine.values()) {
+    list.sort((a, b) => a.from - b.from);
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (!first || !last) continue;
+    if (list.length > 1) out.push(FN_GAP.range(first.from, last.to));
+    for (const ref of list) out.push(FN_TOK.range(ref.from, ref.to));
+  }
+  for (const def of found.defs) out.push(FN_TOK.range(def.from, def.to));
+}
+
+/** `[^1]: 正文` 被解析成 LinkReference 时，整段正文会落进一个 URL 节点；
+ *  把正文区间标成普通文本，去掉链接色与下划线。带行内格式的定义不会被解析成
+ *  LinkReference，走的是普通 Paragraph 分支，行内代码 / 强调仍照常高亮。 */
+function pushDefBody(
+  state: EditorState,
+  from: number,
+  defs: FootnoteDef[],
+  out: Range<Decoration>[],
+): void {
+  const def = defs.find((item) => item.from === from);
+  if (!def) return;
+  const line = state.doc.lineAt(def.from);
+  if (line.to > def.to) out.push(FN_GAP.range(def.to, line.to));
+}
+
 function build(view: EditorView): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
   const front = frontMatterRange(state);
+  const footnotes = scanFootnotes(state, {
+    from: view.viewport.from,
+    to: view.viewport.to,
+  });
+  pushFootnoteMarks(state, footnotes, out);
 
   // front-matter：整段压回正文样式（YAML 里的 `#`、`---` 会被 markdown 语法树
   // 当成标题与分隔线），再单独给分隔线和键名上色——元数据要一眼看出边界和字段，
@@ -74,6 +122,13 @@ function build(view: EditorView): DecorationSet {
     enter: (node) => {
       // 元数据块里的语法节点不上色，避免 YAML 被当成标题/分隔线
       if (front && node.from >= front.from && node.to <= front.to) return false;
+      // 脚注在 lezer 里被误解析成链接 / 引用式链接：整棵子树跳过，
+      // 交给 pushFootnoteMarks 统一上色（与直观 / 混合模式的跳过口径一致）
+      if (node.name === "Link" && isFootnoteRef(state, node.from)) return false;
+      if (node.name === "LinkReference" && isFootnoteRef(state, node.from)) {
+        pushDefBody(state, node.from, footnotes.defs, out);
+        return false;
+      }
       const cls = TOKEN[node.name];
       if (cls) out.push(markOf(cls).range(node.from, node.to));
     },

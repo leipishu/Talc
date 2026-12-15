@@ -9,7 +9,6 @@ import { closeExtEditor, type ExtEdit } from "./store";
 import { Button } from "../kit/core/Button";
 import { IconButton } from "../kit/core/IconButton";
 import { Dialog } from "../kit/overlay/Dialog";
-import "./ext.css";
 
 const TITLES: Record<ExtKind, MessageKey> = {
   math: "ext.title.math",

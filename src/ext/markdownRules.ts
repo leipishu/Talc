@@ -1,6 +1,13 @@
 import type { MarkdownIt } from "markdown-it";
 import type { FeatureFlags } from "../app/features";
 import { escapeHtml } from "./html";
+import { installFootnotes } from "./footnotes";
+import { installHtml } from "./htmlRules";
+import { installTaskList } from "./taskList";
+import { EMOJI } from "./emoji";
+import { profileUrl, scanMentions } from "./github";
+import type { StateCore, Token } from "markdown-it";
+import { inlineMathAt } from "./mathScan";
 import type { ExtKind } from "./blockSource";
 
 /** 渲染时由 `md.render(src, { flags })` 带进来：开关是模式级的，
@@ -99,26 +106,11 @@ function installMathBlock(md: MarkdownIt): void {
 function installMathInline(md: MarkdownIt): void {
   md.inline.ruler.before("escape", "talc_math_inline", (state, silent) => {
     if (!envFlags(state.env)?.math) return false;
-    if (state.src.charCodeAt(state.pos) !== 0x24) return false;
-    if (state.src.charCodeAt(state.pos + 1) === 0x24) return false;
-
-    let end = state.pos + 1;
-    while (end < state.posMax) {
-      const ch = state.src.charCodeAt(end);
-      if (ch === 0x5c) {
-        end += 2;
-        continue;
-      }
-      if (ch === 0x24) break;
-      if (ch === 0x0a) return false;
-      end++;
-    }
-    if (end >= state.posMax || end === state.pos + 1) return false;
-
-    const tex = state.src.slice(state.pos + 1, end);
-    if (/^\s|\s$/.test(tex) || /^[\d\s.,]+$/.test(tex)) return false;
-    if (!silent) state.push("math_inline", "math", 0).content = tex;
-    state.pos = end + 1;
+    // 与编辑器共用同一套识别口径：两边各写一份正则迟早会漂移
+    const span = inlineMathAt(state.src, state.pos, state.posMax);
+    if (!span) return false;
+    if (!silent) state.push("math_inline", "math", 0).content = span.tex;
+    state.pos = span.to;
     return true;
   });
 }
@@ -128,9 +120,79 @@ function installRenderers(md: MarkdownIt): void {
   md.renderer.rules.math_inline = (tokens, idx) => inlinePlaceholder(tokens[idx].content);
 }
 
+/** `:rocket:` 之类的 GitHub shortcode。认不出来的保持原样。 */
+function installEmoji(md: MarkdownIt): void {
+  md.inline.ruler.before("text", "talc_emoji", (state, silent) => {
+    if (state.src.charCodeAt(state.pos) !== 0x3a) return false;
+    const rest = state.src.slice(state.pos, state.posMax);
+    const match = /^:([a-z0-9_+-]+):/.exec(rest);
+    if (!match) return false;
+    const emoji = EMOJI[match[1]];
+    if (!emoji) return false;
+    if (!silent) state.push("text", "", 0).content = emoji;
+    state.pos += match[0].length;
+    return true;
+  });
+}
+
+/** `@octocat` → GitHub 主页。
+ *
+ *  做成 core 规则而不是 inline 规则：inline 规则对链接文字同样生效，
+ *  `[看 @octocat](url)` 会渲染成嵌套的 `<a>`。core 规则在 inline 之后跑，
+ *  能看见 `link_open` / `link_close`，链接里的文字直接跳过。 */
+function expandMentions(state: StateCore): void {
+  for (const token of state.tokens) {
+    if (token.type !== "inline" || !token.children) continue;
+    const next: Token[] = [];
+    let inLink = 0;
+    for (const child of token.children) {
+      if (child.type === "link_open") inLink += 1;
+      if (child.type === "link_close") inLink -= 1;
+      if (inLink > 0 || child.type !== "text" || !child.content.includes("@")) {
+        next.push(child);
+        continue;
+      }
+      next.push(...mentionTokens(state, child.content));
+    }
+    token.children = next;
+  }
+}
+
+/** 把一段文字拆成「文字 + 提及链接」的 token 序列。 */
+function mentionTokens(state: StateCore, text: string): Token[] {
+  const out: Token[] = [];
+  let at = 0;
+  for (const mention of scanMentions(text, 0)) {
+    if (mention.from > at) {
+      const plain = new state.Token("text", "", 0);
+      plain.content = text.slice(at, mention.from);
+      out.push(plain);
+    }
+    const open = new state.Token("link_open", "a", 1);
+    open.attrSet("href", profileUrl(mention.login));
+    open.attrJoin("class", "gh-mention");
+    const body = new state.Token("text", "", 0);
+    body.content = text.slice(mention.from, mention.to);
+    const close = new state.Token("link_close", "a", -1);
+    out.push(open, body, close);
+    at = mention.to;
+  }
+  if (at < text.length) {
+    const tail = new state.Token("text", "", 0);
+    tail.content = text.slice(at);
+    out.push(tail);
+  }
+  return out;
+}
+
 export function installExtensions(md: MarkdownIt): void {
   installFence(md);
   installMathBlock(md);
   installMathInline(md);
   installRenderers(md);
+  installFootnotes(md);
+  installHtml(md);
+  installTaskList(md);
+  md.core.ruler.push("talc_mentions", expandMentions);
+  installEmoji(md);
 }

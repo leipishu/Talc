@@ -20,3 +20,6 @@ design/
 
 # 本地测试用的站点仓库（各框架 fixture），不入库
 /test/
+
+# 本机专用的 cargo 配置（构建产物的落盘位置与这台机器的安全策略有关），不入库
+src-tauri/.cargo/

@@ -108,3 +108,71 @@ describe("renderArticle 的扩展块", () => {
     expect(html).not.toContain('data-code="graph TD\n  A["');
   });
 });
+
+describe("长文格式回归（test/long.md）", () => {
+  it("自动链接、邮箱、裸 URL、裸域名都保留文字", () => {
+    const html = renderArticle(
+      "自动链接：<https://www.rust-lang.org/>\n\n裸 URL：https://example.com/path?q=rust&lang=zh\n",
+      NONE,
+    ).html;
+    expect(html).toContain(">https://www.rust-lang.org/<");
+    expect(html).toContain(">https://example.com/path?q=rust&amp;lang=zh<");
+  });
+
+  it("脚注按引用顺序编号，文末成节", () => {
+    const html = renderArticle("第一[^b]，第二[^a]。\n\n[^a]: A\n[^b]: B\n", NONE).html;
+    expect(html).toContain('id="fnref-1"');
+    expect(html).toContain('<li id="fn-1"><a class="cm-fn cm-sup" href="#fnref-1">1</a> B</li>');
+    expect(html).toContain('<li id="fn-2"><a class="cm-fn cm-sup" href="#fnref-2">2</a> A</li>');
+    // 定义行本身不该出现在正文里，也不带回链箭头
+    expect(html).not.toContain("[^a]:");
+    expect(html).not.toContain("↩");
+    expect(html).not.toContain("fn-back");
+  });
+
+  it("同一条脚注被多次引用时，引用元素 id 不重复", () => {
+    const html = renderArticle("第一[^1]，又见[^1]。\n\n[^1]: A\n", NONE).html;
+    expect(html).toContain('id="fnref-1"');
+    expect(html).toContain('id="fnref-1-2"');
+  });
+
+  it("行内 HTML 映射成排版标签，注释不出现", () => {
+    const html = renderArticle(
+      "<b>粗</b>、<i>斜</i>、<kbd>Ctrl</kbd>、<mark>高亮</mark>、H<sub>2</sub>O、x<sup>2</sup>。\n\n<!-- 注释 -->\n",
+      NONE,
+    ).html;
+    expect(html).toContain("<strong>粗</strong>");
+    expect(html).toContain("<em>斜</em>");
+    expect(html).toContain("<kbd>Ctrl</kbd>");
+    expect(html).toContain("<mark>高亮</mark>");
+    expect(html).toContain("H<sub>2</sub>O");
+    expect(html).not.toContain("<!--");
+  });
+
+  it("details 块内的 Markdown 仍然按 Markdown 解析", () => {
+    const html = renderArticle(
+      "<details>\n<summary>展开</summary>\n\n- 条目\n\n</details>\n",
+      NONE,
+    ).html;
+    expect(html).toContain("<details>");
+    expect(html).toContain("<summary>展开</summary>");
+    expect(html).toContain("<li>条目</li>");
+  });
+
+  it("javascript: 链接不会进入产物", () => {
+    const html = renderArticle('<a href="javascript:alert(1)">x</a>', NONE).html;
+    expect(html).not.toContain("javascript:");
+  });
+
+  it("任务列表渲染成复选框", () => {
+    const html = renderArticle("- [x] 做完\n- [ ] 未做\n", NONE).html;
+    expect(html).toContain('class="task-check" disabled checked');
+    expect(html).toContain('class="task-check" disabled>');
+    expect(html).not.toContain("[x]");
+  });
+
+  it("连续两个块级公式都成为独立块", () => {
+    const html = renderArticle("$$\na\n$$\n\n$$\nb\n$$", ALL).html;
+    expect(html.match(/data-ext-math/g)?.length).toBe(2);
+  });
+});

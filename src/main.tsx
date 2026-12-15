@@ -13,10 +13,13 @@ import { mark, measure, measureFromOrigin } from "./perf/marks";
  *   4. app     外壳布局
  *   5. motion  动效，必须最后（它要覆盖前面的过渡）
  * 以前 notes.css / settings.css / ext.css 由组件自己 import，层叠顺序取决于
- * 模块图——这是隐性的顺序依赖，改一个 import 就可能改掉别人的样式。 */
+ * 模块图——这是隐性的顺序依赖，改一个 import 就可能改掉别人的样式。
+ * ext.css 里的 .ext-block 是编辑器块级 widget 的渲染骨架，必须与主样式一起到货：
+ * 等扩展弹窗再注入会在编辑器建立之后改行高，CM 的高度图跟不上，点击落点就会偏。 */
 import "./styles/tokens.css";
 import "./styles/kit.css";
 import "./styles/panels.css";
+import "./ui/ext/ext.css";
 import "./styles/app.css";
 import "./styles/motion.css";
 

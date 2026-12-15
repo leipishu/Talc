@@ -35,6 +35,7 @@ export const MENU_ITEMS: MenuItemId[] = [
   "code",
   "link",
   "wiki",
+  "footnote",
   "h1",
   "h2",
   "h3",

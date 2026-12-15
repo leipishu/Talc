@@ -12,10 +12,17 @@ export function installLinkGuard(): () => void {
     const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
     if (!anchor) return;
 
+    const href = anchor.getAttribute("href") ?? "";
+    // 页内锚点（双链 / 脚注）交给组件自己的点击处理：只拦住 WebView 的默认导航，
+    // 不阻断冒泡，否则预览里的脚注跳转永远收不到 click。
+    if (href.startsWith("#")) {
+      event.preventDefault();
+      return;
+    }
+
     event.preventDefault();
     event.stopPropagation();
 
-    const href = anchor.getAttribute("href") ?? "";
     if (!EXTERNAL.test(href)) return;
     void openExternal(href).catch(() => undefined);
   };

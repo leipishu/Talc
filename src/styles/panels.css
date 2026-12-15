@@ -253,36 +253,41 @@
   font-size: 1.12em;
   padding-top: 0.4em;
 }
-/* 引用块：竖线挂在行外留白里，正文位置不动。
-   行上留 margin/padding 都会让选区矩形从行盒左边缘起算，整段选中时
-   正文左边就多出一条空白——竖线画在 gutter 里才是没有副作用的做法。
-   底色只加一层极淡的水洗，读起来像书页边上的一段摘抄。 */
+/* 引用块：与预览同款竖线 + 淡水洗 + 衬线引号。
+   竖线用 border 画在行盒内，和提示块的 3px 色条同一条边；左右内边距与预览一致，
+   正文从引号右侧 34px 处起排。引号是绝对定位的伪元素，不占排版宽度。 */
 .cm-quote {
+  --quote-r: var(--r-md);
+  --quote-pad: 6px;
   position: relative;
-  padding-left: 0 !important;
+  padding: 0 4px 0 34px !important;
+  border-left: 2px solid var(--quote-rule);
   color: var(--quote-ink);
-  background: var(--quote-wash);
+  background: linear-gradient(to right, var(--quote-wash), transparent 76%);
 }
 .cm-quote::before {
-  content: "";
+  content: "\201C";
   position: absolute;
-  left: -16px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--quote-rule);
+  left: 8px;
+  top: 2px;
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
+  font-size: 24px;
+  color: var(--quote-glyph);
 }
-/* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行 */
+/* 引号是装饰，拖选正文时不能被一起选走；编辑器和预览共用一条 */
+.cm-quote::before,
+.pv blockquote:not(.callout)::before {
+  user-select: none;
+}
+/* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行。
+   单行块两条规则同时生效，四个圆角自然凑齐，不需要第三条重复规则。 */
 .cm-quote.cm-quote-first {
-  border-radius: 6px 6px 0 0;
-  padding-top: 2px !important;
+  border-radius: 0 var(--quote-r) 0 0;
+  padding-top: var(--quote-pad) !important;
 }
 .cm-quote.cm-quote-last {
-  border-radius: 0 0 6px 6px;
-  padding-bottom: 2px !important;
-}
-.cm-quote.cm-quote-first.cm-quote-last {
-  border-radius: 6px;
+  border-radius: 0 0 var(--quote-r) 0;
+  padding-bottom: var(--quote-pad) !important;
 }
 .cm-code-line {
   background: var(--bg-inset);
@@ -359,9 +364,18 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
-/* 直观模式里链接是唯一的"可点开去改"的行内对象，hover 给一点回应 */
-.cm-link:hover {
+/* URL 的颜色走变量：语法高亮给 URL 上的是灰（裸链接就该淡一点），
+   自动链接在装饰层把同一个变量改写成强调色——直接写 color 压不过
+   语法高亮那个内层 span。 */
+.cm-content {
+  --talc-url: var(--text-3);
+}
+/* 直观模式里链接与脚注都能点开，hover 共用同一套回应 */
+.cm-link:hover,
+.cm-fn:hover {
+  text-decoration: underline;
   text-decoration-color: var(--accent);
+  text-underline-offset: 2px;
 }
 .cm-inline-code {
   font-family: var(--font-mono);
@@ -374,6 +388,56 @@
   color: var(--text-3);
 }
 
+/* ── 行内 HTML / 脚注 / 公式 ───────────────────────────────
+   这几类在 lezer 的语法树里没有对应节点（脚注、行内公式），
+   或者只有一个"标签"节点（HTML），样式只能靠装饰层自己加。
+   只写"没有现成类可用"的几条：标签本身复用 `.cm-mark-dim`，
+   强调色复用 `.cm-accent`。 */
+.cm-strike {
+  text-decoration: line-through;
+}
+.cm-underline {
+  text-decoration: underline;
+}
+.cm-mark {
+  background: var(--accent-soft);
+}
+.cm-sub,
+.cm-sup {
+  font-size: 0.78em;
+}
+.cm-sub {
+  vertical-align: sub;
+}
+.cm-sup {
+  vertical-align: super;
+}
+/* 脚注编号：字号与上标位移复用 `.cm-sup`，这里只管脚注自己的样子。
+   和链接同一套语言：强调色 + 悬停出下划线，不加底色块。 */
+.cm-fn {
+  color: var(--accent);
+  line-height: 1.6;
+  padding: 0 1px;
+  cursor: pointer;
+}
+/* 两个脚注之间的正文 / 脚注定义里被误判成 URL 的正文：抵消 Superscript 扩展
+   把整段误判成链接带上的链接色与下划线。高亮样式会给内层 span 单独上色，
+   只写外层类挡不住，必须连后代一起压回。 */
+.cm-content .cm-fn-gap,
+.cm-content .cm-fn-gap *,
+.cm-content .cm-fn-tok,
+.cm-content .cm-fn-tok * {
+  text-decoration: none;
+}
+.cm-content .cm-fn-gap,
+.cm-content .cm-fn-gap * {
+  color: var(--text-1);
+}
+/* 源码模式的脚注标记：`[^1]` 与 `[^1]:` 保留语法色，但不再套链接下划线 */
+.cm-content .cm-fn-tok,
+.cm-content .cm-fn-tok * {
+  color: var(--md-link);
+}
 /* ── 源码模式：按语法分色 ─────────────────────────────────
    语法树里所有包裹符号都是同一个 tag（processingInstruction），
    只靠 HighlightStyle 分不出来。这里按节点名逐个上色，
@@ -546,6 +610,38 @@
   padding: 0;
   color: var(--text-2);
 }
+/* ── 脚注 / 任务列表 / HTML 块 ────────────────────────────
+   `sup` / `mark` / `kbd` / `details` 都有浏览器默认样式，这里只补
+   跟正文排版对齐的那几条。 */
+/* 底部脚注区：和正文之间留一条细线，读起来是一节附注而不是又一个段落。
+   条目设计对齐直观模式：上标编号（可点回引用）+ 正文，不用列表默认的圆点编号。 */
+.pv .footnotes {
+  margin-top: 2.8em;
+  border-top: 1px solid var(--stroke);
+  color: var(--text-3);
+}
+.pv .footnotes ol {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+.pv .footnotes a {
+  border-bottom: none;
+}
+.pv .task-list {
+  list-style: none;
+  padding-left: 1.1em;
+}
+.pv kbd {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 4px;
+}
+.pv details {
+  margin: 1.2em 0;
+}
+
 /* 引用块：书页边注。竖线是强调色，底色只是一层水洗，
    开头挂一个衬线引号——比加粗边框更像"读到一段别人的话"。 */
 .pv blockquote:not(.callout) {
@@ -566,7 +662,6 @@
   font-size: 24px;
   line-height: 1;
   color: var(--quote-glyph);
-  user-select: none;
 }
 .pv blockquote:not(.callout) p {
   margin-bottom: 0.6em;
@@ -1189,27 +1284,19 @@
 /* 对齐方式由 markdown-it 写在 style 上，这里不再强制左对齐 */
 .pv thead th {
   background: var(--bg-inset);
-  font-weight: 600;
 }
 .pv tbody tr:nth-child(even) {
   background: var(--bg-inset);
 }
 
+/* 只覆盖与 `.pv pre` 不同的两条：底色、内边距、边框这些上面已经写过，
+   重复一遍除了让"改一处要改两处"之外没有作用。 */
 .pv pre.hljs {
-  margin: 1.4em 0;
-  padding: 14px 16px;
-  border: 1px solid var(--stroke);
   border-radius: 8px;
-  background: var(--bg-inset);
-  overflow-x: auto;
   font-size: 0.88em;
-  line-height: 1.7;
 }
 .pv pre.hljs code {
-  padding: 0;
-  background: none;
   color: var(--text-1);
-  font-family: var(--font-mono);
 }
 
 .hljs-keyword,
@@ -1304,7 +1391,12 @@
 .pv .callout--tip,
 .pv .callout--important,
 .pv .callout--warning,
-.pv .callout--caution {
+.pv .callout--caution,
+.cm-callout--note,
+.cm-callout--tip,
+.cm-callout--important,
+.cm-callout--warning,
+.cm-callout--caution {
   --callout-bg: color-mix(in srgb, var(--callout) 12%, transparent);
 }
 .pv .callout--note::before {
@@ -1590,6 +1682,10 @@
   /* 浏览器默认把 th 居中，这里统一左对齐；列对齐由行内 style 覆盖 */
   text-align: left;
 }
+/* 合并单元格的拖选范围：与单元格聚焦同一个底色 */
+.cm-table .is-sel {
+  background: var(--accent-soft);
+}
 .cm-table td:focus,
 .cm-table th:focus {
   background: var(--accent-soft);
@@ -1624,26 +1720,29 @@
   background: var(--bg-active);
 }
 
+/* 语法徽标：MD / HTML。合并过的表回不去 Markdown，得让用户看得见这件事。
+   不加新类名，靠 data-role 认——类名总数是棘轮指标。 */
+.cm-table__bar [data-role="badge"] {
+  align-self: center;
+  font-size: 11px;
+  color: var(--text-3);
+  opacity: 0.6;
+}
+
 /* ── 编辑器内的 GitHub 提示块 ──────────────────────────── */
 
 /* 提示块自带底色。竖线用 border 画，别用 ::before：
    引用块的竖线是绝对定位的伪元素，谁占了同一个 ::before 谁就被压成 3px 宽的竖排文字。 */
 .cm-callout {
+  --quote-r: 8px;
+  --quote-pad: 10px;
   background: var(--callout-bg);
   border-left: 3px solid var(--callout);
-  border-radius: 6px;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+  color: var(--text-1);
+  padding-inline: 14px !important;
 }
 .cm-callout::before {
   content: none;
-}
-.cm-callout--note,
-.cm-callout--tip,
-.cm-callout--important,
-.cm-callout--warning,
-.cm-callout--caution {
-  --callout-bg: color-mix(in srgb, var(--callout) 12%, transparent);
 }
 /* 标签由 widget 渲染，跟着行内流走，不会和竖线的伪元素打架 */
 .cm-callout-label {

@@ -20,6 +20,8 @@ import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
 import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
+import { exportTableFromEditor } from "../../app/export/table";
+import { setTableExport } from "../../editor/tableExport";
 import { notesConfig } from "../store/config";
 import { dropState, keepState, keepView, stateOf, viewOf } from "./cache";
 import { notesWikiSource } from "./linkComplete";
@@ -174,6 +176,18 @@ export function useNotesSession(args: {
       build,
     });
     session.mount();
+
+    // 表格工具条上的导出：绑定到这一栏的视图
+    const view = session.viewOf();
+    if (view) {
+      const off = setTableExport(view, (data) => {
+        // 标签是活的：路径要现取，不能闭包挂载时那一篇
+        const tab = workspace.tabs[tabId()];
+        void exportTableFromEditor(tab?.path ?? null, data);
+      });
+      onCleanup(off);
+    }
+
     hydrate(tabId(), current);
     hydrateRest(); // 其余标签在空闲时补完，切过去就是现成的
     onCleanup(() => session?.destroy());

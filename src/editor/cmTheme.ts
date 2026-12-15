@@ -194,9 +194,12 @@ export const markdownHighlight = syntaxHighlighting(
     { tag: t.strikethrough, textDecoration: "line-through", color: "var(--text-3)" },
     { tag: t.monospace, fontFamily: "var(--font-mono)", color: "var(--code-string)" },
     { tag: t.link, color: "var(--accent)" },
-    { tag: t.url, color: "var(--text-3)" },
+    // 裸 URL 默认淡色；自动链接在装饰层把 --talc-url 改写成强调色
+    { tag: t.url, color: "var(--talc-url)" },
     { tag: [t.processingInstruction, t.contentSeparator], color: "var(--text-3)" },
-    { tag: t.quote, color: "var(--text-2)", fontStyle: "italic" },
+    // 引用正文跟预览保持一致用正体：斜体只留给真正的强调语法，
+    // 否则 GitHub 提示块整段都会歪，和源码模式的预览对不上。
+    { tag: t.quote, color: "var(--text-2)" },
     // 列表正文不再压暗：条目是一段正常内容，灰一档只会让人以为它不可编辑。
     // 标记（圆点 / 编号）的颜色由 `.cm-list-mark` / `.cm-bullet` 单独给。
     { tag: t.meta, color: "var(--text-3)" },

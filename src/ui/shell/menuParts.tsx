@@ -16,6 +16,8 @@ export function Item(props: { label: string; danger?: boolean; on?: boolean; run
     <button
       class="ctx__item"
       classList={{ "is-danger": props.danger, "is-on": props.on }}
+      // 别让菜单项抢焦点：表格单元格里的选区要靠它活着，抢走就会先触发一次写回
+      onMouseDown={(event) => event.preventDefault()}
       onClick={() => props.run()}
     >
       {props.label}

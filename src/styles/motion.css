@@ -245,9 +245,6 @@
 .paper__empty {
   animation: m-fade var(--t-slow) var(--ease);
 }
-.panel-empty {
-  animation: m-rise var(--t-mid) var(--ease-out);
-}
 
 /* ── 控件：按下有回弹感，切换有底色过渡 ───────────────────
  * 按钮类（.ui-btn / .ui-icon-btn）的过渡与按下反馈已经在 kit.css 的

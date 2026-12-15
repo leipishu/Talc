@@ -23,12 +23,15 @@ import {
   setTabText,
   stateFor,
   tabScroll,
+  tabById,
 } from "../app/modes/store";
 import type { LeafId } from "../app/modes/types";
 import { settings } from "../app/settings";
 import { reportCursor } from "../app/cursor";
 import { countWords } from "../app/text";
 import { refreshVault, vault } from "../app/vault";
+import { exportTableFromEditor } from "../app/export/table";
+import { setTableExport } from "./tableExport";
 import { saveAttachment, saveAttachmentRaw, siteAssetDirs } from "../ipc";
 import { createEditorState } from "./kit/base";
 import { attachments } from "./kit/modules/attachments";
@@ -217,6 +220,19 @@ function useExtRefresh(session: () => EditorSession | undefined): void {
   createEffect(on(extensions, () => session()?.refresh(), { defer: true }));
 }
 
+/** 表格工具条上的导出：绑定到这一栏的视图，分屏时两栏各导各的。 */
+function useTableExport(ctx: ModeContextValue, pane: () => LeafId, session: EditorSession): void {
+  const view = session.viewOf();
+  if (!view) return;
+  onCleanup(
+    setTableExport(view, (data) => {
+      // 标签是活的：这里不能把挂载时那一篇的路径闭包进来
+      const tab = tabById(ctx.id, paneTab(ctx.id, pane()));
+      void exportTableFromEditor(tab?.path ?? null, data);
+    }),
+  );
+}
+
 export function useBlogSession(args: {
   host: () => HTMLElement | undefined;
   ctx: ModeContextValue;
@@ -245,6 +261,8 @@ export function useBlogSession(args: {
       onRebuild: () => rebuild.reapply?.(),
     });
     resume(session, ctx, pane);
+
+    useTableExport(ctx, pane, session);
 
     // 恢复出来的标签只有路径：正文补读回来之后原地换掉空文档
     whenLoaded(ctx.id, paneTab(ctx.id, pane()), (text) => session?.adoptText(text));

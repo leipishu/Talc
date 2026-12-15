@@ -2,6 +2,15 @@ import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, WidgetType } from "@codemirror/view";
 import { HIDE, markOf } from "./deco";
 
+/** 自动链接：语法高亮给 URL 上的是灰，这里把配色变量改写成强调色。
+ *  不能直接写 `color`——高亮类落在这个 span 的内层，内层的 color 永远赢。 */
+const AUTOLINK = Decoration.mark({
+  class: "cm-link",
+  attributes: {
+    style: "--talc-url: var(--accent); text-decoration: underline; text-underline-offset: 2px",
+  },
+});
+
 /** 无序列表的标记换成一个真正的圆点，所见即所得下才像个列表。 */
 class BulletWidget extends WidgetType {
   override toDOM(): HTMLElement {
@@ -15,15 +24,16 @@ class BulletWidget extends WidgetType {
   }
 }
 
+/** 这些标记在直观模式下整段收起。`URL` / `LinkTitle` / `LinkLabel` 不在这里：
+ *  它们有的是"链接目标"，有的就是正文本身（自动链接、裸 URL），
+ *  一刀切收掉会让整行只剩冒号。见 `handleInline` 里的分岔。 */
 const HIDDEN_MARKS = new Set([
   "HeaderMark",
   "EmphasisMark",
   "CodeMark",
   "LinkMark",
   "StrikethroughMark",
-  "LinkTitle",
   "QuoteMark",
-  "URL",
 ]);
 
 export const INLINE: Record<string, string> = {
@@ -31,6 +41,9 @@ export const INLINE: Record<string, string> = {
   Emphasis: "cm-em",
   InlineCode: "cm-inline-code",
   Link: "cm-link",
+  // 自动链接与裸 URL：语法树里是 `Autolink` / 裸 `URL`，
+  // 不给它们 cm-link 的话，正文里就是一串没有下划线的普通文字
+  Autolink: "cm-link",
 };
 
 /** `[[双链]]` 会被 markdown 解析器当成"快捷引用链接"：外层的 `[` 与 `]` 是 LinkMark。
@@ -47,6 +60,12 @@ export function isWikiMark(state: EditorState, from: number, to: number): boolea
   return false;
 }
 
+/** 这个 URL 节点是不是"链接目标"（`[文字](这里)` 里括号中间那段）。
+ *  自动链接 `<url>`、裸 URL、裸域名里的 URL 就是可见文字，前面不是 `(`。 */
+function isDestination(state: EditorState, from: number): boolean {
+  return from > 0 && state.doc.sliceString(from - 1, from) === "(";
+}
+
 export interface InlineCtx {
   state: EditorState;
   out: Range<Decoration>[];
@@ -60,39 +79,74 @@ export interface InlineCtx {
  *  一起吃掉会把"粗体"和"后面"粘成一串。 */
 const BLOCK_PREFIX = new Set(["HeaderMark", "ListMark", "QuoteMark"]);
 
+function pushListMark(from: number, to: number, end: number, ctx: InlineCtx): void {
+  const source = ctx.state.doc.sliceString(from, to);
+  if (ctx.hideMarks && /^[-*+]$/.test(source)) {
+    // 任务列表的方框自己就是条目符号，再画一个圆点就成了两个
+    const rest = ctx.state.doc.sliceString(end, Math.min(end + 4, ctx.state.doc.length));
+    ctx.out.push(
+      /^\s*\[[ xX]\]/.test(rest)
+        ? HIDE.range(from, end)
+        : Decoration.replace({ widget: new BulletWidget() }).range(from, end),
+    );
+    return;
+  }
+  // 有序编号（以及混合模式下的圆点）保留原文，只换颜色：改内容会让行宽跳动
+  ctx.out.push(markOf("cm-list-mark").range(from, to));
+}
+
+/** 引用式链接的定义行（`[ref]: url "标题"`）不是正文：压暗，别和内容抢注意力。 */
+function pushReferenceMark(from: number, to: number, ctx: InlineCtx): void {
+  ctx.out.push(markOf("cm-mark-dim").range(from, to));
+}
+
 /** 行内标记的处理：混合模式压暗，所见即所得整段收起。
- *  直观模式没有"正在输入就露出"的例外——见 `marks.ts` 里那段说明。 */
-export function handleInline(name: string, from: number, to: number, ctx: InlineCtx): boolean {
+ *  直观模式没有"正在输入就露出"的例外——见 `marks.ts` 里那段说明。
+ *
+ *  `parent` 是父节点名：`LinkLabel` 在 `[文字][引用]` 里是标记，
+ *  在 `[引用]: url` 的定义行里却是正文。 */
+export function handleInline(
+  name: string,
+  from: number,
+  to: number,
+  ctx: InlineCtx,
+  parent?: string,
+): boolean {
   if (ctx.hidden.has(from)) return true;
 
   const next = ctx.state.doc.sliceString(to, to + 1);
   const end = BLOCK_PREFIX.has(name) && next === " " ? to + 1 : to;
 
   if (name === "ListMark") {
-    const source = ctx.state.doc.sliceString(from, to);
-    if (ctx.hideMarks && /^[-*+]$/.test(source)) {
-      // 任务列表的方框自己就是条目符号，再画一个圆点就成了两个
-      const rest = ctx.state.doc.sliceString(end, Math.min(end + 4, ctx.state.doc.length));
-      ctx.out.push(
-        /^\s*\[[ xX]\]/.test(rest)
-          ? HIDE.range(from, end)
-          : Decoration.replace({ widget: new BulletWidget() }).range(from, end),
-      );
-      return true;
-    }
-    // 有序编号（以及混合模式下的圆点）保留原文，只换颜色：改内容会让行宽跳动
-    ctx.out.push(markOf("cm-list-mark").range(from, to));
+    pushListMark(from, to, end, ctx);
     return true;
   }
 
-  if (!HIDDEN_MARKS.has(name)) return false;
+  // 裸 URL / 裸域名 / 自动链接里的地址：它就是正文，藏掉等于把这句话删了。
+  // `<https://…>` 与 `<a@b.c>` 按链接样式（和 markdown 链接一致）；
+  // 裸 URL 保持原来的淡色——它在正文里只是"一个地址"，不是可点的链接。
+  if (name === "URL" && !isDestination(ctx.state, from)) {
+    // 自动链接：把 URL 的配色变量改写成强调色，并补下划线
+    if (parent === "Autolink") {
+      ctx.out.push(AUTOLINK.range(from, to));
+    }
+    return true;
+  }
+
+  // 引用式链接的标签与标题：在链接里是标记，在定义行里是正文
+  const definition = (name === "LinkLabel" || name === "LinkTitle") && parent !== "Link";
+  if (definition) {
+    pushReferenceMark(from, to, ctx);
+    return true;
+  }
+
+  if (!isMark(name)) return false;
   if (isWikiMark(ctx.state, from, to)) return true;
 
-  if (!ctx.hideMarks) {
-    ctx.out.push(markOf("cm-mark-dim").range(from, end));
-    return true;
-  }
-
-  ctx.out.push(HIDE.range(from, end));
+  ctx.out.push(ctx.hideMarks ? HIDE.range(from, end) : markOf("cm-mark-dim").range(from, end));
   return true;
+}
+
+function isMark(name: string): boolean {
+  return HIDDEN_MARKS.has(name) || name === "URL" || name === "LinkTitle" || name === "LinkLabel";
 }

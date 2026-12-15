@@ -18,6 +18,20 @@ fn app_ready(window: tauri::WebviewWindow) -> Result<(), String> {
 }
 
 pub fn run() {
+    let mut context = tauri::generate_context!();
+
+    // Windows 开发构建：工作区常被 IDE 标记为 Low 完整性级别。若 target 放在工作区内，
+    // 宿主 exe 是 Low 的，而 WebView2 默认把 profile 写在 Medium 的 %LOCALAPPDATA%，
+    // 创建 controller 会失败并报 0x800700AA（请求的资源在使用中）。把 dev 数据目录
+    // 放到 exe 同级的 webview-data，让两者处于同一完整性级别；release 不受影响。
+    #[cfg(all(debug_assertions, target_os = "windows"))]
+    {
+        context.config_mut().app.app_directories_override =
+            Some(tauri::utils::config::AppDirectoriesOverride::Root(
+                std::path::PathBuf::from("webview-data"),
+            ));
+    }
+
     let builder = tauri::Builder::default()
         // 单实例插件必须第一个注册：第二次启动时它拦下新进程，把命令行交给
         // 已经在跑的那个窗口，双击第二篇 `.md` 才不会开出第二个 Talc。
@@ -52,6 +66,10 @@ pub fn run() {
                     }
                 }
             });
+
+            // 导出的字体扫描与样式表编译放在启动后的空闲窗口：
+            // 第一次点"导出"时不必再等这几百毫秒。
+            std::thread::spawn(talc_converter::warm);
 
             // 索引对账：监听会丢事件，30 秒拉一次磁盘与索引的差集
             let host = app.state::<IndexHost>().inner().clone();
@@ -129,6 +147,8 @@ pub fn run() {
             commands::site::site_theme_cancel,
             commands::site::site_git_available,
             commands::site::site_theme_update,
+            commands::export::export_document,
+            commands::export::export_table,
             commands::dev::dev_command,
             commands::dev::dev_run_task,
             commands::dev::site_scripts,
@@ -163,7 +183,7 @@ pub fn run() {
 
     // 用 build + run 而不是 run()：macOS 的“用 Talc 打开”走的是系统事件
     // （`Opened`），不在命令行里，只有拿到事件回调才收得到。
-    let app = match builder.build(tauri::generate_context!()) {
+    let app = match builder.build(context) {
         Ok(app) => app,
         Err(error) => {
             eprintln!("talc: failed to start: {error}");

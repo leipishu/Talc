@@ -8,7 +8,10 @@ import { extKindOf } from "../ext/blockSource";
 import { pushExtBlocks } from "./extBlocks";
 import { fenceClosed } from "./fence";
 import { mayCreateBlock } from "./structural";
-import { parseTable, TableWidget } from "./tableWidget";
+import { TableWidget } from "./table/view";
+import { parseGfm } from "./table/gfm";
+import { scanHtmlTable } from "./table/html";
+import { isHtmlRevealed, revealHtml } from "./htmlReveal";
 import { EditorView, Decoration, WidgetType, type DecorationSet } from "@codemirror/view";
 import { StateField, type EditorState, type Range, type Transaction } from "@codemirror/state";
 import {
@@ -53,42 +56,63 @@ export function pushTableLines(sink: Sink, hideMarks: boolean): void {
   }
 }
 
-/** 表格整块换成可编辑的真表格；混合模式仍显示源码。 */
+/** 表格整块换成可编辑的真表格。两档"看得见排版"的视图都渲染：
+ *  混合模式也把表格摊开，但每张表留一个「源码」开关（见 `bar.ts`）。 */
 function tableDecoration(state: EditorState, from: number, to: number): Range<Decoration> | null {
+  // 正露着源码的表格不画 widget：用户要在原位改 `|` 或标签
+  if (isHtmlRevealed(state, from, to)) return null;
   const source = state.doc.sliceString(from, to);
-  const data = parseTable(source);
-  if (!data) return null;
+  const grid = parseGfm(source);
+  if (!grid) return null;
   return Decoration.replace({
     block: true,
-    widget: new TableWidget(data, from, to, source),
+    widget: new TableWidget(grid, "gfm", from, to, source),
     atomic: true,
   }).range(from, to);
 }
 
 /** 块级装饰不能由 ViewPlugin 提供，必须是 StateField。 */
 function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode): DecorationSet {
-  if (level !== "wysiwyg") return Decoration.none;
-
   const out: Range<Decoration>[] = [];
   const front = frontMatterRange(state);
+  // 表格在直观与混合两档都渲染成网格：源码形态没法"像 Word 那样改"
+  const tables = level === "wysiwyg" || level === "hybrid";
 
   syntaxTree(state).iterate({
     enter: (node) => {
       if (front && node.from >= front.from && node.to <= front.to) return;
+      if (tables && node.name === "Table") {
+        const deco = tableDecoration(state, node.from, node.to);
+        if (deco) out.push(deco);
+        return;
+      }
+      if (tables && node.name === "HTMLBlock") {
+        if (isHtmlRevealed(state, node.from, node.to)) return;
+        const raw = state.doc.sliceString(node.from, node.to);
+        if (!/^<table/i.test(raw.trim())) return;
+        const grid = scanHtmlTable(raw);
+        if (!grid) return;
+        out.push(
+          Decoration.replace({
+            block: true,
+            widget: new TableWidget(grid, "html", node.from, node.to, raw),
+            atomic: true,
+          }).range(node.from, node.to),
+        );
+        return;
+      }
+      if (level !== "wysiwyg") return;
       if (node.name === "HorizontalRule") {
         // 行尾还没回车：仍然是三个减号，等换行落定再画线
         if (!openBlock(state, node.from)) out.push(RULE.range(node.from, node.to));
         return;
       }
-      if (node.name === "Table") {
-        const deco = tableDecoration(state, node.from, node.to);
-        if (deco) out.push(deco);
-      }
     },
   });
 
-  // 公式 / 图表 / 白板：整块换成渲染结果，点击进可视化编辑器
-  pushExtBlocks(state, mode, out);
+  // 公式 / 图表 / 白板：整块换成渲染结果，点击进可视化编辑器。
+  // 混合模式也渲染：这几类块"看得见排版"才有意义，留着源码既不能看也不能点。
+  if (level === "wysiwyg" || level === "hybrid") pushExtBlocks(state, mode, out);
 
   return Decoration.set(out, true);
 }
@@ -166,6 +190,11 @@ export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<D
     update: (value, tr) => {
       const before = tr.startState.field(openLineField, false) ?? -1;
       const after = tr.state.field(openLineField, false) ?? -1;
+
+      // 露出 / 收起 HTML 源码：整块装饰要跟着换（widget ↔ 源码）
+      if (tr.effects.some((effect) => effect.is(revealHtml))) {
+        return buildBlocks(tr.state, level, mode);
+      }
 
       if (!tr.docChanged) {
         if (treeGrew(tr)) return buildBlocks(tr.state, level, mode);
