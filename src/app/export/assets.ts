@@ -2,9 +2,9 @@ import { extKindOf } from "../../ext/blockSource";
 import { renderMermaidStatic } from "../../ext/mermaid";
 import { parseScene } from "../../ext/scene";
 import { sceneSvg } from "../../ext/sceneSvg";
-import hljs from "../../preview/hljs";
+import { codeSpans } from "./codeSpans";
 import { fetchRemoteImage } from "../../ipc/export";
-import type { CodeSpan, RenderedAsset } from "../../ipc/export";
+import type { RenderedAsset } from "../../ipc/export";
 
 /** 导出前把图表、代码高亮与远程图片准备好。
  *
@@ -109,8 +109,22 @@ function svgSize(svg: string): { width: number; height: number } | null {
   return width !== null && height !== null ? { width, height } : null;
 }
 
+const PNG_CACHE = new Map<string, string | null>();
+const PNG_LIMIT = 16;
+
 /** 用 Canvas 把 SVG 栅格化成 PNG base64。失败返回 null，让 Rust 降级。 */
 async function svgToPng(svg: string): Promise<string | null> {
+  if (PNG_CACHE.has(svg)) return PNG_CACHE.get(svg) ?? null;
+  const result = await rasterizeSvg(svg);
+  if (PNG_CACHE.size >= PNG_LIMIT) {
+    const oldest = PNG_CACHE.keys().next().value;
+    if (oldest !== undefined) PNG_CACHE.delete(oldest);
+  }
+  PNG_CACHE.set(svg, result);
+  return result;
+}
+
+async function rasterizeSvg(svg: string): Promise<string | null> {
   const size = svgSize(svg);
   if (!size) return null;
   const scale = 2;
@@ -135,82 +149,6 @@ async function svgToPng(svg: string): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-/** highlight.js 的类名 → 与应用浅色代码块一致的颜色（见 tokens.css 的 --code-*）。 */
-const HLJS_COLORS: Record<string, string> = {
-  "hljs-keyword": "#a626a4",
-  "hljs-selector-tag": "#a626a4",
-  "hljs-literal": "#a626a4",
-  "hljs-name": "#a626a4",
-  "hljs-doctag": "#a626a4",
-  "hljs-string": "#3f8f4a",
-  "hljs-regexp": "#3f8f4a",
-  "hljs-addition": "#3f8f4a",
-  "hljs-number": "#986801",
-  "hljs-symbol": "#986801",
-  "hljs-bullet": "#986801",
-  "hljs-comment": "#9a9ea6",
-  "hljs-quote": "#9a9ea6",
-  "hljs-meta": "#9a9ea6",
-  "hljs-title": "#3a6fd8",
-  "hljs-section": "#3a6fd8",
-  "hljs-attr": "#b06f00",
-  "hljs-attribute": "#b06f00",
-  "hljs-variable": "#b06f00",
-  "hljs-template-variable": "#b06f00",
-  "hljs-type": "#0b7d99",
-  "hljs-built_in": "#0b7d99",
-  "hljs-deletion": "#d70015",
-};
-
-function classColor(element: Element): string | null {
-  for (const name of element.classList) {
-    const color = HLJS_COLORS[name];
-    if (color) return color;
-  }
-  return null;
-}
-
-function pushText(lines: CodeSpan[][], text: string, color: string | null): void {
-  const parts = text.split("\n");
-  parts.forEach((part, index) => {
-    if (index > 0) lines.push([]);
-    if (!part) return;
-    let line = lines[lines.length - 1];
-    if (!line) {
-      line = [];
-      lines.push(line);
-    }
-    const last = line[line.length - 1];
-    if (last && last.color === color) last.text += part;
-    else line.push({ text: part, color });
-  });
-}
-
-/** highlight.js 的 HTML → 逐行片段。颜色写死在片段里，后端不用再认识类名。 */
-function codeSpans(lang: string, code: string): CodeSpan[][] | null {
-  if (!code || !hljs.getLanguage(lang)) return null;
-  let html: string;
-  try {
-    html = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
-  } catch {
-    return null;
-  }
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const lines: CodeSpan[][] = [[]];
-  const walk = (node: Node, color: string | null): void => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      pushText(lines, node.textContent ?? "", color);
-      return;
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
-    const element = node as Element;
-    const next = classColor(element) ?? color;
-    element.childNodes.forEach((child) => walk(child, next));
-  };
-  doc.body.childNodes.forEach((child) => walk(child, null));
-  return lines;
 }
 
 /** 扫出正文里会用到远程图片的 URL。 */
@@ -240,26 +178,53 @@ function emptyAsset(kind: string, source: string): RenderedAsset {
   return { kind, source, svg: null, png: null, spans: null, bytes: null };
 }
 
+interface DiagramCache {
+  svg: string | null;
+  png: string | null;
+}
+
+const DIAGRAM_CACHE = new Map<string, DiagramCache | null>();
+const DIAGRAM_LIMIT = 24;
+
+async function renderDiagram(
+  kind: "mermaid" | "canvas",
+  body: string,
+  options: CollectOptions,
+): Promise<DiagramCache | null> {
+  const key = `${kind}\u0000${options.dark ? "d" : "l"}\u0000${options.needPng ? "p" : "s"}\u0000${body}`;
+  if (DIAGRAM_CACHE.has(key)) return DIAGRAM_CACHE.get(key) ?? null;
+  let value: DiagramCache | null = null;
+  if (kind === "canvas") {
+    const scene = parseScene(body);
+    if (scene) {
+      const svg = sceneSvg(scene, { standalone: true });
+      value = { svg, png: options.needPng ? await svgToPng(svg) : null };
+    }
+  } else {
+    try {
+      const svg = await renderMermaidStatic(body, options.dark);
+      value = { svg, png: options.needPng ? await svgToPng(svg) : null };
+    } catch {
+      // 语法错误：不塞资产，Rust 那边会按代码块导出并给一条告警
+      value = null;
+    }
+  }
+  if (DIAGRAM_CACHE.size >= DIAGRAM_LIMIT) {
+    const oldest = DIAGRAM_CACHE.keys().next().value;
+    if (oldest !== undefined) DIAGRAM_CACHE.delete(oldest);
+  }
+  DIAGRAM_CACHE.set(key, value);
+  return value;
+}
+
 async function diagramAsset(
   kind: "mermaid" | "canvas",
   body: string,
   options: CollectOptions,
 ): Promise<RenderedAsset | null> {
-  if (kind === "canvas") {
-    const scene = parseScene(body);
-    if (!scene) return null;
-    const svg = sceneSvg(scene, { standalone: true });
-    const png = options.needPng ? await svgToPng(svg) : null;
-    return { ...emptyAsset("canvas", body), svg, png };
-  }
-  try {
-    const svg = await renderMermaidStatic(body, options.dark);
-    const png = options.needPng ? await svgToPng(svg) : null;
-    return { ...emptyAsset("mermaid", body), svg, png };
-  } catch {
-    // 语法错误：不塞资产，Rust 那边会按代码块导出并给一条告警
-    return null;
-  }
+  const value = await renderDiagram(kind, body, options);
+  if (!value) return null;
+  return { ...emptyAsset(kind, body), svg: value.svg, png: value.png };
 }
 
 function codeAsset(lang: string, body: string): RenderedAsset | null {

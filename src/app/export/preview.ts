@@ -9,6 +9,15 @@ export interface PreviewMountOptions {
   pageNumbers: boolean;
   paper: "a4" | "letter";
   marginMm: number;
+  scale: number;
+  lineHeight: number;
+  imageWidth: number;
+}
+
+export interface PreviewLayout {
+  scale: number;
+  lineHeight: number;
+  imageWidth: number;
 }
 
 const MM = 96 / 25.4;
@@ -50,13 +59,67 @@ function sourceContent(doc: Document): HTMLElement {
   return article ?? doc.body;
 }
 
-function mountHtml(shadow: ShadowRoot, doc: Document, css: string): void {
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+/** 行高 / 字号缩放 / 图片宽度在预览里只改 CSS 变量：不用重新请求后端，
+ *  HTML 预览即时生效，Word/PDF 重分页时也复用同一份已解析 DOM。 */
+function varsCss(layout: PreviewLayout): string {
+  const scale = clamp(layout.scale, 0.85, 1.25);
+  const bodyPt = Math.round(10.5 * scale * 10) / 10;
+  const codePt = Math.round(9.0 * scale * 10) / 10;
+  const line = (1.68 * clamp(layout.lineHeight, 0.85, 1.35)).toFixed(2);
+  const width = clamp(layout.imageWidth, 40, 100).toFixed(0);
+  return (
+    `.exp-doc { --body: ${((bodyPt * 4) / 3).toFixed(1)}px !important;` +
+    ` --code: ${((codePt * 4) / 3).toFixed(1)}px !important;` +
+    ` --line: ${line} !important; --image-width: ${width}% !important; }`
+  );
+}
+
+interface ParsedPreview {
+  html: string;
+  css: string;
+  content: HTMLElement;
+}
+
+let parsedCache: ParsedPreview | null = null;
+
+function prepare(html: string): ParsedPreview {
+  if (parsedCache?.html === html) return parsedCache;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  parsedCache = {
+    html,
+    css: scopeCss(doc.querySelector("style")?.textContent ?? ""),
+    content: sourceContent(doc),
+  };
+  return parsedCache;
+}
+
+export function releasePreviewCache(): void {
+  parsedCache = null;
+}
+
+function varsStyle(layout: PreviewLayout): HTMLStyleElement {
   const style = document.createElement("style");
-  style.textContent = `${css}${HTML_OVERRIDE}`;
+  style.dataset.expVars = "";
+  style.textContent = varsCss(layout);
+  return style;
+}
+
+export function updatePreviewVars(host: HTMLElement, layout: PreviewLayout): void {
+  const style = host.shadowRoot?.querySelector<HTMLStyleElement>("style[data-exp-vars]");
+  if (style) style.textContent = varsCss(layout);
+}
+
+function mountHtml(shadow: ShadowRoot, parsed: ParsedPreview, options: PreviewMountOptions): void {
+  const style = document.createElement("style");
+  style.textContent = `${parsed.css}${HTML_OVERRIDE}`;
   const root = document.createElement("div");
   root.className = "exp-doc";
-  root.append(...Array.from(sourceContent(doc).childNodes));
-  shadow.replaceChildren(style, root);
+  root.append(...Array.from(parsed.content.childNodes, (node) => node.cloneNode(true)));
+  shadow.replaceChildren(style, varsStyle(options), root);
 }
 
 function pageSize(options: PreviewMountOptions): {
@@ -118,14 +181,13 @@ function placeBlock(pages: HTMLElement, box: PageBox, node: Element, contentH: n
 function mountPages(
   shadow: ShadowRoot,
   host: HTMLElement,
-  doc: Document,
-  css: string,
+  parsed: ParsedPreview,
   options: PreviewMountOptions,
 ): () => void {
   let cancelled = false;
   let observer: ResizeObserver | null = null;
   const style = document.createElement("style");
-  style.textContent = `${css}${PAGE_OVERRIDE}`;
+  style.textContent = `${parsed.css}${PAGE_OVERRIDE}`;
   const root = document.createElement("div");
   root.className = "exp-doc";
   const pages = document.createElement("div");
@@ -136,18 +198,18 @@ function mountPages(
   pages.style.setProperty("--page-h", `${size.h}px`);
   pages.style.setProperty("--page-pad", `${size.pad}px`);
   pages.style.setProperty("--content-h", `${size.contentH}px`);
-  shadow.replaceChildren(style, root);
+  shadow.replaceChildren(style, varsStyle(options), root);
 
   fitPages(pages, host, size.w);
   observer = new ResizeObserver(() => fitPages(pages, host, size.w));
   observer.observe(host);
 
-  const nodes = Array.from(sourceContent(doc).children);
+  const nodes = Array.from(parsed.content.children, (node) => node.cloneNode(true) as Element);
   let current = newPage(pages);
   let index = 0;
   const chunk = (): void => {
     if (cancelled) return;
-    const end = Math.min(nodes.length, index + 16);
+    const end = Math.min(nodes.length, index + 8);
     for (; index < end; index += 1) {
       const node = nodes[index];
       if (node) current = placeBlock(pages, current, node, size.contentH);
@@ -172,11 +234,10 @@ export function mountPreview(
   options: PreviewMountOptions,
 ): () => void {
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const css = scopeCss(doc.querySelector("style")?.textContent ?? "");
+  const parsed = prepare(html);
   if (options.mode === "html") {
-    mountHtml(shadow, doc, css);
+    mountHtml(shadow, parsed, options);
     return () => undefined;
   }
-  return mountPages(shadow, host, doc, css, options);
+  return mountPages(shadow, host, parsed, options);
 }
