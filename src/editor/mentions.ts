@@ -32,40 +32,87 @@ function nameBlock(login: string): {
   handle: HTMLElement;
 } {
   const names = document.createElement("div");
-  names.style.cssText = "display:flex;flex-direction:column;min-width:0;line-height:1.3";
+  names.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.35";
   const name = document.createElement("strong");
-  name.style.cssText = "font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  name.style.cssText =
+    "font-size:14px;font-weight:650;color:var(--text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
   name.textContent = `@${login}`;
   const handle = document.createElement("span");
-  handle.style.cssText = "font-size:11px;color:var(--text-3)";
+  handle.style.cssText =
+    "font-size:12px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
   handle.textContent = "GitHub";
   names.append(name, handle);
   return { names, name, handle };
 }
 
+function avatarBox(login: string): HTMLElement {
+  const avatar = document.createElement("span");
+  avatar.style.cssText = [
+    "width:40px",
+    "height:40px",
+    "flex:none",
+    "display:flex",
+    "align-items:center",
+    "justify-content:center",
+    "border-radius:50%",
+    "overflow:hidden",
+    "font-size:15px",
+    "font-weight:600",
+    "color:var(--accent)",
+    "background:color-mix(in srgb, var(--accent) 14%, var(--bg-inset))",
+    "box-shadow:0 0 0 1px var(--stroke)",
+    "user-select:none",
+  ].join(";");
+  avatar.textContent = login.slice(0, 1).toUpperCase();
+
+  return avatar;
+}
+
+function footerLink(login: string): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.style.cssText = [
+    "display:flex",
+    "align-items:center",
+    "justify-content:space-between",
+    "gap:8px",
+    "padding-top:8px",
+    "border-top:1px solid var(--stroke)",
+    "font-size:11px",
+    "color:var(--accent)",
+    "text-decoration:none",
+  ].join(";");
+  link.href = profileUrl(login);
+
+  const url = document.createElement("span");
+  url.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  url.textContent = profileUrl(login);
+  const arrow = document.createElement("span");
+  arrow.style.cssText = "flex:none;opacity:0.7";
+  arrow.textContent = "↗";
+  link.append(url, arrow);
+  return link;
+}
+
 /** 名片只用内联样式 + 设计令牌：一次性的浮层，不值得在全局 CSS 里占预算。
  *
- *  版式三行：头像 + 名字/账号、简介、主页地址。宽度钉死 260，
- *  长简介按两行截断，地址单行省略——不然一张名片会把浮层撑到屏幕外。 */
+ *  版式三行：头像 + 名字/账号、简介、主页地址。宽度钉死 284，四周留足
+ *  内边距——浮层外壳没有 padding，内容贴边会显得很挤。长简介按两行截断，
+ *  地址单行省略——不然一张名片会把浮层撑到屏幕外。 */
 function card(login: string): HTMLElement {
   const box = document.createElement("div");
   box.style.cssText = [
     "display:flex",
     "flex-direction:column",
-    "gap:8px",
-    "width:260px",
-    "padding:2px 0",
+    "gap:10px",
+    "width:284px",
+    "padding:12px 14px",
+    "box-sizing:border-box",
   ].join(";");
 
   const head = document.createElement("div");
-  head.style.cssText = "display:flex;align-items:center;gap:10px;min-width:0";
+  head.style.cssText = "display:flex;align-items:center;gap:11px;min-width:0";
 
-  const avatar = document.createElement("img");
-  avatar.style.cssText =
-    "width:32px;height:32px;border-radius:50%;flex:none;object-fit:cover;background:var(--bg-inset)";
-  avatar.alt = "";
-  avatar.hidden = true;
-
+  const avatar = avatarBox(login);
   const { names, name, handle } = nameBlock(login);
   head.append(avatar, names);
 
@@ -73,7 +120,7 @@ function card(login: string): HTMLElement {
   bio.style.cssText = [
     "margin:0",
     "font-size:12px",
-    "line-height:1.5",
+    "line-height:1.55",
     "color:var(--text-2)",
     "display:-webkit-box",
     "-webkit-line-clamp:2",
@@ -82,18 +129,7 @@ function card(login: string): HTMLElement {
   ].join(";");
   bio.textContent = t("editor.mention.loading");
 
-  const link = document.createElement("a");
-  link.style.cssText = [
-    "font-size:11px",
-    "color:var(--accent)",
-    "text-decoration:none",
-    "overflow:hidden",
-    "text-overflow:ellipsis",
-    "white-space:nowrap",
-  ].join(";");
-  link.href = profileUrl(login);
-  link.textContent = profileUrl(login);
-
+  const link = footerLink(login);
   box.append(head, bio, link);
 
   void fetchProfile(login).then((profile) => {
@@ -102,13 +138,14 @@ function card(login: string): HTMLElement {
       return;
     }
     if (profile.avatar) {
-      avatar.src = profile.avatar;
-      avatar.hidden = false;
+      const image = document.createElement("img");
+      image.alt = "";
+      image.src = profile.avatar;
+      image.style.cssText = "display:block;width:100%;height:100%;object-fit:cover";
+      image.addEventListener("load", () => avatar.replaceChildren(image));
     }
-    if (profile.name) {
-      name.textContent = profile.name;
-      handle.textContent = `@${profile.login}`;
-    }
+    if (profile.name) name.textContent = profile.name;
+    handle.textContent = `@${profile.login}`;
     bio.textContent = profile.bio ?? t("editor.mention.empty");
   });
 
