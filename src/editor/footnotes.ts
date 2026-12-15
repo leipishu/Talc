@@ -1,6 +1,5 @@
 import type { EditorState } from "@codemirror/state";
-import { Decoration, WidgetType } from "@codemirror/view";
-import type { EditorView } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../i18n";
 import { markOf } from "./deco";
 import type { Clip, Sink } from "./marks";
@@ -136,6 +135,12 @@ function locateDefinition(state: EditorState, label: string): number | null {
   return findFootnote(state, label).def;
 }
 
+/** 和源码模式预览同一套跳转口径：只把目标滚到视口中间，不改选区。
+ *  来回点击时每次都按当前点击的引用重新定位，不会受上一次选区位置影响。 */
+function jumpTo(view: EditorView, target: number): void {
+  view.dispatch({ effects: EditorView.scrollIntoView(target, { y: "center" }) });
+}
+
 /** 找要回去的引用：优先回到上次点击的那一处，失效了再退回全文第一个引用。 */
 function locateReference(view: EditorView, label: string): number | null {
   const needle = `[^${label}]`;
@@ -174,7 +179,7 @@ class FootnoteWidget extends WidgetType {
       event.preventDefault();
       rememberReference(view, this.label, view.posAtDOM(sup));
       const target = locateDefinition(view.state, this.label);
-      if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
+      if (target !== null) jumpTo(view, target);
     });
     return sup;
   }
@@ -206,7 +211,7 @@ class FootnoteDefWidget extends WidgetType {
       if (picked && !picked.isCollapsed) return;
       event.preventDefault();
       const target = locateReference(view, this.label);
-      if (target !== null) view.dispatch({ selection: { anchor: target }, scrollIntoView: true });
+      if (target !== null) jumpTo(view, target);
     });
     return sup;
   }
