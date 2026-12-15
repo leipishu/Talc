@@ -7,7 +7,10 @@ import { openExternal } from "../ipc";
  *
  *  点链接文字弹一个输入框，改的是语法树里那段 URL（或 `[[双链]]` 里的目标），
  *  链接文字本身一个字都不动。这是"永不露出标记"的必要配套：
- *  藏了标记就得给一个不用看标记也能改指向的入口。 */
+ *  藏了标记就得给一个不用看标记也能改指向的入口。
+ *
+ *  表格单元格里的链接复用同一个浮层（见 `table/input.ts`），所以浮层本身
+ *  不依赖 CodeMirror 视图，提交与失焦交回调用方处理。 */
 
 export interface LinkTarget {
   kind: "md" | "wiki";
@@ -29,33 +32,42 @@ export function linkAt(state: EditorState, pos: number): LinkTarget | null {
   };
 }
 
+export interface LinkPopoverOptions {
+  target: string;
+  anchor: { left: number; bottom: number };
+  label?: string;
+  placeholder?: string;
+  /** 回车或失焦提交；值没有变化时不调用 */
+  onCommit: (next: string) => void;
+  /** 取消（Esc / 点别处 / 滚动）：refocus 为 true 表示该把焦点还回去 */
+  onClose?: (refocus: boolean) => void;
+  /** 跟着这个滚动容器滚动时收起浮层；表格里传编辑器滚动层 */
+  scrollTarget?: HTMLElement | null;
+}
+
 /** 输入框：fixed 定位的浮层，回车保存、Esc 取消、点到别处取消。 */
 class Popover {
   private readonly box: HTMLDivElement;
   private readonly input: HTMLInputElement;
   private closed = false;
 
-  constructor(
-    private readonly view: EditorView,
-    private readonly link: LinkTarget,
-    anchor: { left: number; bottom: number },
-  ) {
+  constructor(private readonly options: LinkPopoverOptions) {
     this.box = document.createElement("div");
     this.box.className = "linkpop";
     // 贴着链接的左下角弹出；右边放不下就往回缩，不越过窗口
-    const left = Math.min(anchor.left, window.innerWidth - 280);
+    const left = Math.min(options.anchor.left, window.innerWidth - 280);
     this.box.style.left = `${Math.round(Math.max(8, left))}px`;
-    this.box.style.top = `${Math.round(anchor.bottom + 6)}px`;
+    this.box.style.top = `${Math.round(options.anchor.bottom + 6)}px`;
 
     const label = document.createElement("span");
     label.className = "linkpop__label";
-    label.textContent = link.kind === "wiki" ? "双链指向" : "链接地址";
+    label.textContent = options.label ?? "链接地址";
 
     this.input = document.createElement("input");
     this.input.className = "linkpop__input";
-    this.input.value = link.target;
+    this.input.value = options.target;
     this.input.spellcheck = false;
-    this.input.placeholder = link.kind === "wiki" ? "笔记名" : "https://";
+    this.input.placeholder = options.placeholder ?? "https://";
 
     this.box.append(label, this.input);
     document.body.append(this.box);
@@ -74,7 +86,7 @@ class Popover {
     });
     // 浮层外的按下就取消；输入框自己的事件不算
     window.addEventListener("mousedown", this.outside, true);
-    this.view.scrollDOM.addEventListener("scroll", this.cancel, { passive: true });
+    options.scrollTarget?.addEventListener("scroll", this.cancel, { passive: true });
   }
 
   private outside = (event: MouseEvent): void => {
@@ -85,9 +97,7 @@ class Popover {
 
   private commit(): void {
     const next = this.input.value.trim();
-    if (next !== this.link.target) {
-      this.view.dispatch({ changes: { from: this.link.from, to: this.link.to, insert: next } });
-    }
+    if (next !== this.options.target) this.options.onCommit(next);
     this.close(false);
   }
 
@@ -95,10 +105,14 @@ class Popover {
     if (this.closed) return;
     this.closed = true;
     window.removeEventListener("mousedown", this.outside, true);
-    this.view.scrollDOM.removeEventListener("scroll", this.cancel);
+    this.options.scrollTarget?.removeEventListener("scroll", this.cancel);
     this.box.remove();
-    if (refocus) this.view.focus();
+    this.options.onClose?.(refocus);
   }
+}
+
+export function openLinkPopover(options: LinkPopoverOptions): void {
+  new Popover(options);
 }
 
 /** 点链接文字打开输入框。Ctrl/Cmd+点击留给"打开"：笔记的双链跳转就在那一层。
@@ -132,7 +146,21 @@ export function linkEditor(): Extension {
       // 对它取 coordsAtPos 拿不到可信坐标。
       const rect = element.getBoundingClientRect();
       event.preventDefault();
-      new Popover(view, link, { left: rect.left, bottom: rect.bottom });
+      openLinkPopover({
+        target: link.target,
+        anchor: { left: rect.left, bottom: rect.bottom },
+        label: link.kind === "wiki" ? "双链指向" : "链接地址",
+        placeholder: link.kind === "wiki" ? "笔记名" : "https://",
+        onCommit: (next) => {
+          if (next !== link.target) {
+            view.dispatch({ changes: { from: link.from, to: link.to, insert: next } });
+          }
+        },
+        onClose: (refocus) => {
+          if (refocus) view.focus();
+        },
+        scrollTarget: view.scrollDOM,
+      });
       return true;
     },
   });

@@ -64,6 +64,35 @@ export function markerWidth(text: string): number {
   return match ? match[0].length : 0;
 }
 
+/** 嵌套一级的缩进：无序列表对齐 `- ` 的正文列，有序列表对齐 `1. ` 的正文列。 */
+export function indentUnit(kind: string): string {
+  return kind === "OrderedList" ? "   " : "  ";
+}
+
+/** 缩进深度（级数）。 */
+export function indentLevel(indent: string, unit: string): number {
+  if (!unit.length) return 0;
+  return Math.floor(indent.length / unit.length);
+}
+
+export function indentFor(level: number, unit: string): string {
+  return unit.repeat(Math.max(0, level));
+}
+
+/** 把整段列表文本的基准缩进从 oldIndent 改成 newIndent；子行保留相对缩进。 */
+export function reindent(text: string, oldIndent: string, newIndent: string): string {
+  if (oldIndent === newIndent) return text;
+  return text
+    .split("\n")
+    .map((line) => {
+      if (!line.trim()) return line;
+      if (line.startsWith(oldIndent)) return newIndent + line.slice(oldIndent.length);
+      const lead = line.length - line.trimStart().length;
+      return newIndent + line.slice(Math.min(lead, oldIndent.length));
+    })
+    .join("\n");
+}
+
 /** 行首缩进的宽度：用来判断"这一行是上一条的子内容"。 */
 function depthOf(text: string): number {
   return text.length - text.trimStart().length;

@@ -157,6 +157,7 @@ function collect(
 
   // 块级逻辑整段收起的标记（围栏）登记在这里，行内那套跳过它们
   const hidden = new Set<number>();
+  const quoted = new Set<number>();
 
   // 这一段已经被别的机制接管：front-matter、嵌入、脚注、行内公式、shortcode
   const skip = (from: number, to: number, name: string): boolean =>
@@ -178,7 +179,7 @@ function collect(
       // 子节点照样会进来——脚注的 `[^1]` 于是被当成链接再收一遍，两层替换
       // 叠在同一个区间上，脚注编号就渲染不出来。
       if (skip(node.from, node.to, name)) return false;
-      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden })) return;
+      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden, quoted })) return;
 
       enterInline(
         { name, from: node.from, to: node.to, parent: node.node.parent?.name },

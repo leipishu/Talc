@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Text } from "@codemirror/state";
-import { movePlan, orderedBlock, renumberBlock } from "./listOrder";
+import {
+  indentFor,
+  indentLevel,
+  indentUnit,
+  movePlan,
+  orderedBlock,
+  reindent,
+  renumberBlock,
+} from "./listOrder";
 
 /** 拖拽排序的落点计算：搬 [from, to) 到 at。位置都是原文档坐标。 */
 describe("movePlan", () => {
@@ -30,6 +38,27 @@ describe("movePlan", () => {
 });
 
 const doc = (text: string): Text => Text.of(text.split("\n"));
+
+describe("reindent", () => {
+  it("整段加缩进时子列表跟着平移", () => {
+    expect(reindent("- 甲\n  - 甲一\n- 乙", "", "  ")).toBe("  - 甲\n    - 甲一\n  - 乙");
+  });
+
+  it("取消一级缩进保留更深层的相对关系", () => {
+    expect(reindent("  - 甲\n    - 甲一", "  ", "")).toBe("- 甲\n  - 甲一");
+  });
+
+  it("空行原样保留", () => {
+    expect(reindent("- 甲\n\n- 乙", "", "  ")).toBe("  - 甲\n\n  - 乙");
+  });
+
+  it("无序 / 有序的缩进单位不同", () => {
+    expect(indentUnit("BulletList")).toBe("  ");
+    expect(indentUnit("OrderedList")).toBe("   ");
+    expect(indentFor(2, indentUnit("BulletList"))).toBe("    ");
+    expect(indentLevel("    ", "  ")).toBe(2);
+  });
+});
 
 /** 有序列表的块：同缩进的连续条目，子内容算在块里但不占号。 */
 describe("orderedBlock", () => {

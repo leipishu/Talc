@@ -1462,5 +1462,18 @@
   "editor.table.menuTitle": "Table",
   "editor.table.copyHtml": "Copy as HTML",
   "editor.table.copyMarkdown": "Copy as Markdown",
-  "editor.footnote.back": "Click to jump back to the reference"
+  "editor.footnote.back": "Click to jump back to the reference",
+  "editor.list.topLevel": "Top level",
+  "editor.list.nestLevel": "Level {level}",
+  "export.preview.loading": "Rendering preview…",
+  "export.preview.failed": "Preview failed",
+  "export.lineHeight": "Line height",
+  "export.lineHeightHint": "Line spacing for body paragraphs.",
+  "export.lineHeight.tight": "Tight",
+  "export.lineHeight.normal": "Normal",
+  "export.lineHeight.loose": "Relaxed",
+  "export.imageWidth": "Image width",
+  "export.imageWidthHint": "Maximum share of the text width; tall images also shrink to fit the height cap.",
+  "export.highlightCode": "Code highlighting",
+  "export.highlightCodeHint": "Turn off to export code blocks as plain text."
 }

@@ -3,7 +3,7 @@ import mermaid from "mermaid";
 /** Mermaid 整包很大（含布局引擎），只在真的遇到图表块时才 import 这个模块。
  *  渲染必须串行：`render` 会往 body 里插临时节点，并行调用时 id 与临时节点
  *  会互相踩，报错信息也会张冠李戴。 */
-let themeKey = "";
+let activeConfig = "";
 let queue: Promise<unknown> = Promise.resolve();
 let seq = 0;
 
@@ -112,11 +112,21 @@ function themeName(): string {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+/** 预览与导出共用一份 Mermaid 全局配置；每次真正 render 之前都要确保配置是
+ *  这一趟要的那一份。只按 key 跳过会踩坑：预览把配置切回应用主题后，导出若
+ *  以为"上次初始化过"就直接渲染，导出的图会变成深色文字 + 浅色半透明底。 */
+function applyConfig(key: string, options: Parameters<typeof mermaid.initialize>[0]): void {
+  if (activeConfig === key) return;
+  activeConfig = key;
+  mermaid.initialize(options);
+}
+
+function previewKey(): string {
+  return `${themeName()}|${document.documentElement.dataset.accent ?? ""}`;
+}
+
 function ensureConfig(): void {
-  const key = `${themeName()}|${document.documentElement.dataset.accent ?? ""}`;
-  if (key === themeKey) return;
-  themeKey = key;
-  mermaid.initialize({
+  applyConfig(previewKey(), {
     startOnLoad: false,
     securityLevel: "strict",
     suppressErrorRendering: true,
@@ -169,8 +179,7 @@ function remember(key: string, value: { id: string; svg: string }): void {
 }
 
 export function renderMermaid(code: string): Promise<string> {
-  ensureConfig();
-  const key = `${themeKey}\u0000${code}`;
+  const key = `${previewKey()}\u0000${code}`;
   const hit = CACHE.get(key);
   if (hit) {
     // 同一份 SVG 会在多个位置出现；换一个 id，避免文档里出现重复 id
@@ -179,7 +188,11 @@ export function renderMermaid(code: string): Promise<string> {
   }
 
   const job = queue
-    .then(() => draw(code))
+    .then(() => {
+      // 初始化与 render 放在同一个队列任务里，别的请求插不进来改配置
+      ensureConfig();
+      return draw(code);
+    })
     .then((result) => {
       remember(key, result);
       return result.svg;
@@ -326,7 +339,19 @@ function flattenLabels(svg: string, ink: string): string {
   return new XMLSerializer().serializeToString(doc.documentElement);
 }
 
-let exportKey = "";
+function ensureExportConfig(dark: boolean): void {
+  applyConfig(`export|${dark ? "dark" : "light"}`, {
+    startOnLoad: false,
+    securityLevel: "strict",
+    suppressErrorRendering: true,
+    theme: "base",
+    themeVariables: exportVariables(dark),
+    themeCSS: THEME_CSS,
+    fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+    flowchart: { htmlLabels: false, curve: "basis", padding: 12, useMaxWidth: false },
+    gantt: { useWidth: 720 },
+  });
+}
 
 /** 导出用的静态渲染。
  *
@@ -337,26 +362,11 @@ let exportKey = "";
  *  渲染仍然串行：`mermaid.render` 会往 body 插临时节点，和预览的调用撞上
  *  就会互相踩 id。 */
 export function renderMermaidStatic(code: string, dark: boolean): Promise<string> {
-  const key = `export|${dark ? "dark" : "light"}`;
-  if (exportKey !== key) {
-    exportKey = key;
-    // 让下一次预览渲染重新 initialize 回应用主题
-    themeKey = "";
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      suppressErrorRendering: true,
-      theme: "base",
-      themeVariables: exportVariables(dark),
-      themeCSS: THEME_CSS,
-      fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
-      flowchart: { htmlLabels: false, curve: "basis", padding: 12, useMaxWidth: false },
-      gantt: { useWidth: 720 },
-    });
-  }
-
   const job = queue
-    .then(() => mermaid.render(`talc-mermaid-${++seq}`, code))
+    .then(() => {
+      ensureExportConfig(dark);
+      return mermaid.render(`talc-mermaid-${++seq}`, code);
+    })
     // 与导出的正文用同一个墨色：浅色主题深字、深色主题浅字
     .then((result) => flattenLabels(result.svg, dark ? "#e7e7ec" : "#2b2b2e"));
   queue = job.catch(() => undefined);

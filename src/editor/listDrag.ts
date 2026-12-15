@@ -1,15 +1,19 @@
-import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
-import type { DecorationSet, PluginValue, ViewUpdate } from "@codemirror/view";
-import { StateEffect, StateField } from "@codemirror/state";
-import type { SyntaxNode } from "@lezer/common";
-import { blockOf, indentOf, itemAt, markerWidth, movePlan, renumberAfterMove } from "./listOrder";
-import type { Block } from "./listOrder";
+import { EditorView, ViewPlugin } from "@codemirror/view";
+import type { PluginValue, ViewUpdate } from "@codemirror/view";
+import { computeDrop, type DragInfo, type ListDrop } from "./listDrop";
+import { PREVIEW, previewField } from "./listDragPreview";
+import {
+  blockOf,
+  indentOf,
+  indentUnit,
+  itemAt,
+  markerWidth,
+  movePlan,
+  reindent,
+  renumberAfterMove,
+} from "./listOrder";
 
-interface Drag extends Block {
-  /** 父列表节点名（BulletList / OrderedList）：只往同类列表里放 */
-  kind: string;
-  /** 缩进：只跟同级的条目换位置，往子列表里塞的语义说不清 */
-  indent: string;
+interface Drag extends DragInfo {
   /** 标记结束的位置：没拖动就松手时，把光标放回正文开头 */
   markerEnd: number;
   /** 抓住的那一点在条目内的纵向偏移：卡片跟着指针时保持这个偏移 */
@@ -20,104 +24,23 @@ interface Drag extends Block {
   height: number;
 }
 
-/** 落点的"洞"：高度与被拎起来的那一块相同，其它条目因此真的让位。
- *  松手前就看得到最终插在哪两行之间，不用盯着一条细线猜。 */
-class GapWidget extends WidgetType {
-  constructor(private readonly height: number) {
-    super();
-  }
-
-  override eq(other: GapWidget): boolean {
-    return other.height === this.height;
-  }
-
-  override get estimatedHeight(): number {
-    return this.height;
-  }
-
-  override ignoreEvent(): boolean {
-    return true;
-  }
-
-  override toDOM(): HTMLElement {
-    const el = document.createElement("div");
-    el.className = "cm-list-gap";
-    el.style.height = `${this.height}px`;
-    return el;
-  }
+function sameDrop(a: ListDrop | null, b: ListDrop | null): boolean {
+  if (!a || !b) return a === b;
+  return a.pos === b.pos && a.depth === b.depth;
 }
 
-/** 被拎起来的那一段原文：从排版流里收掉（高度归零），位置让给落点的洞。 */
-class BlankWidget extends WidgetType {
-  override eq(): boolean {
-    return true;
-  }
-
-  override get estimatedHeight(): number {
-    return 0;
-  }
-
-  override ignoreEvent(): boolean {
-    return true;
-  }
-
-  override toDOM(): HTMLElement {
-    return document.createElement("div");
-  }
-}
-
-/** 拖动期间挂在文档上的预览：原文收起来、落点开一个同高的洞。 */
-interface Preview {
-  from: number;
-  to: number;
-  gap: number;
-  height: number;
-}
-
-const PREVIEW = StateEffect.define<Preview | null>();
-
-function previewSet(preview: Preview | null): DecorationSet {
-  if (!preview) return Decoration.none;
-  return Decoration.set(
-    [
-      Decoration.replace({ block: true, widget: new BlankWidget() }).range(
-        preview.from,
-        preview.to,
-      ),
-      Decoration.widget({ block: true, widget: new GapWidget(preview.height), side: -1 }).range(
-        preview.gap,
-      ),
-    ],
-    true,
-  );
-}
-
-/** 预览只改装饰、不改文档：撤销栈里仍然只有松手时那一步。 */
-const previewField = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(set, tr) {
-    for (const effect of tr.effects) {
-      if (effect.is(PREVIEW)) return previewSet(effect.value);
-    }
-    return tr.docChanged ? set.map(tr.changes) : set;
-  },
-  provide: (field) => EditorView.decorations.from(field),
-});
-
-/** 列表条目拖动排序。
+/** 列表条目拖动排序 + 左右拖动调整嵌套层级。
  *
- *  只在直观 / 混合模式里挂（源码模式是纯文本编辑，行号与语法色才是主角）。
- *  抓取区是行首那段标记——它本来就不是选字的常用起点，又正好在用户想抓的位置；
- *  正文上的按下仍然交给 CodeMirror 做选区。
- *
- *  拖动期间不动文档：原文收进跟着指针走的卡片，落点开一个同高的洞，其它条目
- *  按洞让位，松手时一次事务完成"删 + 插 + 编号重排"。 */
+ *  只在直观 / 混合模式里挂。抓取区是行首那段标记；正文上的按下仍然交给
+ *  CodeMirror 做选区。拖动期间不动文档：原文收进跟着指针走的卡片，落点开一个
+ *  同高的洞，松手时一次事务完成"删 + 插 + 缩进调整 + 编号重排"。 */
 class ListDrag implements PluginValue {
   private drag: Drag | null = null;
-  private gap = 0;
+  private drop: ListDrop | null = null;
   private ghost: HTMLDivElement | null = null;
   private lifting = false;
-  /** 上次判定落点时指针的 y：位置没变就不重算，避免布局一变就来回跳 */
+  /** 上次判定落点时指针的位置：位置没变就不重算，避免布局一变就来回跳 */
+  private probedX = 0;
   private probedY = 0;
 
   constructor(private readonly view: EditorView) {
@@ -147,12 +70,14 @@ class ListDrag implements PluginValue {
     const bottom = this.view.coordsAtPos(grab.to, -1);
     this.drag = {
       ...grab,
+      startX: event.clientX,
       startY: event.clientY,
       offsetY: top ? event.clientY - top.top : 0,
       height: top && bottom ? Math.max(8, bottom.bottom - top.top) : 24,
       moved: false,
     };
-    this.gap = grab.from;
+    this.drop = null;
+    this.probedX = event.clientX;
     this.probedY = event.clientY;
     this.view.dom.classList.add("is-list-dragging");
     window.addEventListener("pointermove", this.move, true);
@@ -161,7 +86,9 @@ class ListDrag implements PluginValue {
   };
 
   /** 光标下是不是某一行的行首标记；是就返回这次拖动的范围。 */
-  private grab(event: PointerEvent): Omit<Drag, "offsetY" | "startY" | "moved" | "height"> | null {
+  private grab(
+    event: PointerEvent,
+  ): Omit<Drag, "offsetY" | "startY" | "startX" | "moved" | "height"> | null {
     const state = this.view.state;
     const pos = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
     if (pos === null) return null;
@@ -178,10 +105,12 @@ class ListDrag implements PluginValue {
     if (edge && event.clientX > edge.left + 6) return null;
     const list = item.parent;
     if (!list) return null;
+    const kind = list.name;
     return {
       ...blockOf(state, item),
-      kind: list.name,
+      kind,
       indent: indentOf(state, item),
+      unit: indentUnit(kind),
       markerEnd,
     };
   }
@@ -189,62 +118,29 @@ class ListDrag implements PluginValue {
   private move = (event: PointerEvent): void => {
     const drag = this.drag;
     if (!drag) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
     if (!drag.moved) {
-      if (Math.abs(event.clientY - drag.startY) < 4) return;
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
       drag.moved = true;
-      // 先把卡片复制出来，再把原文从排版流里收掉
       this.lift(drag);
-      this.show(event);
-      this.preview();
+      this.probedX = Number.NEGATIVE_INFINITY;
+      this.probedY = Number.NEGATIVE_INFINITY;
+    }
+    if (
+      Math.abs(event.clientX - this.probedX) >= 4 ||
+      Math.abs(event.clientY - this.probedY) >= 4
+    ) {
+      this.probedX = event.clientX;
+      this.probedY = event.clientY;
+      const next = computeDrop(this.view, event, drag);
+      if (!sameDrop(next, this.drop)) {
+        this.drop = next;
+        this.preview();
+      }
     }
     this.show(event);
-    // 布局刚变过，同一位置算出来的落点可能是旧值：指针没动就不再判一次
-    if (Math.abs(event.clientY - this.probedY) < 6) return;
-    this.probedY = event.clientY;
-    const at = this.target(event, drag);
-    if (at === null || at === this.gap) return;
-    this.gap = at;
-    this.preview();
   };
-
-  /** 光标落在哪个同级条目上、插在它前面还是后面。 */
-  private target(event: PointerEvent, drag: Drag): number | null {
-    const state = this.view.state;
-    const pos = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
-    if (pos === null) return null;
-    const item = itemAt(state, pos);
-    // 落在列表外的空行上（拖到列表末尾最常见）：贴到上面那一条的后面
-    if (!item) return this.below(pos, drag);
-    if (!this.sibling(item, drag)) return null;
-    const block = blockOf(state, item);
-    if (block.from === drag.from) return null;
-    const rect = this.view.coordsAtPos(state.doc.lineAt(pos).from);
-    const before = !rect || event.clientY < (rect.top + rect.bottom) / 2;
-    return before ? block.from : this.after(block);
-  }
-
-  /** 空行上的落点：取上一行所在的条目，插在它后面。 */
-  private below(pos: number, drag: Drag): number | null {
-    const state = this.view.state;
-    const line = state.doc.lineAt(pos);
-    if (line.number <= 1) return null;
-    const item = itemAt(state, state.doc.line(line.number - 1).to);
-    if (!item || !this.sibling(item, drag)) return null;
-    const block = blockOf(state, item);
-    return block.from === drag.from ? null : this.after(block);
-  }
-
-  /** 同类列表、同级缩进：换位的两个前提。 */
-  private sibling(item: SyntaxNode, drag: Drag): boolean {
-    const parent = item.parent;
-    if (!parent || parent.name !== drag.kind) return false;
-    return indentOf(this.view.state, item) === drag.indent;
-  }
-
-  /** 插到某一条之后：跨过它末尾的换行；已经在文档末尾就贴着末尾。 */
-  private after(block: Block): number {
-    return block.to < this.view.state.doc.length ? block.to + 1 : block.to;
-  }
 
   /** 把这一段的 DOM 复制成一张跟着指针走的卡片。 */
   private lift(drag: Drag): void {
@@ -260,23 +156,38 @@ class ListDrag implements PluginValue {
 
   private show(event: PointerEvent): void {
     if (!this.ghost) return;
-    const left = this.view.contentDOM.getBoundingClientRect().left;
+    const rect = this.view.contentDOM.getBoundingClientRect();
+    const indentPx = this.drop?.indentPx ?? 0;
     const top = event.clientY - (this.drag?.offsetY ?? 0);
-    this.ghost.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    this.ghost.style.width = `${Math.max(80, Math.round(rect.width - indentPx))}px`;
+    this.ghost.style.transform = `translate(${Math.round(rect.left + indentPx)}px, ${Math.round(top)}px)`;
+    this.ghost.dataset.hint = this.drop?.hint ?? "";
   }
 
   private preview(): void {
     const drag = this.drag;
     if (!drag) return;
     this.lifting = true;
+    const drop = this.drop;
+    if (!drop) {
+      this.view.dispatch({ effects: PREVIEW.of(null) });
+      return;
+    }
     this.view.dispatch({
-      effects: PREVIEW.of({ from: drag.from, to: drag.to, gap: this.gap, height: drag.height }),
+      effects: PREVIEW.of({
+        from: drag.from,
+        to: drag.to,
+        gap: drop.pos,
+        height: drag.height,
+        indentPx: drop.indentPx,
+        hint: drop.hint,
+      }),
     });
   }
 
   private up = (): void => {
     const drag = this.drag;
-    const gap = this.gap;
+    const drop = this.drop;
     if (!drag) return;
     this.end();
     if (!drag.moved) {
@@ -285,26 +196,53 @@ class ListDrag implements PluginValue {
       this.view.focus();
       return;
     }
-    if (!this.apply(drag, gap)) this.clear();
+    if (!drop || !this.apply(drag, drop)) this.clear();
   };
 
-  /** 一次事务里删掉整段、插到落点，再把受影响的有序列表重新编号。
-   *  两批改动合成一个 ChangeSet：撤销是一步，编号也不会出现"先 2,3,1 再跳一下"。 */
-  private apply(drag: Drag, at: number): boolean {
+  /** 原地只改缩进（左右拖动、纵向位置没变）。 */
+  private reindentInPlace(drag: Drag, drop: ListDrop): boolean {
+    if (drop.indent === drag.indent) return false;
     const { state } = this.view;
-    const plan = movePlan(drag.from, drag.to, at, state.doc.length);
+    const text = reindent(state.doc.sliceString(drag.from, drag.to), drag.indent, drop.indent);
+    const changes = state.changes({ from: drag.from, to: drag.to, insert: text });
+    const after = changes.apply(state.doc);
+    const anchor = drag.from + drop.indent.length;
+    this.lifting = false;
+    const numbers = renumberAfterMove(state, drag.from, changes, after, {
+      at: drag.from,
+      anchor,
+    });
+    const tail = state.changes(numbers);
+    this.view.dispatch({
+      changes: numbers.length > 0 ? changes.compose(tail) : changes,
+      effects: PREVIEW.of(null),
+      selection: { anchor: numbers.length > 0 ? tail.mapPos(anchor, 1) : anchor },
+      scrollIntoView: true,
+    });
+    return true;
+  }
+
+  /** 一次事务里删掉整段、改缩进后插到落点，再把受影响的有序列表重新编号。
+   *  两批改动合成一个 ChangeSet：撤销是一步，编号也不会出现"先 2,3,1 再跳一下"。 */
+  private apply(drag: Drag, drop: ListDrop): boolean {
+    if (drop.pos >= drag.from && drop.pos <= drag.to + 1) {
+      return this.reindentInPlace(drag, drop);
+    }
+    const { state } = this.view;
+    const plan = movePlan(drag.from, drag.to, drop.pos, state.doc.length);
     if (!plan) return false;
 
-    const text = state.doc.sliceString(drag.from, drag.to) + (plan.newline ? "\n" : "");
+    const text =
+      reindent(state.doc.sliceString(drag.from, drag.to), drag.indent, drop.indent) +
+      (plan.newline ? "\n" : "");
     const remove = { from: drag.from, to: plan.cut, insert: "" };
-    const insert = { from: at, insert: text };
-    const moved = state.changes(at < drag.from ? [insert, remove] : [remove, insert]);
+    const insert = { from: drop.pos, insert: text };
+    const moved = state.changes(drop.pos < drag.from ? [insert, remove] : [remove, insert]);
     const after = moved.apply(state.doc);
 
     this.lifting = false;
-    this.lifting = false;
     const numbers = renumberAfterMove(state, drag.from, moved, after, {
-      at,
+      at: drop.pos,
       anchor: plan.anchor,
     });
     const tail = state.changes(numbers);
@@ -350,6 +288,7 @@ class ListDrag implements PluginValue {
   /** 收掉卡片与监听，文档与预览留给 apply / clear。 */
   private end(): void {
     this.drag = null;
+    this.drop = null;
     this.ghost?.remove();
     this.ghost = null;
     this.view.dom.classList.remove("is-list-dragging");

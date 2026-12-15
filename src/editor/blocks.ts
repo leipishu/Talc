@@ -221,10 +221,39 @@ function calloutKind(state: EditorState, from: number): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
-/** 引用块的行装饰：整段是一块纸，首尾行各收一个圆角。 */
-function quoteLines(sink: Sink, first: number, last: number, kind: string | null): void {
+const QUOTE_LINES = new Map<string, Decoration>();
+
+/** 引用行的装饰：把嵌套层级写进 `--quote-depth`，CSS 据此缩进并画出内层竖线。
+ *  同一 class 但不同深度不能共用 `lineOf` 的缓存。 */
+function quoteLineOf(depth: number, cls: string): Decoration {
+  const key = `${depth}\u0000${cls}`;
+  let deco = QUOTE_LINES.get(key);
+  if (!deco) {
+    deco = Decoration.line({ class: cls, attributes: { style: `--quote-depth: ${depth}` } });
+    QUOTE_LINES.set(key, deco);
+  }
+  return deco;
+}
+
+/** 一行开头的 `>` 个数：嵌套引用的层级直接由源码决定，比语法树稳。 */
+function quoteDepth(text: string): number {
+  const match = /^\s{0,3}(?:>\s?)+/.exec(text);
+  return match ? (match[0].match(/>/g) ?? []).length : 0;
+}
+
+/** 引用块的行装饰：整段是一块纸，首尾行各收一个圆角。
+ *  只处理最外层 Blockquote（内层的行已经在 quoted 里），深度按每行 `>` 数算。 */
+function quoteLines(
+  sink: Sink,
+  first: number,
+  last: number,
+  kind: string | null,
+  quoted: Set<number>,
+): void {
+  let previous = 1;
   for (let number = first; number <= last; number++) {
     const line = sink.state.doc.line(number);
+    quoted.add(number);
     if (!inside(line.from, sink.clip)) continue;
     const edge =
       number === first && number === last
@@ -235,7 +264,9 @@ function quoteLines(sink: Sink, first: number, last: number, kind: string | null
             ? " cm-quote-last"
             : "";
     const base = kind ? `cm-quote cm-callout cm-callout--${kind}` : "cm-quote";
-    sink.out.push(lineOf(`${base}${edge}`).range(line.from));
+    const depth = quoteDepth(line.text) || previous;
+    previous = depth;
+    sink.out.push(quoteLineOf(depth, `${base}${edge}`).range(line.from));
   }
 }
 
@@ -255,6 +286,8 @@ interface BlockCtx extends Sink {
   hideMarks: boolean;
   /** 已经被块级逻辑整段收起的起点：行内那套别再处理一遍 */
   hidden: Set<number>;
+  /** 已经加过引用行装饰的行：嵌套 Blockquote 不重复处理 */
+  quoted: Set<number>;
 }
 
 function handleHeading(name: string, from: number, ctx: BlockCtx): boolean {
@@ -267,8 +300,9 @@ function handleHeading(name: string, from: number, ctx: BlockCtx): boolean {
 function handleQuote(from: number, to: number, ctx: BlockCtx): boolean {
   const kind = calloutKind(ctx.state, from);
   const first = ctx.state.doc.lineAt(from).number;
+  if (ctx.quoted.has(first)) return true;
   const last = ctx.state.doc.lineAt(lastPos(ctx.state, to)).number;
-  quoteLines(ctx, first, last, kind);
+  quoteLines(ctx, first, last, kind, ctx.quoted);
   if (kind && ctx.hideMarks) calloutBadge(ctx, from, kind);
   return true;
 }
@@ -324,6 +358,11 @@ export function handleBlock(name: string, from: number, to: number, ctx: BlockCt
   switch (name) {
     case "Blockquote":
       return handleQuote(from, to, ctx);
+    case "LinkReference": {
+      const line = ctx.state.doc.lineAt(from);
+      if (inside(line.from, ctx.clip)) ctx.out.push(lineOf("cm-ref-def").range(line.from));
+      return true;
+    }
     case "FencedCode":
     case "CodeBlock":
       return handleCodeBlock(from, to, ctx);

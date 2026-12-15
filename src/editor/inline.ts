@@ -95,9 +95,22 @@ function pushListMark(from: number, to: number, end: number, ctx: InlineCtx): vo
   ctx.out.push(markOf("cm-list-mark").range(from, to));
 }
 
-/** 引用式链接的定义行（`[ref]: url "标题"`）不是正文：压暗，别和内容抢注意力。 */
-function pushReferenceMark(from: number, to: number, ctx: InlineCtx): void {
-  ctx.out.push(markOf("cm-mark-dim").range(from, to));
+/** 引用式链接的定义行（`[ref]: url "标题"`）不是正文：标签 / 冒号 / 地址分开上色，
+ *  整行另有 `cm-ref-def` 行样式（见 blocks.ts）。 */
+function handleReference(
+  name: string,
+  parent: string | undefined,
+  from: number,
+  to: number,
+  ctx: InlineCtx,
+): boolean {
+  if (parent !== "LinkReference") return false;
+  if (name === "LinkLabel") ctx.out.push(markOf("cm-ref-label").range(from, to));
+  else if (name === "URL") ctx.out.push(markOf("cm-ref-url").range(from, to));
+  else if (name === "LinkMark" || name === "LinkTitle") {
+    ctx.out.push(markOf("cm-ref-colon").range(from, to));
+  } else return false;
+  return true;
 }
 
 /** 行内标记的处理：混合模式压暗，所见即所得整段收起。
@@ -122,6 +135,9 @@ export function handleInline(
     return true;
   }
 
+  // 引用定义行：冒号不再被当成 LinkMark 藏掉，标签 / 冒号 / 地址各有一层样式。
+  if (handleReference(name, parent, from, to, ctx)) return true;
+
   // 裸 URL / 裸域名 / 自动链接里的地址：它就是正文，藏掉等于把这句话删了。
   // `<https://…>` 与 `<a@b.c>` 按链接样式（和 markdown 链接一致）；
   // 裸 URL 保持原来的淡色——它在正文里只是"一个地址"，不是可点的链接。
@@ -130,13 +146,6 @@ export function handleInline(
     if (parent === "Autolink") {
       ctx.out.push(AUTOLINK.range(from, to));
     }
-    return true;
-  }
-
-  // 引用式链接的标签与标题：在链接里是标记，在定义行里是正文
-  const definition = (name === "LinkLabel" || name === "LinkTitle") && parent !== "Link";
-  if (definition) {
-    pushReferenceMark(from, to, ctx);
     return true;
   }
 

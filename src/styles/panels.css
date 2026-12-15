@@ -261,17 +261,32 @@
   --quote-r: var(--r-md);
   --quote-pad: 6px;
   position: relative;
-  padding: 0 4px 0 40px !important;
+  padding: 0 4px 0 calc(40px + (var(--quote-depth, 1) - 1) * 18px) !important;
   border-left: 2px solid var(--quote-rule);
   color: var(--quote-ink);
   background: linear-gradient(to right, var(--quote-wash), transparent 76%);
+}
+/* 嵌套层级：每一级在正文列位置多一条内层竖线，缩进与竖线一起加深。 */
+.cm-quote::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 40px;
+  width: calc((var(--quote-depth, 1) - 1) * 18px);
+  background: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent) 38%, transparent) 0 2px,
+    transparent 2px 18px
+  );
+  pointer-events: none;
 }
 /* 编辑器和预览共用同一套引号：大号衬线字嵌在左上角，像压在书页角上的引号。 */
 .cm-quote.cm-quote-first::before,
 .pv blockquote:not(.callout)::before {
   content: "\201C";
   position: absolute;
-  left: 4px;
+  left: calc(4px + (var(--quote-depth, 1) - 1) * 18px);
   top: -6px;
   font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
   font-size: 42px;
@@ -391,6 +406,25 @@
 }
 .cm-mark-dim {
   color: var(--text-3);
+}
+/* 引用定义行（`[label]: url`）：底部的一组元数据，整行压成小卡片，标签 / 冒号 / 地址分开看。 */
+.cm-line.cm-ref-def {
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--bg-inset) 70%, transparent);
+  font-size: 0.86em;
+}
+.cm-ref-label {
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+.cm-ref-colon {
+  color: var(--text-3);
+}
+.cm-ref-url {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  word-break: break-all;
 }
 
 /* ── 行内 HTML / 脚注 / 公式 ───────────────────────────────
@@ -666,7 +700,14 @@
 }
 .pv blockquote:not(.callout) blockquote:not(.callout) {
   margin: 0.6em 0;
-  padding-left: 26px;
+  padding: 4px 4px 4px 32px;
+  border-left-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: none;
+}
+.pv blockquote:not(.callout) blockquote:not(.callout)::before {
+  left: 4px;
+  top: -2px;
+  font-size: 30px;
 }
 .pv blockquote:not(.callout) cite {
   display: block;
@@ -1253,10 +1294,26 @@
 }
 /* 落点的洞：高度等于被拎走的那一块，其它条目按它让位 */
 .cm-list-gap {
+  position: relative;
   box-sizing: border-box;
   border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: var(--r-sm);
   background-color: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.cm-list-ghost[data-hint]:not([data-hint=""])::after,
+.cm-list-gap[data-hint]:not([data-hint=""])::after {
+  content: attr(data-hint);
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  white-space: nowrap;
 }
 .is-list-dragging {
   cursor: grabbing;
@@ -1736,7 +1793,8 @@
   color: var(--text-1);
   padding-inline: 14px !important;
 }
-.cm-quote.cm-callout::before {
+.cm-quote.cm-callout::before,
+.cm-quote.cm-callout::after {
   content: none;
 }
 /* 标签由 widget 渲染，跟着行内流走，不会和竖线的伪元素打架 */

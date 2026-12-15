@@ -1462,5 +1462,18 @@
   "editor.table.menuTitle": "表格",
   "editor.table.copyHtml": "复制为 HTML",
   "editor.table.copyMarkdown": "复制为 Markdown",
-  "editor.footnote.back": "点击回到引用"
+  "editor.footnote.back": "点击回到引用",
+  "editor.list.topLevel": "顶级",
+  "editor.list.nestLevel": "第 {level} 级",
+  "export.preview.loading": "正在生成预览…",
+  "export.preview.failed": "预览生成失败",
+  "export.lineHeight": "行高",
+  "export.lineHeightHint": "正文段落的行间距。",
+  "export.lineHeight.tight": "紧凑",
+  "export.lineHeight.normal": "标准",
+  "export.lineHeight.loose": "宽松",
+  "export.imageWidth": "图片宽度",
+  "export.imageWidthHint": "图片最多占版心宽度的比例；长图还会按高度上限等比收缩。",
+  "export.highlightCode": "代码高亮",
+  "export.highlightCodeHint": "关闭后代码块按纯文本导出。"
 }
