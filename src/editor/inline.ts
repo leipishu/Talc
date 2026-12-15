@@ -142,6 +142,12 @@ export function handleInline(
 
   if (!isMark(name)) return false;
   if (isWikiMark(ctx.state, from, to)) return true;
+  // 引用块的 `>` 在直观与混合模式里都由块首的装饰引号代替；混合模式若照常
+  // 压暗显示，就会和装饰引号同时出现两个引号。
+  if (name === "QuoteMark") {
+    ctx.out.push(HIDE.range(from, end));
+    return true;
+  }
 
   ctx.out.push(ctx.hideMarks ? HIDE.range(from, end) : markOf("cm-mark-dim").range(from, end));
   return true;

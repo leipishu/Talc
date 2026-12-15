@@ -255,28 +255,28 @@
 }
 /* 引用块：与预览同款竖线 + 淡水洗 + 衬线引号。
    竖线用 border 画在行盒内，和提示块的 3px 色条同一条边；左右内边距与预览一致，
-   正文从引号右侧 34px 处起排。引号是绝对定位的伪元素，不占排版宽度。 */
+   正文从引号右侧 40px 处起排。引号是绝对定位的伪元素，不占排版宽度。
+   引号只挂在第一行：每行都挂会变成一串重复的上引号。 */
 .cm-quote {
   --quote-r: var(--r-md);
   --quote-pad: 6px;
   position: relative;
-  padding: 0 4px 0 34px !important;
+  padding: 0 4px 0 40px !important;
   border-left: 2px solid var(--quote-rule);
   color: var(--quote-ink);
   background: linear-gradient(to right, var(--quote-wash), transparent 76%);
 }
-.cm-quote::before {
+/* 编辑器和预览共用同一套引号：大号衬线字嵌在左上角，像压在书页角上的引号。 */
+.cm-quote.cm-quote-first::before,
+.pv blockquote:not(.callout)::before {
   content: "\201C";
   position: absolute;
-  left: 8px;
-  top: 2px;
+  left: 4px;
+  top: -6px;
   font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
-  font-size: 24px;
+  font-size: 42px;
+  line-height: 1;
   color: var(--quote-glyph);
-}
-/* 引号是装饰，拖选正文时不能被一起选走；编辑器和预览共用一条 */
-.cm-quote::before,
-.pv blockquote:not(.callout)::before {
   user-select: none;
 }
 /* 引用块的第一行与最后一行：首尾各收一个圆角，整段看起来是一块而不是几行。
@@ -297,6 +297,7 @@
 /* 任务列表：方框画在标记原来的位置上，点一下就勾。
    完成的行压暗一档，一眼能看出还剩什么没做。 */
 .cm-task {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -318,11 +319,15 @@
   background: var(--accent);
   border-color: var(--accent);
 }
+/* 对勾必须脱离文档流：勾选前 inline-flex 是空的、勾选后多一个 flex 子项会改变
+   基线对齐，整枚方框就会往下挪一截。绝对定位后两种状态的行盒完全一致。 */
 .cm-task.is-done::after {
   content: "";
+  position: absolute;
+  left: 4px;
+  top: 2px;
   width: 3px;
   height: 6px;
-  margin-top: -2px;
   border: solid var(--accent-ink);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
@@ -647,21 +652,11 @@
 .pv blockquote:not(.callout) {
   position: relative;
   margin: 1.5em 0;
-  padding: 6px 4px 6px 34px;
+  padding: 6px 4px 6px 40px;
   border-left: 2px solid var(--quote-rule);
   border-radius: 0 var(--r-md) var(--r-md) 0;
   background: linear-gradient(to right, var(--quote-wash), transparent 76%);
   color: var(--quote-ink);
-}
-.pv blockquote:not(.callout)::before {
-  content: "\201C";
-  position: absolute;
-  left: 8px;
-  top: 2px;
-  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif;
-  font-size: 24px;
-  line-height: 1;
-  color: var(--quote-glyph);
 }
 .pv blockquote:not(.callout) p {
   margin-bottom: 0.6em;
@@ -1741,7 +1736,7 @@
   color: var(--text-1);
   padding-inline: 14px !important;
 }
-.cm-callout::before {
+.cm-quote.cm-callout::before {
   content: none;
 }
 /* 标签由 widget 渲染，跟着行内流走，不会和竖线的伪元素打架 */

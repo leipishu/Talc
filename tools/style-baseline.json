@@ -1,10 +1,10 @@
 {
-  "radius": 83,
+  "radius": 74,
   "duration": 0,
-  "zindex": 23,
-  "outline": 27,
-  "lookProps": 945,
-  "important": 35,
+  "zindex": 22,
+  "outline": 26,
+  "lookProps": 880,
+  "important": 34,
   "classes": 729,
-  "declarations": 4982
+  "declarations": 4978
 }
