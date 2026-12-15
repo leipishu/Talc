@@ -24,6 +24,18 @@ unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 
+# 开发构建体积。默认 dev profile 不做优化，重型依赖在未优化时会让 target/debug/talc.exe
+# 膨胀到百 MB 级（浏览器内核本身来自系统 WebView2，并不在 exe 里）。按体积优化并剥离
+# 调试信息后与 release 处于同一量级，同时保留 debug_assertions（Windows 开发构建的
+# webview-data 目录覆盖依赖它，见 src-tauri/src/lib.rs）。
+[profile.dev]
+opt-level = "s"
+debug = 0
+strip = true
+panic = "abort"
+codegen-units = 16
+incremental = true
+
 # 发布包体积。Tauri 的 exe 里嵌着整个前端，Rust 侧的优化对最终体积影响很大：
 #   - lto + codegen-units=1：跨 crate 内联，能整块删掉没人调用的代码
 #   - opt-level="s"：以体积为目标（"z" 会让热路径变慢，编辑器窗口滚动会发涩）
