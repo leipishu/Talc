@@ -1,0 +1,119 @@
+/* 导出弹窗：左侧预览 + 右侧选项。新类名统一用 is-export-* 修饰前缀，
+   样式放在独立文件里，不污染外壳与布局棘轮。 */
+
+.ui-dialog.is-export-panel {
+  --dlg-w: 1120px;
+  height: min(780px, 100%);
+}
+
+.is-export-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.is-export-preview {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  background-color: var(--bg-inset);
+  border-right: 1px solid var(--stroke);
+}
+
+.is-export-preview__host {
+  display: block;
+  min-height: 100%;
+}
+
+.is-export-options {
+  flex: none;
+  width: 330px;
+  overflow: auto;
+  padding: 14px 16px 18px;
+}
+
+.is-export-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.is-export-label {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.is-export-formats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.is-export-format {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background-color: var(--bg-elevated);
+  color: var(--text-2);
+}
+
+.is-export-format:hover {
+  border-color: var(--stroke-strong);
+  color: var(--text-1);
+}
+
+.is-export-format.is-on {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.is-export-format__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.is-export-format__label {
+  font-size: var(--fs-meta);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.is-export-source {
+  margin: 0;
+  padding: 18px 20px 32px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-2);
+}
+
+.is-export-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--stroke);
+  box-shadow: var(--shadow-1);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.is-export-status.is-error {
+  color: var(--danger);
+}
