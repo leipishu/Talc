@@ -42,8 +42,9 @@ pub fn render(
     let (width, height) = page_size(req);
     let margin = (req.options.margin_mm * TWIPS_PER_MM).round() as i32;
     let content = width - margin * 2;
+    let content_h = height - margin * 2;
 
-    let mut emit = Emit::new(req, *theme, content, warnings);
+    let mut emit = Emit::new(req, *theme, content, content_h, warnings);
     // 脚注定义先收进表：引用处要能拿到正文
     emit.collect_footnotes(&doc.blocks);
 

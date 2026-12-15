@@ -14,13 +14,22 @@ pub struct ImageBox {
     pub px: (u32, u32),
 }
 
-impl ImageBox {
-    pub fn emu(&self) -> (u32, u32) {
-        (
-            self.px.0.saturating_mul(EMU_PER_PX),
-            self.px.1.saturating_mul(EMU_PER_PX),
-        )
-    }
+/// 按 96dpi 的自然尺寸等比缩进 `max_w × max_h`（EMU）。
+///
+/// 小图保持原样，不放大；宽图按宽度缩，长图按高度缩。Word 里图片撑满
+/// 整页会把正文挤得支离破碎，所以上限由调用方按版心比例给出。
+pub fn fit(px: (u32, u32), max_w: u64, max_h: u64) -> (u32, u32) {
+    let natural_w = u64::from(px.0.max(1)) * u64::from(EMU_PER_PX);
+    let natural_h = u64::from(px.1.max(1)) * u64::from(EMU_PER_PX);
+    let scale = (max_w as f64 / natural_w as f64)
+        .min(max_h as f64 / natural_h as f64)
+        .min(1.0);
+    let w = ((natural_w as f64 * scale).round() as u64).max(1);
+    let h = ((natural_h as f64 * scale).round() as u64).max(1);
+    (
+        w.min(u64::from(u32::MAX)) as u32,
+        h.min(u64::from(u32::MAX)) as u32,
+    )
 }
 
 /// 图表：前端已经用 Canvas 按 2 倍栅格化成 PNG，这里只读尺寸。
@@ -106,5 +115,23 @@ mod tests {
     #[test]
     fn rejects_broken_png() {
         assert!(from_png(b"not a png").is_err());
+    }
+
+    #[test]
+    fn fit_scales_wide_image_to_width_cap() {
+        let (w, h) = fit((2000, 1000), 6_000_000, 10_000_000);
+        assert_eq!((w, h), (6_000_000, 3_000_000));
+    }
+
+    #[test]
+    fn fit_scales_tall_image_to_height_cap() {
+        let (w, h) = fit((1000, 4000), 6_000_000, 10_000_000);
+        assert_eq!((w, h), (2_500_000, 10_000_000));
+    }
+
+    #[test]
+    fn fit_keeps_small_image_at_natural_size() {
+        let (w, h) = fit((100, 50), 6_000_000, 10_000_000);
+        assert_eq!((w, h), (952_500, 476_250));
     }
 }

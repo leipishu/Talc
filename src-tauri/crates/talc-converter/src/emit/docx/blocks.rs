@@ -22,6 +22,8 @@ pub(super) struct Emit<'a> {
     pub store: Store,
     /// 版心宽度（twips）
     pub content: i32,
+    /// 版心高度（twips），图片自适应时用来限制最大高度
+    pub content_h: i32,
     pub children: Vec<DocumentChild>,
     /// (占位标记, OMML)：落盘后由 `patch` 换掉
     pub math: Vec<(String, String)>,
@@ -37,6 +39,7 @@ impl<'a> Emit<'a> {
         req: &ExportRequest,
         theme: Theme,
         content: i32,
+        content_h: i32,
         warnings: &'a mut Vec<ExportWarning>,
     ) -> Self {
         Self {
@@ -44,6 +47,7 @@ impl<'a> Emit<'a> {
             labels: req.options.labels.clone(),
             store: super::store_for(req),
             content,
+            content_h,
             children: Vec::new(),
             math: Vec::new(),
             warnings,
@@ -330,16 +334,16 @@ impl<'a> Emit<'a> {
         }
     }
 
+    /// 图片的显示尺寸（EMU）：最多占版心宽度的 80%、高度的 60%。
+    /// 满宽图会把正文切成两半，长截图则会把整页顶走；留一点余量给图注与前后文。
+    pub(super) fn fit_image(&self, px: (u32, u32)) -> (u32, u32) {
+        let max_w = self.content.max(1) as u64 * 635 * 4 / 5;
+        let max_h = self.content_h.max(1) as u64 * 635 * 3 / 5;
+        media::fit(px, max_w, max_h)
+    }
+
     fn image_paragraph(&self, image: &media::ImageBox) -> Paragraph {
-        // 版心宽度换算成 EMU：1 twip = 635 EMU
-        let max_emu = self.content as u64 * 635;
-        let natural = image.emu();
-        let (w, h) = if u64::from(natural.0) > max_emu {
-            let scale = max_emu as f64 / f64::from(natural.0);
-            (max_emu as u32, (f64::from(natural.1) * scale) as u32)
-        } else {
-            natural
-        };
+        let (w, h) = self.fit_image(image.px);
         let pic =
             docx_rs::Pic::new_with_dimensions(image.png.clone(), image.px.0, image.px.1).size(w, h);
         Paragraph::new()

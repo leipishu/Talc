@@ -101,11 +101,13 @@ pub(super) fn children(emit: &mut Emit, inlines: &[Inline], style: &TextStyle) -
             )),
             Inline::Image(image) => match media::load(&emit.store, &image.src) {
                 Ok(loaded) => {
+                    let (w, h) = emit.fit_image(loaded.px);
                     let pic = docx_rs::Pic::new_with_dimensions(
                         loaded.png.clone(),
                         loaded.px.0,
                         loaded.px.1,
-                    );
+                    )
+                    .size(w, h);
                     out.push(InlineChild::Run(Run::new().add_image(pic)));
                 }
                 Err(()) => out.push(InlineChild::Run(run(
