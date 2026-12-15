@@ -1,6 +1,7 @@
-//! 导出命令。只做路径规范化，转换全在 `talc-converter` 里。
+//! 导出命令。只做路径规范化与分派：文档转换在 `talc-converter` 里，
+//! PDF 打印在 `export_pdf` 里（系统浏览器无头打印）。
 
-use talc_converter::{ExportReport, ExportRequest, TableExportRequest};
+use talc_converter::{ExportFormat, ExportReport, ExportRequest, TableExportRequest};
 use talc_core::Result;
 
 /// 把请求里的路径统一成绝对路径：转换器要靠它推默认输出名、找相对图片。
@@ -24,8 +25,15 @@ fn tidy(mut request: ExportRequest) -> Result<ExportRequest> {
 }
 
 #[tauri::command]
-pub fn export_document(request: ExportRequest) -> Result<ExportReport> {
-    talc_converter::export(&tidy(request)?)
+pub async fn export_document(
+    app: tauri::AppHandle,
+    request: ExportRequest,
+) -> Result<ExportReport> {
+    let request = tidy(request)?;
+    if request.format == ExportFormat::Pdf {
+        return super::export_pdf::export_pdf(app, request).await;
+    }
+    talc_converter::export(&request)
 }
 
 #[tauri::command]
@@ -37,7 +45,6 @@ pub fn export_table(request: TableExportRequest) -> Result<ExportReport> {
 #[allow(clippy::expect_used)]
 mod tests {
     use super::*;
-    use talc_converter::ExportFormat;
 
     fn request(path: &str) -> ExportRequest {
         ExportRequest {

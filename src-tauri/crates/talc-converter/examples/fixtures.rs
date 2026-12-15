@@ -13,11 +13,6 @@ use talc_converter::{
 };
 
 fn main() {
-    // 与桌面端一致：启动后先预热（字体索引），再看导出的真实耗时
-    let warm_started = std::time::Instant::now();
-    talc_converter::warm();
-    println!("预热 {} ms", warm_started.elapsed().as_millis());
-
     let root =
         std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/export"))
             .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/export"));
@@ -44,12 +39,7 @@ fn main() {
             }
         };
         let assets = assets_for(&root, &text);
-        for format in [
-            ExportFormat::Md,
-            ExportFormat::Html,
-            ExportFormat::Docx,
-            ExportFormat::Pdf,
-        ] {
+        for format in [ExportFormat::Md, ExportFormat::Html, ExportFormat::Docx] {
             let target = out.join(format!(
                 "{}.{}",
                 source
@@ -201,6 +191,7 @@ fn assets_for(root: &Path, text: &str) -> Vec<RenderedAsset> {
                 kind: kind.to_string(),
                 source,
                 svg: Some(svg),
+                ..Default::default()
             });
         }
     }

@@ -3,12 +3,14 @@
 //!
 //! 按领域拆成七个文件：`vault` 文件与附件、`git` 版本控制、`site` 文章库与发布检查、
 //! `dev` 开发服务器与预览、`notes` 笔记索引、`assoc` 系统集成（文件关联与外部打开）、
-//! `export` 导出。
+//! `export` 导出（含浏览器打印 PDF 与远程图片抓取）。
 //! 命令名不变，`lib.rs` 的注册表按原样引用。
 
 pub mod assoc;
 pub mod dev;
 pub mod export;
+pub mod export_pdf;
+pub mod export_remote;
 pub mod git;
 pub mod notes;
 pub mod site;

@@ -46,10 +46,18 @@ fn math_fence_and_inline() {
 }
 
 #[test]
-fn mermaid_without_asset_is_flagged() {
+fn mermaid_without_asset_keeps_source_for_backend_fallback() {
     let parsed = parse("```mermaid\ngraph TD;\n```\n", &[]);
-    assert!(matches!(parsed.doc.blocks[0], Block::Diagram { .. }));
-    assert_eq!(parsed.warnings[0].code, "diagram_missing");
+    match &parsed.doc.blocks[0] {
+        Block::Diagram {
+            svg, png, source, ..
+        } => {
+            assert!(svg.is_none());
+            assert!(png.is_none());
+            assert!(source.contains("graph TD"));
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]

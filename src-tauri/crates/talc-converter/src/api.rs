@@ -71,15 +71,33 @@ impl CalloutLabels {
     }
 }
 
-/// 前端预渲染产物。`kind` 是 `mermaid` / `canvas`，`source` 是围栏里的原文——
-/// 按内容配对，不引入哈希，两边不会算错。
+/// 前端预渲染产物。按 `kind + source` 配对，不引入哈希，两边不会算错：
+/// - `mermaid` / `canvas`：`svg` 给 HTML，`png`（base64）给 DOCX；
+/// - `code:<lang>`：`spans` 是前端 highlight.js 算好的逐行高亮片段；
+/// - `image`：`source` 是远程 URL，`bytes` 是前端下载好的 base64 原图。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct RenderedAsset {
     pub kind: String,
     pub source: String,
+    #[serde(default)]
     pub svg: Option<String>,
+    #[serde(default)]
+    pub png: Option<String>,
+    #[serde(default)]
+    pub spans: Option<Vec<Vec<CodeSpan>>>,
+    #[serde(default)]
+    pub bytes: Option<String>,
+}
+
+/// 一段带颜色的代码片段。`color` 是 `#rrggbb`，None 表示正文色。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct CodeSpan {
+    pub text: String,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -93,7 +111,7 @@ pub struct ExportOptions {
     pub margin_mm: f32,
     pub toc: bool,
     pub page_numbers: bool,
-    /// 仅 HTML：把图片读成 base64 内嵌，产物是单文件。
+    /// HTML / PDF：把图片读成 base64 内嵌，产物是单文件。
     pub embed_images: bool,
     /// 正文缩放，0.85–1.25。
     pub scale: f32,

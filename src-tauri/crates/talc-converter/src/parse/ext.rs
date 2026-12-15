@@ -18,14 +18,17 @@ pub fn classify(lang: Option<&str>) -> Option<Ext> {
     }
 }
 
-/// 取前端预渲染的 SVG。按「种类 + 原文」配对，不引入哈希——
+/// 取前端预渲染产物。按「种类 + 原文」配对，不引入哈希——
 /// 两边各算一次哈希是白送一个"导出的图和预览里的图不是同一张"的机会。
-pub fn asset(assets: &[RenderedAsset], kind: &str, source: &str) -> Option<String> {
+pub fn asset<'a>(
+    assets: &'a [RenderedAsset],
+    kind: &str,
+    source: &str,
+) -> Option<&'a RenderedAsset> {
     let needle = source.trim();
     assets
         .iter()
         .find(|item| item.kind == kind && item.source.trim() == needle)
-        .and_then(|item| item.svg.clone())
 }
 
 #[cfg(test)]

@@ -15,7 +15,13 @@ use super::inline::code_fonts;
 use crate::emit::highlight;
 
 /// `content` 是版心宽度（twips）：代码块占满一行。
-pub(super) fn block(theme: &Theme, content: i32, lang: Option<&str>, text: &str) -> Table {
+pub(super) fn block(
+    theme: &Theme,
+    content: i32,
+    lang: Option<&str>,
+    text: &str,
+    spans: Option<&[Vec<crate::api::CodeSpan>]>,
+) -> Table {
     let mut cell = TableCell::new().shading(Shading::new().fill(theme.inset.hex()));
     if let Some(lang) = lang {
         cell = cell.add_paragraph(
@@ -36,7 +42,7 @@ pub(super) fn block(theme: &Theme, content: i32, lang: Option<&str>, text: &str)
             .before(0)
             .after(0),
     );
-    for (index, spans) in highlight::lines(lang, text).iter().enumerate() {
+    for (index, spans) in highlight::lines(spans, text).iter().enumerate() {
         if index > 0 {
             paragraph = paragraph.add_run(Run::new().add_break(BreakType::TextWrapping));
         }
@@ -45,7 +51,10 @@ pub(super) fn block(theme: &Theme, content: i32, lang: Option<&str>, text: &str)
             continue;
         }
         for span in spans {
-            let color = span.color.clone().unwrap_or_else(|| theme.ink.hex());
+            // OOXML 的 w:color 要 6 位十六进制（不带 #），theme.ink.hex() 本身没有 #。
+            let color = highlight::color(span.color.as_deref())
+                .map(|value| value.trim_start_matches('#').to_ascii_uppercase())
+                .unwrap_or_else(|| theme.ink.hex());
             paragraph = paragraph.add_run(
                 Run::new()
                     .add_text(&span.text)

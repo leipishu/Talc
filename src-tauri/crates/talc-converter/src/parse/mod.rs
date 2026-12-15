@@ -57,8 +57,7 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
         events: &events,
         at: 0,
     };
-    let mut warnings = Vec::new();
-    let blocks = blocks(&mut cur, assets, &mut warnings, 0);
+    let blocks = blocks(&mut cur, assets, 0);
 
     Parsed {
         doc: Document {
@@ -66,7 +65,8 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
             meta,
             blocks,
         },
-        warnings,
+        // 解析阶段不再产生告警：图表缺失、图片缺失等由各后端在渲染时按格式报。
+        warnings: Vec::new(),
     }
 }
 
@@ -96,12 +96,7 @@ impl<'a> Cursor<'a, '_> {
 
 /// 块级循环。遇到任何一个 `End` 就返回，由调用方消费那个结束事件——
 /// 这样嵌套（列表里的引用、引用里的列表）不用各自记终止标签。
-fn blocks(
-    cur: &mut Cursor,
-    assets: &[RenderedAsset],
-    warns: &mut Vec<ExportWarning>,
-    depth: usize,
-) -> Vec<Block> {
+fn blocks(cur: &mut Cursor, assets: &[RenderedAsset], depth: usize) -> Vec<Block> {
     let mut out = Vec::new();
     // 防御畸形输入：嵌套超过 32 层直接停手，避免栈被打穿
     if depth > 32 {
@@ -144,7 +139,7 @@ fn blocks(
                     }
                     Tag::BlockQuote(kind) => {
                         cur.bump();
-                        let inner = blocks(cur, assets, warns, depth + 1);
+                        let inner = blocks(cur, assets, depth + 1);
                         cur.bump();
                         match kind {
                             Some(kind) => out.push(Block::Callout {
@@ -156,11 +151,11 @@ fn blocks(
                     }
                     Tag::List(start) => {
                         cur.bump();
-                        out.push(list(cur, assets, warns, start, depth));
+                        out.push(list(cur, assets, start, depth));
                     }
                     Tag::CodeBlock(kind) => {
                         cur.bump();
-                        out.push(code_block(cur, &kind, assets, warns));
+                        out.push(code_block(cur, &kind, assets));
                     }
                     Tag::Table(aligns) => {
                         cur.bump();
@@ -168,7 +163,7 @@ fn blocks(
                     }
                     Tag::FootnoteDefinition(label) => {
                         cur.bump();
-                        let inner = blocks(cur, assets, warns, depth + 1);
+                        let inner = blocks(cur, assets, depth + 1);
                         cur.bump();
                         out.push(Block::FootnoteDef {
                             label: label.to_string(),
@@ -267,18 +262,12 @@ fn callout_kind(kind: pulldown_cmark::BlockQuoteKind) -> CalloutKind {
     }
 }
 
-fn list(
-    cur: &mut Cursor,
-    assets: &[RenderedAsset],
-    warns: &mut Vec<ExportWarning>,
-    start: Option<u64>,
-    depth: usize,
-) -> Block {
+fn list(cur: &mut Cursor, assets: &[RenderedAsset], start: Option<u64>, depth: usize) -> Block {
     let mut items = Vec::new();
     let mut tight = true;
     while let Some(Event::Start(Tag::Item)) = cur.peek() {
         cur.bump();
-        let inner = blocks(cur, assets, warns, depth + 1);
+        let inner = blocks(cur, assets, depth + 1);
         cur.bump();
         // 条目里没有段落包装（紧凑列表）时，缩进级别靠这个判断
         if inner.iter().any(|block| matches!(block, Block::Para(_))) {
@@ -295,12 +284,7 @@ fn list(
     }
 }
 
-fn code_block(
-    cur: &mut Cursor,
-    kind: &CodeBlockKind,
-    assets: &[RenderedAsset],
-    warns: &mut Vec<ExportWarning>,
-) -> Block {
+fn code_block(cur: &mut Cursor, kind: &CodeBlockKind, assets: &[RenderedAsset]) -> Block {
     let lang = match kind {
         CodeBlockKind::Fenced(info) => info
             .split_whitespace()
@@ -329,21 +313,32 @@ fn code_block(
             display: true,
         },
         Some(ext::Ext::Diagram(kind)) => {
-            let svg = ext::asset(assets, kind.id(), &text);
-            if svg.is_none() {
-                warns.push(ExportWarning {
-                    code: "diagram_missing".into(),
-                    detail: format!("{} 未预渲染，已降级为代码块", kind.id()),
-                });
-            }
+            let entry = ext::asset(assets, kind.id(), &text);
+            let svg = entry.and_then(|item| item.svg.clone());
+            let png = entry
+                .and_then(|item| item.png.as_deref())
+                .and_then(decode_base64);
             Block::Diagram {
                 kind,
                 source: text.trim_end().to_string(),
                 svg,
+                png,
             }
         }
-        None => Block::Code { lang, text },
+        None => {
+            let key = format!("code:{}", lang.as_deref().unwrap_or(""));
+            let spans = ext::asset(assets, &key, &text).and_then(|item| item.spans.clone());
+            Block::Code { lang, text, spans }
+        }
     }
+}
+
+/// 前端传回的 base64（不含 data: 前缀）。解码失败就当没有，让后端按缺失降级。
+fn decode_base64(value: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD
+        .decode(value.trim())
+        .ok()
 }
 
 fn table(cur: &mut Cursor, aligns: &[pulldown_cmark::Alignment]) -> Table {

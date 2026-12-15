@@ -11,14 +11,13 @@ mod assets;
 mod emit;
 mod ir;
 mod parse;
-mod raster;
 mod theme;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub use api::{
-    CalloutLabels, ExportFormat, ExportOptions, ExportReport, ExportRequest, ExportTheme,
+    CalloutLabels, CodeSpan, ExportFormat, ExportOptions, ExportReport, ExportRequest, ExportTheme,
     ExportWarning, Paper, RenderedAsset, TableExportRequest,
 };
 pub use ir::Document;
@@ -80,11 +79,10 @@ pub fn export(request: &ExportRequest) -> Result<ExportReport, AppError> {
                 .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?
         }
         ExportFormat::Pdf => {
-            let parsed = parse::parse(&request.text, &request.assets);
-            warnings.extend(parsed.warnings);
-            let theme = emit::print_theme(&request.options);
-            emit::pdf::render(&parsed.doc, request, &theme, &mut warnings)
-                .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?
+            return Err(AppError::new(
+                codes::EXPORT_FAILED,
+                "PDF 由桌面端经系统浏览器打印生成",
+            ));
         }
     };
 
@@ -128,13 +126,40 @@ pub fn export_table(request: &TableExportRequest) -> Result<ExportReport, AppErr
     })
 }
 
-/// 预热：把字体扫描这类一次性成本挪到启动后的空闲窗口。
-///
-/// 目前只有 resvg 的系统字体索引（首次栅格化要几百毫秒）。PDF 的 Typst
-/// 字体库也挂在这里，调用方不必知道底下有几个引擎。
-pub fn warm() {
-    raster::warm();
-    emit::pdf::warm();
+/// 渲染单文件 HTML。HTML 导出与桌面端 PDF 打印共用这一份输出。
+pub fn render_html_document(
+    request: &ExportRequest,
+) -> Result<(String, Vec<ExportWarning>), AppError> {
+    let parsed = parse::parse(&request.text, &request.assets);
+    let mut warnings = parsed.warnings;
+    // PDF 走打印，固定浅色主题；并强制内嵌图片，保证临时 HTML 是单文件。
+    let theme = theme::Theme::web(ExportTheme::Print, request.options.scale);
+    let mut options = request.options.clone();
+    options.embed_images = true;
+    let mut req = request.clone();
+    req.options = options;
+    let html = emit::html::render(&parsed.doc, &req, &theme, &mut warnings);
+    Ok((html, warnings))
+}
+
+/// 默认输出路径（同目录同名换扩展名；已存在自动加序号）。
+pub fn resolve_export_target(request: &ExportRequest) -> Result<PathBuf, AppError> {
+    resolve_target(
+        &request.path,
+        request.format,
+        request.options.target.as_deref(),
+    )
+}
+
+/// 建好目标文件的父目录；PDF 由外部打印进程写盘时也要先保证目录存在。
+pub fn ensure_parent(path: &Path) -> Result<(), AppError> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            std::fs::create_dir_all(parent)
+                .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn extension_of(format: ExportFormat) -> &'static str {
@@ -188,12 +213,7 @@ fn unique(path: PathBuf) -> PathBuf {
 }
 
 fn write(target: &Path, bytes: &[u8]) -> Result<(), AppError> {
-    if let Some(parent) = target.parent() {
-        if !parent.as_os_str().is_empty() && !parent.exists() {
-            std::fs::create_dir_all(parent)
-                .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
-        }
-    }
+    ensure_parent(target)?;
     std::fs::write(target, bytes).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
 }
 

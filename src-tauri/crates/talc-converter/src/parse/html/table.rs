@@ -2,7 +2,7 @@
 //!
 //! 三个后端都要能画表格，所以 HTML 表格在解析阶段就折成 IR，而不是原样透传。
 //! `rowspan` / `colspan` 也在这里摊平成网格：IR 用"每格一个 span + 被覆盖的位置
-//! 留 None"表示合并，三个后端各自翻译（Word 的 gridSpan/vMerge、Typst 的
+//! 留 None"表示合并，三个后端各自翻译（Word 的 gridSpan/vMerge、HTML 的 rowspan/colspan、
 //! colspan/rowspan、Excel 的合并区域）。
 
 use super::{attr, decode, pieces, tag as parse_tag, Piece};

@@ -32,6 +32,9 @@ talc-watch = { path = "crates/talc-watch" }
 talc-dev = { path = "crates/talc-dev" }
 talc-job = { path = "crates/talc-job" }
 talc-converter = { path = "crates/talc-converter" }
+# PDF 导出时把临时 HTML 文件路径转成 file:// URL，交给系统浏览器无头打印。
+url = "2"
+base64 = "0.23.1"
 
 [lints]
 workspace = true
