@@ -1,7 +1,7 @@
 {
   "name": "talc",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "A markdown writing workbench for people who keep their blog in git.",
   "license": "MIT OR Apache-2.0",
@@ -24,6 +24,9 @@
     "check:styles": "node tools/check-styles.mjs",
     "shot": "node tools/shot.mjs",
     "tauri": "tauri",
+    "tauri:build": "node tools/build-installer.mjs && node tools/win-postbuild.mjs",
+    "installer": "node tools/build-installer.mjs",
+    "postbuild:win": "node tools/win-postbuild.mjs",
     "bench": "node tools/bench.mjs",
     "bench:enforce": "node tools/bench.mjs --enforce",
     "bench:bundle": "node tools/bundle-budget.mjs",

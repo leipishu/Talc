@@ -3541,7 +3541,7 @@ dependencies = [
 
 [[package]]
 name = "talc"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -3566,7 +3566,7 @@ dependencies = [
 
 [[package]]
 name = "talc-assoc"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "talc-core",
@@ -3576,7 +3576,7 @@ dependencies = [
 
 [[package]]
 name = "talc-converter"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "docx-rs",
@@ -3594,14 +3594,14 @@ dependencies = [
 
 [[package]]
 name = "talc-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "talc-dev"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "talc-core",
@@ -3610,7 +3610,7 @@ dependencies = [
 
 [[package]]
 name = "talc-git"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "git2",
  "serde",
@@ -3620,7 +3620,7 @@ dependencies = [
 
 [[package]]
 name = "talc-index"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rayon",
  "serde",
@@ -3633,7 +3633,7 @@ dependencies = [
 
 [[package]]
 name = "talc-job"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "talc-core",
@@ -3642,7 +3642,7 @@ dependencies = [
 
 [[package]]
 name = "talc-md"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pulldown-cmark",
  "talc-core",
@@ -3650,7 +3650,7 @@ dependencies = [
 
 [[package]]
 name = "talc-site"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3661,7 +3661,7 @@ dependencies = [
 
 [[package]]
 name = "talc-vault"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "serde",
@@ -3672,7 +3672,7 @@ dependencies = [
 
 [[package]]
 name = "talc-watch"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "notify",
  "talc-core",

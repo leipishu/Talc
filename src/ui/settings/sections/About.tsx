@@ -3,7 +3,7 @@ import { openExternal } from "../../../ipc";
 import { TalcMark, TalcWordmark } from "../../brand";
 
 /** 版本与仓库各写一处：版本号目前与 package.json / tauri.conf.json 同步手改。 */
-const VERSION = "0.0.0";
+const VERSION = "0.1.0";
 const AUTHOR = "leipishu";
 const REPO = "https://github.com/leipishu/Talc";
 
