@@ -19,7 +19,6 @@ fn app_ready(window: tauri::WebviewWindow) -> Result<(), String> {
 
 pub fn run() {
     #[allow(unused_mut)]
-    #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
 
     // Windows 开发构建：工作区常被 IDE 标记为 Low 完整性级别。若 target 放在工作区内，
