@@ -30,7 +30,10 @@ pub fn rewrite(
         let mut entry = archive
             .by_index(index)
             .map_err(|error| format!("读取 docx 条目失败：{error}"))?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|error| format!("读取 docx 条目名失败：{error}"))?
+            .into_owned();
         let options = SimpleFileOptions::default()
             .compression_method(entry.compression())
             .last_modified_time(entry.last_modified().unwrap_or_default());
