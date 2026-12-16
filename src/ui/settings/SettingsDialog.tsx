@@ -10,8 +10,10 @@ import { BlogSection } from "./sections/Blog";
 import { CapabilitiesSection } from "./sections/Capabilities";
 import { EditorSettings } from "./sections/Editor";
 import { ExtensionsSection } from "./sections/Extensions";
+import { ImmersiveSection } from "./sections/Immersive";
 import { IntegrationSection } from "./sections/Integration";
 import { NotesSection } from "./sections/Notes";
+import { ShortcutsSection } from "./sections/Shortcuts";
 import { IconButton } from "../kit/core/IconButton";
 import { Dialog } from "../kit/overlay/Dialog";
 import "./settings.css";
@@ -19,6 +21,8 @@ import "./settings.css";
 type SectionId =
   | "appearance"
   | "editor"
+  | "shortcuts"
+  | "immersive"
   | "extensions"
   | "blog"
   | "notes"
@@ -30,6 +34,8 @@ type SectionId =
 const SECTIONS: { id: SectionId; label: MessageKey }[] = [
   { id: "appearance", label: "settings.nav.appearance" },
   { id: "editor", label: "settings.nav.editor" },
+  { id: "shortcuts", label: "settings.nav.shortcuts" },
+  { id: "immersive", label: "settings.nav.immersive" },
   { id: "extensions", label: "settings.nav.extensions" },
   { id: "blog", label: "settings.nav.blog" },
   { id: "notes", label: "settings.nav.notes" },
@@ -72,6 +78,12 @@ function SettingsPane(props: { active: SectionId }) {
       </Show>
       <Show when={props.active === "editor"}>
         <EditorSettings />
+      </Show>
+      <Show when={props.active === "shortcuts"}>
+        <ShortcutsSection />
+      </Show>
+      <Show when={props.active === "immersive"}>
+        <ImmersiveSection />
       </Show>
       <Show when={props.active === "extensions"}>
         <ExtensionsSection />

@@ -7,12 +7,13 @@ import type { ModeId, ViewMode } from "../../app/modes/types";
 import { openExportForActive } from "../../app/export/state";
 import { focusedTarget } from "../../app/export/target";
 import { newFor } from "../../app/newMode";
+import { immersive, toggleImmersive } from "../../app/immersive";
 import { setSettingsOpen } from "../../app/settings";
 import { cycleTheme, theme } from "../../app/store";
 import { t } from "../../i18n";
 import { isDesktop } from "../../ipc/desktop";
 import { TalcMark, TalcWordmark } from "../brand";
-import { IconGear, IconMoon, IconSun } from "../icons";
+import { IconFocus, IconGear, IconMoon, IconSun } from "../icons";
 import { IconExport } from "../export/icon";
 import { Segmented } from "../kit/core/Segmented";
 import { ModeMenu } from "./ModeMenu";
@@ -93,6 +94,14 @@ export function TitleBar() {
 
       <div class="tb-right">
         <Show when={id()}>{(mode) => <ViewSwitch id={mode()} />}</Show>
+        <IconButton
+          label={immersive() ? t("immersive.exit") : t("immersive.enter")}
+          title={immersive() ? t("immersive.exitHint") : t("immersive.enterHint")}
+          on={immersive()}
+          onClick={toggleImmersive}
+        >
+          <IconFocus size={15} />
+        </IconButton>
         <IconButton label={t("theme.toggle")} onClick={cycleTheme}>
           <Show when={theme() === "dark"} fallback={<IconSun />}>
             <IconMoon />

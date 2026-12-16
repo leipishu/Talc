@@ -1,4 +1,4 @@
-import { Show, createEffect, on } from "solid-js";
+import { Show, createEffect, on, untrack } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { TitleBar } from "../ui/shell/TitleBar";
 import { extEdit } from "../ui/ext/store";
@@ -6,13 +6,13 @@ import { Async } from "./async";
 import { shellReady } from "./boot";
 import { chunk } from "./chunks";
 import { blogOpen } from "./create";
+import { collapseImmersiveSidebar, exitImmersive, immersive } from "./immersive";
 import { imageRequest } from "./imageDialog";
 import { currentMode, route } from "./modes/state";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
-import { applyTheme, immersive, settingsOpen, toggleImmersive } from "./settings";
+import { applyTheme, settings, settingsOpen } from "./settings";
 import { theme, toastText } from "./store";
-import { t } from "../i18n";
 import { mark } from "../perf/marks";
 
 /** 笔记模式有自己的外壳，整块按需加载：博客用户永远不会下载它。
@@ -35,6 +35,9 @@ const SettingsDialog = Async("chunk:settings", chunk.settings, () => null);
 
 /** 「新建」弹窗：点新建才加载。它带着站点脚手架的表单与 IPC。 */
 const CreateDialog = Async("chunk:create", chunk.create, () => null);
+
+/** 沉浸写作浮层：只在进入沉浸时按需加载，不占启动包与笔记首屏。 */
+const ImmersiveChrome = Async("chunk:immersive-chrome", chunk.immersiveChrome);
 
 /** 公式 / 图表 / 白板的可视化编辑器：点开某一块时才加载。 */
 const ExtEditorHost = Async("chunk:ext-editor", chunk.extEditor);
@@ -80,12 +83,26 @@ export function App() {
     applyTheme(theme());
   });
 
+  // 沉浸写作：进入或切换模式时把侧栏收起成图标条；回到启动台则退出沉浸
+  createEffect(() => {
+    const next = route();
+    if (!immersive()) return;
+    if (next === "home") {
+      untrack(exitImmersive);
+      return;
+    }
+    // 收起侧栏会读写 workspace 状态：放进 untrack，避免用户点图标展开时又触发本 effect
+    untrack(() => collapseImmersiveSidebar(next));
+  });
+
   // 笔记入口到挂载之间的耗时：单独一块异步加载，值得和冷启动区分开
   createEffect(
     on(route, (next) => {
       if (next === "notes") mark("notes:route");
     }),
   );
+
+  const keep = () => settings().immersive;
 
   return (
     <div
@@ -94,16 +111,18 @@ export function App() {
         "app--home": route() === "home",
         "app--notes": route() === "notes",
         "is-immersive": immersive(),
+        "is-keep-top": keep().keepTopBar,
+        "is-keep-side": keep().keepSidebar,
+        "is-keep-status": keep().keepStatusBar,
+        "is-keep-format": keep().keepFormatBar,
       }}
     >
-      <Show when={route() === "notes"} fallback={<SharedShell />}>
-        <NotesApp />
+      <Show when={immersive()}>
+        <ImmersiveChrome />
       </Show>
 
-      <Show when={immersive()}>
-        <button class="immersive-exit" title={t("app.exitImmersiveHint")} onClick={toggleImmersive}>
-          {t("app.exitImmersive")}
-        </button>
+      <Show when={route() === "notes"} fallback={<SharedShell />}>
+        <NotesApp />
       </Show>
 
       <Show when={extEdit()}>

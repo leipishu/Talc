@@ -34,7 +34,7 @@ function zh(date: string): SampleVault {
 - [ ] 在下面写一句话，保存第一篇笔记。
 - [ ] 用 [[索引]] 建立第一个双链。
 - [ ] 打开今天的日记（左侧日历）。
-- [ ] 按 Ctrl+K 搜索一次。
+- [ ] 按 Ctrl+Shift+F 搜索一次。
 - [ ] 打开图谱看一眼。
 
 写完后回到 [[索引]] 看看反向链接。
@@ -99,7 +99,7 @@ This is your sample vault. Finish these five things to learn Notes mode.
 - [ ] Write a sentence below and save your first note.
 - [ ] Link [[Index]] to create your first wiki link.
 - [ ] Open today's daily note from the calendar.
-- [ ] Press Ctrl+K and search once.
+- [ ] Press Ctrl+Shift+F and search once.
 - [ ] Open the graph and take a look.
 
 Then go back to [[Index]] and check the backlinks.

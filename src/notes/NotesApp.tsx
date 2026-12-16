@@ -1,5 +1,8 @@
-import { Match, Show, Switch, createEffect, on, onMount } from "solid-js";
+import { Match, Show, Switch, createEffect, on, onCleanup, onMount } from "solid-js";
 import { setAssetPrefixes, setAssetRoot } from "../editor/assets";
+import { setImmersiveBridge } from "../app/immersiveBridge";
+import type { ViewMode } from "../app/modes/types";
+import { collectLeaves } from "../layout/layoutTree";
 import { vault } from "../app/vault";
 import { Aside } from "./aside/Aside";
 import { BookmarksPane } from "./bookmarks/BookmarksPane";
@@ -8,7 +11,6 @@ import { TrashPanel } from "./explorer/TrashPanel";
 import { GraphView } from "./graph/GraphView";
 import { graphOpen } from "./graph/store";
 import { closeIndex, openIndex, useIndexEvents } from "./index/state";
-import { useNotesKeys } from "./keys";
 import { PaneGrid } from "./layout/PaneGrid";
 import { useNotesLifecycle } from "./lifecycle";
 import { Palette } from "./palette/Palette";
@@ -30,7 +32,8 @@ import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { TagsPane } from "./tags/TagsPane";
-import { workspace } from "./store/workspace";
+import { setModeAll } from "./store/tabs";
+import { setWorkspace, workspace } from "./store/workspace";
 import { measure } from "../perf/marks";
 // 笔记嵌入的宿主：模块加载即注册到 `app/embedHost`，编辑器与预览按需取。
 // 放在外壳这一层，是因为它要用到库、索引与导航，而这些只属于笔记模式。
@@ -121,14 +124,47 @@ function NotesShell() {
  *
  *  路由在 `App.tsx` 处就分叉，所以这里拿不到 `ModeProvider`，也不应该拿到——
  *  笔记的会话、面板、快捷键全部自成一套。 */
+/** 沉浸写作的窄桥：视图切换与侧栏收起都在笔记自己的 store 里完成。 */
+function registerImmersiveBridge(): void {
+  setImmersiveBridge({
+    views: () =>
+      collectLeaves(workspace.layout)
+        .map((leaf) => (leaf.active ? workspace.tabs[leaf.active]?.mode : null))
+        .filter((mode): mode is ViewMode => Boolean(mode)),
+    pick: (view) => setModeAll(view),
+    collapseSidebar: () => {
+      const wasOpen = workspace.left.open;
+      if (wasOpen) setWorkspace("left", "open", false);
+      return wasOpen;
+    },
+    restoreSidebar: (open) => {
+      if (workspace.left.open !== open) setWorkspace("left", "open", open);
+    },
+  });
+}
+
 export function NotesApp() {
-  useNotesKeys();
+  registerImmersiveBridge();
   useIndexEvents();
   useNotesLifecycle();
   useFirstRunTour();
 
   onMount(() => {
     measure("notes:mount", "notes:route");
+  });
+
+  // 快捷键处理器单独成块：笔记首屏不必为键盘表与录制状态买单
+  onMount(() => {
+    let dispose: (() => void) | undefined;
+    let cancelled = false;
+    void import("./keys").then((module) => {
+      if (cancelled) return;
+      dispose = module.installNotesKeys();
+    });
+    onCleanup(() => {
+      cancelled = true;
+      dispose?.();
+    });
   });
 
   // 图片相对路径按库根解析；换库时跟着换。站点静态目录也跟着画像换，

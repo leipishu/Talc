@@ -1,219 +1,38 @@
 import { createMemo, createSignal } from "solid-js";
-import type { FormatAction } from "../editor/format";
 import { resetExtensions } from "./extensions";
+import {
+  cloneDefaults,
+  object,
+  sanitize,
+  type AppSettings,
+  type ResolvedTheme,
+  type SettingsPatch,
+  type ThemeMode,
+} from "./settingsSchema";
 
-export type AccentName = "talc" | "blue" | "amber" | "green" | "violet" | "rose";
-export type SizeName = "s" | "m" | "l";
-export type DefaultView = "wysiwyg" | "hybrid" | "source";
-export type WidthName = "narrow" | "normal" | "wide";
-export type ThemeMode = "dark" | "light" | "sepia" | "system";
-/** 解析 system 之后真正落到 DOM 的主题。 */
-export type ResolvedTheme = Exclude<ThemeMode, "system">;
-/** 兼容旧调用点的名字：主题只有三档，system 只是输入模式。 */
-export type ThemeName = ResolvedTheme;
-export type Density = "compact" | "standard";
-export type Motion = "system" | "full" | "reduced";
-export type AutosaveDelay = 1000 | 2000 | 5000;
-export type TabSize = 2 | 4;
-
-/** 只有右键菜单才有的动作：工具栏上不存在剪切/复制这类按钮。 */
-export type ContextEditAction = "cut" | "copy" | "paste" | "selectAll";
-
-/** 可配置的一格：要么是 markdown 语法（工具栏与右键菜单共用），
- *  要么是右键菜单专属的编辑动作。 */
-export type MenuItemId = FormatAction | ContextEditAction;
-
-/** 可配置的全部条目。顺序即设置页里的顺序。 */
-export const MENU_ITEMS: MenuItemId[] = [
-  "cut",
-  "copy",
-  "paste",
-  "selectAll",
-  "bold",
-  "italic",
-  "strike",
-  "code",
-  "link",
-  "wiki",
-  "footnote",
-  "h1",
-  "h2",
-  "h3",
-  "quote",
-  "bullet",
-  "ordered",
-  "task",
-  "codeblock",
-  "table",
-  "rule",
-];
-
-function allMenuItems(): Record<MenuItemId, boolean> {
-  return Object.fromEntries(MENU_ITEMS.map((id) => [id, true])) as Record<MenuItemId, boolean>;
-}
-
-export interface AppearanceSettings {
-  theme: ThemeMode;
-  accent: AccentName;
-  size: SizeName;
-  /** 正文栏宽 */
-  width: WidthName;
-  density: Density;
-  motion: Motion;
-}
-
-export interface EditorSettings {
-  /** 新文档默认进入的编辑模式 */
-  defaultView: DefaultView;
-  /** 源码模式显示行号 */
-  lineNumbers: boolean;
-  /** 博客模式的自动保存：默认开，与笔记模式对齐；不想要可以在设置里关掉 */
-  blogAutosave: boolean;
-  autosaveDelayMs: AutosaveDelay;
-  spellcheck: boolean;
-  tabSize: TabSize;
-  closeBrackets: boolean;
-  /** 源码模式预览栏默认展开 */
-  previewOpen: boolean;
-  /** 工具栏与右键菜单里显示哪些语法，逐项开关；缺省全开 */
-  formatItems: Record<MenuItemId, boolean>;
-}
-
-export interface AppSettings {
-  version: 3;
-  appearance: AppearanceSettings;
-  editor: EditorSettings;
-  advanced: { profiling: boolean };
-}
-
-export interface SettingsPatch {
-  appearance?: Partial<AppearanceSettings>;
-  editor?: Partial<EditorSettings>;
-  advanced?: Partial<AppSettings["advanced"]>;
-}
+export { ACCENTS, MENU_ITEMS, sanitize } from "./settingsSchema";
+export type {
+  AccentName,
+  AppearanceSettings,
+  AutosaveDelay,
+  ContextEditAction,
+  DefaultView,
+  Density,
+  EditorSettings,
+  ImmersiveSettings,
+  MenuItemId,
+  Motion,
+  ResolvedTheme,
+  SettingsPatch,
+  SizeName,
+  TabSize,
+  ThemeMode,
+  ThemeName,
+  WidthName,
+} from "./settingsSchema";
 
 const KEY = "talc.settings.v2";
 const LEGACY_KEY = "talc.settings";
-
-const ACCENT_IDS: AccentName[] = ["talc", "blue", "amber", "green", "violet", "rose"];
-const SIZE_IDS: SizeName[] = ["s", "m", "l"];
-const WIDTH_IDS: WidthName[] = ["narrow", "normal", "wide"];
-const VIEW_IDS: DefaultView[] = ["wysiwyg", "hybrid", "source"];
-const THEME_IDS: ThemeMode[] = ["dark", "light", "sepia", "system"];
-const DENSITY_IDS: Density[] = ["compact", "standard"];
-const MOTION_IDS: Motion[] = ["system", "full", "reduced"];
-const DELAY_IDS: AutosaveDelay[] = [1000, 2000, 5000];
-const TAB_IDS: TabSize[] = [2, 4];
-
-export const ACCENTS: { id: AccentName; label: string }[] = [
-  { id: "talc", label: "settings.accentTalc" },
-  { id: "blue", label: "settings.accentBlue" },
-  { id: "amber", label: "settings.accentAmber" },
-  { id: "green", label: "settings.accentGreen" },
-  { id: "violet", label: "settings.accentViolet" },
-  { id: "rose", label: "settings.accentRose" },
-];
-
-const params = new URLSearchParams(window.location.search);
-
-function urlTheme(): ThemeMode {
-  const asked = params.get("theme");
-  return asked === "light" || asked === "sepia" || asked === "dark" ? asked : "dark";
-}
-
-const DEFAULTS: AppSettings = {
-  version: 3,
-  appearance: {
-    theme: urlTheme(),
-    accent: "talc",
-    size: "m",
-    width: "normal",
-    density: "standard",
-    motion: "system",
-  },
-  editor: {
-    defaultView: "wysiwyg",
-    lineNumbers: true,
-    blogAutosave: true,
-    autosaveDelayMs: 2000,
-    spellcheck: true,
-    tabSize: 2,
-    closeBrackets: true,
-    previewOpen: true,
-    formatItems: allMenuItems(),
-  },
-  advanced: { profiling: false },
-};
-
-function isOneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === "string" && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : fallback;
-}
-
-function bool(value: unknown, fallback: boolean): boolean {
-  return typeof value === "boolean" ? value : fallback;
-}
-
-function numberOneOf<T extends number>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === "number" && (allowed as readonly number[]).includes(value)
-    ? (value as T)
-    : fallback;
-}
-
-function object(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
-
-/** 逐项收敛：认识的项按布尔收，没写过的项保持默认（开）。 */
-function sanitizeFormatItems(raw: unknown): Record<MenuItemId, boolean> {
-  const source = object(raw);
-  const out = allMenuItems();
-  for (const id of MENU_ITEMS) out[id] = bool(source[id], true);
-  return out;
-}
-
-/** 逐字段收敛：坏字段回默认，不因为一处坏值丢掉整份设置。 */
-export function sanitize(raw: unknown): AppSettings {
-  const root = object(raw);
-  const appearance = object(root.appearance);
-  const editor = object(root.editor);
-  const advanced = object(root.advanced);
-  const fallback = DEFAULTS.appearance.theme;
-
-  return {
-    version: 3,
-    appearance: {
-      theme: isOneOf(appearance.theme, THEME_IDS, fallback),
-      accent: isOneOf(appearance.accent, ACCENT_IDS, DEFAULTS.appearance.accent),
-      size: isOneOf(appearance.size, SIZE_IDS, DEFAULTS.appearance.size),
-      width: isOneOf(appearance.width, WIDTH_IDS, DEFAULTS.appearance.width),
-      density: isOneOf(appearance.density, DENSITY_IDS, DEFAULTS.appearance.density),
-      motion: isOneOf(appearance.motion, MOTION_IDS, DEFAULTS.appearance.motion),
-    },
-    editor: {
-      defaultView: isOneOf(editor.defaultView, VIEW_IDS, DEFAULTS.editor.defaultView),
-      lineNumbers: bool(editor.lineNumbers, DEFAULTS.editor.lineNumbers),
-      blogAutosave: bool(editor.blogAutosave, DEFAULTS.editor.blogAutosave),
-      autosaveDelayMs: numberOneOf(
-        editor.autosaveDelayMs,
-        DELAY_IDS,
-        DEFAULTS.editor.autosaveDelayMs,
-      ),
-      spellcheck: bool(editor.spellcheck, DEFAULTS.editor.spellcheck),
-      tabSize: numberOneOf(editor.tabSize, TAB_IDS, DEFAULTS.editor.tabSize),
-      closeBrackets: bool(editor.closeBrackets, DEFAULTS.editor.closeBrackets),
-      previewOpen: bool(editor.previewOpen, DEFAULTS.editor.previewOpen),
-      // 旧键名（contextItems）读一次就够，之后只认 formatItems
-      formatItems: sanitizeFormatItems(editor.formatItems ?? editor.contextItems),
-    },
-    advanced: { profiling: bool(advanced.profiling, DEFAULTS.advanced.profiling) },
-  };
-}
-
-function cloneDefaults(): AppSettings {
-  return sanitize(JSON.parse(JSON.stringify(DEFAULTS)) as unknown);
-}
 
 function persist(next: AppSettings): void {
   try {
@@ -227,7 +46,7 @@ function persist(next: AppSettings): void {
 function migrateLegacy(raw: unknown): AppSettings {
   const item = object(raw);
   return sanitize({
-    version: 3,
+    version: 5,
     appearance: {
       accent: item.accent,
       size: item.size,
@@ -249,8 +68,10 @@ function load(): AppSettings {
       const next = sanitize(raw);
       // v2 时代博客自动保存默认关，存下来的 false 分不清是"默认值"还是
       // "用户主动关掉"。补齐这条功能时统一打开一次，之后的选择照常尊重。
-      if (raw.version !== 3) {
-        next.editor.blogAutosave = true;
+      if (raw.version !== 5) {
+        if (raw.version !== 3 && raw.version !== 4) next.editor.blogAutosave = true;
+        // v4 的沉浸设置默认隐藏侧栏；v5 改为默认保留图标条、面板收起
+        if (raw.version === 4) next.immersive.keepSidebar = true;
         persist(next);
       }
       return next;
@@ -274,8 +95,6 @@ function load(): AppSettings {
 }
 
 export const [settings, setSettingsSignal] = createSignal<AppSettings>(load());
-/** 沉浸写作：只留纸，其余全部隐藏。 */
-export const [immersive, setImmersive] = createSignal(false);
 export const [settingsOpen, setSettingsOpen] = createSignal(false);
 
 /** 设置落到 DOM 上：主题色、字号、密度、动效都靠属性驱动 CSS，不触发重渲染。
@@ -297,9 +116,11 @@ export function applySettings(next: AppSettings): void {
 export function updateSettings(patch: SettingsPatch): void {
   const current = settings();
   const merged: AppSettings = {
-    version: 3,
+    version: 5,
     appearance: { ...current.appearance, ...patch.appearance },
     editor: { ...current.editor, ...patch.editor },
+    immersive: { ...current.immersive, ...patch.immersive },
+    keybindings: patch.keybindings ?? current.keybindings,
     advanced: { ...current.advanced, ...patch.advanced },
   };
   setSettingsSignal(merged);
@@ -340,10 +161,6 @@ const THEME_ORDER: ResolvedTheme[] = ["dark", "light", "sepia"];
 export function cycleTheme(): void {
   const index = THEME_ORDER.indexOf(theme());
   setTheme(THEME_ORDER[(index + 1) % THEME_ORDER.length]);
-}
-
-export function toggleImmersive(): void {
-  setImmersive(!immersive());
 }
 
 /** 换主题要整棵树重算一次样式（主题色是挂在 `:root` 上的自定义属性）。

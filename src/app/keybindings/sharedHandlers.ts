@@ -1,0 +1,197 @@
+import { saveFile, openFolder } from "../document";
+import { openFile } from "../openFiles";
+import { runFormat, type FormatAction } from "../../editor/format";
+import {
+  activeTab,
+  activeView,
+  closeActiveTab,
+  closeGroup,
+  currentMode,
+  cycleTab,
+  enterRoute,
+  focusPane,
+  patch,
+  patchPreview,
+  previewOf,
+  route,
+  sessions,
+  setTabView,
+} from "../modes";
+import { MODES } from "../modes/registry";
+import { splitPane } from "../modes/layout";
+import { newLeafId } from "../modes/migrate";
+import type { ViewMode } from "../modes/types";
+import { newFor } from "../newMode";
+import { openExportForActive } from "../export/state";
+import { openNotesExport } from "../../notes/export";
+import { focusSearchPanel } from "../searchFocus";
+import { setSettingsOpen, setTheme, theme } from "../settings";
+import { toggleImmersive } from "../immersive";
+import { showToast } from "../store";
+import { t } from "../../i18n";
+import type { CommandHandlers } from "./dispatch";
+
+function inEditor(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null;
+  return typeof target?.closest === "function" && target.closest(".cm-editor") !== null;
+}
+
+/** Ctrl+Shift+B：博客收起/展开侧栏；简单模式没有侧栏，按键落空。 */
+function togglePanel(): boolean {
+  const id = currentMode();
+  if (!id || MODES[id].tools.length === 0) return false;
+  patch(id, { panelOpen: !sessions[id].panelOpen });
+  return true;
+}
+
+/** 侧栏搜索：没有搜索工具的模式不处理，好过弹一个空框。 */
+function openSearch(): boolean {
+  const id = currentMode();
+  if (!id || !MODES[id].tools.some((tool) => tool.id === "search")) return false;
+  patch(id, { tool: "search", panelOpen: true });
+  focusSearchPanel();
+  return true;
+}
+
+const VIEW_ORDER: ViewMode[] = ["wysiwyg", "hybrid", "source"];
+
+/** Ctrl+E：当前这一篇的视图按 直观 → 混合 → 源码 循环。 */
+function cycleView(): boolean {
+  const id = currentMode();
+  if (!id) return false;
+  const tab = activeTab(id);
+  if (!tab) return false;
+  const current = tab.view ?? sessions[id].view;
+  const next = VIEW_ORDER[(VIEW_ORDER.indexOf(current) + 1) % VIEW_ORDER.length];
+  if (next) setTabView(id, tab.id, next);
+  return true;
+}
+
+function toggleTheme(): boolean {
+  setTheme(theme() === "dark" ? "light" : "dark");
+  return true;
+}
+
+function split(side: "right" | "bottom"): boolean {
+  const id = currentMode();
+  if (!id) return false;
+  splitPane(id, focusPane(id), side, newLeafId());
+  return true;
+}
+
+function closePane(): boolean {
+  const id = currentMode();
+  if (!id) return false;
+  if (closeGroup(id, focusPane(id)) === "dirty") showToast(t("tab.closeDirty"));
+  return true;
+}
+
+function togglePreview(): boolean {
+  const id = currentMode();
+  if (!id) return false;
+  const leaf = focusPane(id);
+  patchPreview(id, leaf, { open: !previewOf(id, leaf).open });
+  return true;
+}
+
+function newDocument(): boolean {
+  const id = currentMode();
+  if (!id) return false;
+  newFor(id);
+  return true;
+}
+
+function formatHandler(action: FormatAction) {
+  return (event: KeyboardEvent): boolean => {
+    if (!inEditor(event)) return false;
+    const view = activeView();
+    if (!view) return false;
+    runFormat(view, action);
+    return true;
+  };
+}
+
+const FORMAT_ACTIONS: [string, FormatAction][] = [
+  ["format.bold", "bold"],
+  ["format.italic", "italic"],
+  ["format.strike", "strike"],
+  ["format.code", "code"],
+  ["format.link", "link"],
+  ["format.h1", "h1"],
+  ["format.h2", "h2"],
+  ["format.h3", "h3"],
+  ["format.quote", "quote"],
+  ["format.bullet", "bullet"],
+  ["format.ordered", "ordered"],
+  ["format.task", "task"],
+  ["format.codeblock", "codeblock"],
+];
+
+const FORMAT_HANDLERS: CommandHandlers = Object.fromEntries(
+  FORMAT_ACTIONS.map(([id, action]) => [id, formatHandler(action)]),
+);
+
+/** 博客 / 简单 / 启动台共用的命令处理器。笔记模式有自己的一套（见 notes/keys.ts）。 */
+export const sharedHandlers: CommandHandlers = {
+  ...FORMAT_HANDLERS,
+  "file.new": () => newDocument(),
+  "file.save": () => {
+    if (!currentMode()) return false;
+    void saveFile();
+    return true;
+  },
+  "file.open": () => {
+    if (!currentMode()) return false;
+    void openFile();
+    return true;
+  },
+  "file.openFolder": () => {
+    // 简单模式的单位是文件：它没有"换文件夹"这个动作，按键落空
+    if (currentMode() !== "blog") return false;
+    void openFolder();
+    return true;
+  },
+  "app.export": () => {
+    const id = currentMode();
+    if (!id) return false;
+    if (id === "notes") openNotesExport();
+    else openExportForActive();
+    return true;
+  },
+  "app.home": () => {
+    if (route() === "home") return false;
+    enterRoute("home");
+    return true;
+  },
+  "app.settings": () => {
+    setSettingsOpen(true);
+    return true;
+  },
+  "app.toggleTheme": () => toggleTheme(),
+  "app.toggleImmersive": () => {
+    if (!currentMode()) return false;
+    toggleImmersive();
+    return true;
+  },
+  "search.open": () => openSearch(),
+  "search.global": () => openSearch(),
+  "tab.close": () => {
+    if (!currentMode()) return false;
+    if (closeActiveTab() === "dirty") showToast(t("tab.closeDirty"));
+    return true;
+  },
+  "tab.next": () => {
+    cycleTab(1);
+    return true;
+  },
+  "tab.prev": () => {
+    cycleTab(-1);
+    return true;
+  },
+  "pane.close": () => closePane(),
+  "pane.splitRight": () => split("right"),
+  "pane.splitDown": () => split("bottom"),
+  "view.cycle": () => cycleView(),
+  "view.sidebar": () => togglePanel(),
+  "view.preview": () => togglePreview(),
+};

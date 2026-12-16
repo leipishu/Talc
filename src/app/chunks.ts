@@ -23,5 +23,7 @@ export const chunk = {
   create: () => import("../ui/create/CreateDialog").then((module) => module.CreateDialog),
   extEditor: () => import("../ui/ext/ExtEditorHost").then((module) => module.ExtEditorHost),
   image: () => import("../ui/editor/ImageDialog").then((module) => module.ImageDialog),
+  immersiveChrome: () =>
+    import("../ui/shell/ImmersiveChrome").then((module) => module.ImmersiveChrome),
   shellRuntime: () => import("./shellRuntime").then((module) => module.ShellRuntime),
 };

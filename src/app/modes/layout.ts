@@ -1,6 +1,7 @@
 import {
   cloneTree,
   collectLeaves,
+  MAX_LEAVES,
   findLeaf,
   normalize,
   removeLeaf,
@@ -10,6 +11,7 @@ import {
   updateLeaf,
 } from "../../layout/layoutTree";
 import type { LayoutNode, SplitSide } from "../../layout/layoutTree";
+import { immersive } from "../immersive";
 import { dropView } from "./view";
 import { projectLeaf, schedulePersist, sessions, setSessions } from "./state";
 import type { LeafId, ModeId } from "./types";
@@ -49,7 +51,7 @@ export function splitPane(
   fresh: string,
 ): LeafId | null {
   const before = collectLeaves(sessions[id].layout).length;
-  const next = splitLeaf(sessions[id].layout, leafId, side, fresh);
+  const next = splitLeaf(sessions[id].layout, leafId, side, fresh, immersive() ? 2 : MAX_LEAVES);
   if (collectLeaves(next).length === before) return null;
   setLayout(id, next);
   focusLeaf(id, fresh);

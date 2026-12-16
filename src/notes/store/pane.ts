@@ -1,4 +1,5 @@
 import {
+  MAX_LEAVES,
   collectLeaves,
   createLeaf,
   findLeaf,
@@ -9,6 +10,7 @@ import {
   splitLeaf,
 } from "../../layout/layoutTree";
 import type { SplitSide } from "../../layout/layoutTree";
+import { immersive } from "../../app/immersive";
 import { dropView } from "../editor/cache";
 import { dropTabs, newId, schedulePersist, setLayout, setWorkspace, workspace } from "./workspace";
 
@@ -23,7 +25,7 @@ export function splitActive(side: SplitSide): string | null {
   if (!target) return null;
 
   const id = newId("leaf");
-  const next = splitLeaf(workspace.layout, target.id, side, id);
+  const next = splitLeaf(workspace.layout, target.id, side, id, immersive() ? 2 : MAX_LEAVES);
   if (next === workspace.layout) return null;
 
   setLayout(next);

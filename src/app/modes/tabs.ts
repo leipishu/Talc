@@ -1,5 +1,13 @@
 import { setPropsOpen, setSplitPropsOpen } from "../store";
-import { findLeaf, moveTabInTree, splitTabInTree, updateLeaf } from "../../layout/layoutTree";
+import {
+  MAX_LEAVES,
+  collectLeaves,
+  findLeaf,
+  moveTabInTree,
+  splitTabInTree,
+  updateLeaf,
+} from "../../layout/layoutTree";
+import { immersive } from "../immersive";
 import type { SplitSide } from "../../layout/layoutTree";
 import { addTab, closePane, dropTab, setLayout, splitPane } from "./layout";
 import { newLeafId } from "./migrate";
@@ -259,6 +267,11 @@ export function moveTab(id: ModeId, tabId: string, leafId: LeafId, index: number
 /** 拖动标签到某一叶的边缘：在那一侧开新窗格并把标签搬进去。
  *  同一栏只有这一篇时做不到（搬过去主栏就空了），只把焦点交给它。 */
 export function splitTab(id: ModeId, tabId: string, leafId: LeafId, side: SplitSide): void {
+  if (collectLeaves(sessions[id].layout).length >= (immersive() ? 2 : MAX_LEAVES)) {
+    const tab = sessions[id].tabs.find((item) => item.id === tabId);
+    if (tab) setFocusPane(id, tab.group);
+    return;
+  }
   const moved = splitTabInTree(sessions[id].layout, tabId, leafId, side, newLeafId());
   if (!moved) {
     const tab = sessions[id].tabs.find((item) => item.id === tabId);

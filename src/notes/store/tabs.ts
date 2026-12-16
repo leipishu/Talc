@@ -1,4 +1,5 @@
 import {
+  MAX_LEAVES,
   collectLeaves,
   createLeaf,
   findLeaf,
@@ -10,6 +11,7 @@ import {
   updateLeaf,
 } from "../../layout/layoutTree";
 import type { LeafNode, SplitSide } from "../../layout/layoutTree";
+import { immersive } from "../../app/immersive";
 import { dropState } from "../editor/cache";
 import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
@@ -227,6 +229,7 @@ export function moveTab(tabId: string, leafId: string, index: number): boolean {
 /** 拖到某个叶子的边缘：把那一栏一分为二，标签落进新栏。
  *  做不成（到上限 / 同一栏只有这一篇）时返回 false，调用方退回"搬进那一栏"。 */
 export function splitWith(tabId: string, leafId: string, side: SplitSide): boolean {
+  if (collectLeaves(workspace.layout).length >= (immersive() ? 2 : MAX_LEAVES)) return false;
   const moved = splitTabInTree(workspace.layout, tabId, leafId, side, newId("leaf"));
   if (!moved) return false;
   setLayout(moved.layout);

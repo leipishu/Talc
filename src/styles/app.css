@@ -824,42 +824,34 @@ body.is-resizing-row {
 
 /* ── 沉浸写作 ───────────────────────────────────────────── */
 
-.app.is-immersive .titlebar,
+/* 界面去留由 .app 上的 is-keep-* 状态类决定（is-* 是状态词，不增加类名）。
+   默认保留侧栏图标条（面板收起，点图标展开）、格式栏、frontmatter 属性条与源码预览；
+   顶栏、状态栏可在设置里打开。沉浸写作不提供标签条，分屏最多两栏。 */
+.app.is-immersive:not(.is-keep-top) .titlebar,
+.app.is-immersive:not(.is-keep-top) .ntop,
 .app.is-immersive .tabstrip,
-.app.is-immersive .propsbar,
-.app.is-immersive .side,
+.app.is-immersive .ntabs,
+.app.is-immersive:not(.is-keep-side) .rail,
+.app.is-immersive:not(.is-keep-side) .side,
+.app.is-immersive:not(.is-keep-side) .nside--left,
 .app.is-immersive .aside,
-.app.is-immersive .pane--preview,
-.app.is-immersive .toolbar,
-.app.is-immersive .bstatus,
-.app.is-immersive .simple-foot {
+.app.is-immersive .nside--right,
+.app.is-immersive:not(.is-keep-format) .toolbar,
+.app.is-immersive:not(.is-keep-status) .bstatus,
+.app.is-immersive:not(.is-keep-status) .nstatus,
+.app.is-immersive:not(.is-keep-status) .simple-foot {
   display: none;
 }
-.app.is-immersive .paper {
-  padding-top: 6vh;
-}
-.immersive-exit {
-  position: fixed;
-  top: 14px;
-  right: 16px;
-  z-index: 60;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--r-md);
-  font-size: var(--fs-meta);
-  color: var(--text-2);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-1);
-  /* 常驻但压得很淡：完全藏起来的话，沉浸模式里没有任何可见出口 */
-  opacity: 0.45;
-  transition:
-    opacity var(--t-mid) var(--ease),
-    color var(--t-mid) var(--ease);
-}
-.immersive-exit:hover,
-.immersive-exit:focus-visible {
-  opacity: 1;
-  color: var(--text-1);
+.immersive-bar {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  background: var(--bg-bar);
+  border-bottom: 1px solid var(--stroke);
+  user-select: none;
 }
 
 /* ── toast ─────────────────────────────────────────────── */

@@ -1,13 +1,14 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Show, createMemo } from "solid-js";
 import { setSettingsOpen } from "../../app/settings";
+import { immersive, toggleImmersive } from "../../app/immersive";
 import { cycleTheme, theme } from "../../app/store";
 import { commonView } from "../../app/modes/types";
 import type { ViewMode } from "../../app/modes/types";
 import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
 import { TalcMark, TalcWordmark } from "../../ui/brand";
-import { IconChevronDown, IconGear, IconMoon, IconSun } from "../../ui/icons";
+import { IconChevronDown, IconFocus, IconGear, IconMoon, IconSun } from "../../ui/icons";
 import { IconExport } from "../../ui/export/icon";
 import { Segmented } from "../../ui/kit/core/Segmented";
 import { ModeMenu } from "../../ui/shell/ModeMenu";
@@ -95,6 +96,14 @@ export function TopBar() {
 
       <ViewSwitch />
 
+      <IconButton
+        label={immersive() ? t("immersive.exit") : t("immersive.enter")}
+        title={immersive() ? t("immersive.exitHint") : t("immersive.enterHint")}
+        on={immersive()}
+        onClick={toggleImmersive}
+      >
+        <IconFocus size={15} />
+      </IconButton>
       <IconButton label={t("theme.toggle")} onClick={cycleTheme}>
         <Show when={theme() === "dark"} fallback={<IconSun />}>
           <IconMoon />

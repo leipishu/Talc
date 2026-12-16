@@ -1,17 +1,10 @@
-import {
-  settings,
-  toggleImmersive,
-  updateSettings,
-  type MenuItemId,
-  type DefaultView,
-} from "../../../app/settings";
+import { settings, updateSettings, type MenuItemId, type DefaultView } from "../../../app/settings";
 import { For } from "solid-js";
 import { t, type MessageKey } from "../../../i18n";
 import { BLOCK_ENTRIES, EDIT_ENTRIES, INLINE_ENTRIES } from "../../shell/menuCatalog";
 import { Row, Section } from "../controls";
 import { Segmented } from "../../kit/core/Segmented";
 import { Toggle } from "../../kit/core/Toggle";
-import { Button } from "../../kit/core/Button";
 
 function EditorBasics() {
   return (
@@ -125,25 +118,12 @@ function FormatMenuSection() {
   );
 }
 
-function Writing() {
-  return (
-    <Section title={t("settings.writing")}>
-      <Row label={t("settings.immersive")} hint={t("settings.immersiveHint")}>
-        <Button size="sm" onClick={toggleImmersive}>
-          {t("settings.enter")}
-        </Button>
-      </Row>
-    </Section>
-  );
-}
-
 export function EditorSettings() {
   return (
     <>
       <EditorBasics />
       <EditorBehavior />
       <FormatMenuSection />
-      <Writing />
     </>
   );
 }

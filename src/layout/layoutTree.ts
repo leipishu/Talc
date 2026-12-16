@@ -99,9 +99,10 @@ export function splitLeaf(
   targetId: string,
   side: SplitSide,
   newLeafId: string,
+  maxLeaves: number = MAX_LEAVES,
 ): LayoutNode {
   const target = findLeaf(root, targetId);
-  if (!target || collectLeaves(root).length >= MAX_LEAVES) return root;
+  if (!target || collectLeaves(root).length >= maxLeaves) return root;
 
   const fresh = createLeaf(newLeafId);
   const before = side === "left" || side === "top";

@@ -1,4 +1,5 @@
 import { setSettingsOpen } from "../../app/settings";
+import { toggleImmersive } from "../../app/immersive";
 import { capabilities } from "../../app/capabilities";
 import type { MessageKey } from "../../i18n";
 import { insertTemplate, openDaily } from "../daily/daily";
@@ -90,6 +91,13 @@ function viewGroup(): NotesCommand[] {
         const tab = activeTab();
         if (tab) toggleTabMode(tab.id);
       },
+    },
+    {
+      id: "view.immersive",
+      label: "cmd.immersive",
+      hint: "F11",
+      group: "notes.cmd.group.view",
+      run: () => toggleImmersive(),
     },
     {
       id: "view.split",
