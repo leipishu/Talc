@@ -23,3 +23,9 @@ design/
 
 # 本机专用的 cargo 配置（构建产物的落盘位置与这台机器的安全策略有关），不入库
 src-tauri/.cargo/
+
+# HTML 安装器构建产物（由 pnpm installer 生成）
+installer/setup/target/
+installer/uninstall/target/
+installer/setup/payload/
+installer/setup/gen/

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Talc 安装器窗口",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}
