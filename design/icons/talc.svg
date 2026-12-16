@@ -1,28 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
   <title>Talc</title>
-  <desc>一块滑石：顶部两道受光面夹一条棱脊，前立面背光，棱线带细窄的受光边与接触暗边。</desc>
+  <desc>一块多切面滑石：左上一组受光面最亮，右侧与底部逐级转暗，棱线带细窄的受光边。</desc>
   <defs>
-    <linearGradient id="gtl" x1="0.15" y1="0" x2="0.75" y2="1">
-      <stop offset="0" stop-color="#F8FDF6" />
-      <stop offset="1" stop-color="#DDEBDA" />
-    </linearGradient>
-    <linearGradient id="gtr" x1="0" y1="0" x2="0.85" y2="1">
-      <stop offset="0" stop-color="#C8DCC6" />
-      <stop offset="1" stop-color="#AEC7B4" />
-    </linearGradient>
-    <linearGradient id="gfr" x1="0.1" y1="0" x2="0.55" y2="1">
-      <stop offset="0" stop-color="#A3B8A5" />
-      <stop offset="0.55" stop-color="#8DA393" />
-      <stop offset="1" stop-color="#748A79" />
-    </linearGradient>
+    <clipPath id="stone">
+      <path
+        d="M3.183 12.998Q2.5 12.2 2.942 11.248L4.763 7.326Q5.1 6.6 5.725 6.1L8.936 3.531Q9.6 3 10.442 2.884L14.558 2.316Q15.4 2.2 16.122 2.648L20.435 5.325Q21.2 5.8 21.226 6.7L21.372 11.65Q21.4 12.6 20.873 13.39L17.499 18.451Q17 19.2 16.137 19.454L11.159 20.918Q10.2 21.2 9.55 20.44Z"
+      />
+    </clipPath>
   </defs>
 
-  <path d="M3.2 12 6.8 5.2 14.2 2.8 13 10.4Z" fill="url(#gtl)" />
-  <path d="M14.2 2.8 20.2 5.6 21 13 13 10.4Z" fill="url(#gtr)" />
-  <path d="M3.2 12 13 10.4 21 13 16.8 20 9.2 21 4 17.2Z" fill="url(#gfr)" />
+  <g clip-path="url(#stone)">
+    <rect x="0" y="0" width="24" height="24" fill="#9db6a2" />
+    <path d="M2.5 12.2 5.1 6.6 9.6 3 11.8 8.6Z" fill="#f4faf2" />
+    <path d="M9.6 3 15.4 2.2 21.2 5.8 15.6 12.8 11.8 8.6Z" fill="#d5e7d3" />
+    <path d="M21.2 5.8 21.4 12.6 17 19.2 15.6 12.8Z" fill="#9fb9a5" />
+    <path d="M2.5 12.2 11.8 8.6 9.2 13.8Z" fill="#d6e7d4" />
+    <path d="M11.8 8.6 9.2 13.8 15.6 12.8Z" fill="#b0c8b3" />
+    <path d="M2.5 12.2 9.2 13.8 10.2 21.2Z" fill="#9cb5a2" />
+    <path d="M9.2 13.8 15.6 12.8 17 19.2 10.2 21.2Z" fill="#7e9887" />
 
-  <path d="M14.2 2.8 13 10.4" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="0.22" fill="none" />
-  <path d="M3.2 12 13 10.4 21 13" stroke="#D2E1CF" stroke-opacity="0.55" stroke-width="0.26" fill="none" />
-  <path d="M3.2 12 6.8 5.2 14.2 2.8 20.2 5.6" stroke="#F9FEF7" stroke-opacity="0.55" stroke-width="0.24" fill="none" />
-  <path d="M21 13 16.8 20 9.2 21 4 17.2" stroke="#3B5647" stroke-opacity="0.45" stroke-width="0.24" fill="none" />
+    <path
+      d="M2.5 12.2 11.8 8.6 9.6 3"
+      stroke="#ffffff"
+      stroke-opacity="0.5"
+      stroke-width="0.22"
+      fill="none"
+    />
+    <path
+      d="M11.8 8.6 9.2 13.8 15.6 12.8 11.8 8.6"
+      stroke="#ffffff"
+      stroke-opacity="0.2"
+      stroke-width="0.18"
+      fill="none"
+    />
+  </g>
 </svg>
