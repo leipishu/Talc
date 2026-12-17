@@ -1,6 +1,5 @@
 import { Decoration, EditorView, WidgetType, hoverTooltip } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
-import { openExternal } from "../ipc";
 import { markOf } from "./deco";
 import type { Sink } from "./marks";
 import { fetchProfile, scanGithubLinks } from "../ext/github";
@@ -55,8 +54,10 @@ class GithubWidget extends WidgetType {
     return span;
   }
 
+  /** 左键要弹编辑浮层、Ctrl+左键要跳外链，事件必须交给视图层。
+   *  atomic 已经挡住了光标落进标记内部，不需要再吞掉鼠标事件。 */
   override ignoreEvent(): boolean {
-    return true;
+    return false;
   }
 }
 
@@ -117,6 +118,8 @@ function footerLink(href: string): HTMLAnchorElement {
     "text-decoration:none",
   ].join(";");
   link.href = href;
+  // 悬停名片是临时 UI，不是文档正文：点一下就打开，不受 Ctrl+左键约束
+  link.dataset.linkOpen = "plain";
 
   const url = document.createElement("span");
   url.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
@@ -190,7 +193,8 @@ function cardFor(link: GithubLink): HTMLElement {
   return link.kind === "user" ? userCard(link.value) : issueCard(link);
 }
 
-function linkAt(view: EditorView, pos: number): GithubLink | null {
+export function githubLinkAt(view: EditorView, pos: number): GithubLink | null {
+  if (pos < 0 || pos > view.state.doc.length) return null;
   const line = view.state.doc.lineAt(pos);
   if (!line.text.includes("[")) return null;
   return (
@@ -202,7 +206,7 @@ function linkAt(view: EditorView, pos: number): GithubLink | null {
 export function githubHover(): Extension {
   return hoverTooltip(
     (view, pos) => {
-      const found = linkAt(view, pos);
+      const found = githubLinkAt(view, pos);
       if (!found) return null;
       return {
         pos: found.from,
@@ -213,19 +217,4 @@ export function githubHover(): Extension {
     },
     { hoverTime: 260 },
   );
-}
-
-/** 点直观模式的链接：跳到 GitHub；标记本身不参与编辑，所以整段做成原子。 */
-export function githubLinkClick(): Extension {
-  return EditorView.domEventHandlers({
-    click(event) {
-      if (event.button !== 0) return false;
-      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-gh-href]");
-      const href = element?.dataset.ghHref;
-      if (!href) return false;
-      event.preventDefault();
-      void openExternal(href).catch(() => undefined);
-      return true;
-    },
-  });
 }

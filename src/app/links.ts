@@ -2,10 +2,12 @@ import { openExternal } from "../ipc";
 
 const EXTERNAL = /^(https?:|mailto:)/i;
 
-/** 链接一律交给系统浏览器。
+/** 文档里的外链：Ctrl/Cmd+左键或中键交给系统浏览器。
  *
  *  WebView 里点 `<a>` 会把整个应用导航走——预览区的链接点一下，编辑器就没了。
- *  这里在捕获阶段拦住所有链接：外链交给系统，站内相对链接也不跳（应用没有路由）。 */
+ *  这里在捕获阶段拦住所有链接：普通左键只吞掉默认导航，不抢浏览器；站内相对
+ *  链接也不跳（应用没有路由）。悬停名片这类临时 UI 用 `data-link-open="plain"`
+ *  显式保留"点一下就打开"。 */
 export function installLinkGuard(): () => void {
   const onClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
@@ -24,6 +26,12 @@ export function installLinkGuard(): () => void {
     event.stopPropagation();
 
     if (!EXTERNAL.test(href)) return;
+    const open =
+      event.type === "auxclick" ||
+      event.ctrlKey ||
+      event.metaKey ||
+      anchor.dataset.linkOpen === "plain";
+    if (!open) return;
     void openExternal(href).catch(() => undefined);
   };
 

@@ -39,6 +39,39 @@ export function profileUrl(login: string): string {
   return `https://github.com/${login}`;
 }
 
+/** 浮窗输入与工具栏模板共用同一份源码拼装，避免编辑器与导出各写一套。 */
+export function githubSource(kind: GithubKind, value: string, project?: string): string {
+  return kind === "user" ? `@[gh-user]${value}` : `#[gh-${kind} ; proj="${project ?? ""}"]${value}`;
+}
+
+/** `@octocat` / `octocat` 都收，输出不带 @ 的规范用户名。 */
+export function normalizeGithubLogin(input: string): string | null {
+  const login = input.trim().replace(/^@+/, "");
+  return new RegExp(`^${LOGIN}$`).test(login) ? login : null;
+}
+
+/** 序号允许带任意个 `#`；只认十进制正整数，避免把整段 URL 塞进编号。 */
+export function normalizeGithubNumber(input: string): string | null {
+  const value = input.trim().replace(/^#+/, "");
+  return /^[0-9]+$/.test(value) ? value : null;
+}
+
+/** `owner/repo`、GitHub 项目链接、issue / PR 链接都能落成项目地址。 */
+export function normalizeGithubProject(input: string): string | null {
+  const value = input.trim();
+  const match =
+    /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)(?:[/?#][^\s]*)?$/i.exec(value) ??
+    /^([a-zA-Z0-9][a-zA-Z0-9_.-]*)\/([a-zA-Z0-9][a-zA-Z0-9_.-]*)$/.exec(value);
+  if (!match) return null;
+  const owner = match[1] ?? "";
+  const repo = (match[2] ?? "").replace(/\.git$/i, "");
+  // 第一段正则已经限过字符集；这里再收一次，挡住 `..` 之类的路径段
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(owner) || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(repo)) {
+    return null;
+  }
+  return `https://github.com/${owner}/${repo}`;
+}
+
 function hrefOf(marker: string, value: string): GithubLink | null {
   if (marker === "@[gh-user]") {
     if (!new RegExp(`^${LOGIN}$`).test(value)) return null;

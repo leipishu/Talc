@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { EMOJI, replaceShortcodes, scanShortcodes } from "./emoji";
-import { scanGithubLinks } from "./github";
+import {
+  githubSource,
+  normalizeGithubLogin,
+  normalizeGithubNumber,
+  normalizeGithubProject,
+  scanGithubLinks,
+} from "./github";
 import { renderArticle } from "../preview/markdown";
 import type { FeatureFlags } from "../app/features";
 
@@ -58,5 +64,33 @@ describe("GitHub 语法", () => {
   it("链接文字里的语法不再套一层链接", () => {
     const html = renderArticle("[看 @[gh-user]octocat](https://example.com)", GH).html;
     expect(html.match(/<a /g)?.length).toBe(1);
+  });
+
+  it("编辑输入归一化：用户名、项目、序号", () => {
+    expect(normalizeGithubLogin(" @octocat ")).toBe("octocat");
+    expect(normalizeGithubLogin("bad name")).toBeNull();
+    expect(normalizeGithubNumber(" ##123 ")).toBe("123");
+    expect(normalizeGithubNumber("abc")).toBeNull();
+    expect(normalizeGithubProject(" leipishu/Talc ")).toBe("https://github.com/leipishu/Talc");
+    expect(normalizeGithubProject("https://github.com/leipishu/Talc.git/")).toBe(
+      "https://github.com/leipishu/Talc",
+    );
+    expect(normalizeGithubProject("https://github.com/o/r/issues/12")).toBe(
+      "https://github.com/o/r",
+    );
+    expect(normalizeGithubProject("javascript:alert(1)")).toBeNull();
+  });
+
+  it("归一化后的值能拼回可解析的源码", () => {
+    const login = normalizeGithubLogin("@octocat") ?? "";
+    const project = normalizeGithubProject("o/r") ?? "";
+    const number = normalizeGithubNumber("#12") ?? "";
+    expect(githubSource("user", login)).toBe("@[gh-user]octocat");
+    expect(githubSource("issue", number, project)).toBe(
+      '#[gh-issue ; proj="https://github.com/o/r"]12',
+    );
+    expect(scanGithubLinks(githubSource("pr", number, project), 0)[0]?.href).toBe(
+      "https://github.com/o/r/pull/12",
+    );
   });
 });

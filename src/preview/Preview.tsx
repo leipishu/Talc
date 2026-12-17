@@ -136,6 +136,8 @@ function followLink(event: MouseEvent, mode: FeatureMode, path: () => string): v
     return;
   }
   if (/^https?:/i.test(href)) {
+    // 普通左键由全局链接守卫吃掉；这里只处理修饰键，保持编辑区口径一致
+    if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     void openExternal(href).catch(() => window.open(href, "_blank", "noopener"));
   }

@@ -16,7 +16,9 @@ import { imageHover } from "../imageHover";
 import { noteHover } from "../noteHover";
 import { livePreview } from "../livePreview";
 import { featureOn } from "../../ext/features";
-import { githubHover, githubLinkClick } from "../mentions";
+import { githubEditor } from "../githubEdit";
+import { githubHover } from "../mentions";
+import { externalLinkEditor } from "../linkEdit";
 import { minimap } from "../minimap";
 import { sourceTokens } from "../sourceTokens";
 
@@ -42,9 +44,11 @@ export const COMPS: Comps = {
  *  diff 只留行号槽的色条，不给正文涂底。 */
 export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
   // 源码模式不渲染图片与嵌入，改成悬停预览：链接看得见，效果也能确认
-  if (mode === "source") return [sourceTokens, imageHover(), noteHover()];
-  const github = featureOn(modeId, "github") ? [githubHover(), githubLinkClick()] : [];
-  return [livePreview(mode, modeId), ...github];
+  if (mode === "source") {
+    return [sourceTokens, imageHover(), noteHover(), externalLinkEditor()];
+  }
+  const github = featureOn(modeId, "github") ? [githubHover(), githubEditor()] : [];
+  return [livePreview(mode, modeId), externalLinkEditor(), ...github];
 }
 
 /** 源码模式：左对齐的代码排版 + 右侧 minimap + diff 配色。 */

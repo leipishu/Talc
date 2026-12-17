@@ -144,6 +144,8 @@ function wireLinks(root: HTMLElement, from: string, host: NoteEmbedHost): void {
       return;
     }
     if (/^https?:/i.test(href)) {
+      // 与全局链接守卫一致：文档里的外链用 Ctrl/Cmd+左键打开
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       event.stopPropagation();
       void openExternal(href).catch(() => window.open(href, "_blank", "noopener"));
