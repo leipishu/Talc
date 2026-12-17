@@ -11,29 +11,50 @@ import { openGithubModal } from "./githubModal";
 
 type GithubHit = GithubLink & { from: number; to: number };
 
-/** 命中点是否落在链接的视觉矩形里（带一点容差）。
- *  行高比字形高时，点在上下留白里会落到 `.cm-line` 而不是 span，
- *  只看 `closest` 会变成"老点不到"；这里用字符矩形兜底。 */
-function nearLink(view: EditorView, event: MouseEvent, link: GithubHit): boolean {
-  const start = view.coordsAtPos(link.from, 1);
-  const end = view.coordsAtPos(link.to, -1);
-  if (!start || !end) return false;
-  const left = Math.min(start.left, end.left) - 3;
-  const right = Math.max(start.right, end.right) + 3;
-  const top = Math.min(start.top, end.top) - 6;
-  const bottom = Math.max(start.bottom, end.bottom) + 6;
-  const { clientX, clientY } = event;
-  return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
-}
-
 function fromElement(view: EditorView, element: Element): GithubHit | null {
   const host = element.closest<HTMLElement>("[data-gh-href]");
   if (!host || !view.dom.contains(host)) return null;
   return githubLinkAt(view, view.posAtDOM(host));
 }
 
-/** 先按 DOM 标记命中，再按悬停同一套坐标口径兜底（保证能悬停的地方就能点），
- *  最后才用字符矩形容忍行内留白与分段边界。 */
+/** 点下的位置是否落在链接的视觉矩形里（带容差，兜住行高留白与分段边界）。 */
+function nearLink(view: EditorView, x: number, y: number, link: GithubHit): boolean {
+  const start = view.coordsAtPos(link.from, 1);
+  const end = view.coordsAtPos(link.to, -1);
+  if (!start || !end) return false;
+  const left = Math.min(start.left, end.left) - 4;
+  const right = Math.max(start.right, end.right) + 4;
+  const top = Math.min(start.top, end.top) - 8;
+  const bottom = Math.max(start.bottom, end.bottom) + 8;
+  return x >= left && x <= right && y >= top && y <= bottom;
+}
+
+/** 点击命中的几何兜底：拿不到精确位置时，按元素所在的 `.cm-line` 逐条找。 */
+function hitByGeometry(view: EditorView, x: number, y: number): GithubHit | null {
+  const pos = view.posAtCoords({ x, y });
+  if (pos !== null) {
+    const line = view.state.doc.lineAt(pos);
+    if (line.text.includes("[")) {
+      const hit = scanGithubLinks(line.text, line.from).find((link) => nearLink(view, x, y, link));
+      if (hit) return hit;
+    }
+  }
+  for (const node of document.elementsFromPoint(x, y)) {
+    if (!(node instanceof Element) || !view.dom.contains(node)) continue;
+    const lineEl = node.closest<HTMLElement>(".cm-line");
+    if (!lineEl) continue;
+    const line = view.state.doc.lineAt(view.posAtDOM(lineEl));
+    if (!line.text.includes("[")) continue;
+    const hit = scanGithubLinks(line.text, line.from).find((link) => nearLink(view, x, y, link));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** 重做后的点击判定，按可靠性从高到低：
+ *  1. 事件目标自身或 `elementsFromPoint` 里带 `data-gh-href` 的标记；
+ *  2. 与悬停完全相同的坐标口径（能触发悬停就一定能点）；
+ *  3. 链接字符矩形兜底（行内上下留白、分段边界）。 */
 function hitAt(view: EditorView, event: MouseEvent): GithubHit | null {
   const target = event.target;
   if (!(target instanceof Element) || !view.dom.contains(target)) return null;
@@ -42,21 +63,27 @@ function hitAt(view: EditorView, event: MouseEvent): GithubHit | null {
   const direct = fromElement(view, target);
   if (direct) return direct;
   for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
-    if (!(node instanceof Element)) continue;
+    if (!(node instanceof Element) || !view.dom.contains(node)) continue;
     const found = fromElement(view, node);
     if (found) return found;
   }
-  const exact = githubLinkAtPoint(view, event.clientX, event.clientY);
-  if (exact) return exact;
-  const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-  if (pos === null) return null;
-  const line = view.state.doc.lineAt(pos);
-  if (!line.text.includes("[")) return null;
-  return scanGithubLinks(line.text, line.from).find((link) => nearLink(view, event, link)) ?? null;
+  return (
+    githubLinkAtPoint(view, event.clientX, event.clientY) ??
+    hitByGeometry(view, event.clientX, event.clientY)
+  );
+}
+
+function openLink(view: EditorView, found: GithubHit, event: MouseEvent): void {
+  if (event.ctrlKey || event.metaKey) {
+    void openExternal(found.href).catch(() => undefined);
+    return;
+  }
+  openGithubModal(view, found);
 }
 
 /** 点击与悬停都展示内容：悬停是小卡（离开即关），点击打开居中大弹窗。
- *  编辑入口放在悬停卡 / 右键菜单 / 弹窗里，不再用「点一下改链接」和悬停抢语义。 */
+ *  点击在 mousedown 阶段直接结算并返回 true，CodeMirror 不会再把它当成
+ *  选区 / 光标落点——不会出现"点不出来、还顺手挪了光标或选中文字"。 */
 export function githubEditor(): Extension {
   return EditorView.domEventHandlers({
     pointerdown(event, view) {
@@ -67,25 +94,17 @@ export function githubEditor(): Extension {
       return false;
     },
     mousedown(event, view) {
-      if (event.button !== 0) return false;
+      if (event.button !== 0 || event.altKey || event.shiftKey) return false;
       const target = event.target as HTMLElement | null;
       if (target?.closest?.(".cm-tooltip")) return false;
+
       closeGithubHover(view);
-      return false;
-    },
-    click(event, view) {
-      if (event.button !== 0 || event.altKey || event.shiftKey) return false;
       const found = hitAt(view, event);
       if (!found) return false;
 
-      closeGithubHover(view);
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        void openExternal(found.href).catch(() => undefined);
-        return true;
-      }
       event.preventDefault();
-      openGithubModal(view, found);
+      event.stopPropagation();
+      openLink(view, found, event);
       return true;
     },
     contextmenu(event, view) {
