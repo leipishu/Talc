@@ -1,0 +1,42 @@
+# 临时修复方案 · Issue #181
+
+> 本文件用于锁定本次任务范围，防止上下文或操作中遗漏；全部完成后逐条核对。
+> 分支：`chore/issue-181-misc`（从 main 拉出）；所有提交在该分支；最终开 PR 链接 issue #181。
+
+## 任务清单
+
+- [x] 0. 建立临时方案文件（本文件）+ 拉出杂活分支
+- [x] 1. 表格中的代码块样式与外部不一致：统一为外部代码块样式（见截图）
+- [x] 2. 行内代码颜色与背景色改用强调色系列（accent 设计令牌）
+- [x] 3. 修复表格导出 xlsx 时提示文件写不进去
+- [x] 4. 修改导出逻辑：无论表格还是整篇文件导出，点击导出后弹出文件浏览窗口，由用户选择保存位置
+- [x] 5. 导出 PDF/Word 中 ``` 代码块允许跨页切分，但每个页面上显示的必须是完整的圆角框背景
+- [x] 6. 修复导出 HTML 时深色模式代码高亮：不能直接照搬浅色颜色，应像应用内一样做相应调整
+- [x] 7. 修复应用内 diff 代码框缺少红绿高亮（导出中已有）
+- [x] 8. GitHub 链接扩展
+  - [x] 8a. `@[gh-user]xxx` 直观模式显示 `@xxx`，悬停出名片，点击跳转
+  - [x] 8b. `#[gh-issue ; proj="https://xxx"]xxx` / `#[gh-pr ; proj="https://xxx"]xxx`：悬停 + 跳转，导出保留链接，直观模式显示 `#123`
+  - [x] 8c. 直观模式工具栏添加可下拉菜单（GH），提供上述三种语法
+  - [x] 8d. 作为扩展「github链接」；设置中开关，默认仅笔记模式开启
+- [x] 9. 全部完成后逐条核对本文件（见下表）
+- [x] 10. 提交所有改动到杂活分支，开 PR 链接 issue #181
+
+## 核对记录
+
+| #   | 结果 | 关键实现                                                                                                                                                                                                                                      |
+| --- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 通过 | `src/styles/panels.css`：`.cm-table code` 合并进 `.cm-inline-code` 规则，统一等宽/强调色                                                                                                                                                      |
+| 2   | 通过 | `panels.css` 行内代码用 `--accent` + `--accent-soft`；`html_css.rs` 注入 `--code-ink/--code-wash`；`docx/inline.rs` 行内 run 用强调色 + 淡底                                                                                                  |
+| 3   | 通过 | `src-tauri/src/commands/export.rs` 规范化目标绝对路径；`talc-converter/lib.rs` 显式目标不再偷偷加序号；表格导出走系统保存对话框                                                                                                               |
+| 4   | 通过 | 新增 `src/app/export/pickTarget.ts`；`run.ts` 与 `table.ts` 导出前统一弹保存窗，取消即收手                                                                                                                                                    |
+| 5   | 通过 | `html_css.rs`：`pre` 允许跨页 + `box-decoration-break: clone`；DOCX 代码块行不加 `cantSplit`，每页碎片保留底色与边框                                                                                                                          |
+| 6   | 通过 | `codeSpans.ts` 增深色色板并按主题分缓存；`assets.ts` 把 dark 传入；HTML 导出用深色 token 值                                                                                                                                                   |
+| 7   | 通过 | `panels.css`：`.hljs-addition` / `.hljs-deletion` 用 `--diff-add` / `--diff-del` 及淡底                                                                                                                                                       |
+| 8   | 通过 | 新增 `src/ext/github.ts` 扫描三种语法；编辑器原子 widget + 悬停卡片 + 点击跳转；`markdownRules.ts` 预览按开关展开；`talc-converter/parse/github.rs` 导出保留链接；`GithubMenu.tsx` 工具栏下拉；`features.ts` 新增 github 开关（默认仅笔记开） |
+
+## 验证
+
+- `pnpm check`：typecheck / lint / prettier / IPC / 行数 / 错误码 / 样式棘轮全部通过。
+- `pnpm test --run`：40 文件、350 测试全部通过。
+- `cargo clippy --workspace --all-targets -- -D warnings`：通过。
+- `cargo test -p talc-converter --lib -- --skip export_bindings`：62 通过（跳过的 11 个绑定导出测试在本沙箱因写文件权限被拒绝而失败，与本次改动无关）。

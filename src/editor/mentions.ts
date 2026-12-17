@@ -1,27 +1,62 @@
-import { hoverTooltip, type EditorView } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType, hoverTooltip } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
+import { openExternal } from "../ipc";
 import { markOf } from "./deco";
 import type { Sink } from "./marks";
-import { fetchProfile, profileUrl, scanMentions } from "../ext/github";
+import { fetchProfile, scanGithubLinks } from "../ext/github";
+type GithubLink = ReturnType<typeof scanGithubLinks>[number];
 import { t } from "../i18n";
 
-/** `@octocat` 在编辑器里按链接显示，悬停出一张名片。
- *
- *  与预览共用 `scanMentions`：同一段文字在两处必须是同一种东西，
- *  否则会出现"预览里是链接、编辑器里是普通文字"。 */
+/** GitHub 语法：直观模式把标记换成 `@xxx` / `#123` 的可点链接，
+ *  混合模式只给标记上色——原文还得看得见。预览与编辑器共用同一份扫描。 */
 
-export function pushMentions(sink: Sink, claimed: (from: number, to: number) => boolean): void {
+export function pushGithubLinks(sink: Sink, hideMarks: boolean): { from: number; to: number }[] {
   const { state, out, clip } = sink;
   const first = state.doc.lineAt(clip.from).number;
   const last = state.doc.lineAt(Math.min(clip.to, state.doc.length)).number;
+  const found: { from: number; to: number }[] = [];
 
   for (let number = first; number <= last; number++) {
     const line = state.doc.line(number);
-    if (!line.text.includes("@")) continue;
-    for (const mention of scanMentions(line.text, line.from)) {
-      if (claimed(mention.from, mention.to)) continue;
-      out.push(markOf("cm-link cm-mention").range(mention.from, mention.to));
+    if (!line.text.includes("[")) continue;
+    for (const link of scanGithubLinks(line.text, line.from)) {
+      if (hideMarks) {
+        out.push(
+          Decoration.replace({ widget: new GithubWidget(link), atomic: true }).range(
+            link.from,
+            link.to,
+          ),
+        );
+      } else {
+        out.push(markOf("cm-inline-code").range(link.from, link.to));
+      }
+      found.push({ from: link.from, to: link.to });
     }
+  }
+  return found;
+}
+
+/** 直观模式把整段标记换成可点的 `@xxx` / `#123`。
+ *  整段是原子的：光标不会落在被隐藏的标记中间。 */
+class GithubWidget extends WidgetType {
+  constructor(private readonly link: GithubLink) {
+    super();
+  }
+
+  override eq(other: GithubWidget): boolean {
+    return other.link.href === this.link.href && other.link.label === this.link.label;
+  }
+
+  override toDOM(): HTMLElement {
+    const span = document.createElement("span");
+    span.className = "cm-link";
+    span.dataset.ghHref = this.link.href;
+    span.textContent = this.link.label;
+    return span;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
   }
 }
 
@@ -68,7 +103,7 @@ function avatarBox(login: string): HTMLElement {
   return avatar;
 }
 
-function footerLink(login: string): HTMLAnchorElement {
+function footerLink(href: string): HTMLAnchorElement {
   const link = document.createElement("a");
   link.style.cssText = [
     "display:flex",
@@ -81,11 +116,11 @@ function footerLink(login: string): HTMLAnchorElement {
     "color:var(--accent)",
     "text-decoration:none",
   ].join(";");
-  link.href = profileUrl(login);
+  link.href = href;
 
   const url = document.createElement("span");
   url.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-  url.textContent = profileUrl(login);
+  url.textContent = href;
   const arrow = document.createElement("span");
   arrow.style.cssText = "flex:none;opacity:0.7";
   arrow.textContent = "↗";
@@ -93,25 +128,13 @@ function footerLink(login: string): HTMLAnchorElement {
   return link;
 }
 
-/** 名片只用内联样式 + 设计令牌：一次性的浮层，不值得在全局 CSS 里占预算。
- *
- *  版式三行：头像 + 名字/账号、简介、主页地址。宽度钉死 284，四周留足
- *  内边距——浮层外壳没有 padding，内容贴边会显得很挤。长简介按两行截断，
- *  地址单行省略——不然一张名片会把浮层撑到屏幕外。 */
-function card(login: string): HTMLElement {
+function userCard(login: string): HTMLElement {
   const box = document.createElement("div");
-  box.style.cssText = [
-    "display:flex",
-    "flex-direction:column",
-    "gap:10px",
-    "width:284px",
-    "padding:12px 14px",
-    "box-sizing:border-box",
-  ].join(";");
+  box.style.cssText =
+    "display:flex;flex-direction:column;gap:10px;width:284px;padding:12px 14px;box-sizing:border-box";
 
   const head = document.createElement("div");
   head.style.cssText = "display:flex;align-items:center;gap:11px;min-width:0";
-
   const avatar = avatarBox(login);
   const { names, name, handle } = nameBlock(login);
   head.append(avatar, names);
@@ -129,9 +152,7 @@ function card(login: string): HTMLElement {
   ].join(";");
   bio.textContent = t("editor.mention.loading");
 
-  const link = footerLink(login);
-  box.append(head, bio, link);
-
+  box.append(head, bio, footerLink(`https://github.com/${login}`));
   void fetchProfile(login).then((profile) => {
     if (!profile) {
       bio.textContent = t("editor.mention.offline");
@@ -148,33 +169,63 @@ function card(login: string): HTMLElement {
     handle.textContent = `@${profile.login}`;
     bio.textContent = profile.bio ?? t("editor.mention.empty");
   });
-
   return box;
 }
 
-function mentionAt(view: EditorView, pos: number): string | null {
-  const line = view.state.doc.lineAt(pos);
-  for (const mention of scanMentions(line.text, line.from)) {
-    if (pos >= mention.from && pos <= mention.to) return mention.login;
-  }
-  return null;
+function issueCard(link: GithubLink): HTMLElement {
+  const box = document.createElement("div");
+  box.style.cssText =
+    "display:flex;flex-direction:column;gap:8px;width:284px;padding:12px 14px;box-sizing:border-box";
+  const title = document.createElement("strong");
+  title.style.cssText = "font-size:14px;font-weight:650;color:var(--text-1)";
+  title.textContent = `${link.kind === "pr" ? "PR" : "Issue"} ${link.label}`;
+  const meta = document.createElement("span");
+  meta.style.cssText = "font-size:12px;color:var(--text-2);line-height:1.5;word-break:break-all";
+  meta.textContent = link.project ?? "";
+  box.append(title, meta, footerLink(link.href));
+  return box;
 }
 
-export function mentionHover(): Extension {
+function cardFor(link: GithubLink): HTMLElement {
+  return link.kind === "user" ? userCard(link.value) : issueCard(link);
+}
+
+function linkAt(view: EditorView, pos: number): GithubLink | null {
+  const line = view.state.doc.lineAt(pos);
+  if (!line.text.includes("[")) return null;
+  return (
+    scanGithubLinks(line.text, line.from).find((item) => pos >= item.from && pos <= item.to) ?? null
+  );
+}
+
+/** 悬停名片：三种语法共用，离线时只显示名字与链接，不报错。 */
+export function githubHover(): Extension {
   return hoverTooltip(
     (view, pos) => {
-      const login = mentionAt(view, pos);
-      if (!login) return null;
-      const line = view.state.doc.lineAt(pos);
-      const found = scanMentions(line.text, line.from).find((item) => item.login === login);
+      const found = linkAt(view, pos);
       if (!found) return null;
       return {
         pos: found.from,
         end: found.to,
         above: false,
-        create: () => ({ dom: card(login) }),
+        create: () => ({ dom: cardFor(found) }),
       };
     },
     { hoverTime: 260 },
   );
+}
+
+/** 点直观模式的链接：跳到 GitHub；标记本身不参与编辑，所以整段做成原子。 */
+export function githubLinkClick(): Extension {
+  return EditorView.domEventHandlers({
+    click(event) {
+      if (event.button !== 0) return false;
+      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-gh-href]");
+      const href = element?.dataset.ghHref;
+      if (!href) return false;
+      event.preventDefault();
+      void openExternal(href).catch(() => undefined);
+      return true;
+    },
+  });
 }

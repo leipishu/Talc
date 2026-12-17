@@ -1,40 +1,86 @@
-/** GitHub 社交语法：`@octocat` 指向用户主页。
+/** GitHub 社交语法。三种都写全标记，避免正文里的 `@邮箱` / `#123` 被误认：
  *
- *  `#123` / `GH-123` 需要知道当前仓库，而仓库 slug 还没进 IPC 契约
- *  （`talc-git` 只暴露分支与提交），所以暂时只认提及。
+ *  - `@[gh-user]octocat` → `@octocat`，指向用户主页；
+ *  - `#[gh-issue ; proj="https://github.com/o/r"]123` → `#123`，指向 issue；
+ *  - `#[gh-pr ; proj="https://github.com/o/r"]123` → `#123`，指向 PR。
  *
- *  悬停卡片用 GitHub 的公开 API（CSP 里已经放行 `api.github.com`）：
- *  未登录每小时 60 次，够看几个人；失败时只显示名字与链接，不报错。 */
+ *  直观模式只显示后半段（`@xxx` / `#123`），悬停出资料卡；源码与导出保留
+ *  完整链接。编辑器装饰、预览与导出各有一份解析，三处必须共用这个文件。 */
 
-export interface Mention {
+export type GithubKind = "user" | "issue" | "pr";
+
+export interface GithubLink {
+  kind: GithubKind;
+  /** 直观模式显示的文字（含 @ 或 #） */
+  label: string;
+  href: string;
+  /** 用户 / issue 编号，供悬停卡片用 */
+  value: string;
+  /** issue / PR 的项目地址 */
+  project?: string;
+}
+
+interface GithubSpan extends GithubLink {
   from: number;
   to: number;
-  login: string;
+  /** 标记区间：直观模式隐藏这一段 */
+  markFrom: number;
+  markTo: number;
 }
 
-/** GitHub 用户名的规则：字母数字与连字符，不能以连字符开头/结尾，最长 39。 */
-const MENTION = /(^|[\s([{，。、；：！？"'（【])@([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?)/g;
-
-/** 扫出 `@login`。`offset` 是这段文字在文档里的起点。 */
-export function scanMentions(text: string, offset: number): Mention[] {
-  if (!text.includes("@")) return [];
-  const out: Mention[] = [];
-  MENTION.lastIndex = 0;
-  let match = MENTION.exec(text);
-  while (match) {
-    const at = match.index + match[1].length;
-    out.push({
-      from: offset + at,
-      to: offset + at + match[2].length + 1,
-      login: match[2],
-    });
-    match = MENTION.exec(text);
-  }
-  return out;
-}
+const LOGIN = "[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?";
+/** 标记部分与显示部分分开捕获；项目地址用双引号包住，避免分号歧义。 */
+const PATTERN = new RegExp(
+  `(@\\[gh-user\\]|#\\[gh-(?:issue|pr)\\s*;\\s*proj="[^"]+"\\])([a-zA-Z0-9][a-zA-Z0-9_-]*)`,
+  "g",
+);
 
 export function profileUrl(login: string): string {
   return `https://github.com/${login}`;
+}
+
+function hrefOf(marker: string, value: string): GithubLink | null {
+  if (marker === "@[gh-user]") {
+    if (!new RegExp(`^${LOGIN}$`).test(value)) return null;
+    return { kind: "user", label: `@${value}`, href: profileUrl(value), value };
+  }
+  const project = /proj="([^"]+)"/.exec(marker)?.[1] ?? "";
+  // 只放行 http(s)：非法地址宁可当普通文字，也不把 javascript: 带进产物
+  if (!/^https?:\/\/[^\s"]+$/i.test(project)) return null;
+  const base = project.replace(/\/+$/, "");
+  const kind: GithubKind = marker.includes("gh-pr") ? "pr" : "issue";
+  return {
+    kind,
+    label: `#${value}`,
+    href: `${base}/${kind === "pr" ? "pull" : "issues"}/${value}`,
+    value,
+    project: base,
+  };
+}
+
+/** 扫出一段文字里的 GitHub 链接。`offset` 是这段文字在文档里的起点。 */
+export function scanGithubLinks(text: string, offset: number): GithubSpan[] {
+  if (!text.includes("[")) return [];
+  const out: GithubSpan[] = [];
+  PATTERN.lastIndex = 0;
+  let match = PATTERN.exec(text);
+  while (match) {
+    const marker = match[1] ?? "";
+    const value = match[2] ?? "";
+    const link = hrefOf(marker, value);
+    const at = match.index;
+    if (link) {
+      out.push({
+        ...link,
+        from: offset + at,
+        markFrom: offset + at,
+        markTo: offset + at + marker.length,
+        to: offset + at + marker.length + value.length,
+      });
+    }
+    match = PATTERN.exec(text);
+  }
+  return out;
 }
 
 export interface Profile {

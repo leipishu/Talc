@@ -193,7 +193,7 @@ function asList(value: string | string[] | undefined): string[] {
   return typeof value === "string" && value ? [value] : [];
 }
 
-const NO_FEATURES: FeatureFlags = { math: false, mermaid: false, canvas: false };
+const NO_FEATURES: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
 
 function renderBody(body: string, flags: FeatureFlags): string {
   return md.render(replaceWikilinks(body), { flags });

@@ -791,36 +791,8 @@ body.is-resizing-row {
   background: var(--bg-sidebar);
   border-left: 1px solid var(--stroke);
 }
-.aside__tabs {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 34px;
-  padding: 0 8px;
-}
-.aside__tabs button:not(.icon-btn) {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--r-sm);
-  font-size: 12.5px;
-  color: var(--text-2);
-}
-.aside__tabs button:not(.icon-btn):hover {
-  color: var(--text-1);
-}
-.aside__tabs button.is-on {
-  background: var(--bg-active);
-  color: var(--text-1);
-}
-.aside__tabs .icon-btn {
-  margin-left: auto;
-}
-.aside__body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
+/* 侧栏的标签与正文样式在 notes.css 的 .naside__*：旧 .aside__* 已无调用方，
+   留着只会让搜索结果指到一个不生效的规则。 */
 
 /* ── 沉浸写作 ───────────────────────────────────────────── */
 

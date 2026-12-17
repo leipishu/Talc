@@ -16,6 +16,7 @@ import type { FormatAction } from "../format";
 import { activeFormatsFor } from "./activeFormats";
 import { editTick } from "./tick";
 import { insertExtBlock } from "../extInsert";
+import { GithubMenu } from "./GithubMenu";
 import { EDITOR_COMMANDS } from "./commands";
 import type { EditorCommand } from "./commands";
 
@@ -160,6 +161,9 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
     return view ? activeFormatsFor(view) : new Set<FormatAction>();
   });
 
+  /** FormatBar 在笔记里只挂直观模式；博客/简单模式若开了开关也能用这些语法。 */
+  const showGithub = createMemo(() => featureOn(props.mode, "github"));
+
   return (
     <div class="toolbar" role="toolbar" aria-label={t("fmt.toolbar")}>
       {/* 格式按钮自成一块：它自己折行，撤销 / 重做始终留在同一行的右端，
@@ -192,6 +196,9 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
           )}
         </For>
         <ExtButtons view={props.view} mode={props.mode} />
+        <Show when={showGithub()}>
+          <GithubMenu view={props.view} />
+        </Show>
         <ImageButton view={props.view} />
       </div>
       <HistoryButtons view={props.view} />

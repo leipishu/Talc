@@ -6,7 +6,7 @@ use pulldown_cmark::{Event, Tag};
 
 use crate::ir::{Image, Inline};
 
-use super::{emoji, html, mention, wikilink, Cursor};
+use super::{emoji, github, html, wikilink, Cursor};
 
 pub(super) fn inlines(cur: &mut Cursor) -> Vec<Inline> {
     inlines_until(cur, None, 0, false)
@@ -37,7 +37,7 @@ fn inlines_until(cur: &mut Cursor, stop: Option<&str>, depth: usize, in_link: bo
                             if in_link {
                                 out.push(Inline::Text(replaced));
                             } else {
-                                out.extend(mention::split(&replaced));
+                                out.extend(github::split(&replaced));
                             }
                         }
                         other => out.push(other),

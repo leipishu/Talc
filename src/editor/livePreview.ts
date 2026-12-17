@@ -15,7 +15,7 @@ import { pushComments, pushHtml } from "./htmlInline";
 import { htmlRevealField } from "./htmlReveal";
 import { footnoteHover } from "./footnoteEdit";
 import { pushShortcodes } from "./emojiMarks";
-import { pushMentions } from "./mentions";
+import { pushGithubLinks } from "./mentions";
 import { featureOn } from "../ext/features";
 import { silentJump } from "./silent";
 import type { FeatureMode } from "../app/features";
@@ -150,10 +150,11 @@ function collect(
   const claimed = (from: number, to: number) =>
     footnotes.refs.some((span) => from >= span.from && to <= span.to) ||
     math.some((span) => from >= span.from && to <= span.to) ||
-    shortcodes.some((span) => from >= span.from && to <= span.to);
+    shortcodes.some((span) => from >= span.from && to <= span.to) ||
+    github.some((span) => from >= span.from && to <= span.to);
 
-  // `@octocat`：与预览同一套判定，链接样式 + 悬停名片（见 mentions.ts）
-  pushMentions(sink, claimed);
+  // GitHub 三种语法：与预览同一套判定，直观模式换成可见链接 + 悬停名片
+  const github = featureOn(mode, "github") ? pushGithubLinks(sink, hideMarks) : [];
 
   // 块级逻辑整段收起的标记（围栏）登记在这里，行内那套跳过它们
   const hidden = new Set<number>();

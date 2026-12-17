@@ -3,8 +3,9 @@
 import type { CodeSpan } from "../../ipc/export";
 import hljs from "../../preview/hljs";
 
-/** highlight.js 的类名 → 与应用浅色代码块一致的颜色（见 tokens.css 的 --code-*）。 */
-const HLJS_COLORS: Record<string, string> = {
+/** highlight.js 的类名 → 应用代码块色板（见 tokens.css 的 --code-*）。
+ *  深色不能照搬浅色：浅色墨在黑底上会糊成一片，用 tokens.css 深色那套。 */
+const LIGHT_COLORS: Record<string, string> = {
   "hljs-keyword": "#a626a4",
   "hljs-selector-tag": "#a626a4",
   "hljs-literal": "#a626a4",
@@ -30,9 +31,36 @@ const HLJS_COLORS: Record<string, string> = {
   "hljs-deletion": "#d70015",
 };
 
-function classColor(element: Element): string | null {
+const DARK_COLORS: Record<string, string> = {
+  "hljs-keyword": "#c678dd",
+  "hljs-selector-tag": "#c678dd",
+  "hljs-literal": "#c678dd",
+  "hljs-name": "#c678dd",
+  "hljs-doctag": "#c678dd",
+  "hljs-string": "#98c379",
+  "hljs-regexp": "#98c379",
+  "hljs-addition": "#93b29a",
+  "hljs-number": "#d19a66",
+  "hljs-symbol": "#d19a66",
+  "hljs-bullet": "#d19a66",
+  "hljs-comment": "#7f848e",
+  "hljs-quote": "#7f848e",
+  "hljs-meta": "#7f848e",
+  "hljs-title": "#61afef",
+  "hljs-section": "#61afef",
+  "hljs-attr": "#e5c07b",
+  "hljs-attribute": "#e5c07b",
+  "hljs-variable": "#e5c07b",
+  "hljs-template-variable": "#e5c07b",
+  "hljs-type": "#56b6c2",
+  "hljs-built_in": "#56b6c2",
+  "hljs-deletion": "#e06c75",
+};
+
+function classColor(element: Element, dark: boolean): string | null {
+  const palette = dark ? DARK_COLORS : LIGHT_COLORS;
   for (const name of element.classList) {
-    const color = HLJS_COLORS[name];
+    const color = palette[name];
     if (color) return color;
   }
   return null;
@@ -58,10 +86,10 @@ function pushText(lines: CodeSpan[][], text: string, color: string | null): void
 const CODE_CACHE = new Map<string, CodeSpan[][] | null>();
 const CODE_LIMIT = 48;
 
-export function codeSpans(lang: string, code: string): CodeSpan[][] | null {
-  const key = `${lang}\u0000${code}`;
+export function codeSpans(lang: string, code: string, dark = false): CodeSpan[][] | null {
+  const key = `${dark ? "d" : "l"}\u0000${lang}\u0000${code}`;
   if (CODE_CACHE.has(key)) return CODE_CACHE.get(key) ?? null;
-  const result = computeSpans(lang, code);
+  const result = computeSpans(lang, code, dark);
   if (CODE_CACHE.size >= CODE_LIMIT) {
     const oldest = CODE_CACHE.keys().next().value;
     if (oldest !== undefined) CODE_CACHE.delete(oldest);
@@ -70,7 +98,7 @@ export function codeSpans(lang: string, code: string): CodeSpan[][] | null {
   return result;
 }
 
-function computeSpans(lang: string, code: string): CodeSpan[][] | null {
+function computeSpans(lang: string, code: string, dark: boolean): CodeSpan[][] | null {
   if (!code || !hljs.getLanguage(lang)) return null;
   let html: string;
   try {
@@ -87,7 +115,7 @@ function computeSpans(lang: string, code: string): CodeSpan[][] | null {
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const element = node as Element;
-    const next = classColor(element) ?? color;
+    const next = classColor(element, dark) ?? color;
     element.childNodes.forEach((child) => walk(child, next));
   };
   doc.body.childNodes.forEach((child) => walk(child, null));

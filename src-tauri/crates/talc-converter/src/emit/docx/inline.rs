@@ -1,6 +1,6 @@
 //! 行内元素 → docx 的 run。粗体、斜体、行内代码、链接、行内公式都在这里。
 
-use docx_rs::{BreakType, Paragraph, Run, RunFonts, VertAlignType};
+use docx_rs::{BreakType, Paragraph, Run, RunFonts, Shading, VertAlignType};
 
 use crate::ir::Inline;
 use crate::theme::{Rgb, Theme};
@@ -131,10 +131,19 @@ fn run(emit: &Emit, text: &str, style: &TextStyle) -> Run {
         run = run.size(half_points(size));
     }
     if style.code {
+        // 行内代码走强调色文字 + 强调色淡底，与应用和 HTML 导出保持一致
         run = run
             .fonts(code_fonts())
             .size(half_points(emit.theme.code_pt))
-            .color(emit.theme.ink_strong.hex());
+            .color(emit.theme.accent.hex())
+            .shading(
+                Shading::new().fill(
+                    emit.theme
+                        .paper
+                        .mix(emit.theme.accent, 0.12)
+                        .hex(),
+                ),
+            );
     }
     if style.bold {
         run = run.bold();

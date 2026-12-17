@@ -5,7 +5,7 @@ import { installFootnotes } from "./footnotes";
 import { installHtml } from "./htmlRules";
 import { installTaskList } from "./taskList";
 import { EMOJI } from "./emoji";
-import { profileUrl, scanMentions } from "./github";
+import { scanGithubLinks } from "./github";
 import type { StateCore, Token } from "markdown-it";
 import { inlineMathAt } from "./mathScan";
 import type { ExtKind } from "./blockSource";
@@ -135,12 +135,13 @@ function installEmoji(md: MarkdownIt): void {
   });
 }
 
-/** `@octocat` → GitHub 主页。
+/** GitHub 语法 → 链接。只在开关打开时展开；不认识标记时原样留在正文。
  *
  *  做成 core 规则而不是 inline 规则：inline 规则对链接文字同样生效，
- *  `[看 @octocat](url)` 会渲染成嵌套的 `<a>`。core 规则在 inline 之后跑，
+ *  `[看 @[gh-user]x](url)` 会渲染成嵌套的 `<a>`。core 规则在 inline 之后跑，
  *  能看见 `link_open` / `link_close`，链接里的文字直接跳过。 */
-function expandMentions(state: StateCore): void {
+function expandGithub(state: StateCore): void {
+  if (!envFlags(state.env)?.github) return;
   for (const token of state.tokens) {
     if (token.type !== "inline" || !token.children) continue;
     const next: Token[] = [];
@@ -148,34 +149,36 @@ function expandMentions(state: StateCore): void {
     for (const child of token.children) {
       if (child.type === "link_open") inLink += 1;
       if (child.type === "link_close") inLink -= 1;
-      if (inLink > 0 || child.type !== "text" || !child.content.includes("@")) {
+      if (inLink > 0 || child.type !== "text" || !child.content.includes("[")) {
         next.push(child);
         continue;
       }
-      next.push(...mentionTokens(state, child.content));
+      next.push(...githubTokens(state, child.content));
     }
     token.children = next;
   }
 }
 
-/** 把一段文字拆成「文字 + 提及链接」的 token 序列。 */
-function mentionTokens(state: StateCore, text: string): Token[] {
+/** 把一段文字拆成「文字 + GitHub 链接」的 token 序列。
+ *  直观标记不出现在预览里：预览永远是"渲染后"的样子。 */
+function githubTokens(state: StateCore, text: string): Token[] {
   const out: Token[] = [];
   let at = 0;
-  for (const mention of scanMentions(text, 0)) {
-    if (mention.from > at) {
+  for (const link of scanGithubLinks(text, 0)) {
+    if (link.from > at) {
       const plain = new state.Token("text", "", 0);
-      plain.content = text.slice(at, mention.from);
+      plain.content = text.slice(at, link.from);
       out.push(plain);
     }
     const open = new state.Token("link_open", "a", 1);
-    open.attrSet("href", profileUrl(mention.login));
-    open.attrJoin("class", "gh-mention");
+    open.attrSet("href", link.href);
+    open.attrSet("title", link.project ?? link.href);
+    open.attrJoin("class", `gh-link gh-${link.kind}`);
     const body = new state.Token("text", "", 0);
-    body.content = text.slice(mention.from, mention.to);
+    body.content = link.label;
     const close = new state.Token("link_close", "a", -1);
     out.push(open, body, close);
-    at = mention.to;
+    at = link.to;
   }
   if (at < text.length) {
     const tail = new state.Token("text", "", 0);
@@ -193,6 +196,6 @@ export function installExtensions(md: MarkdownIt): void {
   installFootnotes(md);
   installHtml(md);
   installTaskList(md);
-  md.core.ruler.push("talc_mentions", expandMentions);
+  md.core.ruler.push("talc_github", expandGithub);
   installEmoji(md);
 }

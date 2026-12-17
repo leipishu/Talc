@@ -2,6 +2,11 @@
 //!
 //! 以前只输出等宽黑字，导出的 Word 里所有语言长得一样，读者分不清
 //! `rust` 与 `bash`。高亮在 `emit::highlight` 里算一次，三个后端共用。
+//!
+//! 这一行刻意不调用 `TableRow::cant_split()`：长代码要能跨页，
+//! 单元格的底色与四边边框会在 Word 的每一页碎片上重画，保持完整方框。
+//! 若哪天为了"排版整齐"给这行加了 cant_split，长代码会被挤到下一页，
+//! 上一页留下大片空白——这是回归，不是改进。
 
 use docx_rs::{
     BreakType, LineSpacing, LineSpacingType, Paragraph, Run, Shading, Table, TableBorders,

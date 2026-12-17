@@ -227,8 +227,8 @@ async function diagramAsset(
   return { ...emptyAsset(kind, body), svg: value.svg, png: value.png };
 }
 
-function codeAsset(lang: string, body: string): RenderedAsset | null {
-  const spans = codeSpans(lang, body);
+function codeAsset(lang: string, body: string, dark: boolean): RenderedAsset | null {
+  const spans = codeSpans(lang, body, dark);
   return spans ? { ...emptyAsset(`code:${lang}`, body), spans } : null;
 }
 
@@ -289,7 +289,7 @@ export async function collectAssets(
       if (asset) assets.push(asset);
     } else if (kind !== "math" && fence.lang && options.highlight) {
       seen.add(key);
-      const asset = codeAsset(fence.lang, fence.body);
+      const asset = codeAsset(fence.lang, fence.body, options.dark);
       if (asset) assets.push(asset);
     }
   }

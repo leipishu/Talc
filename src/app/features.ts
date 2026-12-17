@@ -1,21 +1,21 @@
-/** 编辑器扩展能力（数学公式 / Mermaid / 白板）的开关表。
+/** 编辑器扩展能力（数学公式 / Mermaid / 白板 / GitHub 链接）的开关表。
  *
  *  三个模式各有一份：博客是发布出口，默认只开数学公式，图表与白板要用户
- *  自己打开；笔记与简单模式默认全开。这里只放纯数据与纯函数，真正读设置
- *  的入口在 `src/ext/features.ts`，避免设置模块与渲染模块互相 import。 */
+ *  自己打开；GitHub 链接只在笔记模式默认开。这里只放纯数据与纯函数，
+ *  真正读设置的入口在 `src/ext/features.ts`，避免设置模块与渲染模块互相 import。 */
 
-export type ExtFeature = "math" | "mermaid" | "canvas";
+export type ExtFeature = "math" | "mermaid" | "canvas" | "github";
 export type FeatureMode = "blog" | "notes" | "simple";
 export type FeatureFlags = Record<ExtFeature, boolean>;
 export type FeatureSettings = Record<FeatureMode, FeatureFlags>;
 
-export const EXT_FEATURES: ExtFeature[] = ["math", "mermaid", "canvas"];
+export const EXT_FEATURES: ExtFeature[] = ["math", "mermaid", "canvas", "github"];
 export const FEATURE_MODES: FeatureMode[] = ["blog", "notes", "simple"];
 
 export const FEATURE_DEFAULTS: FeatureSettings = {
-  blog: { math: true, mermaid: false, canvas: false },
-  notes: { math: true, mermaid: true, canvas: true },
-  simple: { math: true, mermaid: true, canvas: true },
+  blog: { math: true, mermaid: false, canvas: false, github: false },
+  notes: { math: true, mermaid: true, canvas: true, github: true },
+  simple: { math: true, mermaid: true, canvas: true, github: false },
 };
 
 function object(value: unknown): Record<string, unknown> {
@@ -33,6 +33,7 @@ function flags(raw: unknown, fallback: FeatureFlags): FeatureFlags {
     math: flag(item.math, fallback.math),
     mermaid: flag(item.mermaid, fallback.mermaid),
     canvas: flag(item.canvas, fallback.canvas),
+    github: flag(item.github, fallback.github),
   };
 }
 

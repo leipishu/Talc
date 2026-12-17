@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { EMOJI, replaceShortcodes, scanShortcodes } from "./emoji";
-import { scanMentions } from "./github";
+import { scanGithubLinks } from "./github";
 import { renderArticle } from "../preview/markdown";
 import type { FeatureFlags } from "../app/features";
 
-const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false };
+const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
+const GH: FeatureFlags = { ...NONE, github: true };
 
 describe("emoji shortcode", () => {
   it("认识的换成字符，不认识的保持原样", () => {
@@ -25,21 +26,37 @@ describe("emoji shortcode", () => {
   });
 });
 
-describe("GitHub 提及", () => {
-  it("空白或标点后的 @ 才是提及", () => {
-    const found = scanMentions("提及：@octocat 和 a@b.com", 0);
+describe("GitHub 语法", () => {
+  it("只认写全标记的形式，裸 @ 与 # 不动", () => {
+    const found = scanGithubLinks("提及 @[gh-user]octocat 和 @a@b.com、#12", 0);
     expect(found).toHaveLength(1);
-    expect(found[0].login).toBe("octocat");
+    expect(found[0].label).toBe("@octocat");
+    expect(found[0].href).toBe("https://github.com/octocat");
   });
 
-  it("预览里渲染成 github.com 链接", () => {
-    const html = renderArticle("提及：@octocat", NONE).html;
+  it("issue / PR 带项目地址，直观文字只有编号", () => {
+    const found = scanGithubLinks(
+      '#[gh-issue ; proj="https://github.com/o/r/"]12 和 #[gh-pr ; proj="https://github.com/o/r"]34',
+      0,
+    );
+    expect(found.map((item) => item.href)).toEqual([
+      "https://github.com/o/r/issues/12",
+      "https://github.com/o/r/pull/34",
+    ]);
+    expect(found.map((item) => item.label)).toEqual(["#12", "#34"]);
+  });
+
+  it("预览在开关打开时出链接，关掉时原样保留", () => {
+    const html = renderArticle("看 @[gh-user]octocat", GH).html;
     expect(html).toContain('href="https://github.com/octocat"');
     expect(html).toContain(">@octocat<");
+    const off = renderArticle("看 @[gh-user]octocat", NONE).html;
+    expect(off).not.toContain("github.com/octocat");
+    expect(off).toContain("@[gh-user]octocat");
   });
 
-  it("链接文字里的 @ 不再套一层链接", () => {
-    const html = renderArticle("[看 @octocat](https://example.com)", NONE).html;
+  it("链接文字里的语法不再套一层链接", () => {
+    const html = renderArticle("[看 @[gh-user]octocat](https://example.com)", GH).html;
     expect(html.match(/<a /g)?.length).toBe(1);
   });
 });
