@@ -167,10 +167,57 @@ function numberPages(pages: HTMLElement): void {
   });
 }
 
+/** 代码块在 HTML 里已经按行输出成块级 span，这里按行切成多个 `<pre>` 碎片。
+ *  每片复制原 pre 的底色、边框与圆角；语言标签只留在第一片，避免每页重复。 */
+function splitPre(pages: HTMLElement, box: PageBox, pre: HTMLElement, contentH: number): PageBox {
+  const code = pre.querySelector("code");
+  const lines = code ? Array.from(code.children) : [];
+  if (lines.length < 2) return box;
+
+  let target = box;
+  target.content.removeChild(pre);
+  let first = true;
+  for (const line of lines) {
+    const shell = pre.cloneNode(false) as HTMLElement;
+    shell.replaceChildren();
+    if (first) {
+      const lang = pre.querySelector(":scope > .code-lang");
+      if (lang) shell.append(lang.cloneNode(true));
+    }
+    const body = document.createElement("code");
+    body.append(line.cloneNode(true));
+    shell.append(body);
+
+    const used = target.content.getBoundingClientRect().height;
+    target.content.append(shell);
+    if (
+      used + shell.getBoundingClientRect().height > contentH + 1 &&
+      target.content.childNodes.length > 1
+    ) {
+      target.content.removeChild(shell);
+      target = newPage(pages);
+      const fragment = pre.cloneNode(false) as HTMLElement;
+      fragment.replaceChildren();
+      const fragmentBody = document.createElement("code");
+      fragmentBody.append(line.cloneNode(true));
+      fragment.append(fragmentBody);
+      target.content.append(fragment);
+    }
+    first = false;
+  }
+  return target;
+}
+
 function placeBlock(pages: HTMLElement, box: PageBox, node: Element, contentH: number): PageBox {
   box.content.append(node);
   const tooTall = box.content.getBoundingClientRect().height > contentH + 1;
-  if (!tooTall || box.content.childNodes.length <= 1) return box;
+  if (!tooTall) return box;
+  if (box.content.childNodes.length <= 1) {
+    // 单个块超高时，代码块可以拆成多页；其它块（表格、图片）仍整块挪到下一页
+    return node instanceof HTMLElement && node.tagName === "PRE"
+      ? splitPre(pages, box, node, contentH)
+      : box;
+  }
   box.content.removeChild(node);
   const next = newPage(pages);
   next.content.append(node);

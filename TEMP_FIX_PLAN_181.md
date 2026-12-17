@@ -42,6 +42,9 @@
 - [x] D. DOCX / PDF 代码块跨页：DOCX 每行一个段落且保留不设 `cantSplit`；HTML/PDF 每行包成块级片段，每页碎片继续 clone 背景与圆角边框。
 - [x] E. 追加任务全部跑通检查后提交到同一分支并更新 PR #182。
 
+- [x] F. 导出预览里的长代码块按行分页：每个碎片复制 `pre` 的底色 / 边框，语言标签只留第一片，避免整块挪到下一页。
+- [x] G. Windows 开发构建的「另存为」权限提示：`pnpm tauri dev` 的 Rust 目标目录改到 `%LOCALAPPDATA%/Talc/dev-target`，产物不再继承工作区的 Low 完整性标签；下载 / 文档等 Medium 目录可正常保存。
+
 ## 核对记录（追加）
 
 | #   | 结果 | 关键实现                                                                                                                                                                                           |
@@ -50,6 +53,8 @@
 | B   | 通过 | `app/links.ts` 全局链接守卫要求 Ctrl/Cmd（auxclick 例外）；`editor/linkEdit.ts` 新增 `externalLinkEditor()` 挂到三种视图；`preview/Preview.tsx` 与 `preview/embeds.ts` 同步口径                    |
 | C   | 通过 | `ext/github.ts` 新增输入归一化与源码拼装；`editor/githubEdit.ts` 双字段浮窗复用 `.linkpop`；`editor/kit/modes.ts` 在直观 / 混合模式挂 `githubEditor()`；悬停名片显式 `data-link-open="plain"`      |
 | D   | 通过 | `emit/docx/code.rs` 每行一个 `Paragraph`，仍不设 `cantSplit`；`emit/highlight.rs` 新增按行块级片段；`emit/html.rs` 代码块改用按行输出；`html_css.rs` 保留 `box-decoration-break: clone` 与自动分页 |
+| F   | 通过 | `app/export/preview.ts` 的 `placeBlock()` 对超高 `<pre>` 调用 `splitPre()`，按块级行拆页，每片复制 pre 外壳，语言标签只留首片                                                                      |
+| G   | 通过 | `tools/tauri.mjs` 在 Windows `dev` 时把 `CARGO_TARGET_DIR` 指向 `%LOCALAPPDATA%/Talc/dev-target`；新目录无 Low 标签，构建出的 `talc.exe` 为 Medium                                                 |
 
 ## 验证
 
@@ -59,3 +64,4 @@
 - `cargo test -p talc-converter --lib -- --skip export_bindings`：64 通过（跳过的 11 个绑定导出测试在本沙箱因写文件权限被拒绝而失败，与本次改动无关）。
 - `cargo test -p talc-vault --lib -- --skip export_bindings`：30 通过。
 - `cargo run -p talc-converter --example fixtures`：生成 HTML/DOCX 样张；DOCX 代码块无 `cantSplit`，HTML 代码块含 58 个按行块级片段；Edge 无头打印得到 11 页 PDF。
+- `node --check tools/tauri.mjs`：通过；在 `%LOCALAPPDATA%/Talc/dev-target` 完成 debug 构建，`icacls` 确认新 `talc.exe` 不再带 Low 完整性标签。
