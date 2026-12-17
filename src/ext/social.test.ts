@@ -40,14 +40,14 @@ describe("GitHub 语法", () => {
     expect(found[0].href).toBe("https://github.com/octocat");
   });
 
-  it("issue / PR 带项目地址，直观文字只有编号", () => {
+  it("issue / PR 等价：都指向统一编号空间，直观文字只有编号", () => {
     const found = scanGithubLinks(
       '#[gh-issue ; proj="https://github.com/o/r/"]12 和 #[gh-pr ; proj="https://github.com/o/r"]34',
       0,
     );
     expect(found.map((item) => item.href)).toEqual([
       "https://github.com/o/r/issues/12",
-      "https://github.com/o/r/pull/34",
+      "https://github.com/o/r/issues/34",
     ]);
     expect(found.map((item) => item.label)).toEqual(["#12", "#34"]);
   });
@@ -90,7 +90,7 @@ describe("GitHub 语法", () => {
       '#[gh-issue ; proj="https://github.com/o/r"]12',
     );
     expect(scanGithubLinks(githubSource("pr", number, project), 0)[0]?.href).toBe(
-      "https://github.com/o/r/pull/12",
+      "https://github.com/o/r/issues/12",
     );
   });
 });

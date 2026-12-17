@@ -107,12 +107,8 @@ fn build_link(marker: &str, value: &str) -> Option<(String, String)> {
         return None;
     }
     let base = project.trim_end_matches('/');
-    let kind = if marker.starts_with("#[gh-pr") {
-        "pull"
-    } else {
-        "issues"
-    };
-    Some((format!("{base}/{kind}/{value}"), format!("#{value}")))
+    // issue 与 PR 共用编号空间：两种标记都落成 `/issues/N`，GitHub 会按实际类型跳转
+    Some((format!("{base}/issues/{value}"), format!("#{value}")))
 }
 
 #[cfg(test)]
@@ -137,6 +133,18 @@ mod tests {
         assert_eq!(links[0].1, "@octocat");
         assert_eq!(links[1].0, "https://github.com/o/r/issues/12");
         assert_eq!(links[1].1, "#12");
+    }
+
+    #[test]
+    fn issue_and_pr_markers_are_equivalent() {
+        let issue = split("#[gh-issue ; proj=\"https://github.com/o/r\"]7");
+        let pr = split("#[gh-pr ; proj=\"https://github.com/o/r\"]7");
+        let href = |items: &[Inline]| match &items[0] {
+            Inline::Link { href, .. } => href.clone(),
+            _ => String::new(),
+        };
+        assert_eq!(href(&issue), "https://github.com/o/r/issues/7");
+        assert_eq!(href(&pr), "https://github.com/o/r/issues/7");
     }
 
     #[test]

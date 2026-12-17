@@ -85,7 +85,9 @@ function hrefOf(marker: string, value: string): GithubLink | null {
   return {
     kind,
     label: `#${value}`,
-    href: `${base}/${kind === "pr" ? "pull" : "issues"}/${value}`,
+    // GitHub 的 issue 与 PR 共用编号空间，`/issues/N` 对 PR 会自动跳到 `/pull/N`；
+    // 两种语法因此等价，悬停时再用 API 分辨真实类型。
+    href: `${base}/issues/${value}`,
     value,
     project: base,
   };
@@ -155,4 +157,122 @@ export async function fetchProfile(login: string): Promise<Profile | null> {
   // 失败也缓存：一个不存在的用户名不该每次悬停都再打一次 API
   CACHE.set(key, profile);
   return profile;
+}
+
+export interface ThreadDetails {
+  kind: "issue" | "pr";
+  title: string;
+  state: "open" | "closed";
+  merged: boolean;
+  draft: boolean;
+  author: string | null;
+  comments: number;
+  labels: string[];
+  url: string;
+  repo: string;
+}
+
+const THREAD_CACHE = new Map<string, ThreadDetails | null>();
+
+interface RepoRef {
+  owner: string;
+  repo: string;
+}
+
+interface IssuePayload {
+  title?: string;
+  state?: string;
+  user?: { login?: string } | null;
+  comments?: number;
+  html_url?: string;
+  pull_request?: unknown;
+  labels?: Array<string | { name?: string }>;
+}
+
+interface PullState {
+  merged: boolean;
+  draft: boolean;
+}
+
+function parseRepo(project: string): RepoRef | null {
+  const match = /github\.com\/([^/]+)\/([^/]+)/i.exec(project);
+  if (!match) return null;
+  return {
+    owner: match[1] ?? "",
+    repo: (match[2] ?? "").replace(/\.git$/i, ""),
+  };
+}
+
+function labelsOf(labels: IssuePayload["labels"]): string[] {
+  return (labels ?? [])
+    .map((label) => (typeof label === "string" ? label : (label.name ?? "")))
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function threadFrom(
+  project: string,
+  ref: RepoRef,
+  number: string,
+  data: IssuePayload,
+  pull: PullState,
+): ThreadDetails {
+  return {
+    kind: data.pull_request ? "pr" : "issue",
+    title: data.title ?? `#${number}`,
+    state: data.state === "closed" ? "closed" : "open",
+    merged: pull.merged,
+    draft: pull.draft,
+    author: data.user?.login ?? null,
+    comments: typeof data.comments === "number" ? data.comments : 0,
+    labels: labelsOf(data.labels),
+    url: data.html_url ?? `${project.replace(/\/+$/, "")}/issues/${number}`,
+    repo: `${ref.owner}/${ref.repo}`,
+  };
+}
+
+async function fetchPullState(base: string, number: string): Promise<PullState> {
+  try {
+    const response = await fetch(`${base}/pulls/${encodeURIComponent(number)}`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) return { merged: false, draft: false };
+    const data = (await response.json()) as { merged?: boolean; draft?: boolean };
+    return { merged: data.merged === true, draft: data.draft === true };
+  } catch {
+    return { merged: false, draft: false };
+  }
+}
+
+async function loadThread(
+  project: string,
+  ref: RepoRef,
+  number: string,
+): Promise<ThreadDetails | null> {
+  const base = `https://api.github.com/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
+  try {
+    const response = await fetch(`${base}/issues/${encodeURIComponent(number)}`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as IssuePayload;
+    const pull = data.pull_request
+      ? await fetchPullState(base, number)
+      : { merged: false, draft: false };
+    return threadFrom(project, ref, number, data, pull);
+  } catch {
+    return null;
+  }
+}
+
+/** 取 issue / PR 详情。两者编号共用，用 `/issues/N` 查；返回 `pull_request`
+ *  就说明真实类型是 PR，再查一次 `/pulls/N` 补合并与草稿状态。 */
+export async function fetchThread(project: string, number: string): Promise<ThreadDetails | null> {
+  const key = `${project}#${number}`;
+  if (THREAD_CACHE.has(key)) return THREAD_CACHE.get(key) ?? null;
+  const ref = parseRepo(project);
+  const details = ref ? await loadThread(project, ref, number) : null;
+  // 失败也缓存：断网或限流时不要每次悬停都重打 API
+  THREAD_CACHE.set(key, details);
+  return details;
 }

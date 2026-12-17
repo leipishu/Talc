@@ -57,6 +57,7 @@
 | G   | 通过 | `tools/tauri.mjs` 在 Windows `dev` 时把 `CARGO_TARGET_DIR` 指向 `%LOCALAPPDATA%/Talc/dev-target`；新目录无 Low 标签，构建出的 `talc.exe` 为 Medium                                                                                                                                   |
 | H   | 通过 | 所有模式行内代码统一：`.cm-inline-code` / `.cm-table code` / `.cm-src-inline-code` 用 `--font-source`（中英文字体与源码模式一致）、强调色文字 + `--accent-soft` 底色；再用 `.cm-editor ... *` 压住内层 token 的绿色与字体，列表/表格/无嵌套都一致                                    |
 | I   | 通过 | diff / patch 代码块在后端无前端片段时也按行首 `+/-` 补红绿（HTML/PDF/Word 共用 `highlight::diff_lines`）；阅读预览继续走 `.hljs-addition/.hljs-deletion`                                                                                                                             |
+| J   | 通过 | issue / PR 编号统一：`gh-issue` 与 `gh-pr` 等价，前后端都指向 `/issues/N`；悬停名片调 GitHub API 取标题/状态/作者/评论/标签，用 `pull_request` 字段分辨 PR 或 Issue，PR 再补 merged/draft                                                                                            |
 
 ## 验证
 
