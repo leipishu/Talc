@@ -292,6 +292,14 @@ mod tests {
     }
 
     #[test]
+    fn html_diff_falls_back_to_red_green() {
+        let html = render_preview(&request("```diff\n- old\n+ new\n```\n", ExportFormat::Html))
+            .expect("preview");
+        assert!(html.contains("color:#d70015"));
+        assert!(html.contains("color:#3f8f4a"));
+    }
+
+    #[test]
     fn html_code_lines_are_print_breakable() {
         let html =
             render_preview(&request("```ts\na\n\nb\n```\n", ExportFormat::Html)).expect("preview");

@@ -4,6 +4,7 @@
 //! two-face 会把 exe 撑大几 MB）。前端没给片段时退化为纯文本。
 
 use crate::api::CodeSpan;
+use crate::theme::Theme;
 
 use super::html_util::escape;
 
@@ -33,6 +34,74 @@ pub fn lines(spans: Option<&[Vec<CodeSpan>]>, text: &str) -> Vec<Vec<CodeSpan>> 
         Some(lines) if !lines.is_empty() => lines.to_vec(),
         _ => plain_lines(text),
     }
+}
+
+/// 前端没给高亮片段时，diff / patch 仍要能看出增删行。
+/// 只认语言和行首符号，颜色取主题的 diff 色板。
+pub fn diff_lines(
+    lang: Option<&str>,
+    text: &str,
+    added: &str,
+    removed: &str,
+) -> Option<Vec<Vec<CodeSpan>>> {
+    let lang = lang?.trim().to_ascii_lowercase();
+    if lang != "diff" && lang != "patch" {
+        return None;
+    }
+    let mut rows = plain_lines(text);
+    for row in &mut rows {
+        let Some(first) = row.first() else { continue };
+        let color = if first.text.starts_with("+++") || first.text.starts_with("---") {
+            None
+        } else if first.text.starts_with('+') {
+            Some(added)
+        } else if first.text.starts_with('-') {
+            Some(removed)
+        } else {
+            None
+        };
+        if let Some(color) = color {
+            for span in row {
+                span.color = Some(color.to_string());
+            }
+        }
+    }
+    Some(rows)
+}
+
+pub fn has_color(spans: Option<&[Vec<CodeSpan>]>) -> bool {
+    spans.is_some_and(|rows| {
+        rows.iter().flatten().any(|span| {
+            span.color
+                .as_deref()
+                .and_then(|value| color(Some(value)))
+                .is_some()
+        })
+    })
+}
+
+pub fn diff_colors(theme: &Theme) -> (&'static str, &'static str) {
+    if theme.paper.r < 0x80 {
+        ("#93b29a", "#e06c75")
+    } else {
+        ("#3f8f4a", "#d70015")
+    }
+}
+
+/// HTML/PDF 代码块：优先用前端高亮片段；缺失时给 diff / patch 补红绿行。
+pub fn html_code(
+    theme: &Theme,
+    lang: Option<&str>,
+    text: &str,
+    spans: Option<&[Vec<CodeSpan>]>,
+) -> String {
+    let fallback = if has_color(spans) {
+        None
+    } else {
+        let (added, removed) = diff_colors(theme);
+        diff_lines(lang, text, added, removed)
+    };
+    html_lines(spans.or(fallback.as_deref()), text)
 }
 
 /// 校验 `#rrggbb` 形式，避免把前端传回的颜色原样拼进样式/XML。
@@ -108,6 +177,16 @@ mod tests {
         ]];
         let html = html_with_line_wrap(Some(&spans), "fn main", false);
         assert_eq!(html, "<span style=\"color:#cf222e\">fn</span> main");
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn diff_fallback_colors_added_and_removed_lines() {
+        let rows = diff_lines(Some("diff"), "- old\n+ new\n  ctx\n", "#0f0", "#f00").unwrap();
+        assert_eq!(rows[0][0].color.as_deref(), Some("#f00"));
+        assert_eq!(rows[1][0].color.as_deref(), Some("#0f0"));
+        assert_eq!(rows[2][0].color, None);
+        assert!(diff_lines(Some("rust"), "- old", "#0f0", "#f00").is_none());
     }
 
     #[test]

@@ -64,7 +64,14 @@ pub(super) fn block(
         );
     }
 
-    for line in highlight::lines(spans, text).iter() {
+    let fallback = if highlight::has_color(spans) {
+        None
+    } else {
+        let (added, removed) = highlight::diff_colors(theme);
+        highlight::diff_lines(lang, text, added, removed)
+    };
+    let rows = fallback.unwrap_or_else(|| highlight::lines(spans, text));
+    for line in &rows {
         cell = cell.add_paragraph(code_line(line, theme));
     }
 

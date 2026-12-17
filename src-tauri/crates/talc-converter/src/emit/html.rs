@@ -1,17 +1,12 @@
 //! 独立 HTML：单文件、无脚本、可直接双击打开或丢进静态站。
-
-use std::collections::HashMap;
-
-use base64::Engine;
-
+use super::html_css;
+use super::html_util::{align_attr, escape, file_stem, safe_href, strip_xml_header};
 use crate::api::{CalloutLabels, ExportRequest, ExportWarning};
 use crate::assets::{self, Store};
 use crate::ir::{self, Align, Block, CalloutKind, Document, Inline, Table};
 use crate::theme::Theme;
-
-use super::html_css;
-use super::html_util::{align_attr, escape, file_stem, safe_href, strip_xml_header};
-
+use base64::Engine;
+use std::collections::HashMap;
 pub fn render(
     doc: &Document,
     req: &ExportRequest,
@@ -24,6 +19,7 @@ pub fn render(
         store,
         labels: &req.options.labels,
         embed: req.options.embed_images,
+        theme,
         headings: Vec::new(),
         slugs: HashMap::new(),
         footnotes: Vec::new(),
@@ -64,6 +60,7 @@ struct Ctx<'a> {
     store: Store,
     labels: &'a CalloutLabels,
     embed: bool,
+    theme: &'a Theme,
     headings: Vec<(u8, String, String)>,
     slugs: HashMap<String, usize>,
     footnotes: Vec<(String, String)>,
@@ -131,10 +128,13 @@ impl Ctx<'_> {
                     .as_ref()
                     .map(|lang| format!("<span class=\"code-lang\">{}</span>", escape(lang)))
                     .unwrap_or_default();
-                format!(
-                    "<pre class=\"code\">{label}<code>{}</code></pre>\n",
-                    crate::emit::highlight::html_lines(spans.as_deref(), text)
-                )
+                let body = crate::emit::highlight::html_code(
+                    self.theme,
+                    lang.as_deref(),
+                    text,
+                    spans.as_deref(),
+                );
+                format!("<pre class=\"code\">{label}<code>{body}</code></pre>\n")
             }
             Block::Table(table) => self.table(table),
             Block::Rule => "<hr>\n".into(),
