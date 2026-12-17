@@ -220,8 +220,8 @@ function placeBlock(pages: HTMLElement, box: PageBox, node: Element, contentH: n
   }
   box.content.removeChild(node);
   const next = newPage(pages);
-  next.content.append(node);
-  return next;
+  // 新页上再判一次：超高块整块挪过去之后仍要拆，否则预览里还是一块到底
+  return placeBlock(pages, next, node, contentH);
 }
 
 /** 分页渲染按块分批推进：大文档不会一口气占住主线程，切换选项/关弹窗都能立刻响应。 */
