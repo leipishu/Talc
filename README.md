@@ -168,7 +168,7 @@ Tauri 2 桌面壳；前端 SolidJS + TypeScript（strict）+ Vite + CodeMirror 6
 pnpm install
 pnpm dev          # 浏览器演示（内存样例数据），http://localhost:5183
 pnpm tauri dev    # 桌面应用（真实文件、Git、站点与导出）
-pnpm tauri:build  # 构建 Windows 安装器（HTML 向导，输出到 target/release/bundle/installer/）
+pnpm tauri build  # 构建三种安装包：MSI + NSIS（bundle/）+ HTML 向导（bundle/installer/）
 ```
 
 需要 Node.js ≥ 20、pnpm 12、Rust ≥ 1.92，以及 Tauri 2 对应平台的系统依赖（Windows 为 WebView2）。

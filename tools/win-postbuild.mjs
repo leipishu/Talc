@@ -7,7 +7,7 @@
 // MSI 不受影响，因为安装由 msiexec 进程（更高完整性）执行。
 // 把产物显式标成 Medium 即可在本机直接运行；GitHub Actions 构建的产物没有这个问题。
 //
-// 用法：node tools/win-postbuild.mjs（`pnpm tauri:build` 会在 tauri build 之后自动调用）。
+// 用法：`pnpm tauri build` 结束时由 tools/tauri.mjs 自动调用。
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
