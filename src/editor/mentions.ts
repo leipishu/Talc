@@ -117,6 +117,17 @@ export function githubLinkAt(view: EditorView, pos: number, side: -1 | 1 = 1): G
   );
 }
 
+/** 与 hoverTooltip 相同的命中口径：按坐标求位置与 side，再判断鼠标所在字符
+ *  是否落在 GitHub 语法里。点击用它兜底，保证"能触发悬停的区域就能点击"。 */
+export function githubLinkAtPoint(view: EditorView, x: number, y: number): GithubSpan | null {
+  const pos = view.posAtCoords({ x, y });
+  if (pos === null) return null;
+  const coords = view.coordsAtPos(pos);
+  if (!coords || y < coords.top || y > coords.bottom) return null;
+  const side: -1 | 1 = x < coords.left ? -1 : 1;
+  return githubLinkAt(view, pos, side);
+}
+
 /** 悬停名片：三种语法共用，离线时只显示名字与链接，不报错。 */
 const GH_HOVER = hoverTooltip(
   (view, pos, side) => {

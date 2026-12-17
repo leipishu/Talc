@@ -5,7 +5,7 @@ import { openExternal } from "../ipc";
 import { t } from "../i18n";
 import { openCustomMenu, type MenuItem } from "../ui/shell/menu";
 import { copyText } from "../ui/shell/menuParts";
-import { closeGithubHover, githubLinkAt } from "./mentions";
+import { closeGithubHover, githubLinkAt, githubLinkAtPoint } from "./mentions";
 import { openGithubEditorAt } from "./githubOpenEdit";
 import { openGithubModal } from "./githubModal";
 
@@ -26,17 +26,28 @@ function nearLink(view: EditorView, event: MouseEvent, link: GithubHit): boolean
   return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
 }
 
-/** 先按 DOM 标记命中；点偏一点（行内上下留白 / 分段边界）时退回几何判定。 */
+function fromElement(view: EditorView, element: Element): GithubHit | null {
+  const host = element.closest<HTMLElement>("[data-gh-href]");
+  if (!host || !view.dom.contains(host)) return null;
+  return githubLinkAt(view, view.posAtDOM(host));
+}
+
+/** 先按 DOM 标记命中，再按悬停同一套坐标口径兜底（保证能悬停的地方就能点），
+ *  最后才用字符矩形容忍行内留白与分段边界。 */
 function hitAt(view: EditorView, event: MouseEvent): GithubHit | null {
   const target = event.target;
   if (!(target instanceof Element) || !view.dom.contains(target)) return null;
   if (target.closest("a") || target.closest(".cm-tooltip")) return null;
 
-  const element = target.closest<HTMLElement>("[data-gh-href]");
-  if (element) {
-    const found = githubLinkAt(view, view.posAtDOM(element));
+  const direct = fromElement(view, target);
+  if (direct) return direct;
+  for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
+    if (!(node instanceof Element)) continue;
+    const found = fromElement(view, node);
     if (found) return found;
   }
+  const exact = githubLinkAtPoint(view, event.clientX, event.clientY);
+  if (exact) return exact;
   const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
   if (pos === null) return null;
   const line = view.state.doc.lineAt(pos);
@@ -48,6 +59,13 @@ function hitAt(view: EditorView, event: MouseEvent): GithubHit | null {
  *  编辑入口放在悬停卡 / 右键菜单 / 弹窗里，不再用「点一下改链接」和悬停抢语义。 */
 export function githubEditor(): Extension {
   return EditorView.domEventHandlers({
+    pointerdown(event, view) {
+      if (event.button !== 0) return false;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.(".cm-tooltip")) return false;
+      closeGithubHover(view);
+      return false;
+    },
     mousedown(event, view) {
       if (event.button !== 0) return false;
       const target = event.target as HTMLElement | null;
