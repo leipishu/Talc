@@ -46,12 +46,24 @@ pub fn color(value: Option<&str>) -> Option<String> {
     }
 }
 
-/// HTML 用：把一行行 token 拼成带 `style="color:…"` 的片段。
-pub fn html(spans: Option<&[Vec<CodeSpan>]>, text: &str) -> String {
+/// PDF 用：每行单独成块，给 Chromium 明确的跨页断点。
+///
+/// 单个 `<pre>` 里的裸换行在打印时容易被当成一整块；每行包一层块级 span 后，
+/// 页可以从行间切开，`break-inside:avoid` 又保证一行不会被劈成两半。
+pub fn html_lines(spans: Option<&[Vec<CodeSpan>]>, text: &str) -> String {
+    html_with_line_wrap(spans, text, true)
+}
+
+fn html_with_line_wrap(spans: Option<&[Vec<CodeSpan>]>, text: &str, wrap_lines: bool) -> String {
     let mut out = String::new();
     for (index, line) in lines(spans, text).iter().enumerate() {
-        if index > 0 {
+        if wrap_lines {
+            out.push_str("<span style=\"display:block;break-inside:avoid\">");
+        } else if index > 0 {
             out.push('\n');
+        }
+        if line.is_empty() && wrap_lines {
+            out.push_str("<br>");
         }
         for span in line {
             let body = escape(&span.text);
@@ -61,6 +73,9 @@ pub fn html(spans: Option<&[Vec<CodeSpan>]>, text: &str) -> String {
                 }
                 None => out.push_str(&body),
             }
+        }
+        if wrap_lines {
+            out.push_str("</span>");
         }
     }
     out
@@ -91,7 +106,21 @@ mod tests {
             span("fn", Some("#cf222e")),
             span(" main", Some("bad")),
         ]];
-        let html = html(Some(&spans), "fn main");
+        let html = html_with_line_wrap(Some(&spans), "fn main", false);
         assert_eq!(html, "<span style=\"color:#cf222e\">fn</span> main");
+    }
+
+    #[test]
+    fn print_lines_are_blocks_without_extra_breaks() {
+        let html = html_lines(None, "a\n\nb\n");
+        assert_eq!(
+            html,
+            concat!(
+                "<span style=\"display:block;break-inside:avoid\">a</span>",
+                "<span style=\"display:block;break-inside:avoid\"><br></span>",
+                "<span style=\"display:block;break-inside:avoid\">b</span>",
+            )
+        );
+        assert!(!html.contains('\n'));
     }
 }

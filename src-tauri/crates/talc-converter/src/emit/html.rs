@@ -133,7 +133,7 @@ impl Ctx<'_> {
                     .unwrap_or_default();
                 format!(
                     "<pre class=\"code\">{label}<code>{}</code></pre>\n",
-                    crate::emit::highlight::html(spans.as_deref(), text)
+                    crate::emit::highlight::html_lines(spans.as_deref(), text)
                 )
             }
             Block::Table(table) => self.table(table),

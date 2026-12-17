@@ -41,11 +41,7 @@ pub fn export_table(mut request: TableExportRequest) -> Result<ExportReport> {
     // 表格导出支持未命名笔记（path 为 null）；目标来自保存对话框，必须是绝对路径。
     if let Some(target) = request.target.as_deref() {
         if !target.trim().is_empty() {
-            request.target = Some(
-                talc_core::normalize(target)?
-                    .to_string_lossy()
-                    .to_string(),
-            );
+            request.target = Some(talc_core::normalize(target)?.to_string_lossy().to_string());
         }
     }
     talc_converter::export_table(&request)

@@ -136,14 +136,7 @@ fn run(emit: &Emit, text: &str, style: &TextStyle) -> Run {
             .fonts(code_fonts())
             .size(half_points(emit.theme.code_pt))
             .color(emit.theme.accent.hex())
-            .shading(
-                Shading::new().fill(
-                    emit.theme
-                        .paper
-                        .mix(emit.theme.accent, 0.12)
-                        .hex(),
-                ),
-            );
+            .shading(Shading::new().fill(emit.theme.paper.mix(emit.theme.accent, 0.12).hex()));
     }
     if style.bold {
         run = run.bold();

@@ -214,7 +214,9 @@ fn resolve_target(
 ) -> Result<PathBuf, AppError> {
     match explicit {
         Some(target) if !target.trim().is_empty() => Ok(PathBuf::from(target.trim())),
-        _ => Ok(unique(Path::new(source).with_extension(extension_of(format)))),
+        _ => Ok(unique(
+            Path::new(source).with_extension(extension_of(format)),
+        )),
     }
 }
 
@@ -290,6 +292,15 @@ mod tests {
     }
 
     #[test]
+    fn html_code_lines_are_print_breakable() {
+        let html =
+            render_preview(&request("```ts\na\n\nb\n```\n", ExportFormat::Html)).expect("preview");
+        assert!(html.contains("<pre class=\"code\">"));
+        assert!(html.contains("<span style=\"display:block;break-inside:avoid\">a</span>"));
+        assert!(html.contains("<span style=\"display:block;break-inside:avoid\"><br></span>"));
+    }
+
+    #[test]
     fn docx_code_block_ignores_proof_and_keeps_app_color() {
         use std::io::Read;
         let text = "```toml\n[renderer]\nhtml = true\n```\n";
@@ -331,5 +342,8 @@ mod tests {
         assert!(xml.contains("<w:noProof/>"));
         assert!(xml.contains("3A6FD8"));
         assert!(xml.contains("B06F00"));
+        // 代码块行必须能跨页：既不能锁住整行，也不能把多行塞进一个段落
+        assert!(!xml.contains("<w:cantSplit"));
+        assert!(!xml.contains("<w:br"));
     }
 }

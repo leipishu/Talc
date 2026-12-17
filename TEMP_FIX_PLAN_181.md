@@ -34,9 +34,28 @@
 | 7   | 通过 | `panels.css`：`.hljs-addition` / `.hljs-deletion` 用 `--diff-add` / `--diff-del` 及淡底                                                                                                                                                       |
 | 8   | 通过 | 新增 `src/ext/github.ts` 扫描三种语法；编辑器原子 widget + 悬停卡片 + 点击跳转；`markdownRules.ts` 预览按开关展开；`talc-converter/parse/github.rs` 导出保留链接；`GithubMenu.tsx` 工具栏下拉；`features.ts` 新增 github 开关（默认仅笔记开） |
 
+## 追加任务（第二轮反馈）
+
+- [x] A. 修复持续出现的「保存失败：文件写不进去」：原子写改用唯一临时文件，避免固定 `*.talc-tmp` 被并发保存或外部程序锁定。
+- [x] B. 各模式文档里的外链统一 Ctrl/Cmd+左键（中键保留）用默认浏览器打开；普通左键只阻止 WebView 导航。
+- [x] C. GitHub 语法在直观 / 混合模式左键弹出编辑浮窗：用户改用户名；issue / PR 等价，填项目（`owner/repo` 或完整链接）和序号（带不带 `#` 都行），Ctrl/Cmd+左键仍可直接跳转。
+- [x] D. DOCX / PDF 代码块跨页：DOCX 每行一个段落且保留不设 `cantSplit`；HTML/PDF 每行包成块级片段，每页碎片继续 clone 背景与圆角边框。
+- [x] E. 追加任务全部跑通检查后提交到同一分支并更新 PR #182。
+
+## 核对记录（追加）
+
+| #   | 结果 | 关键实现                                                                                                                                                                                           |
+| --- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | 通过 | `talc-vault/io.rs` 的 `unique_temp()` 用进程号 + 序号 + 时间戳生成同目录唯一临时文件，写失败与改名失败都清理临时文件；新增两条单测                                                                 |
+| B   | 通过 | `app/links.ts` 全局链接守卫要求 Ctrl/Cmd（auxclick 例外）；`editor/linkEdit.ts` 新增 `externalLinkEditor()` 挂到三种视图；`preview/Preview.tsx` 与 `preview/embeds.ts` 同步口径                    |
+| C   | 通过 | `ext/github.ts` 新增输入归一化与源码拼装；`editor/githubEdit.ts` 双字段浮窗复用 `.linkpop`；`editor/kit/modes.ts` 在直观 / 混合模式挂 `githubEditor()`；悬停名片显式 `data-link-open="plain"`      |
+| D   | 通过 | `emit/docx/code.rs` 每行一个 `Paragraph`，仍不设 `cantSplit`；`emit/highlight.rs` 新增按行块级片段；`emit/html.rs` 代码块改用按行输出；`html_css.rs` 保留 `box-decoration-break: clone` 与自动分页 |
+
 ## 验证
 
 - `pnpm check`：typecheck / lint / prettier / IPC / 行数 / 错误码 / 样式棘轮全部通过。
-- `pnpm test --run`：40 文件、350 测试全部通过。
+- `pnpm test --run`：40 文件、352 测试全部通过。
 - `cargo clippy --workspace --all-targets -- -D warnings`：通过。
-- `cargo test -p talc-converter --lib -- --skip export_bindings`：62 通过（跳过的 11 个绑定导出测试在本沙箱因写文件权限被拒绝而失败，与本次改动无关）。
+- `cargo test -p talc-converter --lib -- --skip export_bindings`：64 通过（跳过的 11 个绑定导出测试在本沙箱因写文件权限被拒绝而失败，与本次改动无关）。
+- `cargo test -p talc-vault --lib -- --skip export_bindings`：30 通过。
+- `cargo run -p talc-converter --example fixtures`：生成 HTML/DOCX 样张；DOCX 代码块无 `cantSplit`，HTML 代码块含 58 个按行块级片段；Edge 无头打印得到 11 页 PDF。

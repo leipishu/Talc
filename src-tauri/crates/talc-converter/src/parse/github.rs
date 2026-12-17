@@ -107,7 +107,11 @@ fn build_link(marker: &str, value: &str) -> Option<(String, String)> {
         return None;
     }
     let base = project.trim_end_matches('/');
-    let kind = if marker.starts_with("#[gh-pr") { "pull" } else { "issues" };
+    let kind = if marker.starts_with("#[gh-pr") {
+        "pull"
+    } else {
+        "issues"
+    };
     Some((format!("{base}/{kind}/{value}"), format!("#{value}")))
 }
 
@@ -117,11 +121,14 @@ mod tests {
 
     #[test]
     fn explicit_forms_become_links() {
-        let items = split("看 @[gh-user]octocat 和 #[gh-issue ; proj=\"https://github.com/o/r\"]12");
+        let items =
+            split("看 @[gh-user]octocat 和 #[gh-issue ; proj=\"https://github.com/o/r\"]12");
         let links: Vec<_> = items
             .iter()
             .filter_map(|item| match item {
-                Inline::Link { href, children } => Some((href.clone(), crate::ir::flatten(children))),
+                Inline::Link { href, children } => {
+                    Some((href.clone(), crate::ir::flatten(children)))
+                }
                 _ => None,
             })
             .collect();

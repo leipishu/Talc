@@ -217,10 +217,7 @@ pub fn stylesheet(theme: &Theme, paper: Paper, margin_mm: f32, image_width: f32)
         ("%%stroke%%", theme.stroke.css()),
         ("%%accent%%", theme.accent.css()),
         ("%%code_ink%%", theme.accent.css()),
-        (
-            "%%code_wash%%",
-            theme.paper.mix(theme.accent, 0.12).css(),
-        ),
+        ("%%code_wash%%", theme.paper.mix(theme.accent, 0.12).css()),
         ("%%link%%", theme.link.css()),
         ("%%note%%", theme.callouts[0].css()),
         ("%%tip%%", theme.callouts[1].css()),
