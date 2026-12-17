@@ -128,9 +128,9 @@ const GH_HOVER = hoverTooltip(
       above: false,
       create: () => ({
         dom: cardFor(found, {
-          onEdit: (anchor) => {
+          onEdit: () => {
             closeGithubHover(view);
-            openGithubEditorAt(view, found, anchor);
+            openGithubEditorAt(view, found);
           },
         }),
       }),

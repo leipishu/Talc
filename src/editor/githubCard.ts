@@ -2,7 +2,6 @@ import { fetchProfile, fetchThread, type GithubLink, type ThreadDetails } from "
 import { t } from "../i18n";
 import { fillMarkdownBody } from "./githubCardBody";
 import { renderMeta, renderPrInfo, stateColor, stateLabel, timeText } from "./githubCardInfo";
-import type { GithubAnchor } from "./githubOpenEdit";
 
 /** GitHub 悬停 / 弹窗详情：用户资料与 issue/PR 详情。全部用内联样式，
  *  不新增应用 CSS 类，避免把临时 UI 塞进样式棘轮。 */
@@ -10,8 +9,8 @@ import type { GithubAnchor } from "./githubOpenEdit";
 export interface GithubCardOptions {
   /** hover 是悬停小卡；modal 是点击打开的居中大弹窗，正文更高 */
   variant?: "hover" | "modal";
-  /** 编辑入口：由调用方决定打开编辑浮层的位置 */
-  onEdit?: (anchor: GithubAnchor) => void;
+  /** 编辑入口：打开编辑浮层（位置由编辑浮层自己按链接坐标算） */
+  onEdit?: () => void;
 }
 
 function nameBlock(login: string): {
@@ -99,8 +98,7 @@ function footerBar(
     edit.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const rect = edit.getBoundingClientRect();
-      onEdit({ left: rect.left, bottom: rect.bottom });
+      onEdit();
     });
     bar.append(edit);
   }

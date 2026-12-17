@@ -54,9 +54,9 @@ const GH_STYLE: Record<StyleKey, string> = {
   keyword: "color:var(--code-keyword);font-weight:600",
   muted: "color:var(--text-3)",
   attr: "color:var(--code-attr)",
-  string: "color:var(--code-string)",
-  value: "color:var(--code-number);font-weight:600",
-  link: "color:var(--md-link);font-weight:600",
+  string: "color:var(--md-code)",
+  value: "color:var(--md-code);font-weight:600",
+  link: "color:var(--md-code);font-weight:600",
 };
 
 const GH_USER = /^(@)(\[gh-user\])$/;

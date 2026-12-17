@@ -21,9 +21,15 @@ interface Field {
   placeholder: string;
 }
 
+interface PopoverAnchor {
+  left: number;
+  top: number;
+  bottom: number;
+}
+
 interface PopoverOptions {
   fields: Field[];
-  anchor: { left: number; bottom: number };
+  anchor: PopoverAnchor;
   onCommit: (values: string[]) => boolean;
   onClose?: (refocus: boolean) => void;
   scrollTarget?: HTMLElement | null;
@@ -38,17 +44,32 @@ class GithubPopover {
     this.box = document.createElement("div");
     this.box.className = "linkpop";
     this.box.style.cssText = "display:flex;flex-direction:column;align-items:stretch;width:320px";
-    const left = Math.min(options.anchor.left, window.innerWidth - 336);
-    const top = Math.min(options.anchor.bottom + 6, window.innerHeight - 120);
-    this.box.style.left = `${Math.round(Math.max(8, left))}px`;
-    this.box.style.top = `${Math.round(Math.max(8, top))}px`;
 
     for (const field of options.fields) this.appendField(field);
     document.body.append(this.box);
+    this.place(options.anchor);
     this.inputs[0]?.focus();
     this.inputs[0]?.select();
     window.addEventListener("mousedown", this.outside, true);
     options.scrollTarget?.addEventListener("scroll", this.cancel, { passive: true });
+  }
+
+  /** 先按实测尺寸量好再摆：优先贴在链接下方，放不下就翻到上方，
+   *  再整体夹在视口内，避免像以前那样被推到右下角。 */
+  private place(anchor: PopoverAnchor): void {
+    const margin = 8;
+    const gap = 6;
+    const width = this.box.offsetWidth;
+    const height = this.box.offsetHeight;
+    let left = anchor.left;
+    if (left + width > window.innerWidth - margin) left = window.innerWidth - width - margin;
+    left = Math.max(margin, left);
+    let top = anchor.bottom + gap;
+    if (top + height > window.innerHeight - margin) top = anchor.top - height - gap;
+    if (top < margin) top = anchor.bottom + gap;
+    top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+    this.box.style.left = `${Math.round(left)}px`;
+    this.box.style.top = `${Math.round(top)}px`;
   }
 
   private appendField(field: Field): void {
@@ -150,14 +171,26 @@ type GithubHit = GithubLink & { from: number; to: number };
 
 /** 浮层本身走动态 import：语法命中判断留在轻量包装里，这个文件只在用户
  *  真的要编辑 GitHub 链接时才下载，不进笔记模式首屏的体积预算。 */
-export function openGithubEditor(
-  view: EditorView,
-  found: GithubHit,
-  anchor: { left: number; bottom: number },
-): void {
+function anchorFor(view: EditorView, found: GithubHit): PopoverAnchor {
+  const start = view.coordsAtPos(found.from, 1);
+  const end = view.coordsAtPos(found.to, -1);
+  const center = {
+    left: Math.max(8, window.innerWidth / 2 - 160),
+    top: window.innerHeight / 2,
+    bottom: window.innerHeight / 2,
+  };
+  if (!start || !end) return center;
+  const left = Math.min(start.left, end.left);
+  const top = Math.min(start.top, end.top);
+  const bottom = Math.max(start.bottom, end.bottom);
+  const onScreen = bottom >= 0 && top <= window.innerHeight && left <= window.innerWidth;
+  return onScreen ? { left, top, bottom } : center;
+}
+
+export function openGithubEditor(view: EditorView, found: GithubHit): void {
   new GithubPopover({
     fields: fieldsFor(found.kind, found.value, found.project),
-    anchor,
+    anchor: anchorFor(view, found),
     onCommit: (values) => applyEdit(view, found.kind, found.from, found.to, values),
     onClose: (refocus) => {
       if (refocus) view.focus();

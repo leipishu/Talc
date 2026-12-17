@@ -99,9 +99,9 @@ export function openGithubModal(view: EditorView, link: GithubHit): void {
   body.append(
     cardFor(link, {
       variant: "modal",
-      onEdit: (anchor) => {
+      onEdit: () => {
         close();
-        openGithubEditorAt(view, link, anchor);
+        openGithubEditorAt(view, link);
       },
     }),
   );
