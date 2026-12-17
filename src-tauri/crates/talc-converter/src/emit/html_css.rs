@@ -108,7 +108,8 @@ blockquote blockquote {
 .callout__title { color: var(--tone); }
 
 code {
-  font-family: "SF Mono", "Cascadia Mono", Consolas, "Sarasa Mono SC", monospace;
+  font-family: "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Cascadia Mono", "JetBrains Mono",
+    Consolas, "Microsoft YaHei", monospace;
   font-size: 0.9em;
   /* 行内代码与应用内一致：文字取强调色，底色取强调色的淡洗 */
   color: var(--code-ink);

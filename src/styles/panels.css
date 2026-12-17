@@ -400,13 +400,22 @@
 .cm-inline-code,
 /* 表格单元格是 contenteditable，里面的 `<code>` 不经过语法树装饰，
    必须与正文行内代码同款：强调色文字 + 强调色淡底。 */
-.cm-table code {
-  font-family: var(--font-mono);
+.cm-table code,
+.cm-src-inline-code {
+  font-family: var(--font-source);
   font-size: 0.88em;
   color: var(--accent);
   background: var(--accent-soft);
   border-radius: var(--r-sm);
   padding: 0.1em 0.32em;
+}
+/* 语法高亮会在行内代码里面再包一层 token span；不压住内层颜色和字体，
+   列表、表格里的行内代码就会退回源码语法色（绿色），和普通行内代码不一致。 */
+.cm-editor .cm-inline-code *,
+.cm-editor .cm-src-inline-code * {
+  color: var(--accent);
+  font-family: var(--font-source);
+  background: transparent;
 }
 .cm-mark-dim {
   color: var(--text-3);
@@ -630,7 +639,7 @@
   border-bottom: 1px solid var(--accent-soft);
 }
 .pv code {
-  font-family: var(--font-mono);
+  font-family: var(--font-source);
   font-size: 0.86em;
   color: var(--accent);
   background: var(--accent-soft);
