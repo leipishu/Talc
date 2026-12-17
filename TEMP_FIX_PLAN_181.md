@@ -47,16 +47,16 @@
 
 ## 核对记录（追加）
 
-| #   | 结果 | 关键实现                                                                                                                                                                                                                                          |
-| --- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | 通过 | `talc-vault/io.rs` 的 `unique_temp()` 用进程号 + 序号 + 时间戳生成同目录唯一临时文件，写失败与改名失败都清理临时文件；新增两条单测                                                                                                                |
-| B   | 通过 | `app/links.ts` 全局链接守卫要求 Ctrl/Cmd（auxclick 例外）；`editor/linkEdit.ts` 新增 `externalLinkEditor()` 挂到三种视图；`preview/Preview.tsx` 与 `preview/embeds.ts` 同步口径                                                                   |
-| C   | 通过 | `ext/github.ts` 新增输入归一化与源码拼装；`editor/githubEdit.ts` 双字段浮窗复用 `.linkpop`；`editor/kit/modes.ts` 在直观 / 混合模式挂 `githubEditor()`；悬停名片显式 `data-link-open="plain"`                                                     |
-| D   | 通过 | `emit/docx/code.rs` 每行一个 `Paragraph`，仍不设 `cantSplit`；`emit/highlight.rs` 新增按行块级片段；`emit/html.rs` 代码块改用按行输出；`html_css.rs` 保留 `box-decoration-break: clone` 与自动分页                                                |
-| F   | 通过 | `app/export/preview.ts` 去掉内容区 `min-height` 后按真实内容高度分页；`splitPre()` 每页只保留一个 `<pre>` 碎片，先填满当前页剩余空间再换页，每片复制底色/边框，语言标签只留首片                                                                   |
-| G   | 通过 | `tools/tauri.mjs` 在 Windows `dev` 时把 `CARGO_TARGET_DIR` 指向 `%LOCALAPPDATA%/Talc/dev-target`；新目录无 Low 标签，构建出的 `talc.exe` 为 Medium                                                                                                |
-| H   | 通过 | 所有模式行内代码统一：`.cm-inline-code` / `.cm-table code` / `.cm-src-inline-code` 用 `--font-source`（中英文字体与源码模式一致）、强调色文字 + `--accent-soft` 底色；再用 `.cm-editor ... *` 压住内层 token 的绿色与字体，列表/表格/无嵌套都一致 |
-| I   | 通过 | diff / patch 代码块在后端无前端片段时也按行首 `+/-` 补红绿（HTML/PDF/Word 共用 `highlight::diff_lines`）；阅读预览继续走 `.hljs-addition/.hljs-deletion`                                                                                          |
+| #   | 结果 | 关键实现                                                                                                                                                                                                                                                                             |
+| --- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A   | 通过 | `talc-vault/io.rs` 的 `unique_temp()` 用进程号 + 序号 + 时间戳生成同目录唯一临时文件，写失败与改名失败都清理临时文件；新增两条单测                                                                                                                                                   |
+| B   | 通过 | `app/links.ts` 全局链接守卫要求 Ctrl/Cmd（auxclick 例外）；`editor/linkEdit.ts` 新增 `externalLinkEditor()` 挂到三种视图；`preview/Preview.tsx` 与 `preview/embeds.ts` 同步口径                                                                                                      |
+| C   | 通过 | `ext/github.ts` 新增输入归一化与源码拼装；`editor/githubEdit.ts` 双字段浮窗复用 `.linkpop`；`editor/kit/modes.ts` 按视图模式挂 `githubEditor(mode === "wysiwyg")`：直观模式左键弹浮窗，混合模式左键留给光标编辑，两种模式 Ctrl/Cmd+左键都跳转；悬停名片显式 `data-link-open="plain"` |
+| D   | 通过 | `emit/docx/code.rs` 每行一个 `Paragraph`，仍不设 `cantSplit`；`emit/highlight.rs` 新增按行块级片段；`emit/html.rs` 代码块改用按行输出；`html_css.rs` 保留 `box-decoration-break: clone` 与自动分页                                                                                   |
+| F   | 通过 | `app/export/preview.ts` 去掉内容区 `min-height` 后按真实内容高度分页；`splitPre()` 每页只保留一个 `<pre>` 碎片，先填满当前页剩余空间再换页，每片复制底色/边框，语言标签只留首片                                                                                                      |
+| G   | 通过 | `tools/tauri.mjs` 在 Windows `dev` 时把 `CARGO_TARGET_DIR` 指向 `%LOCALAPPDATA%/Talc/dev-target`；新目录无 Low 标签，构建出的 `talc.exe` 为 Medium                                                                                                                                   |
+| H   | 通过 | 所有模式行内代码统一：`.cm-inline-code` / `.cm-table code` / `.cm-src-inline-code` 用 `--font-source`（中英文字体与源码模式一致）、强调色文字 + `--accent-soft` 底色；再用 `.cm-editor ... *` 压住内层 token 的绿色与字体，列表/表格/无嵌套都一致                                    |
+| I   | 通过 | diff / patch 代码块在后端无前端片段时也按行首 `+/-` 补红绿（HTML/PDF/Word 共用 `highlight::diff_lines`）；阅读预览继续走 `.hljs-addition/.hljs-deletion`                                                                                                                             |
 
 ## 验证
 

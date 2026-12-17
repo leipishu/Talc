@@ -47,7 +47,9 @@ export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
   if (mode === "source") {
     return [sourceTokens, imageHover(), noteHover(), externalLinkEditor()];
   }
-  const github = featureOn(modeId, "github") ? [githubHover(), githubEditor()] : [];
+  const github = featureOn(modeId, "github")
+    ? [githubHover(), githubEditor(mode === "wysiwyg")]
+    : [];
   return [livePreview(mode, modeId), externalLinkEditor(), ...github];
 }
 
