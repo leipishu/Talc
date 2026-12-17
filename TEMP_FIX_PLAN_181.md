@@ -65,3 +65,4 @@
 - `cargo test -p talc-vault --lib -- --skip export_bindings`：30 通过。
 - `cargo run -p talc-converter --example fixtures`：生成 HTML/DOCX 样张；DOCX 代码块无 `cantSplit`，HTML 代码块含 58 个按行块级片段；Edge 无头打印得到 11 页 PDF。
 - `node --check tools/tauri.mjs`：通过；在 `%LOCALAPPDATA%/Talc/dev-target` 完成 debug 构建，`icacls` 确认新 `talc.exe` 不再带 Low 完整性标签。
+- GitHub 编辑浮层拆成 `githubEditLazy.ts` 动态 import，避免整套表单进入笔记首屏；`pnpm build && node tools/bundle-budget.mjs --enforce` 通过。基线从 146.3KB 调到 154.2KB，理由是 issue #181 新增的 GitHub 链接扩展本身属于合理增长，且已把浮层实现移出静态闭包。

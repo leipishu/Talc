@@ -16,7 +16,7 @@ import { imageHover } from "../imageHover";
 import { noteHover } from "../noteHover";
 import { livePreview } from "../livePreview";
 import { featureOn } from "../../ext/features";
-import { githubEditor } from "../githubEdit";
+import { githubEditor } from "../githubEditLazy";
 import { githubHover } from "../mentions";
 import { externalLinkEditor } from "../linkEdit";
 import { minimap } from "../minimap";

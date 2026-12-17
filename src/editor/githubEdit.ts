@@ -1,15 +1,13 @@
 import { EditorView } from "@codemirror/view";
-import type { Extension } from "@codemirror/state";
 import {
   githubSource,
   normalizeGithubLogin,
   normalizeGithubNumber,
   normalizeGithubProject,
   type GithubKind,
+  type GithubLink,
 } from "../ext/github";
 import { t } from "../i18n";
-import { openExternal } from "../ipc";
-import { githubLinkAt } from "./mentions";
 
 /** GitHub 语法的"编辑链接"：左键弹浮窗，Ctrl/Cmd+左键跳 GitHub。
  *
@@ -148,43 +146,22 @@ function applyEdit(view: EditorView, kind: GithubKind, from: number, to: number,
   return true;
 }
 
-/** 直观模式的原子 widget 和普通链接共用一个类名，所以按文档位置扫语法，
- *  不靠 DOM 上的类名。这样混合模式露出标记时也能点同一处弹浮层。 */
-export function githubEditor(): Extension {
-  return EditorView.domEventHandlers({
-    click(event, view) {
-      if (event.button !== 0 || event.altKey || event.shiftKey) return false;
-      const target = event.target;
-      if (!(target instanceof HTMLElement) || !view.dom.contains(target)) return false;
-      if (target.closest("a")) return false;
+type GithubHit = GithubLink & { from: number; to: number };
 
-      const coords = view.posAtCoords({ x: event.clientX, y: event.clientY });
-      const pos = coords ?? view.posAtDOM(target);
-      const found = githubLinkAt(view, pos);
-      if (!found) return false;
-
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        void openExternal(found.href).catch(() => undefined);
-        return true;
-      }
-
-      const rect = target.getBoundingClientRect();
-      event.preventDefault();
-      openPopover({
-        fields: fieldsFor(found.kind, found.value, found.project),
-        anchor: { left: rect.left, bottom: rect.bottom },
-        onCommit: (values) => applyEdit(view, found.kind, found.from, found.to, values),
-        onClose: (refocus) => {
-          if (refocus) view.focus();
-        },
-        scrollTarget: view.scrollDOM,
-      });
-      return true;
+/** 浮层本身走动态 import：语法命中判断留在轻量包装里，这个文件只在用户
+ *  真的要编辑 GitHub 链接时才下载，不进笔记模式首屏的体积预算。 */
+export function openGithubEditor(
+  view: EditorView,
+  found: GithubHit,
+  anchor: { left: number; bottom: number },
+): void {
+  new GithubPopover({
+    fields: fieldsFor(found.kind, found.value, found.project),
+    anchor,
+    onCommit: (values) => applyEdit(view, found.kind, found.from, found.to, values),
+    onClose: (refocus) => {
+      if (refocus) view.focus();
     },
+    scrollTarget: view.scrollDOM,
   });
-}
-
-function openPopover(options: PopoverOptions): void {
-  new GithubPopover(options);
 }
