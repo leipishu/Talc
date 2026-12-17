@@ -38,7 +38,7 @@ const PAGE_OVERRIDE = `
 .exp-page { position: relative; box-sizing: border-box; width: var(--page-w); min-height: var(--page-h);
   padding: var(--page-pad); background: var(--paper); color: var(--ink);
   box-shadow: 0 0 0 1px var(--stroke), 0 2px 10px rgba(0, 0, 0, 0.08); }
-.exp-page__content { display: flow-root; min-height: var(--content-h); }
+.exp-page__content { display: flow-root; }
 .exp-page__content > *:first-child { margin-top: 0; }
 .exp-page__content > *:last-child { margin-bottom: 0; }
 .exp-page__num { position: absolute; left: 0; right: 0; bottom: calc(var(--page-pad) * 0.45);
@@ -167,41 +167,57 @@ function numberPages(pages: HTMLElement): void {
   });
 }
 
-/** 代码块在 HTML 里已经按行输出成块级 span，这里按行切成多个 `<pre>` 碎片。
- *  每片复制原 pre 的底色、边框与圆角；语言标签只留在第一片，避免每页重复。 */
+function preFragment(
+  pre: HTMLElement,
+  withLang: boolean,
+): { shell: HTMLElement; body: HTMLElement } {
+  const shell = pre.cloneNode(false) as HTMLElement;
+  shell.replaceChildren();
+  if (withLang) {
+    const lang = pre.querySelector(":scope > .code-lang");
+    if (lang) shell.append(lang.cloneNode(true));
+  }
+  const body = document.createElement("code");
+  shell.append(body);
+  return { shell, body };
+}
+
+/** 代码块在 HTML 里已经按行输出成块级 span。这里像真实排版一样：
+ *  当前页先接着装，装不下再换页，绝不为每一行单独造一个框。
+ *  每页只有一个 `<pre>` 碎片，复制原块的底色、边框与圆角；语言标签只留第一页。 */
 function splitPre(pages: HTMLElement, box: PageBox, pre: HTMLElement, contentH: number): PageBox {
   const code = pre.querySelector("code");
   const lines = code ? Array.from(code.children) : [];
-  if (lines.length < 2) return box;
+  if (lines.length === 0) return box;
 
   let target = box;
   target.content.removeChild(pre);
   let first = true;
-  for (const line of lines) {
-    const shell = pre.cloneNode(false) as HTMLElement;
-    shell.replaceChildren();
-    if (first) {
-      const lang = pre.querySelector(":scope > .code-lang");
-      if (lang) shell.append(lang.cloneNode(true));
-    }
-    const body = document.createElement("code");
-    body.append(line.cloneNode(true));
-    shell.append(body);
+  let fragment = preFragment(pre, first);
+  target.content.append(fragment.shell);
 
-    const used = target.content.getBoundingClientRect().height;
-    target.content.append(shell);
-    if (
-      used + shell.getBoundingClientRect().height > contentH + 1 &&
-      target.content.childNodes.length > 1
-    ) {
-      target.content.removeChild(shell);
+  for (const line of lines) {
+    const node = line.cloneNode(true) as Element;
+    fragment.body.append(node);
+    if (target.content.getBoundingClientRect().height <= contentH + 1) {
+      first = false;
+      continue;
+    }
+
+    // 这一行放不下：先撤回来，再决定是当前页继续用、还是整段换页
+    if (fragment.body.children.length > 1) {
+      node.remove();
       target = newPage(pages);
-      const fragment = pre.cloneNode(false) as HTMLElement;
-      fragment.replaceChildren();
-      const fragmentBody = document.createElement("code");
-      fragmentBody.append(line.cloneNode(true));
-      fragment.append(fragmentBody);
-      target.content.append(fragment);
+      fragment = preFragment(pre, false);
+      target.content.append(fragment.shell);
+      fragment.body.append(node);
+    } else if (target.content.childNodes.length > 1) {
+      // 当前页还有别的正文，代码第一行都塞不下：把整个碎片挪到下一页
+      target.content.removeChild(fragment.shell);
+      target = newPage(pages);
+      fragment = preFragment(pre, first);
+      target.content.append(fragment.shell);
+      fragment.body.append(node);
     }
     first = false;
   }
@@ -212,16 +228,15 @@ function placeBlock(pages: HTMLElement, box: PageBox, node: Element, contentH: n
   box.content.append(node);
   const tooTall = box.content.getBoundingClientRect().height > contentH + 1;
   if (!tooTall) return box;
-  if (box.content.childNodes.length <= 1) {
-    // 单个块超高时，代码块可以拆成多页；其它块（表格、图片）仍整块挪到下一页
-    return node instanceof HTMLElement && node.tagName === "PRE"
-      ? splitPre(pages, box, node, contentH)
-      : box;
+
+  // 代码块从当前页的剩余空间开始装，装不下才跨页；其它块（表格、图片）整块换页
+  if (node instanceof HTMLElement && node.tagName === "PRE") {
+    return splitPre(pages, box, node, contentH);
   }
+  if (box.content.childNodes.length <= 1) return box;
   box.content.removeChild(node);
   const next = newPage(pages);
-  next.content.append(node);
-  return next;
+  return placeBlock(pages, next, node, contentH);
 }
 
 /** 分页渲染按块分批推进：大文档不会一口气占住主线程，切换选项/关弹窗都能立刻响应。 */
@@ -244,7 +259,6 @@ function mountPages(
   pages.style.setProperty("--page-w", `${size.w}px`);
   pages.style.setProperty("--page-h", `${size.h}px`);
   pages.style.setProperty("--page-pad", `${size.pad}px`);
-  pages.style.setProperty("--content-h", `${size.contentH}px`);
   shadow.replaceChildren(style, varsStyle(options), root);
 
   fitPages(pages, host, size.w);
