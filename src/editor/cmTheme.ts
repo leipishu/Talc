@@ -94,6 +94,13 @@ export const sourceTheme = EditorView.theme({
     backgroundColor: "var(--accent-soft)",
     borderRadius: "3px",
   },
+  // 源码模式的 GitHub 语法：语法树高亮会继续给内部的 Link / URL 节点上色
+  // （蓝 + 下划线），把内层颜色压回继承，才会显示装饰层分段后的实际配色。
+  ".cm-content [data-gh-href] *": {
+    color: "inherit",
+    background: "transparent",
+    textDecoration: "none",
+  },
   ".cm-tok-task": { color: "var(--md-list)", fontWeight: "600" },
   ".cm-src-table-head": { fontWeight: "600" },
   // front-matter：先把 markdown 语法树误判出来的标题 / 粗体 / 链接压回去，

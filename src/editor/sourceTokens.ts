@@ -55,21 +55,19 @@ const GH_STYLE: Record<StyleKey, string> = {
   muted: "color:var(--text-3)",
   attr: "color:var(--code-attr)",
   string: "color:var(--md-code)",
-  value: "color:var(--md-code);font-weight:600",
-  link: "color:var(--md-code);font-weight:600",
+  value: "color:var(--code-number);font-weight:600",
+  link: "color:var(--md-link);font-weight:600",
 };
 
 const GH_USER = /^(@)(\[gh-user\])$/;
-const GH_THREAD = /^(#\[)(gh-(?:issue|pr))(\s*;\s*)(proj)(=)(")([^"]+)(")(\])$/;
+const GH_THREAD = /^(#\[)(gh-(?:issue|pr))(\s*;\s*)(proj)(=)("[^"]*")(\])$/;
 const GH_THREAD_KEYS: StyleKey[] = [
   "punct",
   "keyword",
   "muted",
   "attr",
   "muted",
-  "muted",
   "string",
-  "muted",
   "punct",
 ];
 
