@@ -170,6 +170,16 @@ export interface ThreadDetails {
   labels: string[];
   url: string;
   repo: string;
+  body: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  closedAt: string | null;
+  mergedAt: string | null;
+  base: string | null;
+  head: string | null;
+  additions: number | null;
+  deletions: number | null;
+  changedFiles: number | null;
 }
 
 const THREAD_CACHE = new Map<string, ThreadDetails | null>();
@@ -187,12 +197,33 @@ interface IssuePayload {
   html_url?: string;
   pull_request?: unknown;
   labels?: Array<string | { name?: string }>;
+  body?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  closed_at?: string | null;
 }
 
 interface PullState {
   merged: boolean;
   draft: boolean;
+  mergedAt: string | null;
+  base: string | null;
+  head: string | null;
+  additions: number | null;
+  deletions: number | null;
+  changedFiles: number | null;
 }
+
+const EMPTY_PULL: PullState = {
+  merged: false,
+  draft: false,
+  mergedAt: null,
+  base: null,
+  head: null,
+  additions: null,
+  deletions: null,
+  changedFiles: null,
+};
 
 function parseRepo(project: string): RepoRef | null {
   const match = /github\.com\/([^/]+)\/([^/]+)/i.exec(project);
@@ -228,6 +259,16 @@ function threadFrom(
     labels: labelsOf(data.labels),
     url: data.html_url ?? `${project.replace(/\/+$/, "")}/issues/${number}`,
     repo: `${ref.owner}/${ref.repo}`,
+    body: data.body ?? null,
+    createdAt: data.created_at ?? null,
+    updatedAt: data.updated_at ?? null,
+    closedAt: data.closed_at ?? null,
+    mergedAt: pull.mergedAt,
+    base: pull.base,
+    head: pull.head,
+    additions: pull.additions,
+    deletions: pull.deletions,
+    changedFiles: pull.changedFiles,
   };
 }
 
@@ -236,11 +277,29 @@ async function fetchPullState(base: string, number: string): Promise<PullState> 
     const response = await fetch(`${base}/pulls/${encodeURIComponent(number)}`, {
       headers: { Accept: "application/vnd.github+json" },
     });
-    if (!response.ok) return { merged: false, draft: false };
-    const data = (await response.json()) as { merged?: boolean; draft?: boolean };
-    return { merged: data.merged === true, draft: data.draft === true };
+    if (!response.ok) return EMPTY_PULL;
+    const data = (await response.json()) as {
+      merged?: boolean;
+      draft?: boolean;
+      merged_at?: string | null;
+      base?: { ref?: string } | null;
+      head?: { ref?: string } | null;
+      additions?: number;
+      deletions?: number;
+      changed_files?: number;
+    };
+    return {
+      merged: data.merged === true,
+      draft: data.draft === true,
+      mergedAt: data.merged_at ?? null,
+      base: data.base?.ref ?? null,
+      head: data.head?.ref ?? null,
+      additions: typeof data.additions === "number" ? data.additions : null,
+      deletions: typeof data.deletions === "number" ? data.deletions : null,
+      changedFiles: typeof data.changed_files === "number" ? data.changed_files : null,
+    };
   } catch {
-    return { merged: false, draft: false };
+    return EMPTY_PULL;
   }
 }
 
@@ -256,9 +315,7 @@ async function loadThread(
     });
     if (!response.ok) return null;
     const data = (await response.json()) as IssuePayload;
-    const pull = data.pull_request
-      ? await fetchPullState(base, number)
-      : { merged: false, draft: false };
+    const pull = data.pull_request ? await fetchPullState(base, number) : EMPTY_PULL;
     return threadFrom(project, ref, number, data, pull);
   } catch {
     return null;

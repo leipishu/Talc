@@ -1385,6 +1385,16 @@
   color: var(--diff-del);
   background: var(--diff-del-bg);
 }
+/* 编辑器里的 diff 行：底色铺满整行，不套行内代码的圆角；
+   内层语法 token 继承行色，避免被代码色盖掉。 */
+.cm-editor .cm-code-line.hljs-addition,
+.cm-editor .cm-code-line.hljs-deletion {
+  border-radius: 0;
+}
+.cm-editor .hljs-addition *,
+.cm-editor .hljs-deletion * {
+  color: inherit;
+}
 .hljs-number,
 .hljs-symbol,
 .hljs-bullet {
