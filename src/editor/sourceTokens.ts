@@ -6,11 +6,12 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
-import type { EditorState, Range } from "@codemirror/state";
+import type { EditorState, Extension, Range } from "@codemirror/state";
 import { lineOf, markOf } from "./deco";
 import { frontMatterRange } from "./frontMatterField";
 import { isFootnoteRef, scanFootnotes } from "./footnotes";
 import type { FootnoteDef, FootnoteRef, Footnotes } from "./footnotes";
+import { githubMark, scanGithubIn } from "./mentions";
 
 /** 源码模式下按语法节点上色。
  *
@@ -87,7 +88,7 @@ function pushDefBody(
   if (line.to > def.to) out.push(FN_GAP.range(def.to, line.to));
 }
 
-function build(view: EditorView): DecorationSet {
+function build(view: EditorView, githubOn: boolean): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
   const front = frontMatterRange(state);
@@ -96,6 +97,13 @@ function build(view: EditorView): DecorationSet {
     to: view.viewport.to,
   });
   pushFootnoteMarks(state, footnotes, out);
+  // GitHub 语法：整段当一个代码样式单元上色，树里的 URL / 链接节点全部跳过，
+  // 否则 `https://…` 会被拆成蓝色下划线、`[gh-user]` 被当成引用链接。
+  const github = githubOn
+    ? scanGithubIn(state, { from: view.viewport.from, to: view.viewport.to }).filter(
+        (link) => !(front && link.from >= front.from && link.to <= front.to),
+      )
+    : [];
 
   // front-matter：整段压回正文样式（YAML 里的 `#`、`---` 会被 markdown 语法树
   // 当成标题与分隔线），再单独给分隔线和键名上色——元数据要一眼看出边界和字段，
@@ -122,6 +130,8 @@ function build(view: EditorView): DecorationSet {
     enter: (node) => {
       // 元数据块里的语法节点不上色，避免 YAML 被当成标题/分隔线
       if (front && node.from >= front.from && node.to <= front.to) return false;
+      // GitHub 语法整段由 githubMark 上色，树里的 URL / 链接节点不再叠一层
+      if (github.some((link) => node.from >= link.from && node.to <= link.to)) return false;
       // 脚注在 lezer 里被误解析成链接 / 引用式链接：整棵子树跳过，
       // 交给 pushFootnoteMarks 统一上色（与直观 / 混合模式的跳过口径一致）
       if (node.name === "Link" && isFootnoteRef(state, node.from)) return false;
@@ -134,23 +144,28 @@ function build(view: EditorView): DecorationSet {
     },
   });
 
+  for (const link of github) {
+    out.push(githubMark(link, "cm-src-inline-code").range(link.from, link.to));
+  }
   return Decoration.set(out, true);
 }
 
 /** 源码模式的语法着色。只跟随文档与视口变化，不跟随光标。 */
-export const sourceTokens = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
+export function sourceTokens(githubOn: boolean): Extension {
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
 
-    constructor(view: EditorView) {
-      this.decorations = build(view);
-    }
-
-    update(update: ViewUpdate): void {
-      if (update.docChanged || update.viewportChanged) {
-        this.decorations = build(update.view);
+      constructor(view: EditorView) {
+        this.decorations = build(view, githubOn);
       }
-    }
-  },
-  { decorations: (value) => value.decorations },
-);
+
+      update(update: ViewUpdate): void {
+        if (update.docChanged || update.viewportChanged) {
+          this.decorations = build(update.view, githubOn);
+        }
+      }
+    },
+    { decorations: (value) => value.decorations },
+  );
+}

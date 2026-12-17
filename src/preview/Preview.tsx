@@ -40,7 +40,7 @@ function useArticle(source: () => string, active: () => boolean, mode: () => Fea
   createEffect(() => {
     const text = source();
     const flags = featuresOf(mode());
-    const key = `${flags.math}|${flags.mermaid}|${flags.canvas}`;
+    const key = `${flags.math}|${flags.mermaid}|${flags.canvas}|${flags.github}`;
     // 收起来的时候不解析：预览是滑出去藏起来的，没必要为看不见的东西跑 markdown。
     // 重新展开时 active 一变，这个 effect 会再跑一次，把期间改过的内容补上。
     if (!active()) return;

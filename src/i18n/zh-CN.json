@@ -1448,6 +1448,7 @@
   "editor.github.updated": "更新于 {date}",
   "editor.github.mergedAt": "合并于 {date}",
   "editor.github.changes": "+{additions} / -{deletions} · {files} 个文件",
+  "editor.github.files": "{count} 个文件",
   "editor.github.branches": "{base} ← {head}",
   "editor.github.noBody": "没有填写描述。",
   "editor.html.fold": "折叠 / 展开",

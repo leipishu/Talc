@@ -43,13 +43,18 @@ export const COMPS: Comps = {
 /** 源码模式：按节点分色的语法着色 + 行号；另外两种只差"标记是否隐藏"。
  *  diff 只留行号槽的色条，不给正文涂底。 */
 export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
+  const githubOn = featureOn(modeId, "github");
   // 源码模式不渲染图片与嵌入，改成悬停预览：链接看得见，效果也能确认
   if (mode === "source") {
-    return [sourceTokens, imageHover(), noteHover(), externalLinkEditor()];
+    return [
+      sourceTokens(githubOn),
+      imageHover(),
+      noteHover(),
+      externalLinkEditor(),
+      ...(githubOn ? [githubHover(), githubEditor(false)] : []),
+    ];
   }
-  const github = featureOn(modeId, "github")
-    ? [githubHover(), githubEditor(mode === "wysiwyg")]
-    : [];
+  const github = githubOn ? [githubHover(), githubEditor(mode === "wysiwyg")] : [];
   return [livePreview(mode, modeId), externalLinkEditor(), ...github];
 }
 

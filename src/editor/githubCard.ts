@@ -1,5 +1,7 @@
 import { fetchProfile, fetchThread, type GithubLink, type ThreadDetails } from "../ext/github";
 import { t } from "../i18n";
+import { fillMarkdownBody } from "./githubCardBody";
+import { renderMeta, renderPrInfo, stateColor, stateLabel, timeText } from "./githubCardInfo";
 
 /** GitHub 悬停名片：用户资料与 issue/PR 详情。全部用内联样式，
  *  不新增应用 CSS 类，避免把悬停卡片塞进样式棘轮。 */
@@ -73,6 +75,12 @@ function footerLink(href: string): HTMLAnchorElement {
   return link;
 }
 
+function updateFooter(link: HTMLAnchorElement, href: string): void {
+  link.href = href;
+  const url = link.querySelector("span");
+  if (url) url.textContent = href;
+}
+
 function userCard(login: string): HTMLElement {
   const box = document.createElement("div");
   box.style.cssText =
@@ -117,12 +125,6 @@ function userCard(login: string): HTMLElement {
   return box;
 }
 
-function stateLabel(details: ThreadDetails): string {
-  if (details.merged) return t("editor.github.merged");
-  if (details.draft) return t("editor.github.draft");
-  return details.state === "closed" ? t("editor.github.closed") : t("editor.github.open");
-}
-
 interface IssueCardParts {
   badge: HTMLElement;
   title: HTMLElement;
@@ -161,7 +163,7 @@ function issueHead(link: GithubLink): {
   ].join(";");
   title.textContent = link.label;
   const state = document.createElement("span");
-  state.style.cssText = "flex:none;margin-left:auto;font-size:11px;color:var(--text-3)";
+  state.style.cssText = "flex:none;margin-left:auto;font-size:11px;font-weight:600";
   head.append(badge, title, state);
   return { head, badge, title, state };
 }
@@ -176,68 +178,30 @@ function addLabels(container: HTMLElement, labels: string[]): void {
   }
 }
 
-function dayOf(value: string | null): string {
-  return value ? value.slice(0, 10) : "";
-}
-
-function timeText(details: ThreadDetails): string {
-  const parts: string[] = [];
-  if (details.createdAt) {
-    parts.push(t("editor.github.created", { date: dayOf(details.createdAt) }));
-  }
-  if (details.mergedAt) {
-    parts.push(t("editor.github.mergedAt", { date: dayOf(details.mergedAt) }));
-  } else if (details.updatedAt) {
-    parts.push(t("editor.github.updated", { date: dayOf(details.updatedAt) }));
-  }
-  return parts.join(" · ");
-}
-
-function extraText(details: ThreadDetails): string {
-  if (details.kind !== "pr") return "";
-  const parts: string[] = [];
-  if (details.base && details.head) {
-    parts.push(t("editor.github.branches", { base: details.base, head: details.head }));
-  }
-  if (details.additions !== null && details.deletions !== null && details.changedFiles !== null) {
-    parts.push(
-      t("editor.github.changes", {
-        additions: details.additions,
-        deletions: details.deletions,
-        files: details.changedFiles,
-      }),
-    );
-  }
-  return parts.join(" · ");
+function applyBadge(badge: HTMLElement, details: ThreadDetails): void {
+  badge.textContent = details.kind === "pr" ? "PR" : "Issue";
+  const tone = details.kind === "pr" ? "var(--accent-violet)" : "var(--accent-blue)";
+  badge.style.color = tone;
+  badge.style.background = `color-mix(in srgb, ${tone} 16%, transparent)`;
 }
 
 function applyThread(parts: IssueCardParts, details: ThreadDetails): void {
-  parts.badge.textContent = details.kind === "pr" ? "PR" : "Issue";
+  applyBadge(parts.badge, details);
   parts.title.textContent = details.title;
   parts.title.title = details.title;
   parts.state.textContent = stateLabel(details);
-  parts.state.style.color =
-    details.state === "closed" && !details.merged ? "var(--danger)" : "var(--accent)";
-  parts.meta.textContent = [
-    details.repo,
-    details.author ? t("editor.github.author", { login: details.author }) : "",
-    t("editor.github.comments", { count: details.comments }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  parts.state.style.color = stateColor(details);
+  renderMeta(parts.meta, details);
 
   const time = timeText(details);
   parts.time.textContent = time;
   parts.time.style.display = time ? "" : "none";
-  const extra = extraText(details);
-  parts.extra.textContent = extra;
-  parts.extra.style.display = extra ? "" : "none";
-  parts.body.textContent = details.body?.trim() || t("editor.github.noBody");
+  renderPrInfo(parts.extra, details);
+  fillMarkdownBody(parts.body, details.body, t("editor.github.noBody"));
+  parts.body.style.display = "block";
   parts.labels.style.display = details.labels.length ? "flex" : "none";
   addLabels(parts.labels, details.labels);
-  parts.footer.href = details.url;
-  const urlText = parts.footer.querySelector("span");
-  if (urlText) urlText.textContent = details.url;
+  updateFooter(parts.footer, details.url);
 }
 
 function issueCard(link: GithubLink): HTMLElement {
@@ -245,28 +209,18 @@ function issueCard(link: GithubLink): HTMLElement {
   box.style.cssText =
     "display:flex;flex-direction:column;gap:9px;width:360px;padding:14px 16px;box-sizing:border-box";
   const { head, badge, title, state } = issueHead(link);
-  const meta = document.createElement("span");
-  meta.style.cssText = "font-size:12px;color:var(--text-2);line-height:1.5;word-break:break-all";
+
+  const meta = document.createElement("div");
+  meta.style.cssText =
+    "display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;line-height:1.5;word-break:break-all";
   meta.textContent = link.project
     ? `${link.project} · ${t("editor.github.loading")}`
     : t("editor.github.loading");
   const time = document.createElement("span");
   time.style.cssText = "display:none;font-size:11px;color:var(--text-3)";
-  const extra = document.createElement("span");
-  extra.style.cssText = "display:none;font-size:12px;color:var(--text-2)";
-  const body = document.createElement("p");
-  body.style.cssText = [
-    "margin:0",
-    "font-size:12px",
-    "line-height:1.55",
-    "color:var(--text-2)",
-    "white-space:pre-wrap",
-    "word-break:break-word",
-    "display:-webkit-box",
-    "-webkit-line-clamp:4",
-    "-webkit-box-orient:vertical",
-    "overflow:hidden",
-  ].join(";");
+  const extra = document.createElement("div");
+  extra.style.cssText = "display:none;flex-direction:column;gap:6px";
+  const body = document.createElement("div");
   body.style.display = "none";
   const labels = document.createElement("div");
   labels.style.cssText = "display:none;flex-wrap:wrap;gap:4px";
@@ -279,7 +233,6 @@ function issueCard(link: GithubLink): HTMLElement {
       meta.textContent = [link.project, t("editor.github.offline")].filter(Boolean).join(" · ");
       return;
     }
-    body.style.display = "-webkit-box";
     applyThread(parts, details);
   });
   return box;

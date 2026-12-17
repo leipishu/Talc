@@ -94,3 +94,16 @@ describe("GitHub 语法", () => {
     );
   });
 });
+
+describe("GitHub 预览", () => {
+  it("issue / PR 语法里的项目地址不会被 linkify 拆开", () => {
+    const html = renderArticle(
+      '- #[gh-issue ; proj="https://github.com/leipishu/Talc"]123\n- @[gh-user]leipishu',
+      GH,
+    ).html;
+    expect(html).toContain('href="https://github.com/leipishu/Talc/issues/123"');
+    expect(html).toContain(">#123</a>");
+    expect(html).not.toContain('href="https://github.com/leipishu/Talc"');
+    expect(html).toContain('href="https://github.com/leipishu"');
+  });
+});

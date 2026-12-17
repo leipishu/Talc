@@ -137,9 +137,32 @@ function installEmoji(md: MarkdownIt): void {
 
 /** GitHub 语法 → 链接。只在开关打开时展开；不认识标记时原样留在正文。
  *
- *  做成 core 规则而不是 inline 规则：inline 规则对链接文字同样生效，
- *  `[看 @[gh-user]x](url)` 会渲染成嵌套的 `<a>`。core 规则在 inline 之后跑，
- *  能看见 `link_open` / `link_close`，链接里的文字直接跳过。 */
+ *  inline 规则必须排在 `text` / `linkify` 前面：linkify 会把
+ *  `proj="https://…"` 里的地址拆成独立链接，等它拆完就拼不回完整语法了。
+ *  链接文字里的语法（`linkLevel > 0`）在这里直接跳过，不会嵌套 `<a>`。 */
+function installGithubInline(md: MarkdownIt): void {
+  md.inline.ruler.before("text", "talc_github", (state, silent) => {
+    if (!envFlags(state.env)?.github) return false;
+    if (state.linkLevel > 0) return false;
+    const rest = state.src.slice(state.pos, state.posMax);
+    if (rest[0] !== "@" && rest[0] !== "#") return false;
+    const link = scanGithubLinks(rest, 0)[0];
+    if (!link || link.from !== 0) return false;
+    if (!silent) {
+      const open = state.push("link_open", "a", 1);
+      open.attrSet("href", link.href);
+      open.attrSet("title", link.project ?? link.href);
+      open.attrJoin("class", `gh-link gh-${link.kind}`);
+      const body = state.push("text", "", 0);
+      body.content = link.label;
+      state.push("link_close", "a", -1);
+    }
+    state.pos += link.to;
+    return true;
+  });
+}
+
+/** 兜底：万一某段文字在 inline 之后才成形，这里再按链接边界展开一次。 */
 function expandGithub(state: StateCore): void {
   if (!envFlags(state.env)?.github) return;
   for (const token of state.tokens) {
@@ -196,6 +219,9 @@ export function installExtensions(md: MarkdownIt): void {
   installFootnotes(md);
   installHtml(md);
   installTaskList(md);
-  md.core.ruler.push("talc_github", expandGithub);
+  // 必须排在 linkify 之前：linkify 会把 proj="https://…" 里的地址拆成
+  // text + link_open，等它拆完就再也拼不回完整语法了。
+  installGithubInline(md);
+  md.core.ruler.before("linkify", "talc_github", expandGithub);
   installEmoji(md);
 }

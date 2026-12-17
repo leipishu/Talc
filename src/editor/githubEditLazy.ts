@@ -1,49 +1,38 @@
 import { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { openExternal } from "../ipc";
-import { githubLinkAt } from "./mentions";
+import { closeGithubHover, githubLinkAt } from "./mentions";
 
-/** 点击坐标必须落在 GH 语法的字符矩形里。
- *  行尾空白处 posAtCoords 会返回 `to`，只比区间会把"点后面空白"也当成链接。 */
-function clickedInside(
-  view: EditorView,
-  event: MouseEvent,
-  found: { from: number; to: number },
-): boolean {
-  const start = view.coordsAtPos(found.from, 1);
-  const end = view.coordsAtPos(found.to, -1);
-  if (!start || !end) return false;
-  const left = Math.min(start.left, end.left);
-  const right = Math.max(start.right, end.right);
-  const top = Math.min(start.top, end.top);
-  const bottom = Math.max(start.bottom, end.bottom);
-  return (
-    event.clientX >= left - 1 &&
-    event.clientX <= right + 1 &&
-    event.clientY >= top - 1 &&
-    event.clientY <= bottom + 1
-  );
-}
-
-/** GitHub 浮层按需加载：命中判断与 Ctrl/Cmd+跳转留在首屏，真正的输入框
- *  只在左键点语法时下载，避免把整套表单代码塞进笔记模式静态依赖闭包。
+/** 命中判定只看事件目标是否落在带 `data-gh-href` 的标记上，和普通链接
+ *  `closest(".cm-link")` 的口径一致：点行尾空白、行内其它文字都只是移动光标，
+ *  不会误弹编辑浮层，也不会误触跳转。
  *
- *  `allowEdit` 跟普通链接的触发口径一致：直观模式左键弹浮窗，混合模式
- *  左键仍是把光标放进源码里编辑；两种模式的 Ctrl/Cmd+左键都直接跳转。 */
+ *  GitHub 浮层按需加载：真正的输入框只在左键点语法时下载，避免把整套表单
+ *  代码塞进笔记模式静态依赖闭包。
+ *
+ *  `allowEdit` 跟普通链接的触发口径一致：直观模式左键弹浮窗，混合 / 源码
+ *  模式左键仍是把光标放进源码里编辑；三种模式的 Ctrl/Cmd+左键都直接跳转。 */
 export function githubEditor(allowEdit: boolean): Extension {
   return EditorView.domEventHandlers({
+    mousedown(event, view) {
+      if (event.button !== 0) return false;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.(".cm-tooltip")) return false;
+      closeGithubHover(view);
+      return false;
+    },
     click(event, view) {
       if (event.button !== 0 || event.altKey || event.shiftKey) return false;
       const target = event.target;
       if (!(target instanceof HTMLElement) || !view.dom.contains(target)) return false;
       if (target.closest("a")) return false;
 
-      const coords = view.posAtCoords({ x: event.clientX, y: event.clientY });
-      const pos = coords ?? view.posAtDOM(target);
-      const found = githubLinkAt(view, pos);
-      const onWidget = Boolean(target.closest("[data-gh-href]"));
-      if (!found || (!onWidget && !clickedInside(view, event, found))) return false;
+      const element = target.closest<HTMLElement>("[data-gh-href]");
+      if (!element) return false;
+      const found = githubLinkAt(view, view.posAtDOM(element));
+      if (!found) return false;
 
+      closeGithubHover(view);
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
         void openExternal(found.href).catch(() => undefined);
@@ -51,7 +40,7 @@ export function githubEditor(allowEdit: boolean): Extension {
       }
       if (!allowEdit) return false;
 
-      const rect = target.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
       event.preventDefault();
       void import("./githubEdit").then(({ openGithubEditor }) => {
         openGithubEditor(view, found, { left: rect.left, bottom: rect.bottom });
