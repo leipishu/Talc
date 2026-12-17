@@ -9,7 +9,8 @@
 //   4. cargo build installer/setup       —— 产出 HTML 安装器 talc-setup.exe
 //   5. 复制到 target/release/bundle/installer/Talc_<version>_x64-setup.exe
 //
-// 用法：pnpm tauri:build（会接着运行 tools/win-postbuild.mjs）。
+// 用法：由 tools/tauri.mjs 在 `pnpm tauri build` 之后调用；
+//       也可单独 `pnpm installer` 只构建 HTML 安装器。
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
