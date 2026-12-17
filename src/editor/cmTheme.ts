@@ -90,7 +90,8 @@ export const sourceTheme = EditorView.theme({
   },
   // 行内代码整段底色；围栏块由 sourceTokens 按行刷，两者不叠在 token 上
   ".cm-src-inline-code": {
-    backgroundColor: "var(--bg-inset)",
+    color: "var(--accent)",
+    backgroundColor: "var(--accent-soft)",
     borderRadius: "3px",
   },
   ".cm-tok-task": { color: "var(--md-list)", fontWeight: "600" },

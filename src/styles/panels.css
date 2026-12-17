@@ -504,7 +504,7 @@
   text-decoration: line-through;
 }
 .cm-tok-code {
-  color: var(--md-code);
+  color: var(--accent);
 }
 .cm-tok-link {
   color: var(--md-link);
