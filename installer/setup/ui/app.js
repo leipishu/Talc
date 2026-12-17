@@ -5,20 +5,21 @@ const listen = TAURI.event.listen;
 const $ = (id) => document.getElementById(id);
 
 const el = {
-  win: $("win"),
   ver: $("ver"),
   pages: Array.from(document.querySelectorAll(".page")),
   dir: $("dir"),
   browse: $("browse"),
   spaceTip: $("spaceTip"),
+  configTitle: $("configTitle"),
+  installLabel: $("installLabel"),
   optAssoc: $("optAssoc"),
   optDesktop: $("optDesktop"),
   optLaunch: $("optLaunch"),
   error: $("error"),
   bar: $("bar"),
+  percent: $("percent"),
   status: $("status"),
-  log: $("log"),
-  doneDir: $("doneDir"),
+  progressDir: $("progressDir"),
   reinstallLead: $("reinstallLead"),
   reinstallChoices: $("reinstallChoices"),
   reinstallHint: $("reinstallHint"),
@@ -50,7 +51,6 @@ function show(page) {
   for (const section of el.pages) {
     section.hidden = section.dataset.page !== page;
   }
-  el.win.classList.toggle("side", page === "welcome" || page === "finish");
   clearError();
 }
 
@@ -79,7 +79,7 @@ function renderReinstall() {
   const where = existing.dir ? `（${existing.dir}）` : "";
   let options;
   if (cmp === 0) {
-    el.reinstallLead.textContent = `Talc ${existing.version} 已经安装了${where}。选择你想要执行的操作后点击「下一步」以继续。`;
+    el.reinstallLead.textContent = `Talc ${existing.version} 已经安装了${where}。选择你想要执行的操作后点击「继续」以继续。`;
     el.reinstallHint.textContent = "重新安装会保留你的设置、笔记与仓库";
     options = [
       { id: "reinstall", title: "重新安装", desc: "覆盖安装当前版本，保留设置、笔记与仓库" },
@@ -87,7 +87,7 @@ function renderReinstall() {
     ];
     state.reinstallChoice = "reinstall";
   } else if (cmp > 0) {
-    el.reinstallLead.textContent = `系统中已存在版本为 ${existing.version} 的 Talc${where}。推荐先卸载当前版本后再进行安装。选择你想要执行的操作后点击「下一步」以继续。`;
+    el.reinstallLead.textContent = `系统中已存在版本为 ${existing.version} 的 Talc${where}。推荐先卸载当前版本后再进行安装。选择你想要执行的操作后点击「继续」以继续。`;
     el.reinstallHint.textContent = "卸载旧版本不会删除你的笔记与仓库";
     options = [
       {
@@ -140,22 +140,8 @@ function renderReinstall() {
 function setProgress(percent, message) {
   const value = Math.max(0, Math.min(100, Number(percent) || 0));
   el.bar.style.width = `${value}%`;
+  el.percent.textContent = `${Math.round(value)}%`;
   if (message) el.status.textContent = message;
-}
-
-function addLog(message) {
-  if (!message) return;
-  const items = el.log.querySelectorAll("li");
-  const last = items[items.length - 1];
-  if (last && last.textContent === message) return;
-  if (last) last.classList.remove("is-current");
-  const item = document.createElement("li");
-  item.textContent = message;
-  item.classList.add("is-current");
-  el.log.append(item);
-  while (el.log.children.length > 5) {
-    el.log.firstElementChild.remove();
-  }
 }
 
 async function runInstall() {
@@ -167,25 +153,27 @@ async function runInstall() {
     return;
   }
   state.installDir = dir;
-  el.log.textContent = "";
-  el.bar.style.width = "0%";
   setProgress(0, "准备中…");
+  el.progressDir.textContent = dir;
   show("progress");
   try {
     if (state.reinstallChoice === "uninstall-first" && state.existing?.dir) {
-      addLog("正在卸载旧版本…");
+      setProgress(3, "正在卸载旧版本…");
       await invoke("uninstall_previous", { dir: state.existing.dir });
-      addLog("旧版本已卸载");
     }
     const report = await invoke("install", {
       dir,
-      options: { desktopShortcut: false, associate: false, launch: false },
+      options: {
+        desktopShortcut: el.optDesktop.checked,
+        associate: el.optAssoc.checked,
+        launch: false,
+      },
     });
     state.installDir = report.dir;
+    el.progressDir.textContent = report.dir;
     setProgress(100, "安装完成");
-    await new Promise((resolve) => setTimeout(resolve, 320));
-    el.doneDir.textContent = state.installDir;
-    show("assoc");
+    await new Promise((resolve) => setTimeout(resolve, 480));
+    show("finish");
   } catch (error) {
     show("dir");
     showError(error);
@@ -199,9 +187,6 @@ async function finishSetup() {
   const button = document.querySelector('[data-page="finish"] [data-action="finish"]');
   if (button) button.disabled = true;
   try {
-    if (el.optDesktop.checked) {
-      await invoke("create_desktop_shortcut", { dir: state.installDir });
-    }
     if (el.optLaunch.checked) {
       await invoke("launch_app", { path: `${state.installDir}\\talc.exe` });
     }
@@ -219,9 +204,11 @@ async function boot() {
     state.info = info;
     el.ver.textContent = `v${info.version}`;
     el.dir.value = info.defaultDir;
-    el.spaceTip.textContent = `需要约 ${formatMb(info.totalBytes)} 空间。`;
+    el.spaceTip.textContent = `需要约 ${formatMb(info.totalBytes)} 空间，安装到当前用户目录，不需要管理员权限。`;
     if (info.installedVersion) {
       state.existing = { version: info.installedVersion, dir: info.installedDir || "" };
+      el.configTitle.textContent = "更新 Talc";
+      el.installLabel.textContent = "更新";
       renderReinstall();
     }
   } catch (error) {
@@ -260,21 +247,6 @@ document.addEventListener("click", async (event) => {
         }
       } else {
         show("dir");
-      }
-    } else if (page === "assoc") {
-      if (state.busy) return;
-      state.busy = true;
-      target.disabled = true;
-      try {
-        if (el.optAssoc.checked) {
-          await invoke("apply_association", { dir: state.installDir });
-        }
-        show("finish");
-      } catch (error) {
-        showError(error);
-      } finally {
-        state.busy = false;
-        target.disabled = false;
       }
     }
     return;
@@ -316,7 +288,6 @@ el.closeBtn.addEventListener("click", () => {
 listen("install-progress", (event) => {
   const payload = event.payload || {};
   setProgress(payload.percent, payload.message);
-  addLog(payload.message);
 }).catch(() => {});
 
 boot();

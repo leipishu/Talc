@@ -7,209 +7,242 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <div class="win side" id="win">
-      <aside class="brand">
-        <div class="glow"></div>
-        <img class="brand__icon" src="talc-app.svg" alt="" />
-        <img class="brand__word" src="talc-wordmark.svg" alt="Talc" />
-        <div class="brand__zh">一个全能的 Markdown 编辑器</div>
-        <div class="brand__en">An all-in-one Markdown editor</div>
-        <div class="brand__foot">
-          <span id="ver">v0.1.0</span>
-          <span class="dot"></span>
-          <span>github.com/leipishu/Talc</span>
+    <div class="win" id="win">
+      <header class="topbar" data-tauri-drag-region>
+        <div class="topbar__brand" data-tauri-drag-region>
+          <img class="topbar__mark" src="talc-mark.svg" alt="" />
+          <img class="topbar__word" src="talc-wordmark.svg" alt="Talc" />
         </div>
-      </aside>
-
-      <main class="main">
-        <header class="topbar" data-tauri-drag-region>
-          <span class="topbar__title" data-tauri-drag-region>
-            <svg class="topbar__mark" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M3.18 13Q2.5 12.2 2.94 11.25L4.76 7.33Q5.1 6.6 5.73 6.1L8.94 3.53Q9.6 3 10.44 2.88L14.56 2.32Q15.4 2.2 16.12 2.65L20.44 5.33Q21.2 5.8 21.23 6.7L21.37 11.65Q21.4 12.6 20.87 13.39L17.5 18.45Q17 19.2 16.14 19.45L11.16 20.92Q10.2 21.2 9.55 20.44Z"
-                fill="#9db6a2"
-              />
-              <path d="M2.5 12.2 5.1 6.6 9.6 3 11.8 8.6Z" fill="#eef6ec" />
-              <path d="M9.6 3 15.4 2.2 21.2 5.8 15.6 12.8 11.8 8.6Z" fill="#cfe2ce" />
+        <div class="winctl">
+          <button id="minBtn" class="wbtn" aria-label="最小化">
+            <svg viewBox="0 0 12 12" width="12" height="12">
+              <path d="M1.5 6h9" stroke="currentColor" stroke-width="1" fill="none" />
             </svg>
-            安装 Talc
-          </span>
-          <div class="winctl">
-            <button id="minBtn" class="wbtn" aria-label="最小化">
-              <svg viewBox="0 0 10 10" width="10" height="10">
-                <path d="M1 5h8" stroke="currentColor" stroke-width="1.2" fill="none" />
-              </svg>
-            </button>
-            <button id="closeBtn" class="wbtn wbtn--close" aria-label="关闭">
-              <svg viewBox="0 0 10 10" width="10" height="10">
-                <path
-                  d="M1.5 1.5l7 7M8.5 1.5l-7 7"
-                  stroke="currentColor"
-                  stroke-width="1.2"
-                  fill="none"
-                />
-              </svg>
-            </button>
+          </button>
+          <button id="closeBtn" class="wbtn wbtn--close" aria-label="关闭">
+            <svg viewBox="0 0 12 12" width="12" height="12">
+              <path
+                d="M2 2l8 8M10 2l-8 8"
+                stroke="currentColor"
+                stroke-width="1"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <!-- 1. 欢迎 -->
+        <section class="page page--splash" data-page="welcome">
+          <div class="splash">
+            <div class="splash__brand">
+              <img class="splash__icon" src="talc-app.svg" alt="" />
+              <img class="splash__word" src="talc-wordmark.svg" alt="Talc" />
+            </div>
+            <h1 class="splash__title">一个全能的 Markdown 编辑器</h1>
+            <p class="splash__sub">安装 Talc，开启 Markdown 写作全新体验</p>
           </div>
-        </header>
+          <footer class="foot">
+            <span class="hint"
+              >安装过程不会修改你的笔记与仓库。 · <span id="ver">v0.1.0</span></span
+            >
+            <div class="foot__btns">
+              <button class="btn btn--primary" data-action="next">
+                继续
+                <svg class="btn__chev" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </button>
+            </div>
+          </footer>
+        </section>
 
-        <div class="stage">
-          <!-- 1. 欢迎 -->
-          <section class="page" data-page="welcome">
-            <div class="page__head">
-              <h1>欢迎使用 Talc 安装程序</h1>
-              <p class="lead">
-                此程序将引导你完成 Talc 的安装。在安装之前，请先关闭其他正在运行的应用程序，
-                这样安装程序才能顺利更新文件，避免安装完成后需要重启电脑。
-              </p>
+        <!-- 2. 已安装：升级 / 重装 -->
+        <section class="page page--form" data-page="reinstall" hidden>
+          <div class="form">
+            <h1>已安装</h1>
+            <p class="lead" id="reinstallLead"></p>
+            <div class="choices" id="reinstallChoices"></div>
+          </div>
+          <footer class="foot">
+            <span class="hint" id="reinstallHint"></span>
+            <div class="foot__btns">
+              <button class="btn btn--ghost" data-action="close">取消</button>
+              <button class="btn btn--ghost" data-action="back">上一步</button>
+              <button class="btn btn--primary" data-action="next">
+                继续
+                <svg class="btn__chev" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </button>
             </div>
-            <div class="page__body">
-              <p class="tip">点击「下一步」继续。</p>
-            </div>
-            <footer class="foot">
-              <span class="hint">开源项目 · MIT / Apache-2.0</span>
-              <div class="foot__btns">
-                <button class="btn btn--ghost" data-action="close">取消</button>
-                <button class="btn btn--primary" data-action="next">下一步</button>
+          </footer>
+        </section>
+
+        <!-- 3. 配置：安装位置 + 快捷方式 / 关联 / 启动 -->
+        <section class="page page--form" data-page="dir" hidden>
+          <div class="form-scroll">
+            <div class="form">
+              <h1 id="configTitle">安装 Talc</h1>
+              <p class="lead">选择安装位置与附加选项。已有设置、笔记与仓库都会保留。</p>
+              <div class="field">
+                <div class="field__head">
+                  <label for="dir">程序安装位置</label>
+                  <span>Talc 程序文件</span>
+                </div>
+                <div class="pathrow">
+                  <input id="dir" class="path" spellcheck="false" autocomplete="off" />
+                  <button id="browse" class="btn btn--ghost">
+                    <svg class="btn__icon" viewBox="0 0 20 20" aria-hidden="true">
+                      <path
+                        d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.2l1.5 1.7h7.3A1.5 1.5 0 0 1 17.5 7.7V15a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15Z"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.3"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    浏览
+                  </button>
+                </div>
               </div>
-            </footer>
-          </section>
-
-          <!-- 2. 已安装：升级 / 重装 -->
-          <section class="page" data-page="reinstall" hidden>
-            <div class="page__head">
-              <h1>已安装</h1>
-              <p class="lead" id="reinstallLead"></p>
-            </div>
-            <div class="page__body">
-              <div class="choices" id="reinstallChoices"></div>
-            </div>
-            <footer class="foot">
-              <span class="hint" id="reinstallHint"></span>
-              <div class="foot__btns">
-                <button class="btn btn--ghost" data-action="close">取消</button>
-                <button class="btn btn--ghost" data-action="back">上一步</button>
-                <button class="btn btn--primary" data-action="next">下一步</button>
+              <div class="note">
+                <svg class="note__icon" viewBox="0 0 20 20" aria-hidden="true">
+                  <circle
+                    cx="10"
+                    cy="10"
+                    r="7.2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.3"
+                  />
+                  <path
+                    d="M10 9v4.5M10 6.6v.1"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span id="spaceTip"></span>
               </div>
-            </footer>
-          </section>
-
-          <!-- 3. 选择安装位置 -->
-          <section class="page" data-page="dir" hidden>
-            <div class="page__head">
-              <h1>选择安装位置</h1>
-              <p class="lead">
-                Talc
-                将安装到下面的文件夹。要安装到其他位置，可以点击「浏览」选择文件夹，或直接修改路径。
-              </p>
-            </div>
-            <div class="page__body">
-              <label class="field-label" for="dir">安装位置</label>
-              <div class="pathrow">
-                <input id="dir" class="path" spellcheck="false" autocomplete="off" />
-                <button id="browse" class="btn btn--ghost">浏览…</button>
-              </div>
-              <p class="tip" id="spaceTip"></p>
-            </div>
-            <footer class="foot">
-              <span class="hint">安装到当前用户目录，不需要管理员权限</span>
-              <div class="foot__btns">
-                <button class="btn btn--ghost" data-action="close">取消</button>
-                <button class="btn btn--ghost" data-action="back">上一步</button>
-                <button class="btn btn--primary" data-action="install">安装</button>
-              </div>
-            </footer>
-          </section>
-
-          <!-- 4. 安装进度 -->
-          <section class="page" data-page="progress" hidden>
-            <div class="page__head">
-              <h1>正在安装</h1>
-              <p class="lead">正在解压并写入文件，请稍候…</p>
-            </div>
-            <div class="page__body">
-              <div class="progress__bar"><i id="bar"></i></div>
-              <div id="status" class="progress__status">准备中…</div>
-              <ul id="log" class="log"></ul>
-            </div>
-            <footer class="foot">
-              <span class="hint">安装完成后会进入下一步</span>
-              <div class="foot__btns"></div>
-            </footer>
-          </section>
-
-          <!-- 5. 文件关联 -->
-          <section class="page" data-page="assoc" hidden>
-            <div class="page__head">
-              <h1>文件关联</h1>
-              <p class="lead">把 Talc 设为 .md / .markdown 的打开方式。</p>
-            </div>
-            <div class="page__body">
-              <label class="opt">
-                <input type="checkbox" id="optAssoc" checked />
-                <span class="box"></span>
-                <span class="opt__text">
-                  <b>把 Talc 设为 .md / .markdown 的打开方式</b>
-                  <small
-                    >之后可以在 Talc 的设置里随时修改。Windows
-                    可能还需要在「默认应用」里确认一次。</small
-                  >
-                </span>
-              </label>
-            </div>
-            <footer class="foot">
-              <span class="hint">取消勾选则保持系统当前的打开方式</span>
-              <div class="foot__btns">
-                <button class="btn btn--ghost" data-action="back" disabled>上一步</button>
-                <button class="btn btn--primary" data-action="next">下一步</button>
-              </div>
-            </footer>
-          </section>
-
-          <!-- 6. 完成 -->
-          <section class="page" data-page="finish" hidden>
-            <div class="page__head">
-              <h1>Talc 安装完成</h1>
-              <p class="lead">Talc 已安装在你的电脑上。点击「完成」退出安装程序。</p>
-            </div>
-            <div class="page__body">
-              <code id="doneDir" class="done-dir"></code>
-              <div class="opts">
+              <div class="checks">
                 <label class="opt">
                   <input type="checkbox" id="optDesktop" checked />
                   <span class="box"></span>
-                  <span class="opt__text"><b>创建桌面快捷方式</b></span>
+                  <span class="opt__text">创建桌面快捷方式</span>
+                </label>
+                <label class="opt">
+                  <input type="checkbox" id="optAssoc" checked />
+                  <span class="box"></span>
+                  <span class="opt__text">关联 .md / .markdown 文件</span>
                 </label>
                 <label class="opt">
                   <input type="checkbox" id="optLaunch" checked />
                   <span class="box"></span>
-                  <span class="opt__text"><b>运行 Talc</b></span>
+                  <span class="opt__text">完成后启动</span>
                 </label>
               </div>
             </div>
-            <footer class="foot">
-              <span class="hint">之后可以从开始菜单或桌面快捷方式打开</span>
-              <div class="foot__btns">
-                <button class="btn btn--primary" data-action="finish">完成</button>
-              </div>
-            </footer>
-          </section>
-
-          <!-- 已卸载（同版本页选「卸载 Talc」时） -->
-          <section class="page" data-page="uninstalled" hidden>
-            <div class="page__head">
-              <h1>Talc 已卸载</h1>
-              <p class="lead">旧版本已从电脑上移除，你的笔记与仓库没有被改动。</p>
+          </div>
+          <footer class="foot">
+            <span class="hint">这些选项之后仍可调整。</span>
+            <div class="foot__btns">
+              <button class="btn btn--ghost" data-action="close">取消</button>
+              <button class="btn btn--ghost" data-action="back">上一步</button>
+              <button class="btn btn--primary" id="installBtn" data-action="install">
+                <span id="installLabel">安装</span>
+                <svg class="btn__chev" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </button>
             </div>
-            <div class="page__body"></div>
-            <footer class="foot">
-              <span class="hint"></span>
-              <div class="foot__btns">
-                <button class="btn btn--primary" data-action="close">完成</button>
-              </div>
-            </footer>
-          </section>
-        </div>
+          </footer>
+        </section>
+
+        <!-- 4. 进度 -->
+        <section class="page page--form" data-page="progress" hidden>
+          <div class="form">
+            <div class="progress__head">
+              <h1>正在安装 Talc 文件</h1>
+              <span class="percent" id="percent">0%</span>
+            </div>
+            <div class="progress__bar"><i id="bar"></i></div>
+            <div class="progress__status">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="status">准备中…</span>
+            </div>
+            <div class="progress__meta">
+              <span>程序安装位置</span>
+              <span id="progressDir"></span>
+            </div>
+          </div>
+          <footer class="foot">
+            <span class="hint">安装完成后请保持此窗口打开。</span>
+            <div class="foot__btns">
+              <button class="btn btn--primary" disabled>安装中…</button>
+            </div>
+          </footer>
+        </section>
+
+        <!-- 5. 就绪 -->
+        <section class="page page--ready" data-page="finish" hidden>
+          <div class="ready">
+            <div class="ready__badge">
+              <img src="talc-app.svg" alt="" />
+              <span class="ready__check" aria-hidden="true">
+                <svg viewBox="0 0 16 16">
+                  <path
+                    d="m3.5 8.3 3 3 6-6.6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+            </div>
+            <h1>Talc 已就绪</h1>
+            <p>安装已成功完成，现在可以开始使用 Talc 了。</p>
+          </div>
+          <footer class="foot">
+            <span class="hint">现在可以关闭安装程序。</span>
+            <div class="foot__btns">
+              <button class="btn btn--primary" data-action="finish">
+                完成
+                <svg class="btn__check" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="m3.5 8.3 3 3 6-6.6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </footer>
+        </section>
+
+        <!-- 已卸载（同版本页选「卸载 Talc」时） -->
+        <section class="page page--ready" data-page="uninstalled" hidden>
+          <div class="ready">
+            <div class="ready__badge">
+              <img src="talc-app.svg" alt="" />
+            </div>
+            <h1>Talc 已卸载</h1>
+            <p>旧版本已从电脑上移除，你的笔记与仓库没有被改动。</p>
+          </div>
+          <footer class="foot">
+            <span class="hint"></span>
+            <div class="foot__btns">
+              <button class="btn btn--primary" data-action="close">完成</button>
+            </div>
+          </footer>
+        </section>
 
         <div id="error" class="error" hidden></div>
       </main>
