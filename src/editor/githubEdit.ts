@@ -9,7 +9,7 @@ import {
 } from "../ext/github";
 import { t } from "../i18n";
 
-/** GitHub 语法的"编辑链接"：左键弹浮窗，Ctrl/Cmd+左键跳 GitHub。
+/** GitHub 语法的"编辑链接"浮层：由悬停卡 / 右键菜单 / 详情弹窗的编辑入口打开。
  *
  *  普通链接的浮层只改一个 URL；这里按语法改成用户名或「项目 + 序号」两段。
  *  输入允许写 `owner/repo`、整条 GitHub 链接以及带不带 `#` 的序号，落库前

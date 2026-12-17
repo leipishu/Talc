@@ -10,6 +10,7 @@ import type { EditorState, Extension } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { scanGithubLinks } from "../ext/github";
 import { cardFor } from "./githubCard";
+import { openGithubEditorAt } from "./githubOpenEdit";
 import { frontMatterRange } from "./frontMatterField";
 import type { Sink } from "./marks";
 
@@ -125,7 +126,14 @@ const GH_HOVER = hoverTooltip(
       pos: found.from,
       end: found.to,
       above: false,
-      create: () => ({ dom: cardFor(found) }),
+      create: () => ({
+        dom: cardFor(found, {
+          onEdit: (anchor) => {
+            closeGithubHover(view);
+            openGithubEditorAt(view, found, anchor);
+          },
+        }),
+      }),
     };
   },
   { hoverTime: 260 },

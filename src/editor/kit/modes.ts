@@ -51,10 +51,10 @@ export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
       imageHover(),
       noteHover(),
       externalLinkEditor(),
-      ...(githubOn ? [githubHover(), githubEditor(false)] : []),
+      ...(githubOn ? [githubHover(), githubEditor()] : []),
     ];
   }
-  const github = githubOn ? [githubHover(), githubEditor(mode === "wysiwyg")] : [];
+  const github = githubOn ? [githubHover(), githubEditor()] : [];
   return [livePreview(mode, modeId), externalLinkEditor(), ...github];
 }
 

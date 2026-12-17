@@ -1,18 +1,19 @@
 import { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { openExternal } from "../ipc";
+import { t } from "../i18n";
+import { openCustomMenu, type MenuItem } from "../ui/shell/menu";
+import { copyText } from "../ui/shell/menuParts";
 import { closeGithubHover, githubLinkAt } from "./mentions";
+import { openGithubEditorAt } from "./githubOpenEdit";
+import { openGithubModal } from "./githubModal";
 
 /** 命中判定只看事件目标是否落在带 `data-gh-href` 的标记上，和普通链接
- *  `closest(".cm-link")` 的口径一致：点行尾空白、行内其它文字都只是移动光标，
- *  不会误弹编辑浮层，也不会误触跳转。
+ *  `closest(".cm-link")` 的口径一致：点行尾空白、行内其它文字都只是移动光标。
  *
- *  GitHub 浮层按需加载：真正的输入框只在左键点语法时下载，避免把整套表单
- *  代码塞进笔记模式静态依赖闭包。
- *
- *  `allowEdit` 跟普通链接的触发口径一致：直观模式左键弹浮窗，混合 / 源码
- *  模式左键仍是把光标放进源码里编辑；三种模式的 Ctrl/Cmd+左键都直接跳转。 */
-export function githubEditor(allowEdit: boolean): Extension {
+ *  点击与悬停都展示内容：悬停是小卡（离开即关），点击打开居中大弹窗。
+ *  编辑入口放在悬停卡 / 右键菜单 / 弹窗里，不再用「点一下改链接」和悬停抢语义。 */
+export function githubEditor(): Extension {
   return EditorView.domEventHandlers({
     mousedown(event, view) {
       if (event.button !== 0) return false;
@@ -38,13 +39,34 @@ export function githubEditor(allowEdit: boolean): Extension {
         void openExternal(found.href).catch(() => undefined);
         return true;
       }
-      if (!allowEdit) return false;
-
-      const rect = element.getBoundingClientRect();
       event.preventDefault();
-      void import("./githubEdit").then(({ openGithubEditor }) => {
-        openGithubEditor(view, found, { left: rect.left, bottom: rect.bottom });
-      });
+      openGithubModal(view, found);
+      return true;
+    },
+    contextmenu(event, view) {
+      const target = event.target;
+      if (!(target instanceof Element)) return false;
+      const element = target.closest<HTMLElement>("[data-gh-href]");
+      if (!element) return false;
+      const found = githubLinkAt(view, view.posAtDOM(element));
+      if (!found) return false;
+
+      event.preventDefault();
+      event.stopPropagation();
+      closeGithubHover(view);
+      const items: MenuItem[] = [
+        {
+          label: t("editor.github.edit"),
+          run: () =>
+            openGithubEditorAt(view, found, { left: event.clientX, bottom: event.clientY }),
+        },
+        {
+          label: t("ctx.openLink"),
+          run: () => void openExternal(found.href).catch(() => undefined),
+        },
+        { label: t("editor.github.copyLink"), run: () => void copyText(found.href) },
+      ];
+      openCustomMenu({ x: event.clientX, y: event.clientY, title: found.label, items });
       return true;
     },
   });

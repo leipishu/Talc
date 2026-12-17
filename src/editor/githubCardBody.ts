@@ -7,19 +7,21 @@ import { loadRenderer } from "../preview/renderer";
 
 const NO_FLAGS: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
 
-const BOX_STYLE = [
-  "overflow-y:auto",
-  "max-height:240px",
-  "overscroll-behavior:contain",
-  "scrollbar-width:thin",
-  "padding:0",
-  "padding-right:4px",
-  "max-width:none",
-  "margin:0",
-  "font-size:12px",
-  "line-height:1.55",
-  "color:var(--text-2)",
-].join(";");
+function boxStyle(maxHeight: string): string {
+  return [
+    "overflow-y:auto",
+    `max-height:${maxHeight}`,
+    "overscroll-behavior:contain",
+    "scrollbar-width:thin",
+    "padding:0",
+    "padding-right:4px",
+    "max-width:none",
+    "margin:0",
+    "font-size:12px",
+    "line-height:1.55",
+    "color:var(--text-2)",
+  ].join(";");
+}
 
 function styleRendered(box: HTMLElement): void {
   for (const anchor of box.querySelectorAll<HTMLAnchorElement>("a[href]")) {
@@ -41,9 +43,14 @@ function styleRendered(box: HTMLElement): void {
   if (last instanceof HTMLElement) last.style.marginBottom = "0";
 }
 
-export function fillMarkdownBody(box: HTMLElement, text: string | null, fallback: string): void {
+export function fillMarkdownBody(
+  box: HTMLElement,
+  text: string | null,
+  fallback: string,
+  maxHeight = "240px",
+): void {
   box.className = "pv";
-  box.style.cssText = BOX_STYLE;
+  box.style.cssText = boxStyle(maxHeight);
   const trimmed = text?.trim() ?? "";
   if (!trimmed) {
     box.style.color = "var(--text-3)";

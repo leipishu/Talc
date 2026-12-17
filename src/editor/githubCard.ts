@@ -2,9 +2,17 @@ import { fetchProfile, fetchThread, type GithubLink, type ThreadDetails } from "
 import { t } from "../i18n";
 import { fillMarkdownBody } from "./githubCardBody";
 import { renderMeta, renderPrInfo, stateColor, stateLabel, timeText } from "./githubCardInfo";
+import type { GithubAnchor } from "./githubOpenEdit";
 
-/** GitHub 悬停名片：用户资料与 issue/PR 详情。全部用内联样式，
- *  不新增应用 CSS 类，避免把悬停卡片塞进样式棘轮。 */
+/** GitHub 悬停 / 弹窗详情：用户资料与 issue/PR 详情。全部用内联样式，
+ *  不新增应用 CSS 类，避免把临时 UI 塞进样式棘轮。 */
+
+export interface GithubCardOptions {
+  /** hover 是悬停小卡；modal 是点击打开的居中大弹窗，正文更高 */
+  variant?: "hover" | "modal";
+  /** 编辑入口：由调用方决定打开编辑浮层的位置 */
+  onEdit?: (anchor: GithubAnchor) => void;
+}
 
 function nameBlock(login: string): {
   names: HTMLElement;
@@ -44,7 +52,6 @@ function avatarBox(login: string): HTMLElement {
     "user-select:none",
   ].join(";");
   avatar.textContent = login.slice(0, 1).toUpperCase();
-
   return avatar;
 }
 
@@ -52,17 +59,17 @@ function footerLink(href: string): HTMLAnchorElement {
   const link = document.createElement("a");
   link.style.cssText = [
     "display:flex",
+    "flex:1",
+    "min-width:0",
     "align-items:center",
     "justify-content:space-between",
     "gap:8px",
-    "padding-top:8px",
-    "border-top:1px solid var(--stroke)",
     "font-size:11px",
     "color:var(--accent)",
     "text-decoration:none",
   ].join(";");
   link.href = href;
-  // 悬停名片是临时 UI，不是文档正文：点一下就打开，不受 Ctrl+左键约束
+  // 悬停名片 / 弹窗是临时 UI，不是文档正文：点一下就打开，不受 Ctrl+左键约束
   link.dataset.linkOpen = "plain";
 
   const url = document.createElement("span");
@@ -75,16 +82,48 @@ function footerLink(href: string): HTMLAnchorElement {
   return link;
 }
 
+function footerBar(
+  href: string,
+  onEdit?: GithubCardOptions["onEdit"],
+): { bar: HTMLElement; link: HTMLAnchorElement } {
+  const bar = document.createElement("div");
+  bar.style.cssText =
+    "display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--stroke)";
+  const link = footerLink(href);
+  bar.append(link);
+  if (onEdit) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "ui-hit ui-btn is-ghost is-neutral is-sm";
+    edit.textContent = t("editor.github.edit");
+    edit.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = edit.getBoundingClientRect();
+      onEdit({ left: rect.left, bottom: rect.bottom });
+    });
+    bar.append(edit);
+  }
+  return { bar, link };
+}
+
 function updateFooter(link: HTMLAnchorElement, href: string): void {
   link.href = href;
   const url = link.querySelector("span");
   if (url) url.textContent = href;
 }
 
-function userCard(login: string): HTMLElement {
+function userCard(login: string, options: GithubCardOptions): HTMLElement {
+  const modal = options.variant === "modal";
   const box = document.createElement("div");
-  box.style.cssText =
-    "display:flex;flex-direction:column;gap:10px;width:284px;padding:12px 14px;box-sizing:border-box";
+  box.style.cssText = [
+    "display:flex",
+    "flex-direction:column",
+    `gap:${modal ? 12 : 10}px`,
+    `width:${modal ? "100%" : "284px"}`,
+    `padding:${modal ? "16px 20px" : "12px 14px"}`,
+    "box-sizing:border-box",
+  ].join(";");
 
   const head = document.createElement("div");
   head.style.cssText = "display:flex;align-items:center;gap:11px;min-width:0";
@@ -95,17 +134,18 @@ function userCard(login: string): HTMLElement {
   const bio = document.createElement("p");
   bio.style.cssText = [
     "margin:0",
-    "font-size:12px",
+    `font-size:${modal ? 13 : 12}px`,
     "line-height:1.55",
     "color:var(--text-2)",
     "display:-webkit-box",
-    "-webkit-line-clamp:2",
+    `-webkit-line-clamp:${modal ? 6 : 2}`,
     "-webkit-box-orient:vertical",
     "overflow:hidden",
   ].join(";");
   bio.textContent = t("editor.mention.loading");
 
-  box.append(head, bio, footerLink(`https://github.com/${login}`));
+  const footer = footerBar(`https://github.com/${login}`, options.onEdit);
+  box.append(head, bio, footer.bar);
   void fetchProfile(login).then((profile) => {
     if (!profile) {
       bio.textContent = t("editor.mention.offline");
@@ -135,6 +175,7 @@ interface IssueCardParts {
   body: HTMLElement;
   labels: HTMLElement;
   footer: HTMLAnchorElement;
+  modal: boolean;
 }
 
 function issueHead(link: GithubLink): {
@@ -197,17 +238,29 @@ function applyThread(parts: IssueCardParts, details: ThreadDetails): void {
   parts.time.textContent = time;
   parts.time.style.display = time ? "" : "none";
   renderPrInfo(parts.extra, details);
-  fillMarkdownBody(parts.body, details.body, t("editor.github.noBody"));
+  fillMarkdownBody(
+    parts.body,
+    details.body,
+    t("editor.github.noBody"),
+    parts.modal ? "52vh" : "240px",
+  );
   parts.body.style.display = "block";
   parts.labels.style.display = details.labels.length ? "flex" : "none";
   addLabels(parts.labels, details.labels);
   updateFooter(parts.footer, details.url);
 }
 
-function issueCard(link: GithubLink): HTMLElement {
+function issueCard(link: GithubLink, options: GithubCardOptions): HTMLElement {
+  const modal = options.variant === "modal";
   const box = document.createElement("div");
-  box.style.cssText =
-    "display:flex;flex-direction:column;gap:9px;width:360px;padding:14px 16px;box-sizing:border-box";
+  box.style.cssText = [
+    "display:flex",
+    "flex-direction:column",
+    `gap:${modal ? 11 : 9}px`,
+    `width:${modal ? "100%" : "360px"}`,
+    `padding:${modal ? "16px 20px" : "14px 16px"}`,
+    "box-sizing:border-box",
+  ].join(";");
   const { head, badge, title, state } = issueHead(link);
 
   const meta = document.createElement("div");
@@ -224,10 +277,21 @@ function issueCard(link: GithubLink): HTMLElement {
   body.style.display = "none";
   const labels = document.createElement("div");
   labels.style.cssText = "display:none;flex-wrap:wrap;gap:4px";
-  const footer = footerLink(link.href);
-  box.append(head, meta, time, extra, body, labels, footer);
+  const footer = footerBar(link.href, options.onEdit);
+  box.append(head, meta, time, extra, body, labels, footer.bar);
 
-  const parts: IssueCardParts = { badge, title, state, meta, time, extra, body, labels, footer };
+  const parts: IssueCardParts = {
+    badge,
+    title,
+    state,
+    meta,
+    time,
+    extra,
+    body,
+    labels,
+    footer: footer.link,
+    modal,
+  };
   void fetchThread(link.project ?? "", link.value).then((details) => {
     if (!details) {
       meta.textContent = [link.project, t("editor.github.offline")].filter(Boolean).join(" · ");
@@ -238,6 +302,6 @@ function issueCard(link: GithubLink): HTMLElement {
   return box;
 }
 
-export function cardFor(link: GithubLink): HTMLElement {
-  return link.kind === "user" ? userCard(link.value) : issueCard(link);
+export function cardFor(link: GithubLink, options: GithubCardOptions = {}): HTMLElement {
+  return link.kind === "user" ? userCard(link.value, options) : issueCard(link, options);
 }

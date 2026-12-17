@@ -11,7 +11,7 @@ import { lineOf, markOf } from "./deco";
 import { frontMatterRange } from "./frontMatterField";
 import { isFootnoteRef, scanFootnotes } from "./footnotes";
 import type { FootnoteDef, FootnoteRef, Footnotes } from "./footnotes";
-import { githubMark, scanGithubIn } from "./mentions";
+import { scanGithubIn } from "./mentions";
 
 /** 源码模式下按语法节点上色。
  *
@@ -43,6 +43,78 @@ const TOKEN: Record<string, string> = {
   Entity: "cm-tok-escape",
   HorizontalRule: "cm-src-rule",
 };
+
+type GithubSpan = ReturnType<typeof scanGithubIn>[number];
+type StyleKey = "punct" | "keyword" | "muted" | "attr" | "string" | "value" | "link";
+
+/** 源码模式里的 GitHub 语法按词法分段上色：标记符号、关键字、属性名、字符串、值各一色。
+ *  全部用内联样式，不新增 CSS 类；`data-gh-href` 仍留在每一段上，悬停与点击才能命中。 */
+const GH_STYLE: Record<StyleKey, string> = {
+  punct: "color:var(--md-hash)",
+  keyword: "color:var(--code-keyword);font-weight:600",
+  muted: "color:var(--text-3)",
+  attr: "color:var(--code-attr)",
+  string: "color:var(--code-string)",
+  value: "color:var(--code-number);font-weight:600",
+  link: "color:var(--md-link);font-weight:600",
+};
+
+const GH_USER = /^(@)(\[gh-user\])$/;
+const GH_THREAD = /^(#\[)(gh-(?:issue|pr))(\s*;\s*)(proj)(=)(")([^"]+)(")(\])$/;
+const GH_THREAD_KEYS: StyleKey[] = [
+  "punct",
+  "keyword",
+  "muted",
+  "attr",
+  "muted",
+  "muted",
+  "string",
+  "muted",
+  "punct",
+];
+
+interface GhSegment {
+  from: number;
+  to: number;
+  style: StyleKey;
+}
+
+function segments(match: RegExpExecArray, keys: StyleKey[]): GhSegment[] {
+  const out: GhSegment[] = [];
+  let offset = 0;
+  for (let i = 1; i < match.length; i++) {
+    const part = match[i] ?? "";
+    const key = keys[i - 1];
+    if (part && key) out.push({ from: offset, to: offset + part.length, style: key });
+    offset += part.length;
+  }
+  return out;
+}
+
+function githubSegments(marker: string): GhSegment[] {
+  const user = GH_USER.exec(marker);
+  if (user) return segments(user, ["punct", "keyword"]);
+  const thread = GH_THREAD.exec(marker);
+  if (thread) return segments(thread, GH_THREAD_KEYS);
+  return [{ from: 0, to: marker.length, style: "muted" }];
+}
+
+function githubMark(link: GithubSpan, from: number, to: number, style: string): Range<Decoration> {
+  return Decoration.mark({
+    attributes: { "data-gh-href": link.href, style },
+  }).range(from, to);
+}
+
+function pushGithubTokens(state: EditorState, link: GithubSpan, out: Range<Decoration>[]): void {
+  const marker = state.sliceDoc(link.markFrom, link.markTo);
+  for (const seg of githubSegments(marker)) {
+    out.push(
+      githubMark(link, link.markFrom + seg.from, link.markFrom + seg.to, GH_STYLE[seg.style]),
+    );
+  }
+  const style = link.kind === "user" ? GH_STYLE.link : GH_STYLE.value;
+  out.push(githubMark(link, link.markTo, link.to, style));
+}
 
 /** front-matter 的键名：`title:`、`tags:` 这类顶格的 `名字 + 冒号`。 */
 const FRONT_KEY = /^([A-Za-z0-9_][\w.-]*)(\s*:)/;
@@ -97,7 +169,7 @@ function build(view: EditorView, githubOn: boolean): DecorationSet {
     to: view.viewport.to,
   });
   pushFootnoteMarks(state, footnotes, out);
-  // GitHub 语法：整段当一个代码样式单元上色，树里的 URL / 链接节点全部跳过，
+  // GitHub 语法：按词法分段上色（见 pushGithubTokens），树里的 URL / 链接节点全部跳过，
   // 否则 `https://…` 会被拆成蓝色下划线、`[gh-user]` 被当成引用链接。
   const github = githubOn
     ? scanGithubIn(state, { from: view.viewport.from, to: view.viewport.to }).filter(
@@ -130,7 +202,7 @@ function build(view: EditorView, githubOn: boolean): DecorationSet {
     enter: (node) => {
       // 元数据块里的语法节点不上色，避免 YAML 被当成标题/分隔线
       if (front && node.from >= front.from && node.to <= front.to) return false;
-      // GitHub 语法整段由 githubMark 上色，树里的 URL / 链接节点不再叠一层
+      // GitHub 语法由 pushGithubTokens 分段上色，树里的 URL / 链接节点不再叠一层
       if (github.some((link) => node.from >= link.from && node.to <= link.to)) return false;
       // 脚注在 lezer 里被误解析成链接 / 引用式链接：整棵子树跳过，
       // 交给 pushFootnoteMarks 统一上色（与直观 / 混合模式的跳过口径一致）
@@ -144,9 +216,7 @@ function build(view: EditorView, githubOn: boolean): DecorationSet {
     },
   });
 
-  for (const link of github) {
-    out.push(githubMark(link, "cm-src-inline-code").range(link.from, link.to));
-  }
+  for (const link of github) pushGithubTokens(state, link, out);
   return Decoration.set(out, true);
 }
 
