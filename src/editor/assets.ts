@@ -13,6 +13,37 @@ let assetRoot = "";
  *  但本地预览得回到仓库里取文件。映射由 `site_asset_dirs` 给，不在这里猜。 */
 let prefixes: { url: string; dir: string }[] = [];
 
+/** 打开文档时由 Rust 批量验证过的本地图片落点：`src` → 绝对路径。
+ *  命中就直接给这一支，不再走 error 重试链；网络图不会进这张表。 */
+const preparedImages = new Map<string, string>();
+
+function imageKey(src: string, base: string | null | undefined, rootRelative: boolean): string {
+  return `${rootRelative ? "r" : "d"}\u0000${base ?? ""}\u0000${src}`;
+}
+
+export function setPreparedImages(
+  images: readonly { src: string; base: string; rootRelative: boolean; path: string }[],
+): void {
+  // 分屏可以同时打开两篇文档：按 (rootRelative, base, src) 累积，不清空，
+  // 同名引用在不同目录才不会串台。超出上限丢最早的，避免长会话吃内存。
+  for (const image of images) {
+    preparedImages.set(imageKey(image.src, image.base, image.rootRelative), image.path);
+  }
+  while (preparedImages.size > 600) {
+    const oldest = preparedImages.keys().next().value;
+    if (oldest === undefined) break;
+    preparedImages.delete(oldest);
+  }
+}
+
+export function assetRootOf(): string {
+  return assetRoot;
+}
+
+export function assetPrefixesOf(): { url: string; path: string }[] {
+  return prefixes.map((item) => ({ url: item.url, path: item.dir }));
+}
+
 export function setAssetRoot(root: string | null): void {
   assetRoot = (root ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
 }
@@ -151,6 +182,9 @@ export function assetPathOf(src: string, lookup: AssetLookup = {}): string | nul
 /** 引用 → 可加载的候选地址（按优先级）。远程地址与 data URL 原样返回。 */
 export function assetUrls(src: string, lookup: AssetLookup = {}): string[] {
   if (isRemote(src)) return [src];
+  // Rust 已验证存在的落点优先：一张图一次加载成功，不再逐个候选试错。
+  const verified = preparedImages.get(imageKey(src, lookup.base, lookup.rootRelative === true));
+  if (verified) return [isDesktop ? convertFileSrc(verified) : verified];
   const paths = assetPaths(src, lookup);
   if (paths.length === 0) return [src];
   return paths.map((path) => (isDesktop ? convertFileSrc(path) : path));

@@ -13,5 +13,6 @@ pub mod export_pdf;
 pub mod export_remote;
 pub mod git;
 pub mod notes;
+pub mod open;
 pub mod site;
 pub mod vault;

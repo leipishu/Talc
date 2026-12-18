@@ -1,18 +1,21 @@
 import { errorText } from "../notes/errors";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
-import { forgetEol, normalizeEol, restoreEol } from "../doc/eol";
+import { forgetEol, rememberEol, restoreEol } from "../doc/eol";
+import { setPreparedImages, assetPrefixesOf, assetRootOf } from "../editor/assets";
+import { setPreparedCanvas } from "../ext/hydrate";
+import { prewarmBlocks } from "../ext/prewarm";
 import { t } from "../i18n";
 import {
   createNote,
   fileStamp,
   isDesktop,
-  readDocument,
   renamePath,
   trashPath,
   writeDocument,
   type FileStamp,
 } from "../ipc";
+import { prepareDocument, forgetDocument } from "../ipc/open";
 import type { LeafId, ModeId, SplitSide, TabState } from "./modes/types";
 import {
   currentMode,
@@ -44,14 +47,24 @@ import { loadTabText } from "./hydrate";
 
 export const MARKDOWN_FILTER = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
-/** 读一篇文档：统一换行，并把指纹记下来交给监视器比对。 */
+/** 读一篇文档：单次 Rust 往返拿到归一化正文 + 指纹 + 图片落点 + 扩展块清单。
+ *
+ *  换行归一、指纹、图片探测原本是「一次 IPC + 主线程全量扫描 + 又一次 IPC」，
+ *  现在都在 Rust 里一次算完。前端只把结果记进各自的缓存，不做解析。 */
 export async function loadDocument(path: string): Promise<string> {
-  const raw = await readDocument(path);
-  const text = normalizeEol(path, raw);
+  // 根从会话同步取：换库后 Editor 的 createEffect 可能还没跑，assetRootOf() 仍是旧值。
+  const id = currentMode();
+  const root = (id ? sessions[id].root : "") || assetRootOf();
+  const prepared = await prepareDocument(path, root, assetPrefixesOf());
+  const text = prepared.text;
+  rememberEol(path, prepared.eol);
+  noteStamp(path, prepared.stamp);
+  setPreparedImages(prepared.images);
+  setPreparedCanvas(prepared.canvas);
+  // 公式 / 图表是 JS 渲染器，Rust 只给清单；空闲时预加载模块并填缓存，
+  // 滚动到这些块时不再等首次 import + 渲染。
+  prewarmBlocks(prepared.blocks);
   rememberSnapshot(path, text);
-  void fileStamp(path)
-    .then((stamp) => noteStamp(path, stamp))
-    .catch(() => undefined);
   return text;
 }
 
@@ -108,6 +121,8 @@ async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
   const { id, tabId, pane, target, current, previous, next } = plan;
   try {
     await writeDocument(target, restoreEol(target, next));
+    // 落盘后正文变了，Rust 侧的预取缓存必须失效，下次打开才不会读到旧文本。
+    void forgetDocument(target).catch(() => undefined);
     rememberSnapshot(target, next);
     if (next !== current) replaceDocIn(pane, next);
     setTabSaved(id, tabId, { path: target, text: next });

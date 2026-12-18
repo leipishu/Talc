@@ -3554,6 +3554,7 @@ dependencies = [
  "talc-index",
  "talc-job",
  "talc-md",
+ "talc-open",
  "talc-site",
  "talc-vault",
  "talc-watch",
@@ -3646,6 +3647,17 @@ version = "0.1.0"
 dependencies = [
  "pulldown-cmark",
  "talc-core",
+]
+
+[[package]]
+name = "talc-open"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "talc-core",
+ "talc-vault",
+ "ts-rs",
 ]
 
 [[package]]

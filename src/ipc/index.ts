@@ -26,6 +26,7 @@ export { isDesktop, DesktopOnlyError } from "./desktop";
 export * from "./assoc";
 export * from "./assets";
 export * from "./git";
+export * from "./open";
 
 export type { Node as VaultNode } from "./bindings/Node";
 

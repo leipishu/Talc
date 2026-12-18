@@ -82,6 +82,8 @@ pub fn run() {
             app_ready,
             commands::vault::read_document,
             commands::vault::write_document,
+            commands::open::prepare_document,
+            commands::open::forget_document,
             commands::vault::file_stamp,
             commands::vault::notes_stamps,
             commands::vault::open_external,
