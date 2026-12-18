@@ -12,6 +12,11 @@ export function normalizeEol(path: string, text: string): string {
   return crlf ? text.replace(/\r\n/g, "\n") : text;
 }
 
+/** Rust 在打开时已经算好了换行写法，直接记下，省掉主线程全量扫描。 */
+export function rememberEol(path: string, eol: string): void {
+  EOLS.set(path, eol === "\r\n" ? "\r\n" : "\n");
+}
+
 export function eolOf(path: string): string {
   return EOLS.get(path) ?? "\n";
 }

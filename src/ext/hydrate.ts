@@ -42,7 +42,26 @@ async function mermaidInto(el: HTMLElement, code: string): Promise<void> {
   }
 }
 
+/** 打开文档时 Rust 预渲染好的 canvas SVG：`code → svg`。首露直接插缓存，
+ *  不再在主线程跑 `parseScene` + `sceneSvg`——这是滚动第一次露出时卡几毫秒的根因。 */
+const preparedCanvas = new Map<string, string>();
+
+export function setPreparedCanvas(blocks: readonly { code: string; svg: string }[]): void {
+  // 和图片一样按内容累积：分屏两篇文档各有 canvas，清理会让先打开的那篇首露再卡。
+  for (const block of blocks) preparedCanvas.set(block.code, block.svg);
+  while (preparedCanvas.size > 200) {
+    const oldest = preparedCanvas.keys().next().value;
+    if (oldest === undefined) break;
+    preparedCanvas.delete(oldest);
+  }
+}
+
 function canvasInto(el: HTMLElement, code: string): void {
+  const cached = preparedCanvas.get(code);
+  if (cached !== undefined) {
+    el.innerHTML = cached;
+    return;
+  }
   const scene = parseScene(code);
   if (!scene) {
     fail(el, code);
