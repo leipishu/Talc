@@ -227,18 +227,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # boot-bench 要起无头 Chrome，共享 runner 上 CDP 端口偶发无响应；
+      # 确定性指标留在 PR，启动基准挪到 bench.yml 夜间跑。
       - name: bundle budget
         run: pnpm test:budget
-
-      # 耗时在共享 runner 上抖得厉害，boot-bench 只硬判请求数与字节数。
-      - name: boot budget
-        run: |
-          pnpm exec vite preview --port 5184 --strictPort > /tmp/preview.log 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -sf -o /dev/null http://localhost:5184/; then break; fi
-            sleep 1
-          done
-          node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
 
   app-matrix:
     name: app-matrix
