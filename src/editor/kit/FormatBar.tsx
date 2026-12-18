@@ -1,4 +1,13 @@
-import { For, Show, createMemo } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
@@ -9,6 +18,8 @@ import { featureOn } from "../../ext/features";
 import type { ExtKind } from "../../ext/blockSource";
 import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/core/Button";
+import type { Component } from "solid-js";
+import { IconCanvas, IconGrip, IconMath, IconMermaid } from "../../ui/formatIcons";
 import { IconImage, IconRedo, IconUndo } from "../../ui/icons";
 import { openImageDialog } from "../../app/imageDialog";
 import { runFormat } from "../format";
@@ -19,6 +30,9 @@ import { insertExtBlock } from "../extInsert";
 import { GithubMenu } from "./GithubMenu";
 import { EDITOR_COMMANDS } from "./commands";
 import type { EditorCommand } from "./commands";
+import { CELL_SIZE } from "./toolbarDock";
+import { bindGestures, createGrip, trackTopInset } from "./toolbarGestures";
+import { createToolbarDrag, type ToolbarPreview } from "./toolbarDrag";
 
 /** 按钮上的提示：短名字 + 快捷键（有的话）。 */
 function titleOf(command: EditorCommand): string {
@@ -26,11 +40,16 @@ function titleOf(command: EditorCommand): string {
   return command.hint ? `${label} ${t(command.hint)}` : label;
 }
 
-/** 扩展块入口。图标用文字字形，不新增一套图标：这三块本身就不是常用动作。 */
-const EXT_BUTTONS: { kind: ExtKind; feature: ExtFeature; label: MessageKey; glyph: string }[] = [
-  { kind: "math", feature: "math", label: "fmt.math", glyph: "∑" },
-  { kind: "mermaid", feature: "mermaid", label: "fmt.mermaid", glyph: "◇" },
-  { kind: "canvas", feature: "canvas", label: "fmt.canvas", glyph: "▭" },
+/** 扩展块入口：和格式按钮同一套描边图标，不再混用字体字形。 */
+const EXT_BUTTONS: {
+  kind: ExtKind;
+  feature: ExtFeature;
+  label: MessageKey;
+  icon: Component<{ size?: number }>;
+}[] = [
+  { kind: "math", feature: "math", label: "fmt.math", icon: IconMath },
+  { kind: "mermaid", feature: "mermaid", label: "fmt.mermaid", icon: IconMermaid },
+  { kind: "canvas", feature: "canvas", label: "fmt.canvas", icon: IconCanvas },
 ];
 
 function ExtButtons(props: { view: () => EditorView | null; mode: FeatureMode }) {
@@ -48,7 +67,7 @@ function ExtButtons(props: { view: () => EditorView | null; mode: FeatureMode })
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => insertExtBlock(props.view(), item.kind)}
               >
-                <span class="toolbar__label">{item.glyph}</span>
+                <Dynamic component={item.icon} size={16} />
               </Button>
             </Show>
           )}
@@ -140,68 +159,155 @@ function HistoryButtons(props: { view: () => EditorView | null }) {
   );
 }
 
-/** 只管编辑器的顶部格式栏。博客挂在直观模式，笔记也挂同一份——
- *  按钮全部来自 `kit/commands` 那张表，和斜杠菜单同源。
- *
- *  `view` 用访问器传进来：博客按窗格取，笔记按叶子取，谁都不用知道对方的 store。
- *  `mode` 决定公式 / 图表 / 白板的入口是否出现。
- *
- *  显示哪些语法由设置里的逐项开关决定（`settings().editor.formatItems`，
- *  与右键菜单同一份）；选区已经带着某个格式时按钮亮起，再点一次是剥离。 */
-export function FormatBar(props: { view: () => EditorView | null; mode: FeatureMode }) {
+/** 吸附落位：真工具栏从「只有第一个按钮的一格」快速展开（与幽灵收格同一节奏） */
+function expandFromCell(node: HTMLElement, vertical: boolean): void {
+  const collapsed = vertical
+    ? `inset(0 0 calc(100% - ${CELL_SIZE}px) 0)`
+    : `inset(0 calc(100% - ${CELL_SIZE}px) 0 0)`;
+  node.animate([{ clipPath: collapsed }, { clipPath: "inset(0)" }], {
+    duration: 200,
+    easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+  });
+}
+
+/** 拖动时的落点预览：浮在容器上，跟着目标停靠位滑过去 */
+function DropPreview(props: { spot: () => ToolbarPreview | null }) {
+  return (
+    <Show when={props.spot()}>
+      {(spot) => (
+        <div
+          class="toolbar-drop"
+          data-dock={spot().dock}
+          style={{
+            transform: `translate3d(${spot().x}px, ${spot().y}px, 0)`,
+            width: `${spot().width}px`,
+            height: `${spot().height}px`,
+          }}
+        />
+      )}
+    </Show>
+  );
+}
+
+/** 格式按钮区：分组按钮 + 扩展块 + GitHub + 图片。
+ *  按钮全部来自 `kit/commands` 那张表，和斜杠菜单同源；
+ *  显示哪些语法由设置里的逐项开关决定，选区已带某个格式时按钮亮起，再点一次是剥离。 */
+function CommandButtons(props: { view: () => EditorView | null; mode: FeatureMode }) {
   const groups = createMemo(() =>
     EDITOR_COMMANDS.map((group) =>
       group.filter((command) => settings().editor.formatItems[command.id]),
     ).filter((group) => group.length > 0),
   );
-
   const active = createMemo(() => {
     editTick();
     const view = props.view();
     return view ? activeFormatsFor(view) : new Set<FormatAction>();
   });
-
   /** FormatBar 在笔记里只挂直观模式；博客/简单模式若开了开关也能用这些语法。 */
   const showGithub = createMemo(() => featureOn(props.mode, "github"));
 
   return (
-    <div class="toolbar" role="toolbar" aria-label={t("fmt.toolbar")}>
-      {/* 格式按钮自成一块：它自己折行，撤销 / 重做始终留在同一行的右端，
-          不会因为格式按钮占满一行被挤到第二行去。 */}
-      <div class="toolbar__main">
-        <For each={groups()}>
-          {(group) => (
-            <div class="toolbar__group">
-              <For each={group}>
-                {(command) => (
-                  <Button
-                    appearance="bare"
-                    class={`toolbar__btn${command.id === "codeblock" ? " is-mono" : ""}`}
-                    label={titleOf(command)}
-                    title={titleOf(command)}
-                    on={active().has(command.id)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => runFormat(props.view(), command.id)}
+    <div class="toolbar__main">
+      <For each={groups()}>
+        {(group) => (
+          <div class="toolbar__group">
+            <For each={group}>
+              {(command) => (
+                <Button
+                  appearance="bare"
+                  class="toolbar__btn"
+                  label={titleOf(command)}
+                  title={titleOf(command)}
+                  on={active().has(command.id)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => runFormat(props.view(), command.id)}
+                >
+                  <Show
+                    when={command.icon}
+                    fallback={<span class="toolbar__label">{command.text}</span>}
                   >
-                    <Show
-                      when={command.icon}
-                      fallback={<span class="toolbar__label">{command.text}</span>}
-                    >
-                      {(icon) => <Dynamic component={icon()} size={16} />}
-                    </Show>
-                  </Button>
-                )}
-              </For>
-            </div>
-          )}
-        </For>
-        <ExtButtons view={props.view} mode={props.mode} />
-        <Show when={showGithub()}>
-          <GithubMenu view={props.view} />
-        </Show>
-        <ImageButton view={props.view} />
-      </div>
-      <HistoryButtons view={props.view} />
+                    {(icon) => <Dynamic component={icon()} size={16} />}
+                  </Show>
+                </Button>
+              )}
+            </For>
+          </div>
+        )}
+      </For>
+      <ExtButtons view={props.view} mode={props.mode} />
+      <Show when={showGithub()}>
+        <GithubMenu view={props.view} />
+      </Show>
+      <ImageButton view={props.view} />
     </div>
+  );
+}
+
+/** 只管编辑器的格式栏。博客挂在直观模式，笔记也挂同一份。
+ *
+ *  `view` 用访问器传进来：博客按窗格取，笔记按叶子取，谁都不用知道对方的 store。
+ *  `mode` 决定公式 / 图表 / 白板的入口是否出现。
+ *
+ *  悬浮卡片：滚轮停在上面调大小，按住拖到左 / 右 / 底部吸附，位置与缩放都写进设置。 */
+export function FormatBar(props: { view: () => EditorView | null; mode: FeatureMode }) {
+  let root: HTMLDivElement | undefined;
+  const drag = createToolbarDrag(() => root);
+  const grip = createGrip(drag.dragging);
+  const [insetTop, setInsetTop] = createSignal(0);
+  const dock = () => settings().editor.toolbarDock;
+
+  onMount(() => {
+    const node = root;
+    if (!node) return;
+    onCleanup(bindGestures(node));
+    onCleanup(trackTopInset(node, setInsetTop));
+  });
+
+  createEffect(
+    on(
+      drag.expandTick,
+      () => {
+        if (root) expandFromCell(root, dock() === "left" || dock() === "right");
+      },
+      { defer: true },
+    ),
+  );
+
+  return (
+    <>
+      <div
+        class="toolbar"
+        classList={{
+          "is-dock-left": dock() === "left",
+          "is-dock-right": dock() === "right",
+          "is-dock-bottom": dock() === "bottom",
+          "is-drag-source": drag.dragging(),
+          "is-landing": drag.landing(),
+        }}
+        data-dock={dock()}
+        style={{
+          "--tb-scale": String(settings().editor.toolbarScale),
+          "--tb-top": `${insetTop()}px`,
+        }}
+        role="toolbar"
+        aria-label={t("fmt.toolbar")}
+        ref={root}
+        onPointerEnter={grip.arm}
+        onPointerLeave={grip.disarm}
+      >
+        <div
+          class="toolbar__grip"
+          classList={{ "is-on": grip.on() }}
+          role="button"
+          aria-label={t("fmt.dragHandle")}
+          onPointerDown={drag.onPointerDown}
+        >
+          <IconGrip size={12} />
+        </div>
+        <CommandButtons view={props.view} mode={props.mode} />
+        <HistoryButtons view={props.view} />
+      </div>
+      <DropPreview spot={drag.preview} />
+    </>
   );
 }

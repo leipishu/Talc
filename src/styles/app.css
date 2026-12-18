@@ -26,6 +26,15 @@
   /* 拖动由 TitleBar 自己处理（startDragging），
      这里再留 app-region 会让两套机制同时抢 mousedown */
 }
+/* 顶栏底边在图标条那一列让开：图标条与顶栏同色，连成一体，不再有一道横缝；
+   侧栏与工作区那一列仍由底边分开，顶栏不跟它们融成一片。简单模式没有图标条，不适用。 */
+.titlebar:has(+ .ws:not(.ws--simple)) {
+  border-bottom: 0;
+  background:
+    linear-gradient(to right, transparent 0 44px, var(--stroke) 44px) left bottom / 100% 1px
+      no-repeat,
+    var(--bg-bar);
+}
 
 .tb-right {
   display: flex;
@@ -498,7 +507,8 @@ body.is-tab-dragging .tip {
   align-items: center;
   gap: 2px;
   padding: 6px 0;
-  background: var(--bg-sidebar);
+  /* 与顶栏同色：两者连成一体，中间不再有横缝；右边线保留，与侧栏照旧分开 */
+  background: var(--bg-bar);
   border-right: 1px solid var(--stroke);
   user-select: none;
 }
@@ -661,6 +671,7 @@ body.is-tab-dragging .tip {
   flex-direction: column;
 }
 .paper__main {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -1784,17 +1795,87 @@ body.is-dragging * {
    分屏或窄窗口下按钮会换行，而不是被 overflow 裁掉一半——
    以前横向滚动条藏在栏底，用户根本不知道右边还有按钮。 */
 .toolbar {
+  --tb-scale: 1;
   flex: none;
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
-  gap: 6px;
-  min-height: 46px;
-  padding: 6px 14px;
-  background: var(--bg-canvas);
-  border-bottom: 1px solid var(--stroke);
+  gap: 4px;
+  min-height: 36px;
+  /* 悬浮工具条：纸面上的一张浮起卡片，宽度随内容（不撑满整行），圆角 + 细边 + 轻阴影。
+     高度收紧到一行按钮（26）加 4px 上下内边距，别把正文往下顶太多。
+     缩放走 --tb-scale（滚轮 / 设置页写入），transform 过渡保持平滑。 */
+  width: fit-content;
+  /* 缩放由 transform 完成，可用宽度要按比例折算回去，放大后仍留出两侧边距 */
+  max-width: calc((100% - 28px) / var(--tb-scale));
+  margin: 8px auto 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-1);
+  transform: scale(var(--tb-scale));
+  transform-origin: center center;
+  transition:
+    transform var(--t-mid) var(--ease),
+    opacity var(--t-mid) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 /* 格式按钮区：换行只发生在这一块内部，右端的撤销 / 重做不跟着跑 */
+/* 拖动把手：悬停 1 秒后从第一个按钮左侧（竖排时上方）伸出六个点 */
+.toolbar__grip {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  /* 与 .toolbar 的 gap 4px 抵消，收起时完全不占位 */
+  margin-right: -4px;
+  overflow: hidden;
+  opacity: 0;
+  color: var(--text-3);
+  cursor: grab;
+  transition:
+    width var(--t-mid) var(--ease),
+    margin-right var(--t-mid) var(--ease),
+    opacity var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.toolbar__grip.is-on {
+  width: 14px;
+  margin-right: 2px;
+  opacity: 1;
+}
+.toolbar__grip:hover {
+  color: var(--text-1);
+}
+.toolbar__grip:active {
+  cursor: grabbing;
+}
+.toolbar.is-dock-left .toolbar__grip,
+.toolbar.is-dock-right .toolbar__grip {
+  align-self: center;
+  width: 24px;
+  height: 0;
+  margin-right: 0;
+  margin-bottom: -4px;
+  transition:
+    height var(--t-mid) var(--ease),
+    margin-bottom var(--t-mid) var(--ease),
+    opacity var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.toolbar.is-dock-left .toolbar__grip svg,
+.toolbar.is-dock-right .toolbar__grip svg {
+  transform: rotate(90deg);
+}
+.toolbar.is-dock-left .toolbar__grip.is-on,
+.toolbar.is-dock-right .toolbar__grip.is-on {
+  height: 14px;
+  margin-bottom: 2px;
+}
+
 .toolbar__main {
   flex: 1 1 auto;
   min-width: 0;
@@ -1815,10 +1896,12 @@ body.is-dragging * {
   padding-right: 0;
 }
 /* 格式栏按钮：外观来自 .ui-btn.is-bare，这里只补一条几何——
-   符号按钮（加粗的 B、代码的 `）比图标按钮窄，需要统一最小宽度。 */
-.toolbar__btn {
-  min-width: var(--ctl-h);
-  padding: 0 7px;
+   符号按钮（加粗的 B、代码的 `）比图标按钮窄，需要统一最小宽度。
+   悬浮条里收紧一档到 26px：整条高度才压得下来，也不至于两行。 */
+.toolbar .toolbar__btn {
+  height: var(--ctl-h-sm);
+  min-width: var(--ctl-h-sm);
+  padding: 0 4px;
 }
 .toolbar__label {
   font-size: 12px;
@@ -1837,12 +1920,165 @@ body.is-dragging * {
   border-color: transparent;
   --hover-ink: var(--accent-soft);
 }
-/* 代码块按钮的字形是 ```，用等宽字体才对得上 */
-.toolbar__btn.is-mono .toolbar__label {
-  font-family: var(--font-mono);
-  font-weight: 400;
+
+/* ── 格式栏停靠与缩放 ─────────────────────────────────── */
+
+/* 底部：仍留在流内，用 order 落到正文之后 */
+.toolbar.is-dock-bottom {
+  order: 2;
+  margin: 4px auto 8px;
+}
+/* 左右：脱离文档流贴在容器边缘，竖排；不挤压正文 */
+.toolbar.is-dock-left,
+.toolbar.is-dock-right {
+  position: absolute;
+  /* --tb-top 是属性条（frontmatter）占掉的高度：竖排只在其下方居中 */
+  top: calc(var(--tb-top, 0px) + (100% - var(--tb-top, 0px)) / 2);
+  z-index: var(--z-panel);
+  flex-direction: column;
+  align-items: center;
+  width: auto;
+  max-width: none;
+  max-height: calc((100% - var(--tb-top, 0px) - 20px) / var(--tb-scale));
+  margin: 0;
+  padding: 6px 4px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  transform: translateY(-50%) scale(var(--tb-scale));
+}
+.toolbar.is-dock-left {
+  left: 10px;
+  transform-origin: left center;
+}
+.toolbar.is-dock-right {
+  right: 10px;
+  transform-origin: right center;
+}
+.toolbar.is-dock-left::-webkit-scrollbar,
+.toolbar.is-dock-right::-webkit-scrollbar {
+  display: none;
+}
+.toolbar.is-dock-left .toolbar__main,
+.toolbar.is-dock-right .toolbar__main {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+}
+/* 竖排时按钮再收紧一档（24px）：24 个按钮也放得进一屏，不用滚动 */
+.toolbar.is-dock-left .toolbar__btn,
+.toolbar.is-dock-right .toolbar__btn {
+  height: 24px;
+  min-width: 24px;
+}
+.toolbar.is-dock-left .toolbar__group,
+.toolbar.is-dock-right .toolbar__group {
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding-right: 0;
+  padding-bottom: 4px;
+  border-right: 0;
+  border-bottom: 1px solid var(--stroke);
+}
+.toolbar.is-dock-left .toolbar__group:last-child,
+.toolbar.is-dock-right .toolbar__group:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.toolbar.is-dock-left .toolbar__history,
+.toolbar.is-dock-right .toolbar__history {
+  padding-left: 0;
+  padding-top: 4px;
+  border-left: 0;
+  border-top: 1px solid var(--stroke);
+}
+/* 拖动中：原位淡下去，等幽灵落位 */
+.toolbar.is-drag-source {
+  opacity: 0.35;
+}
+.toolbar.is-landing {
+  opacity: 0;
 }
 
+/* 拖拽幽灵：真工具栏的克隆，挂在 body 上跟手；抬起靠 scale 过渡 */
+/* 离屏探针：拖拽开始时量一次横排 / 竖排的真实尺寸，不参与显示 */
+.toolbar.toolbar-measure {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  transform: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* 左右停靠时给正文让出位置，浮条不压住内容（位移与浮条停靠同一条曲线） */
+.paper__main > .editor-host {
+  transition: padding var(--t-slow) var(--ease);
+}
+.paper__main:has(> .toolbar.is-dock-left) > .editor-host {
+  padding-left: 84px;
+}
+.paper__main:has(> .toolbar.is-dock-right) > .editor-host {
+  padding-right: 84px;
+}
+
+/* 拖拽幽灵：保留横排 / 竖排方向类，只把定位、尺寸与过渡交给幽灵自己 */
+.toolbar.toolbar-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  z-index: var(--z-ctx);
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  pointer-events: none;
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--stroke));
+  box-shadow: var(--shadow-2);
+  scale: 1;
+  transition:
+    scale var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+  will-change: transform;
+}
+/* 收成一格时宽度会变窄：按钮不折行、不重排，直接裁掉后面的部分 */
+.toolbar.toolbar-ghost .toolbar__main {
+  flex-wrap: nowrap;
+}
+.toolbar.toolbar-ghost .toolbar__group {
+  flex: none;
+}
+.toolbar.toolbar-ghost.is-lifted {
+  scale: 1.03;
+}
+/* 落点预览：跟着目标停靠位滑动，位置与尺寸都用 --ease 过渡（Apple 式收起展开） */
+.toolbar-drop {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-pop);
+  pointer-events: none;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  transition:
+    transform var(--t-slow) var(--ease),
+    width var(--t-slow) var(--ease),
+    height var(--t-slow) var(--ease);
+  animation: m-fade var(--t-fast) var(--ease-out);
+}
+body.is-toolbar-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+body.is-toolbar-dragging * {
+  cursor: grabbing;
+}
 /* ── 设置页 ─────────────────────────────────────────────── */
 
 /* 弹窗外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx）。
