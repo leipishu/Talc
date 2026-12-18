@@ -249,7 +249,7 @@ function rebuild(
 
 /** 这些字符能改变块级结构（围栏、标题、引用、列表、表格、分割线）。
  *  改动里出现任何一个就整段重算；纯正文输入只重算动到的那几行。 */
-const STRUCTURAL = /[\n\r`~*#>\-_|=[\]()\\]/;
+const STRUCTURAL = /[\n\r`~*#<>\-_|=[\]()\\]/;
 
 function structural(update: ViewUpdate): boolean {
   let hit = false;
@@ -299,7 +299,10 @@ function pluginFor(level: PreviewLevel, mode: FeatureMode) {
         const revealed =
           update.startState.field(embedRevealField, false) !==
           update.state.field(embedRevealField, false);
-        if (jumped || update.viewportChanged || grew || revealed) {
+        const htmlRevealed =
+          update.startState.field(htmlRevealField, false) !==
+          update.state.field(htmlRevealField, false);
+        if (jumped || update.viewportChanged || grew || revealed || htmlRevealed) {
           this.decorations = buildDecorations(update.view, level, mode);
           this.head = update.state.selection.main.head;
           return;

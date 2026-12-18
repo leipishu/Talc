@@ -6,7 +6,10 @@ import type { SyntaxNode } from "@lezer/common";
 import { lineOf, markOf } from "./deco";
 import { isHtmlRevealed } from "./htmlReveal";
 import type { Sink } from "./marks";
-import { resolveAsset } from "./assets";
+import { decodeUrl } from "./assets";
+import { attr, ghModeClass, htmlBlockKind } from "./htmlTags";
+import { mountImage } from "./imageLoader";
+import { notePathReader } from "./notePath";
 
 /** 正文里的原始 HTML。
  *
@@ -89,10 +92,8 @@ const TAG_HIDE = Decoration.replace({ atomic: true });
 
 class BreakWidget extends WidgetType {
   override toDOM(): HTMLElement {
-    const span = document.createElement("span");
-    span.className = "cm-html-br";
-    span.textContent = "↵";
-    return span;
+    // 真正的换行，而不是一个"↵"字符：HTML 里 `<br>` 就是换行
+    return document.createElement("br");
   }
   override ignoreEvent(): boolean {
     return true;
@@ -108,36 +109,43 @@ class HtmlImageWidget extends WidgetType {
     private readonly src: string,
     private readonly alt: string,
     private readonly width: string,
+    private readonly height: string,
+    private readonly base: string,
   ) {
     super();
   }
 
   override eq(other: HtmlImageWidget): boolean {
-    return other.src === this.src && other.alt === this.alt && other.width === this.width;
+    return (
+      other.src === this.src &&
+      other.alt === this.alt &&
+      other.width === this.width &&
+      other.height === this.height &&
+      other.base === this.base
+    );
   }
 
   override toDOM(view: { requestMeasure: () => void }): HTMLElement {
     const wrap = document.createElement("span");
     wrap.className = "cm-embed";
-    const img = document.createElement("img");
-    img.alt = this.alt;
-    img.loading = "lazy";
-    img.src = resolveAsset(this.src);
-    if (this.width) img.style.width = `${this.width}px`;
-    img.addEventListener("load", () => view.requestMeasure());
-    wrap.append(img);
+    wrap.title = decodeUrl(this.src);
+    const mode = ghModeClass(this.src);
+    if (mode) wrap.classList.add(mode);
+    mountImage(wrap, {
+      src: this.src,
+      alt: this.alt,
+      base: this.base,
+      width: this.width,
+      height: this.height,
+      uncapped: true,
+      onMeasure: () => view.requestMeasure(),
+    });
     return wrap;
   }
 
   override ignoreEvent(): boolean {
     return true;
   }
-}
-
-function attr(raw: string, name: string): string {
-  const pattern = new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
-  const match = pattern.exec(raw);
-  return match?.[1] ?? match?.[2] ?? match?.[3] ?? "";
 }
 
 function inCode(state: EditorState, pos: number): boolean {
@@ -176,21 +184,21 @@ function closeTag(stack: Open[], name: string, from: number, out: Sink["out"]): 
   if (from > open.from) out.push(markOf(open.cls).range(open.from, from));
 }
 
-function pushImage(
-  raw: string,
-  from: number,
-  to: number,
-  hideMarks: boolean,
-  out: Sink["out"],
-): void {
+function pushImage(raw: string, from: number, to: number, ctx: TagCtx): void {
   const src = attr(raw, "src");
   if (!src) {
-    out.push(tagDecoration(from, to, hideMarks));
+    ctx.out.push(tagDecoration(from, to, ctx.hideMarks));
     return;
   }
-  out.push(
+  ctx.out.push(
     Decoration.replace({
-      widget: new HtmlImageWidget(src, attr(raw, "alt"), attr(raw, "width")),
+      widget: new HtmlImageWidget(
+        src,
+        attr(raw, "alt"),
+        attr(raw, "width"),
+        attr(raw, "height"),
+        ctx.base,
+      ),
     }).range(from, to),
   );
 }
@@ -202,12 +210,15 @@ function scanLine(
   out: Sink["out"],
 ): void {
   const stack: Open[] = [];
+  const base = state.facet(notePathReader)();
   TAG.lastIndex = 0;
   let match = TAG.exec(line.text);
   while (match) {
     const from = line.from + match.index;
     const to = from + match[0].length;
-    if (known(match[2])) applyTag({ state, line, hideMarks, stack, out }, match, from, to);
+    if (known(match[2])) {
+      applyTag({ state, line, hideMarks, stack, out, base }, match, from, to);
+    }
     match = TAG.exec(line.text);
   }
 }
@@ -222,6 +233,7 @@ interface TagCtx {
   hideMarks: boolean;
   stack: Open[];
   out: Sink["out"];
+  base: string;
 }
 
 function applyTag(ctx: TagCtx, match: RegExpExecArray, from: number, to: number): void {
@@ -230,7 +242,7 @@ function applyTag(ctx: TagCtx, match: RegExpExecArray, from: number, to: number)
   const name = match[2].toLowerCase();
 
   if (!closing && name === "img") {
-    pushImage(match[0], from, to, hideMarks, out);
+    pushImage(match[0], from, to, ctx);
     return;
   }
   if (!closing && VOID.has(name)) {
@@ -264,18 +276,24 @@ function revealedAt(state: EditorState, pos: number): boolean {
   return false;
 }
 
-/** 这一行在不在"整块被 widget 接管"的 HTML 块里。 */
-function inBlockWidget(state: EditorState, pos: number): boolean {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
-  while (node) {
-    if (node.name === "HTMLBlock") {
-      const head = state.doc.sliceString(node.from, Math.min(node.from + 8, node.to)).toLowerCase();
-      // 只有表格是整块 widget；`<details>` 的标签要照常收起（内容是 Markdown）
-      return head.startsWith("<table");
-    }
-    node = node.parent;
-  }
-  return false;
+/** 整块被 widget 接管（表格 / 普通 HTML 块）的行：这些行的标签不能再单独
+ *  收起，否则会和外层的整块替换叠在一起。正露着源码的块不算。 */
+function widgetLines(state: EditorState, clip: Sink["clip"]): Set<number> {
+  const skip = new Set<number>();
+  syntaxTree(state).iterate({
+    from: clip.from,
+    to: clip.to,
+    enter: (node) => {
+      if (node.name !== "HTMLBlock") return;
+      if (isHtmlRevealed(state, node.from, node.to)) return;
+      const kind = htmlBlockKind(state.doc.sliceString(node.from, node.to));
+      if (kind !== "html" && kind !== "table") return;
+      const first = state.doc.lineAt(node.from).number;
+      const last = state.doc.lineAt(Math.max(node.from, node.to - 1)).number;
+      for (let number = first; number <= last; number++) skip.add(number);
+    },
+  });
+  return skip;
 }
 
 /** 挂 HTML 装饰。 */
@@ -283,14 +301,13 @@ export function pushHtml(sink: Sink, hideMarks: boolean): void {
   const { state, out, clip } = sink;
   const first = state.doc.lineAt(clip.from).number;
   const last = state.doc.lineAt(Math.min(clip.to, state.doc.length)).number;
+  const skip = widgetLines(state, clip);
 
   for (let number = first; number <= last; number++) {
+    if (skip.has(number)) continue;
     const line = state.doc.line(number);
     if (!line.text.includes("<")) continue;
     if (inCode(state, line.from)) continue;
-    // 整块被 widget 接管的（表格 / 折叠块）：里面的标签不能再单独收起，
-    // 否则会与外层的整块替换叠在一起
-    if (inBlockWidget(state, line.from)) continue;
     // 这一块正露着源码：标签压暗而不是收起，用户才好改
     const revealed = revealedAt(state, line.from);
     scanLine(state, line, revealed ? false : hideMarks, out);

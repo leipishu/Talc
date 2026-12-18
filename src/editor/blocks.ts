@@ -10,8 +10,8 @@ import { fenceClosed } from "./fence";
 import { mayCreateBlock } from "./structural";
 import { TableWidget } from "./table/view";
 import { parseGfm } from "./table/gfm";
-import { scanHtmlTable } from "./table/html";
-import { isHtmlRevealed, revealHtml } from "./htmlReveal";
+import { htmlRevealField, isHtmlRevealed, revealHtml } from "./htmlReveal";
+import { htmlBlockDecoration } from "./htmlBlock";
 import { EditorView, Decoration, WidgetType, type DecorationSet } from "@codemirror/view";
 import { StateField, type EditorState, type Range, type Transaction } from "@codemirror/state";
 import {
@@ -88,18 +88,8 @@ function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode)
         return;
       }
       if (tables && node.name === "HTMLBlock") {
-        if (isHtmlRevealed(state, node.from, node.to)) return;
-        const raw = state.doc.sliceString(node.from, node.to);
-        if (!/^<table/i.test(raw.trim())) return;
-        const grid = scanHtmlTable(raw);
-        if (!grid) return;
-        out.push(
-          Decoration.replace({
-            block: true,
-            widget: new TableWidget(grid, "html", node.from, node.to, raw),
-            atomic: true,
-          }).range(node.from, node.to),
-        );
+        const deco = htmlBlockDecoration(state, node.from, node.to);
+        if (deco) out.push(deco);
         return;
       }
       if (level !== "wysiwyg") return;
@@ -192,8 +182,12 @@ export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<D
       const before = tr.startState.field(openLineField, false) ?? -1;
       const after = tr.state.field(openLineField, false) ?? -1;
 
-      // 露出 / 收起 HTML 源码：整块装饰要跟着换（widget ↔ 源码）
-      if (tr.effects.some((effect) => effect.is(revealHtml))) {
+      // 露出 / 收起 HTML 源码：整块装饰要跟着换（widget ↔ 源码）。
+      // 光标移走时字段自己清空，没有 effect，所以直接比字段值。
+      if (
+        tr.effects.some((effect) => effect.is(revealHtml)) ||
+        tr.startState.field(htmlRevealField, false) !== tr.state.field(htmlRevealField, false)
+      ) {
         return buildBlocks(tr.state, level, mode);
       }
 
