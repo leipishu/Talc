@@ -221,4 +221,29 @@ mod tests {
         watch.stop();
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn emit_sorts_paths_and_clears_rescan() {
+        let mut pending = HashSet::new();
+        pending.insert(PathBuf::from("/v/b.md"));
+        pending.insert(PathBuf::from("/v/a.md"));
+        let mut rescan = true;
+        let mut first = Some(Instant::now());
+        let (tx, rx) = channel();
+
+        emit(&mut pending, &mut rescan, &mut first, &|batch| {
+            let _ = tx.send(batch);
+        });
+        let batches: Vec<Batch> = rx.try_iter().collect();
+
+        assert_eq!(batches.len(), 1);
+        assert_eq!(
+            batches[0].paths,
+            vec![PathBuf::from("/v/a.md"), PathBuf::from("/v/b.md")]
+        );
+        assert!(batches[0].rescan);
+        assert!(pending.is_empty());
+        assert!(!rescan);
+        assert!(first.is_none());
+    }
 }
