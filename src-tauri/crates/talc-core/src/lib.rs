@@ -95,4 +95,16 @@ mod tests {
     fn rejects_empty() {
         assert_eq!(normalize("  ").unwrap_err().code, "path.empty");
     }
+
+    #[test]
+    fn keeps_leading_parent_segment() {
+        let result = canonicalize_lossy(Path::new("../a/./b"));
+        assert_eq!(result, PathBuf::from("../a/b"));
+    }
+
+    #[test]
+    fn collapses_relative_segments_against_cwd() {
+        let expected = std::env::current_dir().unwrap().join("b");
+        assert_eq!(normalize("./a/../b").unwrap(), expected);
+    }
 }

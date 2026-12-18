@@ -9,6 +9,9 @@ src-tauri/target/
 !.vscode/extensions.json
 *.log
 .perf/
+coverage/
+lcov.info
+.tmp-tools/
 
 src-tauri/icons/android/
 src-tauri/icons/ios/

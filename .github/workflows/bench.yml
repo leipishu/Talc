@@ -99,6 +99,10 @@ jobs:
           cat /tmp/preview.log
           exit 1
 
+      # 启动基准只硬判请求数与字节数；Chrome 启动偶发失败不适合放在 PR 门禁里。
+      - name: boot budget
+        run: node tools/boot-bench.mjs --url http://localhost:5183/ --enforce
+
       # 上一次的 UI 报告当基线：CI runner 的绝对耗时不是目标机器，只盯 20% 回归
       - uses: actions/cache/restore@v6
         with:
@@ -127,3 +131,33 @@ jobs:
           name: ui-bench-report
           path: .perf/ui-last.json
           if-no-files-found: ignore
+
+  # 依赖许可门禁从 PR 挪到夜间：先只报告，确认现状后再收紧为失败。
+  licenses:
+    name: licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans
+          log-level: warn
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: frontend licenses
+        run: pnpm licenses list --prod
