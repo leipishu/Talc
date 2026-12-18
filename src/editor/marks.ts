@@ -78,6 +78,26 @@ export function pushLineDecorations(sink: Sink, from: number, to: number, cls: s
   pushLines(sink, first, last, cls);
 }
 
+function diffLineClass(text: string): string | null {
+  const line = text.trimStart();
+  if (line.startsWith("+++") || line.startsWith("---")) return null;
+  if (line.startsWith("+") || line.startsWith("!")) return "hljs-addition";
+  if (line.startsWith("-")) return "hljs-deletion";
+  return null;
+}
+
+/** diff / patch 围栏逐行套红绿，和预览、导出保持同一套 class。 */
+export function pushDiffLines(sink: Sink, first: number, last: number, lang: string): void {
+  if (lang !== "diff" && lang !== "patch") return;
+  const { state, out, clip } = sink;
+  for (let number = first + 1; number < last; number++) {
+    const line = state.doc.line(number);
+    if (line.from < clip.from || line.from > clip.to) continue;
+    const cls = diffLineClass(line.text);
+    if (cls) out.push(lineOf(cls).range(line.from));
+  }
+}
+
 /** 行内标记在直观模式下**永不露出**，无论光标停在哪。
  *
  *  以前光标贴着标记就把它原样显示（"正在输入"），结果是：点一下加粗文字的

@@ -19,6 +19,7 @@ import {
   lastPos,
   openBlock,
   openLineField,
+  pushDiffLines,
   pushLineDecorations,
   pushLines,
   type PreviewLevel,
@@ -332,6 +333,8 @@ function handleCodeBlock(from: number, to: number, ctx: BlockCtx): boolean {
 
   const openLine = state.doc.line(first);
   const closeLine = state.doc.line(last);
+  const lang = /^\s{0,3}(?:`{3,}|~{3,})\s*(\S*)/.exec(openLine.text)?.[1]?.toLowerCase() ?? "";
+  pushDiffLines(ctx, first, last, lang);
   // 混合模式要留着源码（只压暗），只有直观模式才把围栏收掉
   if (ctx.hideMarks) {
     hideFence(ctx, openLine);

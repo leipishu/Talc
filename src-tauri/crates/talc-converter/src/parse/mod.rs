@@ -5,12 +5,12 @@
 
 mod emoji;
 mod ext;
+mod github;
 pub(crate) mod html;
 #[cfg(test)]
 #[path = "html_tests.rs"]
 mod html_tests;
 mod inline;
-mod mention;
 mod normalize;
 #[cfg(test)]
 mod tests;

@@ -115,30 +115,41 @@ export function openLinkPopover(options: LinkPopoverOptions): void {
   new Popover(options);
 }
 
-/** 点链接文字打开输入框。Ctrl/Cmd+点击留给"打开"：笔记的双链跳转就在那一层。
+const EXTERNAL = /^(https?:|mailto:)/i;
+
+/** Ctrl/Cmd+左键打开外链：三种视图模式、三种工作模式共用。
+ *
+ *  和编辑浮层拆成两个扩展：源码/混合模式看得见标记、没有编辑浮层，
+ *  但浏览器打开这条规则在所有模式里都得一致。 */
+export function externalLinkEditor(): Extension {
+  return EditorView.domEventHandlers({
+    click(event, view) {
+      if (event.button !== 0 || (!event.ctrlKey && !event.metaKey)) return false;
+      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        ".cm-link, .cm-wikilink, a[href]",
+      );
+      if (!element) return false;
+      const href = hrefAt(view, element);
+      if (!href || !EXTERNAL.test(href)) return false;
+      event.preventDefault();
+      void openExternal(href).catch(() => undefined);
+      return true;
+    },
+  });
+}
+
+/** 左键点链接文字打开输入框。Ctrl/Cmd+左键让给 `externalLinkEditor()`。
  *
  *  用 click 而不是 mousedown：从链接里起手拖选文字也要能选中，
  *  按下就弹浮层会把拖选打断。 */
-const EXTERNAL = /^(https?:|mailto:)/i;
-
 export function linkEditor(): Extension {
   return EditorView.domEventHandlers({
     click(event, view) {
-      if (event.button !== 0) return false;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey) return false;
       const element = (event.target as HTMLElement | null)?.closest<HTMLElement>(
         ".cm-link, .cm-wikilink",
       );
       if (!element) return false;
-
-      // Ctrl / Cmd + 点击：外链交给系统浏览器。双链不在这里处理——
-      // 它要跳到另一篇笔记，属于笔记模块的跳转。
-      if (event.ctrlKey || event.metaKey) {
-        const href = hrefAt(view, element);
-        if (!href || !EXTERNAL.test(href)) return false;
-        event.preventDefault();
-        void openExternal(href).catch(() => undefined);
-        return true;
-      }
 
       const link = linkAt(view.state, view.posAtDOM(element));
       if (!link) return false;

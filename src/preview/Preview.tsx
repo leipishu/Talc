@@ -40,7 +40,7 @@ function useArticle(source: () => string, active: () => boolean, mode: () => Fea
   createEffect(() => {
     const text = source();
     const flags = featuresOf(mode());
-    const key = `${flags.math}|${flags.mermaid}|${flags.canvas}`;
+    const key = `${flags.math}|${flags.mermaid}|${flags.canvas}|${flags.github}`;
     // 收起来的时候不解析：预览是滑出去藏起来的，没必要为看不见的东西跑 markdown。
     // 重新展开时 active 一变，这个 effect 会再跑一次，把期间改过的内容补上。
     if (!active()) return;
@@ -136,6 +136,8 @@ function followLink(event: MouseEvent, mode: FeatureMode, path: () => string): v
     return;
   }
   if (/^https?:/i.test(href)) {
+    // 普通左键由全局链接守卫吃掉；这里只处理修饰键，保持编辑区口径一致
+    if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     void openExternal(href).catch(() => window.open(href, "_blank", "noopener"));
   }

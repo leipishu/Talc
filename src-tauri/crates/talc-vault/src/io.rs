@@ -100,9 +100,46 @@ pub fn write_text_encoded(path: &Path, content: &str, encoding: &str) -> Result<
             ))
         }
     };
-    let temp = path.with_extension("talc-tmp");
-    fs::write(&temp, bytes).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
-    fs::rename(&temp, path).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
+    // 临时文件必须每次唯一：固定 `xxx.talc-tmp` 会被并发自动保存、残留文件
+    // 或杀毒软件锁住，导致\"文件写不进去\"反复出现。用进程号 + 单调计数 + 纳秒
+    // 生成名字，写完立刻 rename；rename 失败时清掉临时文件，不留垃圾。
+    let temp = unique_temp(path);
+    if let Err(err) = fs::write(&temp, &bytes) {
+        let _ = fs::remove_file(&temp);
+        return Err(AppError::io(codes::FILE_UNWRITABLE, &err));
+    }
+    match fs::rename(&temp, path) {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            let _ = fs::remove_file(&temp);
+            Err(AppError::io(codes::FILE_UNWRITABLE, &err))
+        }
+    }
+}
+
+/// 与正文同目录的唯一临时名。同目录保证 rename 是原子操作（不跨卷）；
+/// 名字里带进程号、计数与时间戳，任何两次保存都不会落到同一个文件上。
+fn unique_temp(path: &Path) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_nanos())
+        .unwrap_or(0);
+    let name = format!(
+        ".{}.{}-{}-{}.talc-tmp",
+        path.file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default(),
+        std::process::id(),
+        seq,
+        stamp
+    );
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(name),
+        _ => std::path::PathBuf::from(name),
+    }
 }
 
 /// 写盘前留一份快照，返回快照 id（新建文件时为 None）。
@@ -197,4 +234,47 @@ pub fn rename_path(from: &Path, to: &Path) -> Result<()> {
         fs::create_dir_all(parent).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
     }
     fs::rename(from, to).map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn temp_files_are_unique_and_colocated() {
+        let file = PathBuf::from("vault").join("note.md");
+        let first = unique_temp(&file);
+        let second = unique_temp(&file);
+
+        assert_ne!(first, second);
+        assert_eq!(first.parent(), Some(Path::new("vault")));
+        assert!(first
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(".talc-tmp")));
+    }
+
+    #[test]
+    fn write_overwrites_without_leaving_temp_files() {
+        let dir = std::env::temp_dir().join(format!("talc-io-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("note.md");
+
+        write_text(&file, "first").unwrap();
+        write_text(&file, "second").unwrap();
+
+        assert_eq!(read_text(&file).unwrap(), "second");
+        let leftovers: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".talc-tmp"))
+            .collect();
+        assert!(leftovers.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

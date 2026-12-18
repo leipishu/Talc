@@ -13,5 +13,5 @@ export function featureOn(mode: FeatureMode, feature: ExtFeature): boolean {
 /** 这个模式一个扩展块都没有：编辑器可以跳过整段扫描。 */
 export function anyFeature(mode: FeatureMode): boolean {
   const flags = extensions()[mode];
-  return flags.math || flags.mermaid || flags.canvas;
+  return flags.math || flags.mermaid || flags.canvas || flags.github;
 }

@@ -1,180 +1,176 @@
-import { hoverTooltip, type EditorView } from "@codemirror/view";
-import type { Extension } from "@codemirror/state";
-import { markOf } from "./deco";
+import { syntaxTree } from "@codemirror/language";
+import {
+  Decoration,
+  EditorView,
+  WidgetType,
+  closeHoverTooltip,
+  hoverTooltip,
+} from "@codemirror/view";
+import type { EditorState, Extension } from "@codemirror/state";
+import type { SyntaxNode } from "@lezer/common";
+import { scanGithubLinks } from "../ext/github";
+import { cardFor } from "./githubCard";
+import { openGithubEditorAt } from "./githubOpenEdit";
+import { frontMatterRange } from "./frontMatterField";
 import type { Sink } from "./marks";
-import { fetchProfile, profileUrl, scanMentions } from "../ext/github";
-import { t } from "../i18n";
 
-/** `@octocat` 在编辑器里按链接显示，悬停出一张名片。
- *
- *  与预览共用 `scanMentions`：同一段文字在两处必须是同一种东西，
- *  否则会出现"预览里是链接、编辑器里是普通文字"。 */
+type GithubSpan = ReturnType<typeof scanGithubLinks>[number];
 
-export function pushMentions(sink: Sink, claimed: (from: number, to: number) => boolean): void {
-  const { state, out, clip } = sink;
-  const first = state.doc.lineAt(clip.from).number;
-  const last = state.doc.lineAt(Math.min(clip.to, state.doc.length)).number;
+/** GitHub 语法：直观模式把标记换成 `@xxx` / `#123` 的可点链接，
+ *  混合与源码模式保留原文并高亮——三种模式共用同一份扫描。 */
 
-  for (let number = first; number <= last; number++) {
+const CODE_NODES = new Set(["FencedCode", "CodeBlock", "InlineCode"]);
+
+/** 代码块 / 行内代码里写的是示例，不是可点的 GitHub 语法。 */
+function inCode(state: EditorState, pos: number): boolean {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
+  while (node) {
+    if (CODE_NODES.has(node.name)) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
+/** 扫出一段文档区间里所有的 GitHub 语法，供装饰层与源码高亮共用。 */
+export function scanGithubIn(state: EditorState, clip: { from: number; to: number }): GithubSpan[] {
+  const last = Math.min(clip.to, state.doc.length);
+  const firstLine = state.doc.lineAt(Math.max(0, Math.min(clip.from, last))).number;
+  const lastLine = state.doc.lineAt(last).number;
+  const front = frontMatterRange(state);
+  const found: GithubSpan[] = [];
+
+  for (let number = firstLine; number <= lastLine; number++) {
     const line = state.doc.line(number);
-    if (!line.text.includes("@")) continue;
-    for (const mention of scanMentions(line.text, line.from)) {
-      if (claimed(mention.from, mention.to)) continue;
-      out.push(markOf("cm-link cm-mention").range(mention.from, mention.to));
+    if (!line.text.includes("[")) continue;
+    for (const link of scanGithubLinks(line.text, line.from)) {
+      if (front && link.from >= front.from && link.to <= front.to) continue;
+      if (inCode(state, link.from)) continue;
+      found.push(link);
     }
   }
+  return found;
 }
 
-/** 名字 + 账号两行。账号在拿到资料前先占位成 "GitHub"。 */
-function nameBlock(login: string): {
-  names: HTMLElement;
-  name: HTMLElement;
-  handle: HTMLElement;
-} {
-  const names = document.createElement("div");
-  names.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.35";
-  const name = document.createElement("strong");
-  name.style.cssText =
-    "font-size:14px;font-weight:650;color:var(--text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-  name.textContent = `@${login}`;
-  const handle = document.createElement("span");
-  handle.style.cssText =
-    "font-size:12px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-  handle.textContent = "GitHub";
-  names.append(name, handle);
-  return { names, name, handle };
-}
-
-function avatarBox(login: string): HTMLElement {
-  const avatar = document.createElement("span");
-  avatar.style.cssText = [
-    "width:40px",
-    "height:40px",
-    "flex:none",
-    "display:flex",
-    "align-items:center",
-    "justify-content:center",
-    "border-radius:50%",
-    "overflow:hidden",
-    "font-size:15px",
-    "font-weight:600",
-    "color:var(--accent)",
-    "background:color-mix(in srgb, var(--accent) 14%, var(--bg-inset))",
-    "box-shadow:0 0 0 1px var(--stroke)",
-    "user-select:none",
-  ].join(";");
-  avatar.textContent = login.slice(0, 1).toUpperCase();
-
-  return avatar;
-}
-
-function footerLink(login: string): HTMLAnchorElement {
-  const link = document.createElement("a");
-  link.style.cssText = [
-    "display:flex",
-    "align-items:center",
-    "justify-content:space-between",
-    "gap:8px",
-    "padding-top:8px",
-    "border-top:1px solid var(--stroke)",
-    "font-size:11px",
-    "color:var(--accent)",
-    "text-decoration:none",
-  ].join(";");
-  link.href = profileUrl(login);
-
-  const url = document.createElement("span");
-  url.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-  url.textContent = profileUrl(login);
-  const arrow = document.createElement("span");
-  arrow.style.cssText = "flex:none;opacity:0.7";
-  arrow.textContent = "↗";
-  link.append(url, arrow);
-  return link;
-}
-
-/** 名片只用内联样式 + 设计令牌：一次性的浮层，不值得在全局 CSS 里占预算。
- *
- *  版式三行：头像 + 名字/账号、简介、主页地址。宽度钉死 284，四周留足
- *  内边距——浮层外壳没有 padding，内容贴边会显得很挤。长简介按两行截断，
- *  地址单行省略——不然一张名片会把浮层撑到屏幕外。 */
-function card(login: string): HTMLElement {
-  const box = document.createElement("div");
-  box.style.cssText = [
-    "display:flex",
-    "flex-direction:column",
-    "gap:10px",
-    "width:284px",
-    "padding:12px 14px",
-    "box-sizing:border-box",
-  ].join(";");
-
-  const head = document.createElement("div");
-  head.style.cssText = "display:flex;align-items:center;gap:11px;min-width:0";
-
-  const avatar = avatarBox(login);
-  const { names, name, handle } = nameBlock(login);
-  head.append(avatar, names);
-
-  const bio = document.createElement("p");
-  bio.style.cssText = [
-    "margin:0",
-    "font-size:12px",
-    "line-height:1.55",
-    "color:var(--text-2)",
-    "display:-webkit-box",
-    "-webkit-line-clamp:2",
-    "-webkit-box-orient:vertical",
-    "overflow:hidden",
-  ].join(";");
-  bio.textContent = t("editor.mention.loading");
-
-  const link = footerLink(login);
-  box.append(head, bio, link);
-
-  void fetchProfile(login).then((profile) => {
-    if (!profile) {
-      bio.textContent = t("editor.mention.offline");
-      return;
-    }
-    if (profile.avatar) {
-      const image = document.createElement("img");
-      image.alt = "";
-      image.src = profile.avatar;
-      image.style.cssText = "display:block;width:100%;height:100%;object-fit:cover";
-      image.addEventListener("load", () => avatar.replaceChildren(image));
-    }
-    if (profile.name) name.textContent = profile.name;
-    handle.textContent = `@${profile.login}`;
-    bio.textContent = profile.bio ?? t("editor.mention.empty");
+/** 带 `data-gh-href` 的标记：点击与悬停都靠它定位，和普通链接的 DOM 命中口径一致。 */
+export function githubMark(link: { href: string }, cls: string): Decoration {
+  return Decoration.mark({
+    class: cls,
+    attributes: { "data-gh-href": link.href },
   });
-
-  return box;
 }
 
-function mentionAt(view: EditorView, pos: number): string | null {
-  const line = view.state.doc.lineAt(pos);
-  for (const mention of scanMentions(line.text, line.from)) {
-    if (pos >= mention.from && pos <= mention.to) return mention.login;
+export function pushGithubLinks(sink: Sink, hideMarks: boolean): { from: number; to: number }[] {
+  const { state, out, clip } = sink;
+  const found = scanGithubIn(state, clip);
+  for (const link of found) {
+    if (hideMarks) {
+      out.push(
+        Decoration.replace({ widget: new GithubWidget(link), atomic: true }).range(
+          link.from,
+          link.to,
+        ),
+      );
+    } else {
+      out.push(githubMark(link, "cm-inline-code").range(link.from, link.to));
+    }
   }
-  return null;
+  return found.map(({ from, to }) => ({ from, to }));
 }
 
-export function mentionHover(): Extension {
-  return hoverTooltip(
-    (view, pos) => {
-      const login = mentionAt(view, pos);
-      if (!login) return null;
-      const line = view.state.doc.lineAt(pos);
-      const found = scanMentions(line.text, line.from).find((item) => item.login === login);
-      if (!found) return null;
-      return {
-        pos: found.from,
-        end: found.to,
-        above: false,
-        create: () => ({ dom: card(login) }),
-      };
-    },
-    { hoverTime: 260 },
+/** 直观模式把整段标记换成可点的 `@xxx` / `#123`。
+ *  整段是原子的：光标不会落在被隐藏的标记中间。 */
+class GithubWidget extends WidgetType {
+  constructor(private readonly link: GithubSpan) {
+    super();
+  }
+
+  override eq(other: GithubWidget): boolean {
+    return other.link.href === this.link.href && other.link.label === this.link.label;
+  }
+
+  override toDOM(): HTMLElement {
+    const span = document.createElement("span");
+    span.className = "cm-link";
+    span.dataset.ghHref = this.link.href;
+    span.textContent = this.link.label;
+    return span;
+  }
+
+  /** 左键要弹编辑浮层、Ctrl+左键要跳外链，事件必须交给视图层。
+   *  atomic 已经挡住了光标落进标记内部，不需要再吞掉鼠标事件。 */
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
+
+/** 命中的字符区间按 `side` 换算：`side` 是鼠标在 `pos` 的哪一侧，
+ *  行尾空白处 `pos` 会落在链接末尾，不能把它算成链接本身。 */
+export function githubLinkAt(view: EditorView, pos: number, side: -1 | 1 = 1): GithubSpan | null {
+  const state = view.state;
+  const char = side < 0 ? pos - 1 : pos;
+  if (char < 0 || char > state.doc.length) return null;
+  const line = state.doc.lineAt(Math.min(char, state.doc.length));
+  if (!line.text.includes("[")) return null;
+  return (
+    scanGithubLinks(line.text, line.from).find((item) => char >= item.from && char < item.to) ??
+    null
   );
+}
+
+/** 与 hoverTooltip 相同的命中口径：按坐标求位置与 side，再判断鼠标所在字符
+ *  是否落在 GitHub 语法里。点击用它兜底，保证"能触发悬停的区域就能点击"。 */
+export function githubLinkAtPoint(view: EditorView, x: number, y: number): GithubSpan | null {
+  const pos = view.posAtCoords({ x, y });
+  if (pos === null) return null;
+  const coords = view.coordsAtPos(pos);
+  if (!coords || y < coords.top || y > coords.bottom) return null;
+  const side: -1 | 1 = x < coords.left ? -1 : 1;
+  return githubLinkAt(view, pos, side);
+}
+
+/** 悬停名片：三种语法共用，离线时只显示名字与链接，不报错。 */
+const GH_HOVER = hoverTooltip(
+  (view, pos, side) => {
+    const found = githubLinkAt(view, pos, side);
+    if (!found) return null;
+    return {
+      pos: found.from,
+      end: found.to,
+      above: false,
+      create: () => ({
+        dom: cardFor(found, {
+          onEdit: () => {
+            closeGithubHover(view);
+            openGithubEditorAt(view, found);
+          },
+        }),
+      }),
+    };
+  },
+  { hoverTime: 260 },
+);
+
+/** 关闭 GitHub 悬停卡：只关自己这一份，不误伤图片 / 脚注的悬停。 */
+export function closeGithubHover(view: EditorView): void {
+  const active = view.state.field(GH_HOVER.active, false);
+  if (active && active.length > 0) view.dispatch({ effects: closeHoverTooltip(GH_HOVER) });
+}
+
+const HOVER_EXT: Extension = [
+  GH_HOVER,
+  EditorView.domEventHandlers({
+    mousemove(event, view) {
+      const active = view.state.field(GH_HOVER.active, false);
+      if (!active || active.length === 0) return false;
+      const target = event.target as HTMLElement | null;
+      // 指针还在 GitHub 语法字符上，或者已经移进卡片内部：保持展开
+      if (target?.closest?.("[data-gh-href]") || target?.closest?.(".cm-tooltip")) return false;
+      closeGithubHover(view);
+      return false;
+    },
+  }),
+];
+
+export function githubHover(): Extension {
+  return HOVER_EXT;
 }

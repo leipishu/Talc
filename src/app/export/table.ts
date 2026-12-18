@@ -4,6 +4,7 @@ import { isDesktop } from "../../ipc";
 import { exportTable } from "../../ipc/export";
 import type { TableData } from "../../editor/table/gfm";
 import { showToast } from "../store";
+import { pickExportTarget } from "./pickTarget";
 
 function errorText(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
@@ -25,12 +26,14 @@ export async function exportTableFromEditor(path: string | null, data: TableData
     return;
   }
   try {
+    const target = await pickExportTarget(path, "xlsx");
+    if (!target) return;
     const report = await exportTable({
       path,
       rows: data.rows,
       align: data.align,
       header: data.rows.length > 1,
-      target: null,
+      target,
     });
     showToast(t("export.done", { name: report.path.split(/[\\/]/).pop() ?? report.path }));
   } catch (error) {

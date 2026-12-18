@@ -3,8 +3,8 @@ import type { FeatureFlags } from "../app/features";
 import { setAssetPrefixes, setAssetRoot } from "../editor/assets";
 import { renderArticle, renderNoteBody } from "./markdown";
 
-const ALL: FeatureFlags = { math: true, mermaid: true, canvas: true };
-const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false };
+const ALL: FeatureFlags = { math: true, mermaid: true, canvas: true, github: true };
+const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
 
 afterEach(() => {
   setAssetRoot(null);

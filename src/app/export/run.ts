@@ -11,11 +11,11 @@ import {
 import { revealPath } from "../../ipc";
 import { showToast } from "../store";
 import { collectAssets } from "./assets";
+import { pickExportTarget } from "./pickTarget";
 import { closeExport } from "./state";
 import type { ExportTarget } from "./target";
 
-/** 默认选项。`target` 为 null 表示"同目录、同名、换扩展名"——
- *  用户点导出就该直接得到文件，不该先被问一遍存哪儿。 */
+/** 默认选项。`target` 由导出时的系统对话框填进来；这里留 null。 */
 export function baseOptions(): ExportOptions {
   return {
     target: null,
@@ -67,7 +67,7 @@ function errorText(error: unknown): string {
   return t(key as MessageKey);
 }
 
-/** 执行一次导出。成功时收起弹窗并给一条带路径的提示；
+/** 执行一次导出。先弹系统保存对话框；取消就原地返回，不关弹窗也不报成功。
  *  图表渲染失败不算失败，Rust 会降级成代码块并在报告里列出来。 */
 export async function runExport(
   target: ExportTarget,
@@ -75,6 +75,10 @@ export async function runExport(
   options: ExportOptions,
 ): Promise<ExportReport | null> {
   try {
+    const picked = await pickExportTarget(target.path, format);
+    if (!picked) return null;
+    const chosen: ExportOptions = { ...options, target: picked };
+
     // 只有会用到图的格式才去渲染：md 与纯文本导出不该为了两秒钟的图表白等。
     // 深色主题只对 HTML 生效——Word / PDF 固定走打印主题，图也必须用浅色墨，
     // 否则就是白底白字：节点框在、文字看不见。
@@ -93,7 +97,7 @@ export async function runExport(
       root: target.root,
       text: target.text,
       format,
-      options,
+      options: chosen,
       assets,
     });
     closeExport();

@@ -397,12 +397,25 @@
   text-decoration-color: var(--accent);
   text-underline-offset: 2px;
 }
-.cm-inline-code {
-  font-family: var(--font-mono);
+.cm-inline-code,
+/* 表格单元格是 contenteditable，里面的 `<code>` 不经过语法树装饰，
+   必须与正文行内代码同款：强调色文字 + 强调色淡底。 */
+.cm-table code,
+.cm-src-inline-code {
+  font-family: var(--font-source);
   font-size: 0.88em;
   color: var(--accent);
   background: var(--accent-soft);
-  border-radius: 3px;
+  border-radius: var(--r-sm);
+  padding: 0.1em 0.32em;
+}
+/* 语法高亮会在行内代码里面再包一层 token span；不压住内层颜色和字体，
+   列表、表格里的行内代码就会退回源码语法色（绿色），和普通行内代码不一致。 */
+.cm-editor .cm-inline-code *,
+.cm-editor .cm-src-inline-code * {
+  color: var(--accent);
+  font-family: var(--font-source);
+  background: transparent;
 }
 .cm-mark-dim {
   color: var(--text-3);
@@ -500,7 +513,7 @@
   text-decoration: line-through;
 }
 .cm-tok-code {
-  color: var(--md-code);
+  color: var(--accent);
 }
 .cm-tok-link {
   color: var(--md-link);
@@ -626,7 +639,7 @@
   border-bottom: 1px solid var(--accent-soft);
 }
 .pv code {
-  font-family: var(--font-mono);
+  font-family: var(--font-source);
   font-size: 0.86em;
   color: var(--accent);
   background: var(--accent-soft);
@@ -1341,14 +1354,10 @@
   background: var(--bg-inset);
 }
 
-/* 只覆盖与 `.pv pre` 不同的两条：底色、内边距、边框这些上面已经写过，
-   重复一遍除了让"改一处要改两处"之外没有作用。 */
+/* 高亮过的代码块沿用 .pv pre 的底色、内边距与边框；
+   字号差一档，用下面的选择器补上即可，不再重复一遍形状声明。 */
 .pv pre.hljs {
-  border-radius: 8px;
   font-size: 0.88em;
-}
-.pv pre.hljs code {
-  color: var(--text-1);
 }
 
 .hljs-keyword,
@@ -1358,9 +1367,33 @@
   color: var(--code-keyword);
 }
 .hljs-string,
-.hljs-regexp,
-.hljs-addition {
+.hljs-regexp {
   color: var(--code-string);
+}
+/* diff 增删行：应用内原先只有 addition，deletion 落到默认文字色，
+   导出却已红绿着色。两种都取 tokens.css 的 diff 色，一行一套。 */
+.hljs-addition,
+.hljs-deletion {
+  padding: 0 2px;
+  border-radius: var(--r-sm);
+}
+.hljs-addition {
+  color: var(--diff-add);
+  background: var(--diff-add-bg);
+}
+.hljs-deletion {
+  color: var(--diff-del);
+  background: var(--diff-del-bg);
+}
+/* 编辑器里的 diff 行：底色铺满整行，不套行内代码的圆角；
+   内层语法 token 继承行色，避免被代码色盖掉。 */
+.cm-editor .cm-code-line.hljs-addition,
+.cm-editor .cm-code-line.hljs-deletion {
+  border-radius: 0;
+}
+.cm-editor .hljs-addition *,
+.cm-editor .hljs-deletion * {
+  color: inherit;
 }
 .hljs-number,
 .hljs-symbol,

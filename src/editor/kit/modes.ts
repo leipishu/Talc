@@ -15,7 +15,10 @@ import { gitDiffGutter, gitDiffTheme, gitPeekGuard } from "../gitDiff";
 import { imageHover } from "../imageHover";
 import { noteHover } from "../noteHover";
 import { livePreview } from "../livePreview";
-import { mentionHover } from "../mentions";
+import { featureOn } from "../../ext/features";
+import { githubEditor } from "../githubEditLazy";
+import { githubHover } from "../mentions";
+import { externalLinkEditor } from "../linkEdit";
 import { minimap } from "../minimap";
 import { sourceTokens } from "../sourceTokens";
 
@@ -40,10 +43,19 @@ export const COMPS: Comps = {
 /** 源码模式：按节点分色的语法着色 + 行号；另外两种只差"标记是否隐藏"。
  *  diff 只留行号槽的色条，不给正文涂底。 */
 export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
+  const githubOn = featureOn(modeId, "github");
   // 源码模式不渲染图片与嵌入，改成悬停预览：链接看得见，效果也能确认
-  return mode === "source"
-    ? [sourceTokens, imageHover(), noteHover()]
-    : [livePreview(mode, modeId), mentionHover()];
+  if (mode === "source") {
+    return [
+      sourceTokens(githubOn),
+      imageHover(),
+      noteHover(),
+      externalLinkEditor(),
+      ...(githubOn ? [githubHover(), githubEditor()] : []),
+    ];
+  }
+  const github = githubOn ? [githubHover(), githubEditor()] : [];
+  return [livePreview(mode, modeId), externalLinkEditor(), ...github];
 }
 
 /** 源码模式：左对齐的代码排版 + 右侧 minimap + diff 配色。 */

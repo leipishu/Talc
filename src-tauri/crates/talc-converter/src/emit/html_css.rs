@@ -17,6 +17,8 @@ const TEMPLATE: &str = r#"
   --inset: %%inset%%;
   --stroke: %%stroke%%;
   --accent: %%accent%%;
+  --code-ink: %%code_ink%%;
+  --code-wash: %%code_wash%%;
   --link: %%link%%;
   --note: %%note%%;
   --tip: %%tip%%;
@@ -106,9 +108,12 @@ blockquote blockquote {
 .callout__title { color: var(--tone); }
 
 code {
-  font-family: "SF Mono", "Cascadia Mono", Consolas, "Sarasa Mono SC", monospace;
+  font-family: "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Cascadia Mono", "JetBrains Mono",
+    Consolas, "Microsoft YaHei", monospace;
   font-size: 0.9em;
-  background: var(--inset);
+  /* 行内代码与应用内一致：文字取强调色，底色取强调色的淡洗 */
+  color: var(--code-ink);
+  background: var(--code-wash);
   padding: 0.12em 0.36em;
   border-radius: 4px;
 }
@@ -120,8 +125,14 @@ pre {
   border-radius: 8px;
   overflow-x: auto;
   line-height: 1.55;
+  /* 长代码块允许跨页；clone 让每一页的碎片都带着自己的圆角与背景，
+     而不是上一页切一半、下一页裸着黑字。 */
+  break-inside: auto;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
-pre code { background: none; padding: 0; font-size: var(--code); }
+/* 代码块里的 code 是纯容器，高亮片段自己带颜色，不套行内代码的强调色 */
+pre code { background: none; padding: 0; font-size: var(--code); color: inherit; }
 /* 代码块的语言标签：单独一行压在代码上方，不挤在第一行里 */
 .code-lang {
   display: block;
@@ -181,7 +192,10 @@ figure img, figure svg { max-width: var(--image-width, 100%); height: auto; }
   body { padding: 0; }
   .toc { break-after: page; }
   pre, .table-wrap { overflow: visible; }
-  pre { white-space: pre-wrap; }
+  /* 不给 pre 设 break-inside: avoid：一整块长代码会被推到下一页，
+     前面留下大片空白。跨页时每页仍是完整的圆角框。 */
+  pre { white-space: pre-wrap; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .code-lang { break-after: avoid; }
   h1, h2, h3, h4 { break-after: avoid; }
   table, figure { break-inside: avoid; }
 }
@@ -191,7 +205,7 @@ figure img, figure svg { max-width: var(--image-width, 100%); height: auto; }
 pub fn stylesheet(theme: &Theme, paper: Paper, margin_mm: f32, image_width: f32) -> String {
     let dark = theme.paper.r < 0x80;
     let mut css = TEMPLATE.to_string();
-    let pairs: [(&str, String); 17] = [
+    let pairs: [(&str, String); 19] = [
         (
             "%%scheme%%",
             if dark { "dark".into() } else { "light".into() },
@@ -203,6 +217,8 @@ pub fn stylesheet(theme: &Theme, paper: Paper, margin_mm: f32, image_width: f32)
         ("%%inset%%", theme.inset.css()),
         ("%%stroke%%", theme.stroke.css()),
         ("%%accent%%", theme.accent.css()),
+        ("%%code_ink%%", theme.accent.css()),
+        ("%%code_wash%%", theme.paper.mix(theme.accent, 0.12).css()),
         ("%%link%%", theme.link.css()),
         ("%%note%%", theme.callouts[0].css()),
         ("%%tip%%", theme.callouts[1].css()),

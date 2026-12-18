@@ -111,15 +111,14 @@ pub fn export_table(request: &TableExportRequest) -> Result<ExportReport, AppErr
     let bytes = emit::xlsx::render(request)
         .map_err(|detail| AppError::new(codes::EXPORT_FAILED, detail))?;
 
-    // 目标：源笔记旁边、同名 `.xlsx`；同名已存在就加序号
-    let base = match request.target.as_deref() {
+    // 显式目标来自保存对话框：用户已经确认过覆盖，不能再偷偷加序号。
+    let target = match request.target.as_deref() {
         Some(target) if !target.trim().is_empty() => PathBuf::from(target.trim()),
         _ => match request.path.as_deref() {
-            Some(path) => Path::new(path).with_extension("xlsx"),
+            Some(path) => unique(Path::new(path).with_extension("xlsx")),
             None => return Err(AppError::new(codes::PATH_EMPTY, "表格导出缺少目标路径")),
         },
     };
-    let target = unique(base);
     write(&target, &bytes)?;
 
     Ok(ExportReport {
@@ -206,17 +205,19 @@ pub fn extension_of(format: ExportFormat) -> &'static str {
     }
 }
 
-/// 目标路径：显式给了就用，否则同目录同名换扩展名；已存在则自动加序号。
+/// 目标路径：显式给了就原样用（用户已在保存对话框里确认覆盖），
+/// 否则同目录同名换扩展名；只有默认名才自动加序号。
 fn resolve_target(
     source: &str,
     format: ExportFormat,
     explicit: Option<&str>,
 ) -> Result<PathBuf, AppError> {
-    let base = match explicit {
-        Some(target) if !target.trim().is_empty() => PathBuf::from(target.trim()),
-        _ => Path::new(source).with_extension(extension_of(format)),
-    };
-    Ok(unique(base))
+    match explicit {
+        Some(target) if !target.trim().is_empty() => Ok(PathBuf::from(target.trim())),
+        _ => Ok(unique(
+            Path::new(source).with_extension(extension_of(format)),
+        )),
+    }
 }
 
 fn unique(path: PathBuf) -> PathBuf {
@@ -291,6 +292,23 @@ mod tests {
     }
 
     #[test]
+    fn html_diff_falls_back_to_red_green() {
+        let html = render_preview(&request("```diff\n- old\n+ new\n```\n", ExportFormat::Html))
+            .expect("preview");
+        assert!(html.contains("color:#d70015"));
+        assert!(html.contains("color:#3f8f4a"));
+    }
+
+    #[test]
+    fn html_code_lines_are_print_breakable() {
+        let html =
+            render_preview(&request("```ts\na\n\nb\n```\n", ExportFormat::Html)).expect("preview");
+        assert!(html.contains("<pre class=\"code\">"));
+        assert!(html.contains("<span style=\"display:block;break-inside:avoid\">a</span>"));
+        assert!(html.contains("<span style=\"display:block;break-inside:avoid\"><br></span>"));
+    }
+
+    #[test]
     fn docx_code_block_ignores_proof_and_keeps_app_color() {
         use std::io::Read;
         let text = "```toml\n[renderer]\nhtml = true\n```\n";
@@ -332,5 +350,8 @@ mod tests {
         assert!(xml.contains("<w:noProof/>"));
         assert!(xml.contains("3A6FD8"));
         assert!(xml.contains("B06F00"));
+        // 代码块行必须能跨页：既不能锁住整行，也不能把多行塞进一个段落
+        assert!(!xml.contains("<w:cantSplit"));
+        assert!(!xml.contains("<w:br"));
     }
 }
