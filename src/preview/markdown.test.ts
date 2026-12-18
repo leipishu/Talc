@@ -60,6 +60,33 @@ describe("图片引用", () => {
   });
 });
 
+describe("相对路径与原始 HTML 图片", () => {
+  it("Markdown 图片按当前文档目录解析，双链图片仍按库根", () => {
+    setAssetRoot("/blog");
+    const md = renderArticle("![图](assets/a.png)", NONE, "posts/a.md").html;
+    expect(md).toContain('src="/blog/posts/assets/a.png"');
+    expect(md).toContain('data-talc-src="assets/a.png"');
+
+    const wiki = renderArticle("![[assets/a.png]]", NONE, "posts/a.md").html;
+    expect(wiki).toContain('src="/blog/assets/a.png"');
+    expect(wiki).toContain('data-root-relative="1"');
+  });
+
+  it("HTML 块里的图片同样解析，width 百分比转成 CSS，明暗后缀加类", () => {
+    setAssetRoot("/blog");
+    const html = renderArticle(
+      '<p align="center">\n  <img src="assets/feature-grid.svg#gh-dark-mode-only" width="100%" />\n</p>',
+      NONE,
+      "docs/guide.md",
+    ).html;
+    expect(html).toContain('src="/blog/docs/assets/feature-grid.svg"');
+    expect(html).toContain('data-talc-src="assets/feature-grid.svg#gh-dark-mode-only"');
+    expect(html).toContain("width:100%");
+    expect(html).toContain("is-dark-only");
+    expect(html).not.toContain('width="100%"');
+  });
+});
+
 describe("笔记嵌入", () => {
   it("笔记目标留成占位元素，不再当图片", () => {
     const html = renderArticle("![[项目/设计]]", NONE).html;

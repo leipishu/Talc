@@ -43,6 +43,7 @@ import type { SessionStore } from "./kit/session";
 import { useEditorSync } from "./kit/tabSync";
 import { useGitDiff } from "./gitBaseline";
 import { createMirror } from "./mirror";
+import { notePathReader } from "./notePath";
 
 /** 仓库里所有笔记的名字，喂给 `[[` 补全。 */
 function noteNames(): string[] {
@@ -109,6 +110,8 @@ export function blogBuild(
       editable: paneTab(ctx.id, pane()) !== "",
       comps: COMPS,
       extra: [
+        // 图片相对路径按"这一篇所在目录"解析：闭包读当前标签，切篇不用重配
+        notePathReader.of(() => tabById(ctx.id, paneTab(ctx.id, pane()))?.path ?? ""),
         completions({ names: noteNames }),
         // 状态栏的行列号跟着焦点栏走；另一栏的编辑不该改它
         EditorView.updateListener.of((update) => {

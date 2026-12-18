@@ -4,10 +4,12 @@ import hljs from "./hljs";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
 import type { FeatureFlags } from "../app/features";
 import { resolveAsset } from "../editor/assets";
+import { ghModeClass } from "../editor/htmlTags";
 import { chevron } from "../app/embedFold";
 import { embedOfWiki } from "../editor/embedRef";
 import { installExtensions } from "../ext/markdownRules";
 import { replaceWikilinks } from "./wikilink";
+import { rewriteHtmlImages } from "./htmlImages";
 
 function escapeHtml(value: string): string {
   return value
@@ -92,7 +94,14 @@ function images(instance: MarkdownIt): void {
   instance.renderer.rules.image = (tokens, index, options, env, self) => {
     const token = tokens[index];
     const src = String(token.attrGet("src") ?? "");
-    if (src) token.attrSet("src", resolveAsset(src));
+    if (src) {
+      const base = (env as RenderEnv | undefined)?.base;
+      const rootRelative = token.attrGet("data-root-relative") === "1";
+      token.attrSet("data-talc-src", src);
+      token.attrSet("src", resolveAsset(src, { base, rootRelative }));
+      const mode = ghModeClass(src);
+      if (mode) token.attrJoin("class", mode);
+    }
     // 默认图片规则会从 children 拼出 alt；自定义规则直接 renderToken 的话，
     // 引用式图片（以及普通图片）的 alt 会丢成空串，失败占位卡也拿不到说明。
     if (token.children && token.children.length > 0) {
@@ -140,6 +149,7 @@ function installEmbeds(instance: MarkdownIt): void {
       token.attrs = [
         ["src", ref.src],
         ["alt", ref.alt],
+        ["data-root-relative", "1"],
       ];
       if (ref.width) token.attrSet("width", String(ref.width));
       if (ref.height) token.attrSet("height", String(ref.height));
@@ -174,7 +184,15 @@ function installEmbeds(instance: MarkdownIt): void {
   };
 }
 
-md.use(callouts).use(tables).use(images).use(installEmbeds);
+/** 原始 HTML 块：地址按当前文档目录解析，尺寸属性转成 CSS。 */
+function htmlBlocks(instance: MarkdownIt): void {
+  instance.renderer.rules.html_block = (tokens, index, _options, env) => {
+    const base = (env as RenderEnv | undefined)?.base;
+    return rewriteHtmlImages(tokens[index].content, base);
+  };
+}
+
+md.use(callouts).use(tables).use(images).use(htmlBlocks).use(installEmbeds);
 installExtensions(md);
 
 export interface Article {
@@ -195,13 +213,25 @@ function asList(value: string | string[] | undefined): string[] {
 
 const NO_FEATURES: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
 
-function renderBody(body: string, flags: FeatureFlags): string {
-  return md.render(replaceWikilinks(body), { flags });
+/** 渲染环境：开关决定扩展块怎么出，base 是当前文档路径（相对图片解析用）。 */
+interface RenderEnv {
+  [key: string | symbol]: unknown;
+  flags: FeatureFlags;
+  base?: string;
+}
+
+function renderBody(body: string, flags: FeatureFlags, base?: string): string {
+  const env: RenderEnv = { flags, base };
+  return md.render(replaceWikilinks(body), env);
 }
 
 /** 三个模式共用这一份渲染。`flags` 决定公式 / 图表 / 白板块是渲染还是按普通
  *  代码块显示——开关是模式级的，渲染器本身不持有状态。 */
-export function renderArticle(src: string, flags: FeatureFlags = NO_FEATURES): Article {
+export function renderArticle(
+  src: string,
+  flags: FeatureFlags = NO_FEATURES,
+  base?: string,
+): Article {
   const front = splitFrontMatter(src);
   const fields = parseFields(front.inner);
   const read = (key: string) => fields.find((field) => field.key === key)?.value;
@@ -210,7 +240,7 @@ export function renderArticle(src: string, flags: FeatureFlags = NO_FEATURES): A
     title: asText(read("title")),
     date: asText(read("date")),
     tags: asList(read("tags")),
-    html: renderBody(front.body, flags),
+    html: renderBody(front.body, flags, base),
   };
 }
 
@@ -220,6 +250,10 @@ const BLOCK_ID = /[ \t]+\^[A-Za-z0-9-]+[ \t]*$/gm;
 
 /** 笔记嵌入的正文：同一套渲染，但只出正文。
  *  front-matter 由调用方剥掉（嵌入不该把被嵌笔记的标题、日期再画一遍）。 */
-export function renderNoteBody(body: string, flags: FeatureFlags = NO_FEATURES): string {
-  return renderBody(body.replace(BLOCK_ID, ""), flags);
+export function renderNoteBody(
+  body: string,
+  flags: FeatureFlags = NO_FEATURES,
+  base?: string,
+): string {
+  return renderBody(body.replace(BLOCK_ID, ""), flags, base);
 }

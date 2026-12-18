@@ -57,7 +57,7 @@ async function load(ask: NoteEmbedAsk): Promise<NoteEmbedResult> {
   if (slice === null) return { ok: false, reason: "section", title: titleOf(path) };
 
   const renderer = await loadRenderer();
-  const html = renderer.renderNoteBody(slice, featuresOf("notes"));
+  const html = renderer.renderNoteBody(slice, featuresOf("notes"), path);
   const title = ask.heading ? `${titleOf(path)} › ${ask.heading}` : titleOf(path);
   return { ok: true, path, key, title, html };
 }

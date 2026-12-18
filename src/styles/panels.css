@@ -646,6 +646,10 @@
   padding: 0.1em 0.32em;
   border-radius: 4px;
 }
+.pv img {
+  max-width: 100%;
+  height: auto;
+}
 .pv pre {
   font-family: var(--font-mono);
   font-size: 0.82em;

@@ -1,6 +1,7 @@
 import { hoverTooltip } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { assetLabel, resolveAsset } from "./assets";
+import { notePathReader } from "./notePath";
 import { scanEmbeds } from "./embedScan";
 import { failCard } from "./imageFail";
 
@@ -29,12 +30,15 @@ export function imageHover(): Extension {
       const coords = view.coordsAtPos(hit.from);
       // 上方够放就朝上；不够就朝下（贴顶的行只能往下展开）
       const above = coords ? coords.top >= MAX_HEIGHT : true;
+      const base = view.state.facet(notePathReader)();
       return {
         pos: hit.from,
         end: hit.to,
         above,
         strictSide: true,
-        create: () => ({ dom: preview(hit.src, hit.alt) }),
+        create: () => ({
+          dom: preview(hit.src, hit.alt, base, hit.rootRelative),
+        }),
       };
     },
     { hoverTime: 220 },
@@ -42,16 +46,17 @@ export function imageHover(): Extension {
 }
 
 /** 预览卡：图片 + 文件名。加载失败就换成同一张占位卡（带重载）。 */
-function preview(src: string, alt: string): HTMLElement {
+function preview(src: string, alt: string, base: string, rootRelative: boolean): HTMLElement {
   const box = document.createElement("div");
   box.className = "cm-imghover";
+  const lookup = { base, rootRelative };
 
   const show = (): void => {
     const img = document.createElement("img");
     img.alt = alt;
-    img.src = resolveAsset(src);
+    img.src = resolveAsset(src, lookup);
     img.addEventListener("error", () => {
-      box.replaceChildren(failCard({ src, alt, retry: show }));
+      box.replaceChildren(failCard({ src, alt, base, rootRelative, retry: show }));
     });
 
     const name = document.createElement("span");

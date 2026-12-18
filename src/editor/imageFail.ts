@@ -1,7 +1,7 @@
 import { assetProbe } from "../ipc";
 import { isDesktop } from "../ipc/desktop";
 import { t } from "../i18n";
-import { assetLabel, assetPathOf, isRemote } from "./assets";
+import { assetLabel, assetPathOf, isRemote, type AssetLookup } from "./assets";
 
 /** 加载失败的图片长什么样。
  *
@@ -13,15 +13,18 @@ export interface FailOptions {
   src: string;
   /** 有替代文字就用它当标题，否则退回文件名 */
   alt?: string;
+  /** 相对路径按哪篇文档解析（见 `assets.ts`） */
+  base?: string | null;
+  rootRelative?: boolean;
   /** 重载：调用方负责重建图片元素并换掉这张卡 */
   retry: () => void;
   /** 卡片高度变化后要重新测量（CodeMirror 的高度图） */
   onMeasure?: () => void;
 }
 
-async function reasonFor(src: string): Promise<string> {
+async function reasonFor(src: string, lookup: AssetLookup): Promise<string> {
   if (!isRemote(src)) {
-    const path = assetPathOf(src);
+    const path = assetPathOf(src, lookup);
     if (path && isDesktop) {
       const size = await assetProbe(path).catch(() => null);
       return size === null ? t("image.fail.missing", { path }) : t("image.fail.broken", { path });
@@ -65,7 +68,8 @@ export function failCard(options: FailOptions): HTMLElement {
   });
 
   card.append(icon, body, retry);
-  void reasonFor(options.src).then((reason) => {
+  const lookup: AssetLookup = { base: options.base, rootRelative: options.rootRelative };
+  void reasonFor(options.src, lookup).then((reason) => {
     why.textContent = reason;
     options.onMeasure?.();
   });

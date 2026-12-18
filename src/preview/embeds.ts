@@ -8,6 +8,7 @@ import {
 import { chevron, embedKeyOf, isFolded, toggleFolded } from "../app/embedFold";
 import { t } from "../i18n";
 import { openExternal } from "../ipc";
+import { hydrateImages } from "./images";
 
 /** 笔记嵌入的补渲染。
  *
@@ -218,6 +219,8 @@ export async function fillNoteEmbed(
   card.classList.remove("is-missing");
   name.textContent = result.title;
   content.innerHTML = result.html;
+  // 嵌入的正文里可能还有图片：按被嵌笔记自己的路径解析相对地址
+  hydrateImages(content, result.path);
   wireTitle(name, ask, host);
   wireLinks(content, result.path, host);
   // 嵌进来的笔记里可能还有嵌入：一路展开到层数上限

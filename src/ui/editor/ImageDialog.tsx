@@ -8,6 +8,7 @@ import type { AssetDir } from "../../ipc";
 import { isDesktop } from "../../ipc/desktop";
 import { t } from "../../i18n";
 import { decodeUrl, isRemote } from "../../editor/assets";
+import { notePathReader } from "../../editor/notePath";
 import { Button } from "../kit/core/Button";
 import { Field } from "../kit/core/Field";
 import { Input } from "../kit/core/Input";
@@ -129,11 +130,12 @@ function useImageActions(args: {
 }
 
 /** 这条引用背后有没有可删的库内文件。决定"连文件一起删"出不出现。 */
-function useDeletableFile(src: string, root: string | null) {
+function useDeletableFile(req: ImageRequest, root: string | null) {
   const [file, setFile] = createSignal<string | null>(null);
   createEffect(() => {
-    if (!src) return;
-    void deletableFile(root, src).then(setFile);
+    if (!req.src) return;
+    const base = req.view.state.facet(notePathReader)();
+    void deletableFile(root, req.src, { base }).then(setFile);
   });
   return file;
 }
@@ -231,7 +233,7 @@ function ImageForm(props: { req: ImageRequest; mode: FeatureMode | null; root: s
   // 地址按可读形式填进输入框（图床的 %E9… 解成中文）；写回时再换回原样，
   // 用户没改这一格就不该顺手改写他的链接
   const fields = useImageFields(decodeUrl(props.req.src), props.req.alt, props.mode, props.root);
-  const file = useDeletableFile(props.req.src, props.root);
+  const file = useDeletableFile(props.req, props.root);
   const actions = useImageActions({
     req: props.req,
     mode: props.mode,

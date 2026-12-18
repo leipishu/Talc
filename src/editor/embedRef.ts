@@ -16,6 +16,8 @@ export interface ImageRef {
   /** Obsidian 的尺寸写法（`![[图.png|300]]`），像素；没写就是 null */
   width: number | null;
   height: number | null;
+  /** `![[…]]` 的目标按库根解析；Markdown 图片按当前文档目录优先 */
+  rootRelative: boolean;
 }
 
 export interface NoteRef {
@@ -79,6 +81,7 @@ export function embedOfWiki(inner: string, from: number, to: number): EmbedRef {
       alt: size ? "" : (alias ?? ""),
       width: size?.width ?? null,
       height: size?.height ?? null,
+      rootRelative: true,
     };
   }
 
@@ -96,5 +99,5 @@ export function embedOfWiki(inner: string, from: number, to: number): EmbedRef {
 
 /** `![说明](路径)` 与 `@image#1:路径`：只有地址，没有尺寸。 */
 export function embedOfImage(src: string, alt: string, from: number, to: number): ImageRef {
-  return { kind: "image", from, to, src, alt, width: null, height: null };
+  return { kind: "image", from, to, src, alt, width: null, height: null, rootRelative: false };
 }

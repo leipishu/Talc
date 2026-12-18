@@ -66,6 +66,8 @@ function useLeafPreview(leafId: LeafId, width: () => number) {
 
 interface PanePreviewProps {
   text: () => string;
+  /** 这一栏当前文档的路径：预览里的相对图片按它解析 */
+  path: () => string;
   /** 没有 front-matter 标题时的兜底：这一栏的文件名 */
   title: string;
   mode: FeatureMode;
@@ -106,6 +108,7 @@ function PanePreview(props: PanePreviewProps) {
 
       <Preview
         text={props.text}
+        path={props.path}
         title={props.title}
         mode={props.mode}
         open={props.open}
@@ -157,6 +160,7 @@ function PaneSurface(props: { leafId: LeafId }) {
         <Show when={hasDoc() && paneView(ctx.id, props.leafId) === "source"}>
           <PanePreview
             text={() => paneText(ctx.id, props.leafId)}
+            path={() => tabById(ctx.id, paneTab(ctx.id, props.leafId))?.path ?? ""}
             title={title()}
             mode={ctx.id}
             open={view.open}

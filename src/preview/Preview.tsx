@@ -30,28 +30,37 @@ function whenIdle(run: () => void): void {
   else window.setTimeout(run, 32);
 }
 
-function useArticle(source: () => string, active: () => boolean, mode: () => FeatureMode) {
+function useArticle(
+  source: () => string,
+  active: () => boolean,
+  mode: () => FeatureMode,
+  path: () => string,
+) {
   const [article, setArticle] = createSignal<Article>(EMPTY);
   /** 上一次真正渲染过的原文：只是光标移动、内容没变时不该重排整篇。 */
   let rendered = "";
+  /** 上一次渲染用的文档路径：同一段正文换了文件，相对图片也要重算。 */
+  let renderedPath = "";
   /** 开关变了也要重排：关掉的块在上一版里是普通代码块，不能只补渲染。 */
   let flagsKey = "";
 
   createEffect(() => {
     const text = source();
+    const base = path();
     const flags = featuresOf(mode());
     const key = `${flags.math}|${flags.mermaid}|${flags.canvas}|${flags.github}`;
     // 收起来的时候不解析：预览是滑出去藏起来的，没必要为看不见的东西跑 markdown。
     // 重新展开时 active 一变，这个 effect 会再跑一次，把期间改过的内容补上。
     if (!active()) return;
-    if (text === rendered && key === flagsKey) return;
+    if (text === rendered && base === renderedPath && key === flagsKey) return;
     const timer = window.setTimeout(() => {
       whenIdle(() => {
         // 等待空闲期间又改了：这一版已经过期，交给下一轮
-        if (source() !== text) return;
+        if (source() !== text || path() !== base) return;
         rendered = text;
+        renderedPath = base;
         flagsKey = key;
-        void loadRenderer().then((module) => setArticle(module.renderArticle(text, flags)));
+        void loadRenderer().then((module) => setArticle(module.renderArticle(text, flags, base)));
       });
     }, DEBOUNCE_MS);
     onCleanup(() => window.clearTimeout(timer));
@@ -84,7 +93,7 @@ function useHydrate(
       if (!el) return;
       void hydrateNoteEmbeds(el, path()).then(() => {
         hydrateExt(el, featuresOf(mode()));
-        hydrateImages(el);
+        hydrateImages(el, path());
       });
     });
   });
@@ -159,6 +168,22 @@ function panelStyle(size: number, stacked: boolean): Record<string, string> {
   ) as Record<string, string>;
 }
 
+function PreviewMeta(props: { article: Article; title?: string; show: boolean }) {
+  return (
+    <Show when={props.show}>
+      <header class="pv-meta">
+        <div class="pv-date">{props.article.date}</div>
+        <h1>{props.article.title || props.title || t("preview.untitled")}</h1>
+        <Show when={props.article.tags.length > 0}>
+          <div class="pv-tags">
+            <For each={props.article.tags}>{(tag) => <span>{tag}</span>}</For>
+          </div>
+        </Show>
+      </header>
+    </Show>
+  );
+}
+
 export function Preview(props: {
   text: () => string;
   /** 哪个模式的预览：公式 / 图表 / 白板的开关按模式取 */
@@ -174,7 +199,12 @@ export function Preview(props: {
   stacked: () => boolean;
   onCollapse: () => void;
 }) {
-  const article = useArticle(props.text, props.open, () => props.mode);
+  const article = useArticle(
+    props.text,
+    props.open,
+    () => props.mode,
+    () => props.path?.() ?? "",
+  );
   let body: HTMLDivElement | undefined;
 
   useHydrate(
@@ -202,17 +232,7 @@ export function Preview(props: {
 
       <div class="pv-scroll">
         <article class="pv">
-          <Show when={props.meta !== false}>
-            <header class="pv-meta">
-              <div class="pv-date">{article().date}</div>
-              <h1>{article().title || props.title || t("preview.untitled")}</h1>
-              <Show when={article().tags.length > 0}>
-                <div class="pv-tags">
-                  <For each={article().tags}>{(tag) => <span>{tag}</span>}</For>
-                </div>
-              </Show>
-            </header>
-          </Show>
+          <PreviewMeta article={article()} title={props.title} show={props.meta !== false} />
           <div
             ref={(el) => {
               body = el;

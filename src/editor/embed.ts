@@ -1,8 +1,9 @@
 import { WidgetType } from "@codemirror/view";
 import type { EditorView } from "@codemirror/view";
 import type { ImageRef } from "./embedRef";
-import { assetLabel, assetPathOf, decodeUrl, resolveAsset } from "./assets";
-import { failCard } from "./imageFail";
+import { assetLabel, assetPathOf, decodeUrl } from "./assets";
+import { mountImage } from "./imageLoader";
+import { notePathReader } from "./notePath";
 import { openImageDialog } from "../app/imageDialog";
 import { revealImage } from "../app/imageDelete";
 import { t } from "../i18n";
@@ -25,6 +26,7 @@ export class ImageWidget extends WidgetType {
       other.ref.alt === this.ref.alt &&
       other.ref.width === this.ref.width &&
       other.ref.height === this.ref.height &&
+      other.ref.rootRelative === this.ref.rootRelative &&
       other.ref.from === this.ref.from &&
       other.ref.to === this.ref.to
     );
@@ -55,32 +57,17 @@ export class ImageWidget extends WidgetType {
       this.menu(view, event.clientX, event.clientY);
     });
 
-    const show = (): void => {
-      const img = document.createElement("img");
-      img.alt = this.ref.alt;
-      img.loading = "lazy";
-      img.src = resolveAsset(this.ref.src);
-      // `![[图.png|300]]`：Obsidian 的尺寸写法。高度没写就等比缩，
-      // 写了两头都钉死（拉伸由用户自己负责，与 Obsidian 一致）。
-      if (this.ref.width) img.style.width = `${this.ref.width}px`;
-      if (this.ref.height) img.style.height = `${this.ref.height}px`;
+    const base = view.state.facet(notePathReader)();
+    mountImage(wrap, {
+      src: this.ref.src,
+      alt: this.ref.alt,
+      base,
+      rootRelative: this.ref.rootRelative,
+      width: this.ref.width ? String(this.ref.width) : null,
+      height: this.ref.height ? String(this.ref.height) : null,
       // 图片解码完才知道自己多高，高度图必须重算，否则后面的行全部偏位
-      img.addEventListener("load", () => view.requestMeasure());
-      img.addEventListener("error", () => {
-        wrap.replaceChildren(
-          failCard({
-            src: this.ref.src,
-            alt: this.ref.alt,
-            retry: show,
-            onMeasure: () => view.requestMeasure(),
-          }),
-        );
-        view.requestMeasure();
-      });
-      wrap.replaceChildren(img);
-      view.requestMeasure();
-    };
-    show();
+      onMeasure: () => view.requestMeasure(),
+    });
     return wrap;
   }
 
@@ -98,7 +85,9 @@ export class ImageWidget extends WidgetType {
   }
 
   private menu(view: EditorView, x: number, y: number): void {
-    const local = assetPathOf(this.ref.src) !== null;
+    const base = view.state.facet(notePathReader)();
+    const lookup = { base, rootRelative: this.ref.rootRelative };
+    const local = assetPathOf(this.ref.src, lookup) !== null;
     openCustomMenu({
       x,
       y,
@@ -107,7 +96,9 @@ export class ImageWidget extends WidgetType {
         { label: t("image.editTitle"), run: () => this.open(view) },
         { label: t("image.delete"), danger: true, run: () => this.open(view, "delete") },
         { label: t("ctx.copyPath"), run: () => void copyText(this.ref.src) },
-        ...(local ? [{ label: t("image.reveal"), run: () => revealImage(this.ref.src) }] : []),
+        ...(local
+          ? [{ label: t("image.reveal"), run: () => revealImage(this.ref.src, lookup) }]
+          : []),
       ],
     });
   }

@@ -39,11 +39,62 @@ export function isAbsolutePath(src: string): boolean {
   return /^(?:[a-zA-Z]:[\\/]|[\\/])/.test(src);
 }
 
-/** 折叠重复分隔符，但保留 UNC 开头的两个反斜杠。 */
-function tidy(path: string): string {
+/** 相对路径怎么解析：
+ *  - `base` 是当前文档路径；给了就优先按文档所在目录解析；
+ *  - `rootRelative` 强制按库根（`![[…]]` 的写法）；
+ *  - 两者都没给时退回库根（旧行为）。 */
+export interface AssetLookup {
+  base?: string | null;
+  rootRelative?: boolean;
+}
+
+/** 去掉本地路径上的查询串与锚点：`a.svg#gh-light-mode-only` → `a.svg`。
+ *  `#` / `?` 不是本地文件名的一部分；GitHub 的明暗后缀只是显示开关。 */
+function stripSuffix(src: string): string {
+  const at = src.search(/[?#]/);
+  return at < 0 ? src : src.slice(0, at);
+}
+
+/** 解百分号转义（`a%20b.png` → `a b.png`）。非法转义（文件名里真有 `%`）原样返回。 */
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+function pushSegment(parts: string[], part: string, rooted: boolean): void {
+  if (!part || part === ".") return;
+  if (part !== "..") {
+    parts.push(part);
+    return;
+  }
+  const last = parts[parts.length - 1];
+  if (last && last !== "..") parts.pop();
+  else if (!rooted) parts.push(part);
+}
+
+/** 规范化 `.` / `..`，保留盘符、前导 `/` 与 UNC 前缀。 */
+function normalize(path: string): string {
   const unc = path.startsWith("//");
-  const body = path.replace(/\/{2,}/g, "/");
-  return unc ? `/${body}` : body;
+  const drive = /^[a-zA-Z]:/.test(path) ? path.slice(0, 2) : "";
+  const rest = unc || drive ? path.slice(2) : path;
+  const absolute = rest.startsWith("/");
+  const parts: string[] = [];
+  for (const part of rest.split("/")) pushSegment(parts, part, absolute || Boolean(drive));
+  const prefix = unc ? "//" : drive ? `${drive}/` : absolute ? "/" : "";
+  const body = parts.join("/");
+  if (!prefix) return body || ".";
+  return `${prefix}${body}`;
+}
+
+function dirOf(path: string): string {
+  const clean = path.replace(/\\/g, "/");
+  const at = clean.lastIndexOf("/");
+  if (at < 0) return "";
+  if (at === 0) return "/";
+  return clean.slice(0, at);
 }
 
 /** 站点前缀 → 仓库内相对路径。没命中返回 null。 */
@@ -55,20 +106,59 @@ function mapped(src: string): string | null {
   return null;
 }
 
+function rootJoin(rel: string): string {
+  return normalize(assetRoot ? `${assetRoot}/${rel}` : `/${rel}`);
+}
+
+function docJoin(base: string, rel: string): string {
+  const doc = base.replace(/\\/g, "/");
+  const dir = dirOf(doc);
+  const nested = dir ? `${dir}/${rel}` : rel;
+  if (isAbsolutePath(doc)) return normalize(nested);
+  return normalize(assetRoot ? `${assetRoot}/${nested}` : `/${nested}`);
+}
+
+/** 引用 → 候选磁盘绝对路径（按优先级）。
+ *
+ *  相对路径先按当前文档所在目录解析，再退回库根：文档在子目录里写
+ *  `./img.png` / `../assets/a.png` 是 Markdown 的常规写法，而旧笔记里
+ *  按库根写的 `assets/a.png` 也仍然能加载。远程地址返回空数组。 */
+export function assetPaths(src: string, lookup: AssetLookup = {}): string[] {
+  if (isRemote(src)) return [];
+  const raw = stripSuffix(src).replace(/\\/g, "/");
+  if (!raw) return [];
+  const local = decodePath(raw);
+
+  const prefix = mapped(local);
+  if (prefix !== null) return [normalize(assetRoot ? `${assetRoot}/${prefix}` : `/${prefix}`)];
+  if (isAbsolutePath(local)) return [normalize(local)];
+
+  const out: string[] = [];
+  const escapes = local === ".." || local.startsWith("../");
+  if (lookup.base && !lookup.rootRelative) out.push(docJoin(lookup.base, local));
+  // `../` 回退到库根会跑出仓库；它本来就只可能是文档相对写法
+  const root = escapes ? "" : rootJoin(local);
+  if (root && !out.includes(root)) out.push(root);
+  if (out.length === 0) out.push(rootJoin(local));
+  return out;
+}
+
 /** 引用 → 磁盘绝对路径。远程地址返回 null（没有本地文件可查）。 */
-export function assetPathOf(src: string): string | null {
-  if (isRemote(src)) return null;
-  const path = src.replace(/\\/g, "/");
-  const local = mapped(path) ?? path;
-  return tidy(isAbsolutePath(local) ? local : `${assetRoot}/${local}`);
+export function assetPathOf(src: string, lookup: AssetLookup = {}): string | null {
+  return assetPaths(src, lookup)[0] ?? null;
+}
+
+/** 引用 → 可加载的候选地址（按优先级）。远程地址与 data URL 原样返回。 */
+export function assetUrls(src: string, lookup: AssetLookup = {}): string[] {
+  if (isRemote(src)) return [src];
+  const paths = assetPaths(src, lookup);
+  if (paths.length === 0) return [src];
+  return paths.map((path) => (isDesktop ? convertFileSrc(path) : path));
 }
 
 /** 相对路径 → 可加载的地址。远程地址与 data URL 原样返回。 */
-export function resolveAsset(src: string): string {
-  if (isRemote(src)) return src;
-  const path = assetPathOf(src);
-  if (!path) return src;
-  return isDesktop ? convertFileSrc(path) : path;
+export function resolveAsset(src: string, lookup: AssetLookup = {}): string {
+  return assetUrls(src, lookup)[0] ?? src;
 }
 
 /** 图片扩展名。文件树据此决定"当图片看"还是"当文本编辑"。 */

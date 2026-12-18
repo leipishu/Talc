@@ -624,6 +624,15 @@
  * 所以样式必须挂在类上，不能跟着某个 Solid 组件走。
  */
 
+/* GitHub README 的明暗模式图片：`#gh-light-mode-only` / `#gh-dark-mode-only` */
+[data-theme="dark"] .is-light-only {
+  display: none;
+}
+[data-theme="light"] .is-dark-only,
+[data-theme="sepia"] .is-dark-only {
+  display: none;
+}
+
 .imgfail {
   display: inline-flex;
   align-items: center;

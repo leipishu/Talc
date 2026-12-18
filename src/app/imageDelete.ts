@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import { t } from "../i18n";
 import { assetProbe, revealPath, trashPath } from "../ipc";
 import { isDesktop } from "../ipc/desktop";
-import { assetPathOf, isRemote } from "../editor/assets";
+import { assetPathOf, isRemote, type AssetLookup } from "../editor/assets";
 import { currentMode } from "./modes/store";
 import { showToast } from "./store";
 import { refreshVault } from "./vault";
@@ -13,9 +13,13 @@ import { refreshVault } from "./vault";
  *  这里去动别人的磁盘。只有"库内、真实存在"的文件才提供"一并删除"。 */
 
 /** 这条引用背后的可删文件；远程、data URL、库外路径、不存在的文件都返回 null。 */
-export async function deletableFile(root: string | null, src: string): Promise<string | null> {
+export async function deletableFile(
+  root: string | null,
+  src: string,
+  lookup: AssetLookup = {},
+): Promise<string | null> {
   if (!root || !isDesktop || isRemote(src)) return null;
-  const path = assetPathOf(src);
+  const path = assetPathOf(src, lookup);
   if (!path || !inside(root, path)) return null;
   const size = await assetProbe(path).catch(() => null);
   return size === null ? null : path;
@@ -73,8 +77,8 @@ async function refreshAfterRemoval(): Promise<void> {
 }
 
 /** 在系统文件管理器里定位这张图（右键菜单用）。 */
-export function revealImage(src: string): void {
+export function revealImage(src: string, lookup: AssetLookup = {}): void {
   if (!isDesktop) return;
-  const path = assetPathOf(src);
+  const path = assetPathOf(src, lookup);
   if (path) void revealPath(path).catch(() => undefined);
 }

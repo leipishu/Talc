@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   assetLabel,
   assetName,
+  assetPaths,
   decodeUrl,
   isImagePath,
   assetPathOf,
@@ -89,5 +90,40 @@ describe("resolveAsset 的路径口径", () => {
     expect(assetLabel("assets/100%.png")).toBe("100%.png");
     // 解出来带分隔符的，仍然只显示最后一段
     expect(assetLabel("https://img.test/a%2Fb.jpg")).toBe("b.jpg");
+  });
+});
+
+describe("相对路径与 HTML 图片地址", () => {
+  it("锚点与查询串不进本地路径，百分号转义会解开", () => {
+    setAssetRoot("C:/vault");
+    expect(assetPathOf("docs/assets/feature-grid.svg#gh-light-mode-only")).toBe(
+      "C:/vault/docs/assets/feature-grid.svg",
+    );
+    expect(assetPathOf("docs/assets/feature-grid.svg#gh-dark-mode-only")).toBe(
+      "C:/vault/docs/assets/feature-grid.svg",
+    );
+    expect(assetPathOf("assets/a%20b.png?x=1")).toBe("C:/vault/assets/a b.png");
+  });
+
+  it("相对路径优先按文档目录解析，库根作为回退", () => {
+    setAssetRoot("C:/vault");
+    expect(assetPaths("assets/a.png", { base: "C:/vault/posts/2026/a.md" })).toEqual([
+      "C:/vault/posts/2026/assets/a.png",
+      "C:/vault/assets/a.png",
+    ]);
+    expect(assetPaths("../assets/a.png", { base: "C:/vault/posts/a.md" })).toEqual([
+      "C:/vault/assets/a.png",
+    ]);
+    expect(assetPaths("assets/a.png", { base: "docs/guide.md" })).toEqual([
+      "C:/vault/docs/assets/a.png",
+      "C:/vault/assets/a.png",
+    ]);
+  });
+
+  it("双链图片强制按库根解析", () => {
+    setAssetRoot("C:/vault");
+    expect(assetPaths("assets/a.png", { base: "C:/vault/posts/a.md", rootRelative: true })).toEqual(
+      ["C:/vault/assets/a.png"],
+    );
   });
 });
