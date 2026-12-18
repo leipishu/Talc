@@ -189,3 +189,21 @@
   color: var(--text-2);
   font-size: var(--fs-meta);
 }
+
+/* 格式栏大小滑杆：与滚轮改同一个值 */
+.toolbar-size {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toolbar-size__range {
+  width: 150px;
+  accent-color: var(--accent);
+}
+.toolbar-size__value {
+  min-width: 40px;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

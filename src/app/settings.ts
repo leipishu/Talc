@@ -10,7 +10,14 @@ import {
   type ThemeMode,
 } from "./settingsSchema";
 
-export { ACCENTS, MENU_ITEMS, sanitize } from "./settingsSchema";
+export {
+  ACCENTS,
+  MENU_ITEMS,
+  sanitize,
+  TOOLBAR_DOCKS,
+  TOOLBAR_SCALE_MAX,
+  TOOLBAR_SCALE_MIN,
+} from "./settingsSchema";
 export type {
   AccentName,
   AppearanceSettings,
@@ -26,6 +33,7 @@ export type {
   SettingsPatch,
   SizeName,
   TabSize,
+  ToolbarDock,
   ThemeMode,
   ThemeName,
   WidthName,

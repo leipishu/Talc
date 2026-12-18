@@ -13,6 +13,7 @@ import {
   IconTable,
   IconTask,
 } from "../../ui/icons";
+import { IconCodeBlock, IconFootnote, IconWiki } from "../../ui/formatIcons";
 
 /** 一条编辑命令：格式栏按钮、斜杠菜单、快捷键都读同一张表。
  *
@@ -46,11 +47,11 @@ export const EDITOR_COMMANDS: EditorCommand[][] = [
     { id: "task", label: "fmt.task", icon: IconTask },
   ],
   [
-    { id: "codeblock", label: "fmt.codeblock", text: "```" },
+    { id: "codeblock", label: "fmt.codeblock", icon: IconCodeBlock },
     { id: "table", label: "fmt.table", icon: IconTable },
     { id: "link", label: "fmt.link", icon: IconLinks },
-    { id: "footnote", label: "fmt.footnote", text: "[^1]" },
-    { id: "wiki", label: "fmt.wiki", text: "[[]]" },
+    { id: "footnote", label: "fmt.footnote", icon: IconFootnote },
+    { id: "wiki", label: "fmt.wiki", icon: IconWiki },
     { id: "rule", label: "fmt.rule", icon: IconRule },
   ],
 ];

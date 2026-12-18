@@ -269,13 +269,15 @@ export const IconCalendar = (p: Props) =>
 export const IconHome = (p: Props) =>
   svg(p, <path d="M2.6 7.4L8 2.8l5.4 4.6M4.2 6.6v6.6h7.6V6.6" />);
 
+/** 引用：一对实心引号。实心比描边更像排版里的引号，也不容易和列表图标混淆。 */
 export const IconQuote = (p: Props) =>
   svg(
     p,
-    <>
-      <path d="M3 5.5h4v3.2c0 1.6-1 2.6-2.6 3" />
-      <path d="M9 5.5h4v3.2c0 1.6-1 2.6-2.6 3" />
-    </>,
+    <path
+      d="M3 10.6V8.6c0-2.2 1.2-3.8 3.4-4.6l.6 1.2c-1.1.5-1.8 1.3-1.9 2.4H6.8v3zM9.4 10.6V8.6c0-2.2 1.2-3.8 3.4-4.6l.6 1.2c-1.1.5-1.8 1.3-1.9 2.4h1.7v3z"
+      fill="currentColor"
+      stroke="none"
+    />,
   );
 
 export const IconListUl = (p: Props) =>
@@ -293,8 +295,8 @@ export const IconListOl = (p: Props) =>
   svg(
     p,
     <>
-      <path d="M2.8 4.4h1v2.2M2.6 9.2c0-.5.4-.8.9-.8s.8.3.8.8c0 .7-1.7 1.1-1.7 2.2h1.9" />
-      <path d="M6.6 5h6.8M6.6 8h6.8M6.6 11h6.8" />
+      <path d="M3.4 3.6h1.2v3M3.2 9.4c0-.6.5-1 1.1-1s1 .4 1 1c0 .8-2.1 1.4-2.1 2.8h2.2" />
+      <path d="M7.4 5.2h6M7.4 8h6M7.4 10.8h6" />
     </>,
   );
 
@@ -302,9 +304,10 @@ export const IconTask = (p: Props) =>
   svg(
     p,
     <>
-      <rect x="2.2" y="3.6" width="4" height="4" rx="1" />
-      <path d="M3.2 5.6l.9.9 1.6-1.7M8.4 5.6h5.4M8.4 10.4h5.4" />
-      <rect x="2.2" y="8.4" width="4" height="4" rx="1" />
+      <rect x="2.2" y="3.2" width="4.4" height="4.4" rx="1.3" />
+      <path d="M3.4 5.4l1 1 1.7-1.9" />
+      <rect x="2.2" y="8.6" width="4.4" height="4.4" rx="1.3" />
+      <path d="M9.2 5.4h4.4M9.2 10.8h4.4" />
     </>,
   );
 

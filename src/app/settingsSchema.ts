@@ -1,4 +1,5 @@
 import type { FormatAction } from "../editor/format";
+import { SCALE_MAX, SCALE_MIN } from "../editor/kit/toolbarDock";
 
 /** 设置的形状、默认值与逐字段收敛。运行时状态与持久化在 `settings.ts`，
  *  这里只放纯数据与纯函数，方便单独测试与守住单文件行数预算。 */
@@ -16,6 +17,14 @@ export type Density = "compact" | "standard";
 export type Motion = "system" | "full" | "reduced";
 export type AutosaveDelay = 1000 | 2000 | 5000;
 export type TabSize = 2 | 4;
+/** 格式栏停靠位置：顶部（默认，正文上方居中）/ 左侧 / 右侧 / 底部 */
+export type ToolbarDock = "top" | "left" | "right" | "bottom";
+export const TOOLBAR_DOCKS: ToolbarDock[] = ["top", "left", "right", "bottom"];
+/** 格式栏缩放范围：定义在格式栏模块里，设置页与滚轮共用同一组边界 */
+export {
+  SCALE_MAX as TOOLBAR_SCALE_MAX,
+  SCALE_MIN as TOOLBAR_SCALE_MIN,
+} from "../editor/kit/toolbarDock";
 
 /** 只有右键菜单才有的动作：工具栏上不存在剪切/复制这类按钮。 */
 export type ContextEditAction = "cut" | "copy" | "paste" | "selectAll";
@@ -78,6 +87,9 @@ export interface EditorSettings {
   previewOpen: boolean;
   /** 工具栏与右键菜单里显示哪些语法，逐项开关；缺省全开 */
   formatItems: Record<MenuItemId, boolean>;
+  /** 格式栏停靠位置与缩放：拖动、滚轮或设置页都会写这两个字段 */
+  toolbarDock: ToolbarDock;
+  toolbarScale: number;
 }
 
 export interface ImmersiveSettings {
@@ -162,6 +174,8 @@ const DEFAULTS: AppSettings = {
     closeBrackets: true,
     previewOpen: true,
     formatItems: allMenuItems(),
+    toolbarDock: "top",
+    toolbarScale: 1,
   },
   immersive: {
     fullscreen: true,
@@ -190,6 +204,13 @@ function numberOneOf<T extends number>(value: unknown, allowed: readonly T[], fa
   return typeof value === "number" && (allowed as readonly number[]).includes(value)
     ? (value as T)
     : fallback;
+}
+
+/** 缩放：坏值回默认，越界夹回范围，保留两位小数 */
+function scaleOf(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  const clamped = Math.min(SCALE_MAX, Math.max(SCALE_MIN, value));
+  return Math.round(clamped * 100) / 100;
 }
 
 export function object(value: unknown): Record<string, unknown> {
@@ -264,6 +285,8 @@ export function sanitize(raw: unknown): AppSettings {
       previewOpen: bool(editor.previewOpen, DEFAULTS.editor.previewOpen),
       // 旧键名（contextItems）读一次就够，之后只认 formatItems
       formatItems: sanitizeFormatItems(editor.formatItems ?? editor.contextItems),
+      toolbarDock: isOneOf(editor.toolbarDock, TOOLBAR_DOCKS, DEFAULTS.editor.toolbarDock),
+      toolbarScale: scaleOf(editor.toolbarScale, DEFAULTS.editor.toolbarScale),
     },
     immersive: sanitizeImmersive(root.immersive),
     keybindings: sanitizeKeybindings(root.keybindings),

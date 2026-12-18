@@ -1,4 +1,13 @@
-import { settings, updateSettings, type MenuItemId, type DefaultView } from "../../../app/settings";
+import {
+  settings,
+  updateSettings,
+  TOOLBAR_SCALE_MAX,
+  TOOLBAR_SCALE_MIN,
+  type DefaultView,
+  type MenuItemId,
+  type ToolbarDock,
+} from "../../../app/settings";
+import { SCALE_STEP } from "../../../editor/kit/toolbarDock";
 import { For } from "solid-js";
 import { t, type MessageKey } from "../../../i18n";
 import { BLOCK_ENTRIES, EDIT_ENTRIES, INLINE_ENTRIES } from "../../shell/menuCatalog";
@@ -118,10 +127,49 @@ function FormatMenuSection() {
   );
 }
 
+/** 格式栏的停靠位置与大小：与拖动 / 滚轮改的是同一份设置。 */
+function ToolbarSection() {
+  const scale = () => settings().editor.toolbarScale;
+  return (
+    <Section title={t("settings.toolbar")}>
+      <Row label={t("settings.toolbarDock")} hint={t("settings.toolbarDockHint")}>
+        <Segmented
+          value={settings().editor.toolbarDock}
+          options={[
+            { id: "top" as const, label: t("settings.toolbarDockTop") },
+            { id: "left" as const, label: t("settings.toolbarDockLeft") },
+            { id: "right" as const, label: t("settings.toolbarDockRight") },
+            { id: "bottom" as const, label: t("settings.toolbarDockBottom") },
+          ]}
+          onPick={(id) => updateSettings({ editor: { toolbarDock: id as ToolbarDock } })}
+        />
+      </Row>
+      <Row label={t("settings.toolbarScale")} hint={t("settings.toolbarScaleHint")}>
+        <div class="toolbar-size">
+          <input
+            class="toolbar-size__range"
+            type="range"
+            min={TOOLBAR_SCALE_MIN}
+            max={TOOLBAR_SCALE_MAX}
+            step={SCALE_STEP}
+            value={scale()}
+            aria-label={t("settings.toolbarScale")}
+            onInput={(event) =>
+              updateSettings({ editor: { toolbarScale: Number(event.currentTarget.value) } })
+            }
+          />
+          <span class="toolbar-size__value">{Math.round(scale() * 100)}%</span>
+        </div>
+      </Row>
+    </Section>
+  );
+}
+
 export function EditorSettings() {
   return (
     <>
       <EditorBasics />
+      <ToolbarSection />
       <EditorBehavior />
       <FormatMenuSection />
     </>
