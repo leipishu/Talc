@@ -127,3 +127,33 @@ jobs:
           name: ui-bench-report
           path: .perf/ui-last.json
           if-no-files-found: ignore
+
+  # 依赖许可门禁从 PR 挪到夜间：先只报告，确认现状后再收紧为失败。
+  licenses:
+    name: licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans
+          log-level: warn
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: frontend licenses
+        run: pnpm licenses list --prod

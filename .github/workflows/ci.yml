@@ -1,75 +1,89 @@
 name: ci
 
+# 分层 CI 链：changes 判定 → fast 静态门禁 → 测试/构建并行 → budgets 与
+# app-matrix 收口 → ci-pass 单一聚合检查。ci-pass 是唯一需要写进分支保护的检查。
+
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
-  # 只改文档的 PR 不值得开 Windows runner。这里算一次「除文档外有没有改动」，
-  # 比给整个工作流加 paths-ignore 稳：触发被整体跳过时，必需检查会一直挂起，
-  # PR 反而卡在"等待状态"上。
   changes:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      web: ${{ steps.diff.outputs.web }}
+      rust: ${{ steps.diff.outputs.rust }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - id: diff
         shell: bash
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
-          # 新分支、force push 之后 before 可能是空值或已不存在的提交
-          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          # 新分支 / force push 后 before 可能不存在：按全量处理，别把检查静默跳过。
+          if [ -z "${BASE:-}" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            printf 'code=true\nweb=true\nrust=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # 用 merge-base：PR 期间 base 分支可能前进，直接 diff base..HEAD 会把别人的改动算进来
-          COMMON="$(git merge-base "$BASE" HEAD 2>/dev/null || echo "$BASE")"
-          if git diff --quiet "$COMMON" HEAD -- . ':(exclude)docs/**' ':(exclude)**/*.md'; then
-            echo "code=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          fi
+          COMMON="$(git merge-base "$BASE" HEAD 2>/dev/null || printf '%s' "$BASE")"
+          files="$(git diff --name-only "$COMMON" HEAD)"
+          web=false
+          rust=false
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              docs/*|*.md|README*|AGENTS.md) ;;
+              .github/workflows/*|.github/dependabot.yml|.github/scripts/*)
+                web=true
+                rust=true
+                ;;
+              src/*|package.json|pnpm-lock.yaml|vite.config.*|tsconfig*|index.html|tools/bundle-*|tools/boot-*)
+                web=true
+                ;;
+              src-tauri/*|Cargo.toml|Cargo.lock|.cargo/*)
+                rust=true
+                ;;
+              *)
+                web=true
+                rust=true
+                ;;
+            esac
+          done <<< "$files"
+          code=false
+          if [ "$web" = true ] || [ "$rust" = true ]; then code=true; fi
+          printf 'code=%s\nweb=%s\nrust=%s\n' "$code" "$web" "$rust" >> "$GITHUB_OUTPUT"
 
-  # 行数棘轮与错误码生成：只读文件、只跑 node 脚本，1 秒内跑完，不需要工具链。
-  budgets:
-    name: budgets
+  fast:
+    name: fast
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
         with:
-          node-version: 22
-
-      - name: rust file budget
-        run: node tools/line-budget.mjs
-
-      # 前端码表是从 codes.rs 生成的：产物落后于源码就失败，顺带校验两个语言包的覆盖
-      - name: error codes
-        run: node tools/error-codes.mjs --check
-
-  web:
-    name: web
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
 
@@ -80,77 +94,162 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: lint
-        run: pnpm lint
+      - name: static checks
+        run: pnpm ci:fast
 
-      - name: format
-        run: pnpm format:check
+      - name: commitlint
+        if: github.event_name == 'pull_request'
+        run: >-
+          pnpm exec commitlint
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+          --verbose
 
-      # vitest 的纯逻辑单测。--if-present：测试夹具与 CI 改动分开落地时也能先合这个 PR
-      - name: test
-        run: pnpm run --if-present test
+  web-test:
+    name: web-test
+    needs: [changes, fast]
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      # build 脚本是 `tsc --noEmit && vite build`：typecheck 已经在这里跑过，
-      # 不再单独排一步，省一次全量 tsc。
-      - name: build
-        run: pnpm build
+      - uses: pnpm/action-setup@v6
 
-      - name: bundle budget
-        run: pnpm bench:bundle:check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
 
-      # 启动基准：只硬判请求数与字节数（确定性）。耗时在共享 runner 上抖得厉害，
-      # 本地想看时间门禁用 --enforce-timing。
-      - name: boot budget
-        run: |
-          npx vite preview --port 5184 --strictPort &
-          for i in $(seq 1 60); do
-            curl -sf -o /dev/null http://localhost:5184/ && break
-            sleep 1
-          done
-          node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
+      - run: pnpm install --frozen-lockfile
 
-  # 格式化、lint 与单测都不依赖 Windows：`talc` 之外的 crate 只用到 serde / git2 /
-  # notify 这些可移植依赖。放到 Ubuntu 上跑，Windows runner 只留给真正需要 WebView2 的应用壳。
-  rust-lint:
-    name: rust-lint
+      - name: unit tests
+        run: pnpm test:unit
+
+      - name: coverage
+        run: pnpm test:coverage
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-web
+          path: coverage/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  rust-test:
+    name: rust-test
+    needs: [changes, fast]
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: format
-        run: cargo fmt --all -- --check
+      - uses: pnpm/action-setup@v6
 
-      - name: clippy
-        run: cargo clippy --workspace --exclude talc --all-targets -- -D warnings
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
 
-      # 绑定的唯一事实源是 Rust 结构体：重新导出后工作区必须没有 diff，
-      # 否则说明有人改了字段却没提交 `src/ipc/bindings`。
+      - run: pnpm install --frozen-lockfile
+
+      - name: crate tests
+        run: pnpm test:rust
+
+      # 绑定的事实源是 Rust 结构体：重新导出后工作区必须没有 diff。
       - name: ipc bindings
         run: |
-          cargo test --workspace --exclude talc export_bindings
+          cargo test --workspace --exclude talc export_bindings --quiet
           git diff --exit-code -- src/ipc/bindings
 
-      # 显式列 crate 列表会随着新增 crate 过期：按 workspace 跑，--exclude 只去掉应用壳。
-      - name: test crates
-        run: cargo test --workspace --exclude talc
+  web-build:
+    name: web-build
+    needs: [changes, fast]
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-  # 应用壳要链接 WebView2，只能在 Windows 上编译。`generate_context!` 会嵌入 dist，
-  # 所以前端必须先构建。这里用 clippy 覆盖 `cargo check`，顺带把应用壳的 lint 也做了。
-  rust-app:
-    name: rust-app
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: build
+        run: pnpm build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  budgets:
+    name: budgets
+    needs: [changes, web-build]
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: bundle budget
+        run: pnpm test:budget
+
+      # 耗时在共享 runner 上抖得厉害，boot-bench 只硬判请求数与字节数。
+      - name: boot budget
+        run: |
+          pnpm exec vite preview --port 5184 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://localhost:5184/; then break; fi
+            sleep 1
+          done
+          node tools/boot-bench.mjs --url http://localhost:5184/ --enforce
+
+  app-matrix:
+    name: app-matrix
+    needs: [changes, web-build, rust-test]
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.draft
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -158,6 +257,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -166,60 +270,48 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      - name: build frontend
-        run: pnpm build
 
       - name: clippy app shell
         run: cargo clippy -p talc --all-targets -- -D warnings
 
-  # 依赖许可门禁，先只报告（continue-on-error），确认现状后再收紧为失败。
-  licenses:
-    name: licenses
+      - name: app shell tests
+        run: cargo test -p talc
+
+  ci-pass:
+    name: ci-pass
+    needs: [changes, fast, web-test, rust-test, web-build, budgets, app-matrix]
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
+    timeout-minutes: 5
+    env:
+      CODE: ${{ needs.changes.outputs.code }}
+      DRAFT: ${{ github.event.pull_request.draft }}
+      CHANGES: ${{ needs.changes.result }}
+      FAST: ${{ needs.fast.result }}
+      WEB_TEST: ${{ needs.web-test.result }}
+      RUST_TEST: ${{ needs.rust-test.result }}
+      WEB_BUILD: ${{ needs.web-build.result }}
+      BUDGETS: ${{ needs.budgets.result }}
+      APP_MATRIX: ${{ needs.app-matrix.result }}
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check licenses bans
-          log-level: warn
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: frontend licenses
-        run: pnpm licenses list --prod
-
-  commits:
-    name: commits
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      # 只要 commitlint，不要 lefthook 装钩子那套 postinstall
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: commitlint
-        run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+      - name: aggregate
+        shell: bash
+        run: |
+          failed=0
+          check() {
+            if [ "$2" != "success" ]; then
+              echo "::error::$1=$2"
+              failed=1
+            fi
+          }
+          check changes "$CHANGES"
+          check fast "$FAST"
+          if [ "$CODE" = "true" ] && [ "$DRAFT" != "true" ]; then
+            check web-test "$WEB_TEST"
+            check rust-test "$RUST_TEST"
+            check web-build "$WEB_BUILD"
+            check budgets "$BUDGETS"
+            check app-matrix "$APP_MATRIX"
+          fi
+          if [ "$failed" -ne 0 ]; then exit 1; fi
+          echo "ci-pass"
