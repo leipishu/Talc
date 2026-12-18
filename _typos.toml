@@ -1,0 +1,12 @@
+# typos 的误报白名单：这些都是领域术语或固定字面量，不是拼写错误。
+# 改这里之前先跑 `typos`，确认命中确实是误报再补，别用它压掉真实错别字。
+
+[default.extend-words]
+# NSIS 的 StrCpy 是 Windows 安装器脚本的固定指令
+Cpy = "Cpy"
+# TeX 的 \oint 是环路积分命令，DOCX 符号表按名字索引它
+oint = "oint"
+# git diff 的“既改又删”类型在编辑器内外是同一个协议值
+moddel = "moddel"
+# 模糊匹配的测试夹具：刻意用与 abc 相近但不是词的字符串
+abd = "abd"

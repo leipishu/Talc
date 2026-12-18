@@ -94,6 +94,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # 误报白名单在根目录 _typos.toml；只改文档也要跑，拼写错误没有代码/文档之分。
+      - name: typos
+        uses: crate-ci/typos@v1.53.0
+
       - name: static checks
         run: pnpm ci:fast
 
@@ -171,6 +175,41 @@ jobs:
         run: |
           cargo test --workspace --exclude talc export_bindings --quiet
           git diff --exit-code -- src/ipc/bindings
+
+  # 与 rust-test 并行，不等测试结果：覆盖率本身是测量，不是第二道门禁。
+  rust-coverage:
+    name: rust-coverage
+    needs: [changes, fast]
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: coverage
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+
+      - name: measure
+        run: cargo llvm-cov --workspace --exclude talc --lcov --output-path lcov.info
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-rust
+          path: lcov.info
+          retention-days: 3
+          if-no-files-found: ignore
 
   web-build:
     name: web-build
@@ -271,7 +310,7 @@ jobs:
 
   ci-pass:
     name: ci-pass
-    needs: [changes, fast, web-test, rust-test, web-build, budgets, app-matrix]
+    needs: [changes, fast, web-test, rust-test, rust-coverage, web-build, budgets, app-matrix]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -282,6 +321,7 @@ jobs:
       FAST: ${{ needs.fast.result }}
       WEB_TEST: ${{ needs.web-test.result }}
       RUST_TEST: ${{ needs.rust-test.result }}
+      RUST_COVERAGE: ${{ needs.rust-coverage.result }}
       WEB_BUILD: ${{ needs.web-build.result }}
       BUDGETS: ${{ needs.budgets.result }}
       APP_MATRIX: ${{ needs.app-matrix.result }}
@@ -301,6 +341,7 @@ jobs:
           if [ "$CODE" = "true" ] && [ "$DRAFT" != "true" ]; then
             check web-test "$WEB_TEST"
             check rust-test "$RUST_TEST"
+            check rust-coverage "$RUST_COVERAGE"
             check web-build "$WEB_BUILD"
             check budgets "$BUDGETS"
             check app-matrix "$APP_MATRIX"
