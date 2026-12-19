@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createResource, createSignal } from "solid-js";
+import { For, Show, Suspense, createMemo, createResource, createSignal, lazy } from "solid-js";
 import type { GraphData } from "../../ipc/notes";
 import { t } from "../../i18n";
 import * as api from "../index/api";
@@ -7,7 +7,6 @@ import { openPath } from "../links/open";
 import { activeTab } from "../store/tabs";
 import { relativeOf } from "../fs";
 import { workspace } from "../store/workspace";
-import { GraphCanvas } from "./GraphCanvas";
 import { GraphMenu } from "./menu";
 import { closeGraph, filters, patchFilters } from "./store";
 
@@ -17,6 +16,11 @@ import { closeGraph, filters, patchFilters } from "./store";
  *  "先拿全图再过滤"——那样一万篇的库每改一个开关都要重传几 MB。 */
 
 const EMPTY: GraphData = { nodes: [], edges: [] };
+
+/** 画布引擎与启动台图谱共用；按需加载，不进入笔记首屏的静态闭包。 */
+const GraphCanvas = lazy(() =>
+  import("./GraphCanvas").then((module) => ({ default: module.GraphCanvas })),
+);
 
 function Toggle(props: { on: boolean; label: string; disabled?: boolean; onClick: () => void }) {
   return (
@@ -105,15 +109,24 @@ function GraphStage(props: {
           </div>
         }
       >
-        <GraphCanvas
-          nodes={props.data.nodes}
-          edges={props.data.edges}
-          centerId={props.center}
-          activeId={props.activeId}
-          onOpen={props.onOpen}
-          onLocal={(id) => patchFilters({ focus: id, depth: filters().depth || 1 })}
-          onMenu={props.onMenu}
-        />
+        <Suspense
+          fallback={
+            <div class="nempty">
+              <p class="nempty__title">{t("embed.loading")}</p>
+            </div>
+          }
+        >
+          <GraphCanvas
+            root={workspace.vault ?? ""}
+            nodes={props.data.nodes}
+            edges={props.data.edges}
+            centerId={props.center}
+            activeId={props.activeId}
+            onOpen={props.onOpen}
+            onLocal={(id) => patchFilters({ focus: id, depth: filters().depth || 1 })}
+            onMenu={props.onMenu}
+          />
+        </Suspense>
       </Show>
     </div>
   );

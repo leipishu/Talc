@@ -28,6 +28,7 @@ function handlers(get: () => Engine | null) {
 }
 
 export function GraphCanvas(props: {
+  root: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
   centerId: string | null;
