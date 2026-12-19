@@ -1,5 +1,5 @@
 import { createMemo, createSignal } from "solid-js";
-import { workspaces } from "../../app/workspaces";
+import { workspaces, type WorkspaceEntry } from "../../app/workspaces";
 import {
   compareEntries,
   excludeLatest,
@@ -8,6 +8,9 @@ import {
   latestOf,
   type Filter,
 } from "./data";
+import { readTableMode, writeTableMode, type TableMode } from "./tableMode";
+
+export type { TableMode } from "./tableMode";
 
 export type LauncherView = "cards" | "minimal";
 
@@ -23,13 +26,35 @@ function readView(): LauncherView {
   }
 }
 
+function countEntries(list: WorkspaceEntry[]): Record<Filter, number> {
+  const out: Record<Filter, number> = {
+    all: list.length,
+    blog: 0,
+    notes: 0,
+    simple: 0,
+    pinned: 0,
+    writing: 0,
+  };
+  for (const entry of list) {
+    out[entry.mode] += 1;
+    if (entry.pinned) out.pinned += 1;
+  }
+  return out;
+}
+
 /** 启动台的全部视图状态。逻辑留在组件之外，组件只负责画。 */
 export function createLauncherState() {
   const [query, setQuery] = createSignal("");
   const [filter, setFilter] = createSignal<Filter>("all");
   const [selected, setSelected] = createSignal<string | null>(null);
   const [view, setViewSignal] = createSignal<LauncherView>(readView());
+  const [tableMode, setTableMode] = createSignal<TableMode>(readTableMode());
   const [editing, setEditing] = createSignal(false);
+
+  const setTable = (next: TableMode) => {
+    setTableMode(next);
+    writeTableMode(next);
+  };
 
   const setView = (next: LauncherView) => {
     setViewSignal(next);
@@ -46,12 +71,7 @@ export function createLauncherState() {
     setSelected(null);
   };
 
-  const counts = createMemo<Record<Filter, number>>(() => {
-    const out: Record<Filter, number> = { all: 0, blog: 0, notes: 0, simple: 0 };
-    for (const entry of workspaces()) out[entry.mode] += 1;
-    out.all = workspaces().length;
-    return out;
-  });
+  const counts = createMemo(() => countEntries(workspaces()));
 
   const latest = createMemo(() => latestOf(workspaces()));
   const sorted = createMemo(() => [...workspaces()].sort(compareEntries));
@@ -66,6 +86,8 @@ export function createLauncherState() {
   return {
     view,
     setView,
+    tableMode,
+    setTable,
     editing,
     setEditing,
     clearFilters,

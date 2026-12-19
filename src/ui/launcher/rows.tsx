@@ -3,7 +3,7 @@ import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
 import type { WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { IconBookmark, IconX } from "../icons";
+import { IconBookmark, IconStar, IconX } from "../icons";
 import { ago, docOf, metaOf } from "./data";
 
 /** 继续上次：列表第一行，书脊 + 底色 + 主按钮，与普通行共用同一套网格。 */
@@ -53,11 +53,15 @@ export function ContinueRow(props: {
   );
 }
 
-function RowActions(props: { entry: WorkspaceEntry; onPin: () => void; onRemove: () => void }) {
+export function RowActions(props: {
+  entry: WorkspaceEntry;
+  onPin: () => void;
+  onRemove: () => void;
+}) {
   return (
     <span class="ws-row__acts">
       <button
-        class="ws-act"
+        class="ws-act ui-hit"
         classList={{ "is-on": props.entry.pinned }}
         title={props.entry.pinned ? t("launcher.unpin") : t("launcher.pin")}
         onClick={(event) => {
@@ -65,17 +69,17 @@ function RowActions(props: { entry: WorkspaceEntry; onPin: () => void; onRemove:
           props.onPin();
         }}
       >
-        <IconBookmark size={13} />
+        <IconStar size={12} />
       </button>
       <button
-        class="ws-act ws-act--danger"
+        class="ws-act ui-hit"
         title={t("launcher.remove")}
         onClick={(event) => {
           event.stopPropagation();
           props.onRemove();
         }}
       >
-        <IconX size={12} />
+        <IconX size={11} />
       </button>
     </span>
   );

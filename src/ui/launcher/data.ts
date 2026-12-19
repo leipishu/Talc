@@ -3,9 +3,10 @@ import { parentOf, relativeTo } from "../../app/paths";
 import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { locale, t } from "../../i18n";
 
-export type Filter = "all" | ModeId;
+/** 工作台的活动栏筛选：主页、三种模式、收藏与写作记录共用这一个来源。 */
+export type Filter = "all" | ModeId | "pinned" | "writing";
 
-export const FILTERS: Filter[] = ["all", ...MODE_IDS];
+export const FILTERS: Filter[] = ["all", "pinned", ...MODE_IDS];
 
 /** 相对时间交给 Intl：中文「昨天」、英文「yesterday」都由平台给，不用维护一份词表。 */
 export function ago(ts: number): string {
@@ -79,7 +80,9 @@ export function filterEntries(
 ): WorkspaceEntry[] {
   const q = query.trim().toLowerCase();
   return list.filter((entry) => {
-    if (filter !== "all" && entry.mode !== filter) return false;
+    if (filter === "writing") return false;
+    if (filter === "pinned" && !entry.pinned) return false;
+    if (filter !== "all" && filter !== "pinned" && entry.mode !== filter) return false;
     if (!q) return true;
     return (
       entry.name.toLowerCase().includes(q) ||
@@ -100,7 +103,10 @@ export function latestOf(list: WorkspaceEntry[], mode?: ModeId): WorkspaceEntry 
 /** 继续写不参与搜索：搜索的是仓库名，不该把「继续」整块藏掉。 */
 export function isLatestVisible(latest: WorkspaceEntry | null, filter: Filter): boolean {
   if (!latest) return false;
-  return filter === "all" || latest.mode === filter;
+  if (filter === "all") return true;
+  if (filter === "pinned") return latest.pinned;
+  if (filter === "writing") return false;
+  return latest.mode === filter;
 }
 
 export function excludeLatest(

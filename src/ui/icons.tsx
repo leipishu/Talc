@@ -98,7 +98,9 @@ export const IconTag = (p: Props) =>
 
 /** 书签：书脊上那条折角 */
 export const IconBookmark = (p: Props) => svg(p, <path d="M4.5 2.8h7v10.4L8 10.6l-3.5 2.6z" />);
-
+/** 置顶星标：工作台只在已收藏的条目上点亮。 */
+// prettier-ignore
+export const IconStar = (p: Props) => svg(p, <path d="M8 2.2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4L2.2 6.5l4-.6z" />);
 export const IconPlus = (p: Props) => svg(p, <path d="M8 3.5v9M3.5 8h9" />);
 
 export const IconFolder = (p: Props) => svg(p, <path d="M2.5 4.5h4l1.4 1.8h5.6v6.2h-11z" />);
@@ -151,8 +153,8 @@ export const IconSun = (p: Props) =>
     </>,
   );
 
-export const IconMoon = (p: Props) =>
-  svg(p, <path d="M12.6 9.4A5.2 5.2 0 0 1 6.6 3.4 5.2 5.2 0 1 0 12.6 9.4Z" />);
+// prettier-ignore
+export const IconMoon = (p: Props) => svg(p, <path d="M12.6 9.4A5.2 5.2 0 0 1 6.6 3.4 5.2 5.2 0 1 0 12.6 9.4Z" />);
 
 export const IconBranch = (p: Props) =>
   svg(
