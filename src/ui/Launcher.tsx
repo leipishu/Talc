@@ -1,4 +1,4 @@
-import { Match, Show, Switch, createEffect } from "solid-js";
+import { Match, Switch, createEffect } from "solid-js";
 import { workspaceKey } from "../app/workspaces";
 import { ActivityBar } from "./launcher/activityBar";
 import { createLauncherActions, type LauncherActions } from "./launcher/actions";
@@ -46,33 +46,36 @@ function useWorkspaceSelection(state: LauncherState) {
 export function Launcher() {
   const state = createLauncherState();
   const actions = createLauncherActions(state);
-  let searchEl: HTMLInputElement | undefined;
-  useLauncherKeys(state, actions, () => searchEl);
+  let sideSearchEl: HTMLInputElement | undefined;
+  let topSearchEl: HTMLInputElement | undefined;
+  // 侧栏常驻挂载以复用笔记/博客同款的滑入动画；搜索框按当前页取，避免聚焦到隐藏的那一栏。
+  useLauncherKeys(state, actions, () => {
+    if (state.page() === "workspaces") return sideSearchEl;
+    if (state.page() === "home") return topSearchEl;
+    return undefined;
+  });
   const ensureSelection = useWorkspaceSelection(state);
 
   const changePage = (page: LauncherPage) => {
     state.setPage(page);
-    if (page === "journal") searchEl = undefined;
-    else ensureSelection();
+    if (page !== "journal") ensureSelection();
   };
 
   return (
-    <div class="ws wtb">
+    <div class="ws wtb" classList={{ "side-off": state.page() !== "workspaces" }}>
       <ActivityBar page={state.page()} onPage={changePage} />
-      <Show when={state.page() === "workspaces"}>
-        <WorkspaceList
-          state={state}
-          actions={actions}
-          onRef={(el) => {
-            searchEl = el;
-          }}
-        />
-      </Show>
+      <WorkspaceList
+        state={state}
+        actions={actions}
+        onRef={(el) => {
+          sideSearchEl = el;
+        }}
+      />
       <div class="ws__main">
         <Toolbar
           state={state}
           onRef={(el) => {
-            searchEl = el;
+            topSearchEl = el;
           }}
         />
         <main class="wtb-main">
