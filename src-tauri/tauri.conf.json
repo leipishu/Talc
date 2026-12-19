@@ -52,8 +52,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "icons/md-file-light.ico": "md-file-light.ico",
-      "icons/md-file-dark.ico": "md-file-dark.ico"
+      "icons/md-file-light.ico": "md-file-light.ico"
     },
     "windows": {
       "nsis": {

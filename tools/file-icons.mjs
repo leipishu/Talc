@@ -3,8 +3,8 @@
 //
 //   pnpm gen:file-icons
 //
-// 为什么不用 `tauri icon`：那条命令吃的是方形应用图标，只会生成一套，
-// 而这里要的是"文档形状"的两套（浅色 / 深色），尺寸也只到 256。
+// 为什么不用 `tauri icon`：那条命令吃的是方形应用图标，生成的是方形，
+// 而这里要的是"文档形状"，尺寸也只到 256。图标只有浅色一套。
 //
 // 光栅化借本机 Chrome：SVG 由浏览器按目标尺寸重绘，比先渲大图再缩更干净；
 // 每一档都从同一个矢量源重画，16 像素那档才不会糊成一团。ICO 容器按
@@ -21,7 +21,6 @@ const SIZES = [16, 24, 32, 48, 64, 128, 256];
 
 const VARIANTS = [
   { svg: "src-tauri/icons/file/md-file-light.svg", ico: "src-tauri/icons/md-file-light.ico" },
-  { svg: "src-tauri/icons/file/md-file-dark.svg", ico: "src-tauri/icons/md-file-dark.ico" },
 ];
 
 const CANDIDATES = [
