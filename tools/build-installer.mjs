@@ -64,7 +64,6 @@ function pack(from, name) {
 const files = [
   pack(appExe, `talc${exe}`),
   pack(join(root, "src-tauri", "icons", "md-file-light.ico"), "md-file-light.ico"),
-  pack(join(root, "src-tauri", "icons", "md-file-dark.ico"), "md-file-dark.ico"),
   pack(join(uninstallDir, "target", "release", `talc-uninstall${exe}`), `talc-uninstall${exe}`),
 ];
 writeFileSync(join(payload, "manifest.json"), JSON.stringify({ version, files }));

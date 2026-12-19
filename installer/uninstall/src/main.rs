@@ -84,7 +84,7 @@ fn main() {
     reg_delete(r"HKCU\Software\leipishu\Talc");
 
     // 程序文件
-    for name in ["talc.exe", "md-file-light.ico", "md-file-dark.ico"] {
+    for name in ["talc.exe", "md-file-light.ico"] {
         remove_file(&dir.join(name));
     }
 

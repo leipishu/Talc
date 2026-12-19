@@ -17,7 +17,6 @@ use winreg::RegKey;
 
 const TALC_BR: &[u8] = include_bytes!("../payload/talc.exe.br");
 const ICON_LIGHT_BR: &[u8] = include_bytes!("../payload/md-file-light.ico.br");
-const ICON_DARK_BR: &[u8] = include_bytes!("../payload/md-file-dark.ico.br");
 const UNINSTALLER_BR: &[u8] = include_bytes!("../payload/talc-uninstall.exe.br");
 const MANIFEST: &str = include_str!("../payload/manifest.json");
 const APP_CONFIG: &str = include_str!("../../../src-tauri/tauri.conf.json");
@@ -373,7 +372,7 @@ fn clean_previous_dir(previous: &str, current: &Path) {
     if old == current || !old.is_dir() {
         return;
     }
-    for name in ["talc.exe", "md-file-light.ico", "md-file-dark.ico", "talc-uninstall.exe"] {
+    for name in ["talc.exe", "md-file-light.ico", "talc-uninstall.exe"] {
         let _ = fs::remove_file(old.join(name));
     }
     let _ = fs::remove_dir(&old);
@@ -408,7 +407,6 @@ fn run_install(
 
     emit_progress(app, 62, "正在写入文件图标…");
     write_payload(&dir_path.join("md-file-light.ico"), ICON_LIGHT_BR)?;
-    write_payload(&dir_path.join("md-file-dark.ico"), ICON_DARK_BR)?;
 
     emit_progress(app, 68, "正在写入卸载程序…");
     write_payload(&dir_path.join("talc-uninstall.exe"), UNINSTALLER_BR)?;

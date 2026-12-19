@@ -1,26 +1,17 @@
 import { Show, createSignal, onMount } from "solid-js";
-import { fileIcon, pickFileIcon } from "../../../app/integration";
 import { showToast } from "../../../app/store";
-import { t, type MessageKey } from "../../../i18n";
+import { t } from "../../../i18n";
 import {
   fileAssocApply,
   fileAssocStatus,
   isDesktop,
   openDefaultApps,
   type Association,
-  type FileIconStyle,
 } from "../../../ipc";
 import { errorText } from "../../../notes/errors";
 import { Button } from "../../kit/core/Button";
-import { Segmented } from "../../kit/core/Segmented";
 import { Toggle } from "../../kit/core/Toggle";
 import { Empty, Row, Section } from "../controls";
-
-/** 图标风格：与 `src-tauri/icons/md-file-*.ico` 两份资源同名。 */
-const STYLES: { id: FileIconStyle; label: MessageKey }[] = [
-  { id: "light", label: "settings.fileIconLight" },
-  { id: "dark", label: "settings.fileIconDark" },
-];
 
 /** 关联状态那一行：已设为默认就打勾，否则给按钮。
  *
@@ -52,18 +43,6 @@ function AssocRow(props: { assoc: Association | null; busy: boolean; onConnect: 
   );
 }
 
-function IconRow(props: { onPick: (style: FileIconStyle) => void }) {
-  return (
-    <Row label={t("settings.fileIcon")} hint={t("settings.fileIconHint")}>
-      <Segmented
-        value={fileIcon()}
-        options={STYLES.map((item) => ({ id: item.id, label: t(item.label) }))}
-        onPick={(style) => props.onPick(style)}
-      />
-    </Row>
-  );
-}
-
 /** 系统集成：`.md` 关联 + 文件类型图标。
  *
  *  状态只有两个可信来源：Rust 读注册表，或用户刚点完按钮后的重新读取。 */
@@ -88,7 +67,7 @@ export function IntegrationSection() {
   const connect = async (): Promise<void> => {
     setBusy(true);
     try {
-      await fileAssocApply(fileIcon());
+      await fileAssocApply();
       const next = await fileAssocStatus();
       setAssoc(next);
       showToast(t(next.isDefault ? "settings.fileAssocDone" : "settings.fileAssocPending"));
@@ -99,17 +78,6 @@ export function IntegrationSection() {
       showToast(t("settings.fileAssocFailed", { reason: errorText(error) }));
     } finally {
       setBusy(false);
-    }
-  };
-
-  const switchIcon = async (style: FileIconStyle): Promise<void> => {
-    pickFileIcon(style);
-    if (assoc()?.registered !== true) return;
-    try {
-      await fileAssocApply(style);
-      await refresh();
-    } catch (error) {
-      showToast(t("settings.fileAssocFailed", { reason: errorText(error) }));
     }
   };
 
@@ -131,7 +99,6 @@ export function IntegrationSection() {
           </Button>
         </Row>
       </Show>
-      <IconRow onPick={(style) => void switchIcon(style)} />
     </Section>
   );
 }
