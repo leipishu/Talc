@@ -36,8 +36,13 @@ function normalizeRoot(root: string): string {
   return prefix + rest;
 }
 
+/** 工作区身份：`模式|归一化根`。工作区列表与写作活动统计共用这一口径。 */
+export function workspaceId(mode: ModeId, root: string): string {
+  return `${mode}|${normalizeRoot(root)}`;
+}
+
 export function workspaceKey(entry: WorkspaceEntry): string {
-  return `${entry.mode}|${normalizeRoot(entry.root)}`;
+  return workspaceId(entry.mode, entry.root);
 }
 
 /** 历史条目的身份：博客与笔记记根目录，简单模式记那一篇文件。

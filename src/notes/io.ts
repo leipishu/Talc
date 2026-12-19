@@ -166,7 +166,7 @@ export async function saveTab(tabId: string): Promise<void> {
   setSaving(true);
   try {
     await writeNote(root, tab.path, restoreEol(tab.path, text), tab.encoding);
-    recordWriting(tab.saved, tab.text);
+    recordWriting("notes", root, tab.saved, tab.text);
     // 示例库没有文件监听：保存之后自己叫一声，面板与补全才会跟上
     if (isDemoVault(root)) bumpIndex();
     const now = workspace.tabs[tabId];
