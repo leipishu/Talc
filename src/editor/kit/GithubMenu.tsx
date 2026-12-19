@@ -1,8 +1,11 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import type { JSX } from "solid-js";
+import { Portal } from "solid-js/web";
 import type { EditorView } from "@codemirror/view";
 import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/core/Button";
+import { IconChevronDown } from "../../ui/icons";
+import { IconGitHub } from "../../ui/formatIcons";
 import { menuPosition, type MenuBox } from "./githubMenuPlacement";
 
 /** 直观模式工具栏里的 GitHub 链接下拉。
@@ -142,28 +145,32 @@ function MenuList(props: {
   attach: (el: HTMLDivElement) => void;
 }) {
   return (
-    <div
-      ref={props.attach}
-      class="ctx"
-      role="menu"
-      style={{
-        position: "fixed",
-        left: `${props.box.left}px`,
-        top: `${props.box.top}px`,
-        width: "268px",
-        padding: "6px",
-        "max-height": "calc(100vh - 16px)",
-        overflow: "auto",
-      }}
-      onMouseDown={(event) => event.preventDefault()}
-    >
-      <div class="ctx__title" style={{ "margin-bottom": "6px" }}>
-        {t("fmt.github")}
+    // 菜单必须挂在 body：工具栏带 transform: scale()，是 fixed 定位的包含块；
+    // 留在工具栏里，菜单的视口坐标会被当成相对工具栏的偏移，移动 / 停靠后就会错位。
+    <Portal>
+      <div
+        ref={props.attach}
+        class="ctx"
+        role="menu"
+        style={{
+          position: "fixed",
+          left: `${props.box.left}px`,
+          top: `${props.box.top}px`,
+          width: "268px",
+          padding: "6px",
+          "max-height": "calc(100vh - 16px)",
+          overflow: "auto",
+        }}
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        <div class="ctx__title" style={{ "margin-bottom": "6px" }}>
+          {t("fmt.github")}
+        </div>
+        <For each={TEMPLATES}>
+          {(template) => <MenuRow template={template} onPick={() => props.onPick(template)} />}
+        </For>
       </div>
-      <For each={TEMPLATES}>
-        {(template) => <MenuRow template={template} onPick={() => props.onPick(template)} />}
-      </For>
-    </div>
+    </Portal>
   );
 }
 
@@ -209,16 +216,21 @@ function usePlacement(
   return { box, place };
 }
 
-/** 点外面或按 Esc 收起；收起后焦点回到触发按钮。 */
+/** 点外面或按 Esc 收起；收起后焦点回到触发按钮。
+ *  菜单挂在 body 上，不在 root 里，所以外部判定要同时排除触发按钮与菜单本身。 */
 function useDismiss(
   open: () => boolean,
   close: () => void,
-  root: () => HTMLDivElement | undefined,
+  refs: () => { root?: HTMLDivElement; menu?: HTMLDivElement },
   focus: () => void,
 ) {
   onMount(() => {
     const outside = (event: MouseEvent): void => {
-      if (open() && root() && !root()?.contains(event.target as Node)) close();
+      if (!open()) return;
+      const target = event.target as Node | null;
+      const { root, menu } = refs();
+      if (!target || root?.contains(target) || menu?.contains(target)) return;
+      close();
     };
     const escape = (event: KeyboardEvent): void => {
       if (open() && event.key === "Escape") {
@@ -257,7 +269,7 @@ export function GithubMenu(props: { view: () => EditorView | null }) {
   useDismiss(
     open,
     close,
-    () => root,
+    () => ({ root, menu }),
     () => root?.querySelector("button")?.focus(),
   );
 
@@ -270,13 +282,16 @@ export function GithubMenu(props: { view: () => EditorView | null }) {
     <div class="toolbar__group" ref={root}>
       <Button
         appearance="bare"
-        class="toolbar__btn"
+        class="toolbar__btn toolbar__btn--github"
         label={t("fmt.github")}
         title={t("fmt.github")}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen((value) => !value)}
       >
-        <span class="toolbar__label">GH ▾</span>
+        <IconGitHub size={16} />
+        <span class="toolbar__github-caret">
+          <IconChevronDown size={12} />
+        </span>
       </Button>
       <Show when={open()}>
         <MenuList
