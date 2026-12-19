@@ -1,13 +1,12 @@
 import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
-import { MODE_IDS } from "../../app/modes/types";
 import { workspaceKey, workspaces, type WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
 import { IconSearch } from "../icons";
 import type { LauncherActions } from "./actions";
-import { EmptyBody } from "./cards";
-import { compareEntries, type Filter } from "./data";
+import { compareEntries } from "./data";
+import { EmptyBody } from "./empty";
 import { RowActions } from "./rows";
 import type { LauncherState } from "./state";
 
@@ -47,31 +46,7 @@ function SideRow(props: {
   );
 }
 
-function TypeRows(props: { state: LauncherState; onFilter: (filter: Filter) => void }) {
-  return (
-    <For each={MODE_IDS}>
-      {(id) => (
-        <button
-          type="button"
-          class="ui-hit wtb-row"
-          classList={{ "is-on": props.state.filter() === id }}
-          aria-pressed={props.state.filter() === id}
-          onClick={() => props.onFilter(id)}
-        >
-          <Dynamic component={MODES[id].icon} size={15} />
-          <span data-name>{MODES[id].label}</span>
-          <em>{props.state.counts()[id]}</em>
-        </button>
-      )}
-    </For>
-  );
-}
-
-function SidebarSections(props: {
-  state: LauncherState;
-  actions: LauncherActions;
-  onFilter: (filter: Filter) => void;
-}) {
+function SidebarSections(props: { state: LauncherState; actions: LauncherActions }) {
   const pinned = () =>
     workspaces()
       .filter((entry) => entry.pinned)
@@ -119,10 +94,6 @@ function SidebarSections(props: {
           </Show>
         </section>
       </Show>
-      <section>
-        <h2>{t("launcher.workbench.type")}</h2>
-        <TypeRows state={props.state} onFilter={props.onFilter} />
-      </section>
     </div>
   );
 }
@@ -132,7 +103,6 @@ export function Sidebar(props: {
   state: LauncherState;
   actions: LauncherActions;
   onRef: (el: HTMLInputElement) => void;
-  onFilter: (filter: Filter) => void;
 }) {
   return (
     <aside class="side wtb-side" aria-label={t("launcher.workbench.all")}>
@@ -152,7 +122,7 @@ export function Sidebar(props: {
           }}
         />
       </label>
-      <SidebarSections state={props.state} actions={props.actions} onFilter={props.onFilter} />
+      <SidebarSections state={props.state} actions={props.actions} />
     </aside>
   );
 }

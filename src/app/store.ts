@@ -26,6 +26,21 @@ export function bumpFs(): void {
   setFsRev((value) => value + 1);
 }
 
+/** 启动台交给笔记外壳的一次性意图：打开某篇笔记，或直接进入全局图谱。 */
+export type NotesIntent = { kind: "note"; path: string } | { kind: "graph" };
+
+const [notesIntent, setNotesIntent] = createSignal<NotesIntent | null>(null);
+
+export function requestNotesIntent(intent: NotesIntent): void {
+  setNotesIntent(intent);
+}
+
+export function consumeNotesIntent(): NotesIntent | null {
+  const current = notesIntent();
+  if (current) setNotesIntent(null);
+  return current;
+}
+
 let toastTimer: number | undefined;
 
 export function showToast(message: string): void {

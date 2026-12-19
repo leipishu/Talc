@@ -8,15 +8,11 @@ import {
   latestOf,
   type Filter,
 } from "./data";
-import { readTableMode, writeTableMode, type TableMode } from "./tableMode";
-
-export type { TableMode } from "./tableMode";
-
 export type LauncherView = "cards" | "minimal";
 
 const VIEW_KEY = "talc.launcher.view";
 
-/** 默认卡片：一屏能看清每个仓库的样子；列表留给「仓库很多、只想找名字」的时候。 */
+/** 工作台是默认视图；老版本的 "list" 仍映射到已保留的专注视图。 */
 function readView(): LauncherView {
   try {
     const saved = window.localStorage.getItem(VIEW_KEY);
@@ -48,13 +44,6 @@ export function createLauncherState() {
   const [filter, setFilter] = createSignal<Filter>("all");
   const [selected, setSelected] = createSignal<string | null>(null);
   const [view, setViewSignal] = createSignal<LauncherView>(readView());
-  const [tableMode, setTableMode] = createSignal<TableMode>(readTableMode());
-  const [editing, setEditing] = createSignal(false);
-
-  const setTable = (next: TableMode) => {
-    setTableMode(next);
-    writeTableMode(next);
-  };
 
   const setView = (next: LauncherView) => {
     setViewSignal(next);
@@ -86,10 +75,6 @@ export function createLauncherState() {
   return {
     view,
     setView,
-    tableMode,
-    setTable,
-    editing,
-    setEditing,
     clearFilters,
     query,
     setQuery,

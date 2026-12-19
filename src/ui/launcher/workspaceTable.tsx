@@ -5,8 +5,8 @@ import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
 import { IconStar } from "./star";
 import type { LauncherActions } from "./actions";
-import { EmptyBody } from "./cards";
 import { ago, docOf } from "./data";
+import { EmptyBody } from "./empty";
 import { RowActions } from "./rows";
 import type { LauncherState } from "./state";
 

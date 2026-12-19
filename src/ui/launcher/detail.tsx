@@ -4,40 +4,50 @@ import { dayKey, wordsOn } from "../../app/activity";
 import { MODES } from "../../app/modes/registry";
 import type { WorkspaceEntry } from "../../app/workspaces";
 import { locale, t } from "../../i18n";
-import { IconChevron, IconNote, IconPen } from "../icons";
+import { IconChevron, IconPen } from "../icons";
 import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
 import { ago, docOf } from "./data";
+import { BlogPanel } from "./detailBlog";
+import { NotesPanel } from "./detailNotes";
 import { IconStar } from "./star";
 
-function WorkspaceFacts(props: { entry: WorkspaceEntry }) {
+function SimpleInfo(props: { entry: WorkspaceEntry }) {
   const entry = () => props.entry;
   const words = () => wordsOn(dayKey(Date.now()));
-  const tabs = () =>
-    entry().tabs > 0 ? t("launcher.tabs", { count: entry().tabs }) : t("launcher.blank");
   return (
-    <dl class="wtb-facts">
-      <div>
-        <dt>{t("launcher.workbench.kind")}</dt>
-        <dd>{MODES[entry().mode].label}</dd>
-      </div>
-      <div>
-        <dt>{t("launcher.workbench.tags")}</dt>
-        <dd>{tabs()}</dd>
-      </div>
-      <div>
-        <dt>{t("launcher.workbench.modified")}</dt>
-        <dd>{ago(entry().lastUsed)}</dd>
-      </div>
-      <div>
-        <dt>{t("launcher.workbench.wordsToday")}</dt>
-        <dd>{words().toLocaleString(locale())}</dd>
-      </div>
-    </dl>
+    <div class="wtb-cards">
+      <article class="wtb-card wtb-card--full">
+        <header class="wtb-card__head">
+          <div>
+            <h2>{t("launcher.detail.basics")}</h2>
+            <p>{MODES[entry().mode].label}</p>
+          </div>
+        </header>
+        <dl class="wtb-facts">
+          <div>
+            <dt>{t("launcher.workbench.kind")}</dt>
+            <dd>{MODES[entry().mode].label}</dd>
+          </div>
+          <div>
+            <dt>{t("notes.bookmarks.recent")}</dt>
+            <dd>{docOf(entry())}</dd>
+          </div>
+          <div>
+            <dt>{t("launcher.workbench.modified")}</dt>
+            <dd>{ago(entry().lastUsed)}</dd>
+          </div>
+          <div>
+            <dt>{t("launcher.workbench.wordsToday")}</dt>
+            <dd>{words().toLocaleString(locale())}</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
   );
 }
 
-/** 在主区里看一个工作区：像纸页抬头一样展开属性与最近文档，不直接替用户进入。 */
+/** 工作区详情：按模式展开不同深度；侧栏只负责选中，进入工作区统一走这里的动作。 */
 export function WorkspaceDetail(props: {
   entry: WorkspaceEntry;
   actions: LauncherActions;
@@ -46,10 +56,15 @@ export function WorkspaceDetail(props: {
   const entry = () => props.entry;
   return (
     <article class="wtb-detail">
-      <button type="button" class="ui-hit wtb-back" onClick={props.onBack}>
-        <IconChevron size={12} />
+      <Button
+        class="wtb-back"
+        size="sm"
+        appearance="bare"
+        icon={<IconChevron size={12} />}
+        onClick={props.onBack}
+      >
         {t("notes.cmd.back")}
-      </button>
+      </Button>
       <p class="wtb-eyebrow">
         <Dynamic component={MODES[entry().mode].icon} size={14} />
         <span>{MODES[entry().mode].label}</span>
@@ -76,14 +91,15 @@ export function WorkspaceDetail(props: {
           {t("launcher.resume")}
         </Button>
       </div>
-      <section class="wtb-detail__focus">
-        <p class="wtb-label">{t("notes.bookmarks.recent")}</p>
-        <p class="wtb-detail__doc">
-          <IconNote size={16} />
-          <span>{docOf(entry())}</span>
-        </p>
-      </section>
-      <WorkspaceFacts entry={entry()} />
+      <Show when={entry().mode === "simple"}>
+        <SimpleInfo entry={entry()} />
+      </Show>
+      <Show when={entry().mode === "notes"}>
+        <NotesPanel entry={entry()} actions={props.actions} />
+      </Show>
+      <Show when={entry().mode === "blog"}>
+        <BlogPanel entry={entry()} actions={props.actions} />
+      </Show>
     </article>
   );
 }
