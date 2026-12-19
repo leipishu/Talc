@@ -1,13 +1,23 @@
 import { syntaxTree } from "@codemirror/language";
-import type { ChangeSet, EditorState, Text } from "@codemirror/state";
+import type { EditorState, Text } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 
 /** 行首标记：`- ` / `* ` / `+ ` / `1. ` / `2) `。
  *  缩进、标记、标记后的空白都算进来，这一段的右边缘就是"抓取区"的边界。 */
 const MARK = /^(\s*)([-*+]|\d+[.)])(\s+)/;
 
+/** 任务列表行首：`- [ ] 正文`。方框在直观模式下替换掉 `[ ]`，抓取区要把它算进去。 */
+const TASK = /^(\s*)(?:[-*+]|\d+[.)])(\s+)(\[[ xX]\])/;
+
 /** 有序条目的编号：只认数字与分隔符，重排时只换数字。 */
 const ORDERED = /^(\s*)(\d+)([.)])(\s+)/;
+
+export interface TaskMarker {
+  /** `[ ]` / `[x]` 在整行里的起止位置（相对行首偏移） */
+  from: number;
+  to: number;
+  done: boolean;
+}
 
 /** 一个条目占的整段行：首行行首到末行行尾。子列表属于条目，跟着一起搬。 */
 export interface Block {
@@ -62,6 +72,18 @@ export function indentOf(state: EditorState, item: SyntaxNode): string {
 export function markerWidth(text: string): number {
   const match = MARK.exec(text);
   return match ? match[0].length : 0;
+}
+
+/** 任务列表的 `[ ]` / `[x]` 在行内的位置；不是任务行返回 null。 */
+export function taskMarkerAt(text: string): TaskMarker | null {
+  const match = TASK.exec(text);
+  if (!match) return null;
+  const from = match[0].length - match[3].length;
+  return {
+    from,
+    to: from + match[3].length,
+    done: match[3].toLowerCase().includes("x"),
+  };
 }
 
 /** 嵌套一级的缩进：无序列表对齐 `- ` 的正文列，有序列表对齐 `1. ` 的正文列。 */
@@ -156,59 +178,15 @@ export function renumberBlock(doc: Text, block: OrderedBlock, start: number): Ed
   return out;
 }
 
+/** 行首的有序列表缩进；不是有序条目返回 null。 */
+export function orderedIndentOf(text: string): string | null {
+  const match = ORDERED.exec(text);
+  return match ? match[1] : null;
+}
+
 /** 一块的首号：`3.` 开头的列表重排后仍然从 3 起。 */
-function startNumber(doc: Text, block: OrderedBlock | null): number {
+export function orderedStart(doc: Text, block: OrderedBlock | null): number {
   if (!block) return 1;
   const mark = ORDERED.exec(doc.line(block.first).text);
   return mark ? Number(mark[2]) : 1;
-}
-
-/** 落点常常停在"下一行的行首"（空白行），往回看一格才是目标列表。 */
-function blockNear(doc: Text, pos: number): OrderedBlock | null {
-  return orderedBlock(doc, pos) ?? (pos > 0 ? orderedBlock(doc, pos - 1) : null);
-}
-
-/** 搬动一段文本要改哪里：`[from, to)` 整段删掉，插到 `at`。
- *
- *  末尾那一行有换行就一起吃进来，否则插到别处会跟上一条粘成一行；文档最后一行
- *  没有换行，这时只搬正文。落点落在自己这一段里等于原地不动，返回 null。
- *  `anchor` 是搬完之后这一段在新文档里的起点，光标落在那儿。 */
-export function movePlan(
-  from: number,
-  to: number,
-  at: number,
-  length: number,
-): { cut: number; anchor: number; newline: boolean } | null {
-  const newline = to < length;
-  const cut = newline ? to + 1 : to;
-  if (at >= from && at <= cut) return null;
-  return { cut, newline, anchor: at > cut ? at - (cut - from) : at };
-}
-
-/** 搬完之后要改哪些编号：落点那一块与来源那一块各重排一次。
- *
- *  起始号取**搬之前**那块的首号，`3.` 开头的列表不会被压回 1；
- *  同一次搬动里两块可能是同一块（列表内换位），按首行去重。
- *  坐标：`moved` 把原文档搬到 `after`，`plan.at` 是原文档里的落点。 */
-export function renumberAfterMove(
-  state: EditorState,
-  from: number,
-  moved: ChangeSet,
-  after: Text,
-  plan: { at: number; anchor: number },
-): Edit[] {
-  const spots = [
-    { pos: plan.anchor, start: startNumber(state.doc, blockNear(state.doc, plan.at)) },
-    { pos: moved.mapPos(from, -1), start: startNumber(state.doc, orderedBlock(state.doc, from)) },
-  ];
-
-  const out: Edit[] = [];
-  const seen = new Set<number>();
-  for (const spot of spots) {
-    const block = orderedBlock(after, spot.pos);
-    if (!block || seen.has(block.first)) continue;
-    seen.add(block.first);
-    out.push(...renumberBlock(after, block, spot.start));
-  }
-  return out.sort((a, b) => a.from - b.from);
 }
