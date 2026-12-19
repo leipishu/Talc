@@ -1,20 +1,37 @@
 import type { FormatAction } from "../editor/format";
 import { SCALE_MAX, SCALE_MIN } from "../editor/kit/toolbarDock";
+import { defaultAppearance, sanitizeAppearance } from "./settingsAppearance";
+import type { AppearanceSettings } from "./settingsAppearance";
 
 /** 设置的形状、默认值与逐字段收敛。运行时状态与持久化在 `settings.ts`，
  *  这里只放纯数据与纯函数，方便单独测试与守住单文件行数预算。 */
 
-export type AccentName = "talc" | "blue" | "amber" | "green" | "violet" | "rose";
-export type SizeName = "s" | "m" | "l";
+export {
+  ACCENTS,
+  CODE_FONTS,
+  RADIUS_VALUES,
+  UI_FONTS,
+  UI_SCALE_VALUES,
+  defaultAppearance,
+  sanitizeAppearance,
+} from "./settingsAppearance";
+export type {
+  AccentMode,
+  AccentName,
+  BackgroundSettings,
+  Density,
+  FontSettings,
+  Motion,
+  ResolvedTheme,
+  ScaleName,
+  SizeName,
+  ThemeMode,
+  ThemeName,
+  WidthName,
+} from "./settingsAppearance";
+export type { AppearanceSettings } from "./settingsAppearance";
+
 export type DefaultView = "wysiwyg" | "hybrid" | "source";
-export type WidthName = "narrow" | "normal" | "wide";
-export type ThemeMode = "dark" | "light" | "sepia" | "system";
-/** 解析 system 之后真正落到 DOM 的主题。 */
-export type ResolvedTheme = Exclude<ThemeMode, "system">;
-/** 兼容旧调用点的名字：主题只有三档，system 只是输入模式。 */
-export type ThemeName = ResolvedTheme;
-export type Density = "compact" | "standard";
-export type Motion = "system" | "full" | "reduced";
 export type AutosaveDelay = 1000 | 2000 | 5000;
 export type TabSize = 2 | 4;
 /** 格式栏停靠位置：顶部（默认，正文上方居中）/ 左侧 / 右侧 / 底部 */
@@ -60,16 +77,6 @@ export const MENU_ITEMS: MenuItemId[] = [
 
 function allMenuItems(): Record<MenuItemId, boolean> {
   return Object.fromEntries(MENU_ITEMS.map((id) => [id, true])) as Record<MenuItemId, boolean>;
-}
-
-export interface AppearanceSettings {
-  theme: ThemeMode;
-  accent: AccentName;
-  size: SizeName;
-  /** 正文栏宽 */
-  width: WidthName;
-  density: Density;
-  motion: Motion;
 }
 
 export interface EditorSettings {
@@ -128,42 +135,13 @@ export interface SettingsPatch {
   advanced?: Partial<AppSettings["advanced"]>;
 }
 
-const ACCENT_IDS: AccentName[] = ["talc", "blue", "amber", "green", "violet", "rose"];
-const SIZE_IDS: SizeName[] = ["s", "m", "l"];
-const WIDTH_IDS: WidthName[] = ["narrow", "normal", "wide"];
 const VIEW_IDS: DefaultView[] = ["wysiwyg", "hybrid", "source"];
-const THEME_IDS: ThemeMode[] = ["dark", "light", "sepia", "system"];
-const DENSITY_IDS: Density[] = ["compact", "standard"];
-const MOTION_IDS: Motion[] = ["system", "full", "reduced"];
 const DELAY_IDS: AutosaveDelay[] = [1000, 2000, 5000];
 const TAB_IDS: TabSize[] = [2, 4];
 
-export const ACCENTS: { id: AccentName; label: string }[] = [
-  { id: "talc", label: "settings.accentTalc" },
-  { id: "blue", label: "settings.accentBlue" },
-  { id: "amber", label: "settings.accentAmber" },
-  { id: "green", label: "settings.accentGreen" },
-  { id: "violet", label: "settings.accentViolet" },
-  { id: "rose", label: "settings.accentRose" },
-];
-
-const params = new URLSearchParams(window.location.search);
-
-function urlTheme(): ThemeMode {
-  const asked = params.get("theme");
-  return asked === "light" || asked === "sepia" || asked === "dark" ? asked : "dark";
-}
-
 const DEFAULTS: AppSettings = {
   version: 5,
-  appearance: {
-    theme: urlTheme(),
-    accent: "talc",
-    size: "m",
-    width: "normal",
-    density: "standard",
-    motion: "system",
-  },
+  appearance: defaultAppearance(),
   editor: {
     defaultView: "wysiwyg",
     lineNumbers: true,
@@ -255,21 +233,12 @@ function sanitizeKeybindings(raw: unknown): Record<string, string | null> {
 /** 逐字段收敛：坏字段回默认，不因为一处坏值丢掉整份设置。 */
 export function sanitize(raw: unknown): AppSettings {
   const root = object(raw);
-  const appearance = object(root.appearance);
   const editor = object(root.editor);
   const advanced = object(root.advanced);
-  const fallback = DEFAULTS.appearance.theme;
 
   return {
     version: 5,
-    appearance: {
-      theme: isOneOf(appearance.theme, THEME_IDS, fallback),
-      accent: isOneOf(appearance.accent, ACCENT_IDS, DEFAULTS.appearance.accent),
-      size: isOneOf(appearance.size, SIZE_IDS, DEFAULTS.appearance.size),
-      width: isOneOf(appearance.width, WIDTH_IDS, DEFAULTS.appearance.width),
-      density: isOneOf(appearance.density, DENSITY_IDS, DEFAULTS.appearance.density),
-      motion: isOneOf(appearance.motion, MOTION_IDS, DEFAULTS.appearance.motion),
-    },
+    appearance: sanitizeAppearance(root.appearance),
     editor: {
       defaultView: isOneOf(editor.defaultView, VIEW_IDS, DEFAULTS.editor.defaultView),
       lineNumbers: bool(editor.lineNumbers, DEFAULTS.editor.lineNumbers),

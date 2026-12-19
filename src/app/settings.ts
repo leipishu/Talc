@@ -1,4 +1,5 @@
 import { createMemo, createSignal } from "solid-js";
+import { applyAppearance } from "./appearanceCss";
 import { resetExtensions } from "./extensions";
 import {
   cloneDefaults,
@@ -12,24 +13,32 @@ import {
 
 export {
   ACCENTS,
+  CODE_FONTS,
   MENU_ITEMS,
+  RADIUS_VALUES,
+  UI_FONTS,
+  UI_SCALE_VALUES,
   sanitize,
   TOOLBAR_DOCKS,
   TOOLBAR_SCALE_MAX,
   TOOLBAR_SCALE_MIN,
 } from "./settingsSchema";
 export type {
+  AccentMode,
   AccentName,
   AppearanceSettings,
   AutosaveDelay,
+  BackgroundSettings,
   ContextEditAction,
   DefaultView,
   Density,
   EditorSettings,
+  FontSettings,
   ImmersiveSettings,
   MenuItemId,
   Motion,
   ResolvedTheme,
+  ScaleName,
   SettingsPatch,
   SizeName,
   TabSize,
@@ -115,10 +124,10 @@ function setData(key: string, value: string): void {
 
 export function applySettings(next: AppSettings): void {
   setData("size", next.appearance.size);
-  setData("accent", next.appearance.accent);
   setData("width", next.appearance.width);
   setData("density", next.appearance.density);
   setData("motion", next.appearance.motion);
+  applyAppearance(next.appearance);
 }
 
 export function updateSettings(patch: SettingsPatch): void {
