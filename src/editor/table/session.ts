@@ -10,6 +10,7 @@ import { htmlTable } from "./html";
 import { serializeGfm } from "./gfm";
 import { readGrid } from "./cells";
 import { runCommand } from "./commands";
+import type { TableLinkOptions } from "./inline";
 import type { TableCommand } from "./commands";
 import { isSelected, rectOfSelection, single } from "./selection";
 import type { TableSelection } from "./selection";
@@ -21,6 +22,8 @@ export interface TableCtx {
   table: HTMLTableElement;
   grid: TableGrid;
   syntax: "gfm" | "html";
+  /** 链接的视图口径与双链解析：与正文链接共用一套判定 */
+  links: TableLinkOptions;
   selection: TableSelection;
   from: number;
   to: number;

@@ -23,6 +23,8 @@ interface Run {
   strike: boolean;
   code: boolean;
   href: string | null;
+  wiki: string | null;
+  wikiAlias: string | null;
 }
 
 const PLAIN: Omit<Run, "text"> = {
@@ -31,6 +33,8 @@ const PLAIN: Omit<Run, "text"> = {
   strike: false,
   code: false,
   href: null,
+  wiki: null,
+  wikiAlias: null,
 };
 
 interface CellRange {
@@ -43,6 +47,14 @@ function hostOfElement(node: Node | null): HTMLElement | null {
   const element = node instanceof HTMLElement ? node : node.parentElement;
   const host = element?.closest(".cm-table");
   return host instanceof HTMLElement ? host : null;
+}
+
+/** 链接元素 → Run 里的指向。双链读 data，普通链接读 href。 */
+function readLink(node: HTMLElement, next: Omit<Run, "text">): void {
+  if (node.dataset.wikiTarget) {
+    next.wiki = node.dataset.wikiTarget;
+    next.wikiAlias = node.dataset.wikiAlias ?? null;
+  } else next.href = node.getAttribute("href");
 }
 
 /** 当前焦点（或选区）所在的那张表；不在表格里返回 null。 */
@@ -113,7 +125,8 @@ function collect(node: Node, style: Omit<Run, "text">, out: Run[]): void {
   else if (tag === "em" || tag === "i") next.italic = true;
   else if (tag === "del" || tag === "s" || tag === "strike") next.strike = true;
   else if (tag === "code") next.code = true;
-  else if (tag === "a") next.href = node.getAttribute("href");
+  // 双链的 href 只是 `#wikilink:` 占位，写回时不能用它
+  else if (tag === "a") readLink(node, next);
   for (const child of node.childNodes) collect(child, next, out);
 }
 
@@ -129,7 +142,9 @@ function sameStyle(a: Run, b: Run): boolean {
     a.italic === b.italic &&
     a.strike === b.strike &&
     a.code === b.code &&
-    a.href === b.href
+    a.href === b.href &&
+    a.wiki === b.wiki &&
+    a.wikiAlias === b.wikiAlias
   );
 }
 
@@ -232,9 +247,18 @@ function runNode(run: Run): Node {
   if (run.strike) node = wrap("del", node);
   if (run.italic) node = wrap("em", node);
   if (run.bold) node = wrap("strong", node);
-  if (run.href !== null) {
+  if (run.href !== null || run.wiki !== null) {
     const link = document.createElement("a");
-    link.setAttribute("href", run.href);
+    link.dataset.talcLink = "table";
+    if (run.wiki !== null) {
+      link.className = "cm-wikilink";
+      link.dataset.wikiTarget = run.wiki;
+      if (run.wikiAlias) link.dataset.wikiAlias = run.wikiAlias;
+      link.setAttribute("href", `#wikilink:${encodeURIComponent(run.wiki)}`);
+    } else {
+      link.className = "cm-link";
+      link.setAttribute("href", run.href ?? "");
+    }
     link.append(node);
     node = link;
   }

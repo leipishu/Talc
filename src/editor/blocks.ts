@@ -9,6 +9,9 @@ import { pushExtBlocks } from "./extBlocks";
 import { fenceClosed } from "./fence";
 import { mayCreateBlock } from "./structural";
 import { TableWidget } from "./table/view";
+import type { TableLinkOptions } from "./table/inline";
+import { notePathReader } from "./notePath";
+import { wikiLinkHooks } from "./linkEdit";
 import { parseGfm } from "./table/gfm";
 import { htmlRevealField, isHtmlRevealed, revealHtml } from "./htmlReveal";
 import { htmlBlockDecoration } from "./htmlBlock";
@@ -40,6 +43,16 @@ class RuleWidget extends WidgetType {
 
 const RULE = Decoration.replace({ block: true, widget: new RuleWidget(), atomic: true });
 
+/** 表格里的链接与正文同源：直观模式左键可改地址，混合模式只落光标；
+ *  双链的解析与跳转由笔记侧通过 facet 注入，博客 / 简单模式没有这组能力。 */
+function tableLinks(state: EditorState, level: PreviewLevel): TableLinkOptions {
+  return {
+    editable: level === "wysiwyg",
+    path: state.facet(notePathReader)(),
+    wiki: state.facet(wikiLinkHooks),
+  };
+}
+
 /** 表格按行加底色，一眼能看出边界。直观模式下整块已被替换，不能再加。 */
 export function pushTableLines(sink: Sink, hideMarks: boolean): void {
   if (hideMarks) return;
@@ -59,7 +72,12 @@ export function pushTableLines(sink: Sink, hideMarks: boolean): void {
 
 /** 表格整块换成可编辑的真表格。两档"看得见排版"的视图都渲染：
  *  混合模式也把表格摊开，但每张表留一个「源码」开关（见 `bar.ts`）。 */
-function tableDecoration(state: EditorState, from: number, to: number): Range<Decoration> | null {
+function tableDecoration(
+  state: EditorState,
+  from: number,
+  to: number,
+  links: TableLinkOptions,
+): Range<Decoration> | null {
   // 正露着源码的表格不画 widget：用户要在原位改 `|` 或标签
   if (isHtmlRevealed(state, from, to)) return null;
   const source = state.doc.sliceString(from, to);
@@ -67,7 +85,7 @@ function tableDecoration(state: EditorState, from: number, to: number): Range<De
   if (!grid) return null;
   return Decoration.replace({
     block: true,
-    widget: new TableWidget(grid, "gfm", from, to, source),
+    widget: new TableWidget(grid, { syntax: "gfm", from, to, source, links }),
     atomic: true,
   }).range(from, to);
 }
@@ -78,17 +96,18 @@ function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode)
   const front = frontMatterRange(state);
   // 表格在直观与混合两档都渲染成网格：源码形态没法"像 Word 那样改"
   const tables = level === "wysiwyg" || level === "hybrid";
+  const links = tableLinks(state, level);
 
   syntaxTree(state).iterate({
     enter: (node) => {
       if (front && node.from >= front.from && node.to <= front.to) return;
       if (tables && node.name === "Table") {
-        const deco = tableDecoration(state, node.from, node.to);
+        const deco = tableDecoration(state, node.from, node.to, links);
         if (deco) out.push(deco);
         return;
       }
       if (tables && node.name === "HTMLBlock") {
-        const deco = htmlBlockDecoration(state, node.from, node.to);
+        const deco = htmlBlockDecoration(state, node.from, node.to, links);
         if (deco) out.push(deco);
         return;
       }

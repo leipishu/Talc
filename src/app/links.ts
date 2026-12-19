@@ -15,6 +15,12 @@ export function installLinkGuard(): () => void {
     if (!anchor) return;
 
     const href = anchor.getAttribute("href") ?? "";
+    // 表格里的链接自带处理器（改地址 / 跳双链 / Ctrl 打开外链）。这里只吞掉
+    // WebView 的默认导航，不能再 stopPropagation，否则表格的 click 永远收不到。
+    if (anchor.dataset.talcLink === "table") {
+      event.preventDefault();
+      return;
+    }
     // 页内锚点（双链 / 脚注）交给组件自己的点击处理：只拦住 WebView 的默认导航，
     // 不阻断冒泡，否则预览里的脚注跳转永远收不到 click。
     if (href.startsWith("#")) {

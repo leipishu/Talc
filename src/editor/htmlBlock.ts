@@ -8,6 +8,7 @@ import { cssLength, ghModeClass, htmlBlockKind } from "./htmlTags";
 import { isHtmlRevealed, revealHtml } from "./htmlReveal";
 import { notePathReader } from "./notePath";
 import { TableWidget } from "./table/view";
+import type { TableLinkOptions } from "./table/inline";
 import { scanHtmlTable } from "./table/html";
 
 export { htmlBlockKind };
@@ -18,6 +19,7 @@ export function htmlBlockDecoration(
   state: EditorState,
   from: number,
   to: number,
+  links: TableLinkOptions,
 ): Range<Decoration> | null {
   if (isHtmlRevealed(state, from, to)) return null;
   const raw = state.doc.sliceString(from, to);
@@ -27,7 +29,7 @@ export function htmlBlockDecoration(
     if (!grid) return null;
     return Decoration.replace({
       block: true,
-      widget: new TableWidget(grid, "html", from, to, raw),
+      widget: new TableWidget(grid, { syntax: "html", from, to, source: raw, links }),
       atomic: true,
     }).range(from, to);
   }

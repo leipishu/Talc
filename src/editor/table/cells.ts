@@ -5,27 +5,33 @@
 
 import { cloneGrid, widthOf } from "./grid";
 import { renderInline, serializeInline } from "./inline";
+import type { TableLinkOptions } from "./inline";
 import type { TableGrid, TablePoint } from "./grid";
 
 /** 建一张能编辑的表：合并信息写成 rowspan / colspan，锚点格带坐标。 */
-export function buildTable(grid: TableGrid): HTMLTableElement {
+export function buildTable(grid: TableGrid, links: TableLinkOptions): HTMLTableElement {
   const table = document.createElement("table");
   const start = grid.header ? 1 : 0;
 
   if (grid.header) {
     const head = document.createElement("thead");
-    head.append(buildRow(grid, 0, "th"));
+    head.append(buildRow(grid, 0, "th", links));
     table.append(head);
   }
   const body = document.createElement("tbody");
   for (let row = start; row < grid.rows.length; row++) {
-    body.append(buildRow(grid, row, "td"));
+    body.append(buildRow(grid, row, "td", links));
   }
   table.append(body);
   return table;
 }
 
-function buildRow(grid: TableGrid, row: number, tag: "th" | "td"): HTMLTableRowElement {
+function buildRow(
+  grid: TableGrid,
+  row: number,
+  tag: "th" | "td",
+  links: TableLinkOptions,
+): HTMLTableRowElement {
   const tr = document.createElement("tr");
   for (let col = 0; col < widthOf(grid); col++) {
     const span = grid.spans[row]?.[col];
@@ -38,7 +44,7 @@ function buildRow(grid: TableGrid, row: number, tag: "th" | "td"): HTMLTableRowE
     cell.spellcheck = false;
     cell.dataset.row = String(row);
     cell.dataset.col = String(col);
-    renderInline(cell, grid.rows[row]?.[col] ?? "");
+    renderInline(cell, grid.rows[row]?.[col] ?? "", links);
     if (span.rowspan > 1) cell.rowSpan = span.rowspan;
     if (span.colspan > 1) cell.colSpan = span.colspan;
     const align = grid.align[col];
