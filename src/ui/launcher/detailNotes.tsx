@@ -1,11 +1,13 @@
 import { For, Show, createMemo, createResource } from "solid-js";
-import type { WorkspaceEntry } from "../../app/workspaces";
-import type { GraphData, NoteBrief } from "../../ipc/notes";
+import { dayKey, wordsOn } from "../../app/activity";
+import { workspaceId, type WorkspaceEntry } from "../../app/workspaces";
+import type { NoteBrief } from "../../ipc/notes";
 import { locale, t } from "../../i18n";
-import { IconChevron, IconGraph, IconNote } from "../icons";
+import { IconChevron, IconNote } from "../icons";
 import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
 import { ActivityPanel } from "./detailActivity";
+import { GraphCard } from "./detailGraph";
 import { loadNotesInsights } from "./insights";
 
 function baseName(path: string): string {
@@ -41,67 +43,6 @@ function topTags(notes: NoteBrief[]): Array<{ tag: string; count: number }> {
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
     .slice(0, 8);
-}
-
-function GraphMap(props: { data: GraphData | null }) {
-  const layout = createMemo(() => {
-    const data = props.data;
-    if (!data) return { nodes: [], edges: [] };
-    const picked = [...data.nodes].sort((a, b) => b.degree - a.degree).slice(0, 22);
-    const count = picked.length;
-    const inner = Math.min(8, Math.max(0, count - 1));
-    const outer = Math.max(1, count - 1 - inner);
-    const placed = picked.map((node, index) => {
-      if (index === 0) return { node, x: 180, y: 95 };
-      const isInner = index <= inner;
-      const slot = isInner ? index - 1 : index - 1 - inner;
-      const ring = isInner ? inner : outer;
-      const angle = (slot / Math.max(1, ring)) * Math.PI * 2 - Math.PI / 2;
-      const radius = isInner ? 45 : 76;
-      return {
-        node,
-        x: 180 + Math.cos(angle) * radius,
-        y: 95 + Math.sin(angle) * radius * 0.82,
-      };
-    });
-    const ids = new Set(placed.map((item) => item.node.id));
-    return {
-      nodes: placed,
-      edges: data.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
-    };
-  });
-  return (
-    <svg class="wtb-graphmap" viewBox="0 0 360 190" role="img" aria-label={t("notes.graph.title")}>
-      <For each={layout().edges}>
-        {(edge) => {
-          const from = () => layout().nodes.find((item) => item.node.id === edge.source);
-          const to = () => layout().nodes.find((item) => item.node.id === edge.target);
-          return (
-            <Show when={from() && to()}>
-              <line
-                class="wtb-graphmap__edge"
-                x1={from()?.x}
-                y1={from()?.y}
-                x2={to()?.x}
-                y2={to()?.y}
-              />
-            </Show>
-          );
-        }}
-      </For>
-      <For each={layout().nodes}>
-        {(item, index) => (
-          <circle
-            class="wtb-graphmap__node"
-            cx={item.x}
-            cy={item.y}
-            r={3.5 + Math.min(item.node.degree, 8) * 0.55}
-            data-root={index() === 0 ? "true" : undefined}
-          />
-        )}
-      </For>
-    </svg>
-  );
 }
 
 function RecentNotes(props: {
@@ -160,8 +101,8 @@ function RecentNotes(props: {
 
 function NotesSummary(props: {
   count: number;
-  links: number;
   tags: number;
+  wordsToday: number;
   top: Array<{ tag: string; count: number }>;
   onOpen: () => void;
 }) {
@@ -179,12 +120,12 @@ function NotesSummary(props: {
           <dd>{props.count}</dd>
         </div>
         <div>
-          <dt>{t("launcher.detail.linksCount")}</dt>
-          <dd>{props.links}</dd>
-        </div>
-        <div>
           <dt>{t("notes.side.tags")}</dt>
           <dd>{props.tags}</dd>
+        </div>
+        <div>
+          <dt>{t("launcher.workbench.wordsToday")}</dt>
+          <dd>{props.wordsToday.toLocaleString(locale())}</dd>
         </div>
       </dl>
       <div class="wtb-card__section">
@@ -215,42 +156,7 @@ function NotesSummary(props: {
   );
 }
 
-function GraphCard(props: { graph: GraphData | null; onOpen: () => void }) {
-  return (
-    <article class="wtb-card wtb-graph">
-      <header class="wtb-card__head">
-        <div>
-          <h2>{t("notes.graph.title")}</h2>
-          <p>
-            {t("launcher.detail.graphSummary", {
-              notes: props.graph?.nodes.length ?? 0,
-              links: props.graph?.edges.length ?? 0,
-            })}
-          </p>
-        </div>
-      </header>
-      <Show
-        when={(props.graph?.nodes.length ?? 0) > 0}
-        fallback={<p class="wtb-loading">{t("launcher.detail.emptyNotes")}</p>}
-      >
-        <button
-          class="ui-hit wtb-graph__canvas"
-          aria-label={t("launcher.detail.openGraph")}
-          onClick={props.onOpen}
-        >
-          <GraphMap data={props.graph} />
-        </button>
-      </Show>
-      <footer class="single__actions">
-        <Button appearance="soft" icon={<IconGraph size={14} />} onClick={props.onOpen}>
-          {t("launcher.detail.openGraph")}
-        </Button>
-      </footer>
-    </article>
-  );
-}
-
-/** 笔记详情：最近笔记、知识库概览、知识图谱与写作活动。 */
+/** 笔记详情：最近笔记、知识库概览、真实知识图谱与按工作区统计的写作活动。 */
 export function NotesPanel(props: { entry: WorkspaceEntry; actions: LauncherActions }) {
   const [data] = createResource(
     () => props.entry.root,
@@ -261,7 +167,7 @@ export function NotesPanel(props: { entry: WorkspaceEntry; actions: LauncherActi
   const tagCount = createMemo(
     () => new Set((data()?.notes ?? []).flatMap((note) => note.tags)).size,
   );
-  const graph = () => data()?.graph ?? null;
+  const workspace = () => workspaceId(props.entry.mode, props.entry.root);
   const open = (path: string) => props.actions.openDocument(props.entry, path);
   return (
     <div class="wtb-cards">
@@ -273,13 +179,13 @@ export function NotesPanel(props: { entry: WorkspaceEntry; actions: LauncherActi
       />
       <NotesSummary
         count={data()?.notes.length ?? 0}
-        links={graph()?.edges.length ?? 0}
         tags={tagCount()}
+        wordsToday={wordsOn(dayKey(Date.now()), workspace())}
         top={tags()}
         onOpen={() => props.actions.open(props.entry)}
       />
-      <GraphCard graph={graph()} onOpen={() => props.actions.openGraph(props.entry)} />
-      <ActivityPanel />
+      <GraphCard entry={props.entry} actions={props.actions} />
+      <ActivityPanel workspace={workspace()} />
     </div>
   );
 }

@@ -2,9 +2,9 @@ import { Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { dayKey, wordsOn } from "../../app/activity";
 import { MODES } from "../../app/modes/registry";
-import type { WorkspaceEntry } from "../../app/workspaces";
+import { workspaceId, type WorkspaceEntry } from "../../app/workspaces";
 import { locale, t } from "../../i18n";
-import { IconChevron, IconPen } from "../icons";
+import { IconPen } from "../icons";
 import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
 import { ago, docOf } from "./data";
@@ -14,7 +14,7 @@ import { IconStar } from "./star";
 
 function SimpleInfo(props: { entry: WorkspaceEntry }) {
   const entry = () => props.entry;
-  const words = () => wordsOn(dayKey(Date.now()));
+  const words = () => wordsOn(dayKey(Date.now()), workspaceId(entry().mode, entry().root));
   return (
     <div class="wtb-cards">
       <article class="wtb-card wtb-card--full">
@@ -47,24 +47,11 @@ function SimpleInfo(props: { entry: WorkspaceEntry }) {
   );
 }
 
-/** 工作区详情：按模式展开不同深度；侧栏只负责选中，进入工作区统一走这里的动作。 */
-export function WorkspaceDetail(props: {
-  entry: WorkspaceEntry;
-  actions: LauncherActions;
-  onBack: () => void;
-}) {
+/** 工作区详情：按模式展开不同深度；两栏布局下由左侧列表负责切换。 */
+export function WorkspaceDetail(props: { entry: WorkspaceEntry; actions: LauncherActions }) {
   const entry = () => props.entry;
   return (
     <article class="wtb-detail">
-      <Button
-        class="wtb-back"
-        size="sm"
-        appearance="bare"
-        icon={<IconChevron size={12} />}
-        onClick={props.onBack}
-      >
-        {t("notes.cmd.back")}
-      </Button>
       <p class="wtb-eyebrow">
         <Dynamic component={MODES[entry().mode].icon} size={14} />
         <span>{MODES[entry().mode].label}</span>

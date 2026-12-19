@@ -4,9 +4,9 @@ import { locale, t } from "../../i18n";
 import { Bars } from "./bars";
 import { activitySeries, totalWords, writingStreak } from "./journalModel";
 
-/** 写作活动卡：今日 / 近 7 天 / 近 30 天 / 累计，加最近 14 天柱状图与连续写作天数。 */
-export function ActivityPanel() {
-  const data = () => activityDays();
+/** 写作活动卡：只统计当前工作区（`workspace` 为 mode|root）。 */
+export function ActivityPanel(props: { workspace: string }) {
+  const data = () => activityDays(props.workspace);
   const today = new Date();
   const number = (value: number) => value.toLocaleString(locale());
   const series = createMemo(() =>
@@ -31,15 +31,15 @@ export function ActivityPanel() {
       <dl class="wtb-metrics">
         <div>
           <dt>{t("launcher.workbench.wordsToday")}</dt>
-          <dd>{number(wordsSince(1))}</dd>
+          <dd>{number(wordsSince(1, props.workspace))}</dd>
         </div>
         <div>
           <dt>{t("launcher.detail.last7")}</dt>
-          <dd>{number(wordsSince(7))}</dd>
+          <dd>{number(wordsSince(7, props.workspace))}</dd>
         </div>
         <div>
           <dt>{t("launcher.detail.last30")}</dt>
-          <dd>{number(wordsSince(30))}</dd>
+          <dd>{number(wordsSince(30, props.workspace))}</dd>
         </div>
         <div>
           <dt>{t("launcher.journal.total")}</dt>

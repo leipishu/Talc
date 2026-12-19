@@ -1,14 +1,13 @@
 import { For, Show, createMemo, createResource } from "solid-js";
-import type { WorkspaceEntry } from "../../app/workspaces";
-import type { Article, Commit, RepoStatus } from "../../ipc";
+import { workspaceId, type WorkspaceEntry } from "../../app/workspaces";
+import type { Article } from "../../ipc";
 import { locale, t } from "../../i18n";
-import { IconChevron, IconGit, IconNote } from "../icons";
+import { IconChevron, IconNote } from "../icons";
 import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
-import { Bars, type BarPoint } from "./bars";
 import { ActivityPanel } from "./detailActivity";
+import { GitCard } from "./detailGit";
 import { loadBlogInsights } from "./insights";
-import { keyOf } from "./journalModel";
 
 function baseName(path: string): string {
   return (
@@ -45,19 +44,6 @@ function topTags(articles: Article[]): Array<{ tag: string; count: number }> {
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
     .slice(0, 8);
-}
-
-function commitBars(commits: Commit[], today: Date): BarPoint[] {
-  const counts: Record<string, number> = {};
-  for (const commit of commits) {
-    const key = keyOf(new Date(commit.time * 1000));
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-  return Array.from({ length: 14 }, (_, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (13 - index));
-    const key = keyOf(date);
-    return { key, label: String(date.getDate()), value: counts[key] ?? 0 };
-  });
 }
 
 function RecentArticles(props: {
@@ -178,75 +164,7 @@ function LibrarySummary(props: {
   );
 }
 
-function GitBody(props: { status: RepoStatus | null; commits: Commit[]; bars: BarPoint[] }) {
-  return (
-    <>
-      <dl class="wtb-metrics wtb-metrics--compact">
-        <div>
-          <dt>{t("git.currentBranch")}</dt>
-          <dd>{props.status?.branch || "—"}</dd>
-        </div>
-        <div>
-          <dt>{t("git.tabChanges")}</dt>
-          <dd>{(props.status?.changes.length ?? 0).toLocaleString(locale())}</dd>
-        </div>
-        <div>
-          <dt>{t("git.commit")}</dt>
-          <dd>{props.commits.length.toLocaleString(locale())}</dd>
-        </div>
-      </dl>
-      <Bars points={props.bars} label={t("launcher.detail.gitHint")} tone="git" />
-      <Show when={props.commits[0]}>
-        {(commit) => (
-          <p class="wtb-git__last">
-            <span>{t("launcher.detail.latestCommit")}</span>
-            <code>{commit().short}</code>
-            <span>{commit().subject}</span>
-          </p>
-        )}
-      </Show>
-    </>
-  );
-}
-
-function GitCard(props: {
-  loading: boolean;
-  available: boolean;
-  status: RepoStatus | null;
-  commits: Commit[];
-  bars: BarPoint[];
-  onOpen: () => void;
-}) {
-  const hasGit = () => props.status !== null || props.commits.length > 0;
-  return (
-    <article class="wtb-card wtb-git">
-      <header class="wtb-card__head">
-        <div>
-          <h2>{t("launcher.detail.git")}</h2>
-          <p>{t("launcher.detail.gitHint")}</p>
-        </div>
-        <Show when={props.status}>{(repo) => <span class="wtb-pill">{repo().branch}</span>}</Show>
-      </header>
-      <Show when={!props.loading} fallback={<p class="wtb-loading">{t("embed.loading")}</p>}>
-        <Show
-          when={props.available}
-          fallback={<p class="wtb-loading">{t("launcher.detail.desktopOnly")}</p>}
-        >
-          <Show when={hasGit()} fallback={<p class="wtb-loading">{t("errors.git.missing")}</p>}>
-            <GitBody status={props.status} commits={props.commits} bars={props.bars} />
-          </Show>
-        </Show>
-      </Show>
-      <footer class="single__actions">
-        <Button appearance="soft" icon={<IconGit size={14} />} onClick={props.onOpen}>
-          {t("launcher.detail.openGit")}
-        </Button>
-      </footer>
-    </article>
-  );
-}
-
-/** 博客详情：最近文章、文章库概览、Git 提交图表与写作活动。 */
+/** 博客详情：最近文章、文章库概览、Git 提交历史与按工作区统计的写作活动。 */
 export function BlogPanel(props: { entry: WorkspaceEntry; actions: LauncherActions }) {
   const [data] = createResource(
     () => props.entry.root,
@@ -261,7 +179,7 @@ export function BlogPanel(props: { entry: WorkspaceEntry; actions: LauncherActio
   const tags = createMemo(() => topTags(posts()));
   const status = () => data()?.status ?? null;
   const commits = () => data()?.commits ?? [];
-  const bars = createMemo(() => commitBars(commits(), new Date()));
+  const workspace = () => workspaceId(props.entry.mode, props.entry.root);
   const open = (path: string) => props.actions.openDocument(props.entry, path);
   return (
     <div class="wtb-cards">
@@ -280,14 +198,14 @@ export function BlogPanel(props: { entry: WorkspaceEntry; actions: LauncherActio
         onOpen={() => props.actions.open(props.entry)}
       />
       <GitCard
+        root={props.entry.root}
         loading={data.loading}
         available={data()?.available ?? false}
         status={status()}
         commits={commits()}
-        bars={bars()}
         onOpen={() => props.actions.openGit(props.entry)}
       />
-      <ActivityPanel />
+      <ActivityPanel workspace={workspace()} />
     </div>
   );
 }
