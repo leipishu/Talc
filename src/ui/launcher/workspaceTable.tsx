@@ -3,14 +3,14 @@ import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
 import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
+import { IconStar } from "./star";
 import type { LauncherActions } from "./actions";
 import { EmptyBody } from "./cards";
 import { ago, docOf } from "./data";
 import { RowActions } from "./rows";
-import { IconStar } from "./star";
 import type { LauncherState } from "./state";
 
-function TableRow(props: {
+function ListRow(props: {
   entry: WorkspaceEntry;
   selected: boolean;
   state: LauncherState;
@@ -24,7 +24,7 @@ function TableRow(props: {
   };
   return (
     <div
-      class="ui-row"
+      class="ui-row wtb-item"
       classList={{ "is-sel": props.selected }}
       role="row"
       aria-selected={props.selected}
@@ -34,28 +34,21 @@ function TableRow(props: {
       onFocus={select}
       onDblClick={() => props.actions.open(entry())}
     >
-      <span role="cell" data-main>
-        <i class="wtb-mark" data-mode={entry().mode}>
-          <Dynamic component={MODES[entry().mode].icon} size={14} />
-        </i>
-        <span class="wcard__body">
-          <span class="wcard__name">
+      <span data-main>
+        <Dynamic component={MODES[entry().mode].icon} size={16} />
+        <span data-text>
+          <span data-name>
             <Show when={entry().pinned}>
               <IconStar size={11} />
             </Show>
             {entry().name}
           </span>
-          <span class="wcard__path">{docOf(entry())}</span>
+          <span data-path>{docOf(entry())}</span>
         </span>
       </span>
-      <span role="cell" class="wcard__mode" data-kind>
-        <i class="wtb-mark" data-mode={entry().mode} data-dot />
-        {MODES[entry().mode].label}
-      </span>
-      <span role="cell" class="wcard__count" data-time>
-        {ago(entry().lastUsed)}
-      </span>
-      <span role="cell" data-acts>
+      <span data-kind>{MODES[entry().mode].label}</span>
+      <span data-time>{ago(entry().lastUsed)}</span>
+      <span data-acts>
         <RowActions
           entry={entry()}
           onPin={() => props.actions.pin(entry())}
@@ -66,35 +59,38 @@ function TableRow(props: {
   );
 }
 
-/** 列表视图：文件管理器式的紧凑布局，数据只来自 state.order()，选中与预览共用主键。 */
+/** 主区工作区列表：安静的两行式行项目，选中沿用 .ui-row 的交互规则。 */
 export function WorkspaceTable(props: {
   state: LauncherState;
   actions: LauncherActions;
   onPreview: (entry: WorkspaceEntry) => void;
 }) {
   const selected = (entry: WorkspaceEntry) => props.state.selected() === workspaceKey(entry);
+  const rows = () => props.state.order();
   return (
-    <section class="wcard wtb-table" role="table" aria-label={t("launcher.workbench.all")}>
-      <div role="rowgroup">
-        <div role="row">
-          <span role="columnheader">{t("launcher.workbench.name")}</span>
-          <span role="columnheader">{t("launcher.workbench.kind")}</span>
-          <span role="columnheader">{t("launcher.workbench.modified")}</span>
-          <span role="presentation" />
+    <Show
+      when={rows().length > 0}
+      fallback={
+        <div class="wtb-empty">
+          <EmptyBody state={props.state} />
         </div>
-      </div>
-      <Show
-        when={props.state.order().length > 0}
-        fallback={
-          <div class="empty__text" data-empty>
-            <EmptyBody state={props.state} />
-          </div>
-        }
-      >
+      }
+    >
+      <section class="wtb-list" aria-label={t("launcher.workbench.recent")}>
+        <header class="wtb-section">
+          <h2>{t("launcher.workbench.recent")}</h2>
+          <span>{rows().length}</span>
+        </header>
+        <div class="wtb-cols" aria-hidden="true">
+          <span>{t("launcher.workbench.name")}</span>
+          <span>{t("launcher.workbench.kind")}</span>
+          <span>{t("launcher.workbench.modified")}</span>
+          <span />
+        </div>
         <div role="rowgroup">
-          <For each={props.state.order()}>
+          <For each={rows()}>
             {(entry) => (
-              <TableRow
+              <ListRow
                 entry={entry}
                 selected={selected(entry)}
                 state={props.state}
@@ -104,7 +100,7 @@ export function WorkspaceTable(props: {
             )}
           </For>
         </div>
-      </Show>
-    </section>
+      </section>
+    </Show>
   );
 }

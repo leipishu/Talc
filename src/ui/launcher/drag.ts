@@ -31,10 +31,10 @@ interface Pending {
 }
 
 const GAP = 12;
-const ROW = 104;
+const ROW = 120;
 
 function metrics() {
-  const grid = document.querySelector<HTMLElement>(".launcher__grid");
+  const grid = document.querySelector<HTMLElement>(".wtb-modules");
   if (!grid) return null;
   const rect = grid.getBoundingClientRect();
   return { rect, colW: (rect.width - GAP * (COLS - 1)) / COLS };

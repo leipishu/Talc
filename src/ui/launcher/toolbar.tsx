@@ -1,9 +1,9 @@
 import { Show, createSignal } from "solid-js";
 import { MODES } from "../../app/modes/registry";
+import { workspaceKey, workspaces } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { IconCheck, IconChevron, IconPen, IconPlus, IconRefresh, IconSearch } from "../icons";
+import { IconCheck, IconChevron, IconPen, IconPlus, IconRefresh } from "../icons";
 import { Button } from "../kit/core/Button";
-import { IconButton } from "../kit/core/IconButton";
 import { Segmented } from "../kit/core/Segmented";
 import type { LauncherActions } from "./actions";
 import { AddWidgets } from "./add-dialog";
@@ -21,32 +21,18 @@ export interface ToolbarProps {
   onEdit: (editing: boolean) => void;
   onAdd: (id: string) => void;
   onReset: () => void;
-  onRef: (el: HTMLInputElement) => void;
 }
 
-function filterLabel(filter: Filter): string {
+export function filterLabel(filter: Filter): string {
   if (filter === "all") return t("launcher.workbench.all");
   if (filter === "pinned") return t("launcher.workbench.favorites");
   if (filter === "writing") return t("launcher.workbench.writing");
   return MODES[filter].label;
 }
 
-function NavHistory(props: { filter: Filter }) {
-  return (
-    <nav aria-label={t("launcher.workbench.all")}>
-      <IconButton size="sm" label={t("notes.cmd.back")} disabled>
-        <IconChevron size={12} />
-      </IconButton>
-      <IconButton size="sm" label={t("notes.cmd.forward")} disabled>
-        <IconChevron size={12} />
-      </IconButton>
-      <span class="crumb" data-crumbs>
-        <span>{t("launcher.cards")}</span>
-        <IconChevron size={10} />
-        <b>{filterLabel(props.filter)}</b>
-      </span>
-    </nav>
-  );
+function currentCrumb(state: LauncherState): string {
+  const selected = workspaces().find((entry) => workspaceKey(entry) === state.selected());
+  return selected?.name ?? filterLabel(state.filter());
 }
 
 function EditActions(props: {
@@ -93,53 +79,42 @@ function EditActions(props: {
   );
 }
 
-function ToolbarActions(props: ToolbarProps & { onAddWidget: () => void }) {
-  const layoutView = () =>
-    props.view === "cards" && props.tableMode === "grid" && props.state.filter() !== "writing";
-  const options = () => [
-    { id: "grid" as const, label: t("launcher.workbench.grid") },
-    { id: "list" as const, label: t("launcher.workbench.list") },
-  ];
-  return (
-    <div data-actions>
-      <Segmented size="sm" value={props.tableMode} options={options()} onPick={props.onTableMode} />
-      <Show when={layoutView()}>
-        <EditActions
-          editing={props.state.editing()}
-          onEdit={props.onEdit}
-          onAddWidget={props.onAddWidget}
-          onReset={props.onReset}
-        />
-      </Show>
-    </div>
-  );
-}
-
-/** 工具栏：面包屑与搜索常驻；视图切换改写 tableMode，布局动作只在网格编辑态出现。 */
+/** 主区自己的顶条：与笔记/博客的标签条同一高度与表面，只放当前视图与布局动作。 */
 export function Toolbar(props: ToolbarProps) {
   const [adding, setAdding] = createSignal(false);
   const close = () => setAdding(false);
+  const layoutView = () =>
+    props.view === "cards" && props.tableMode === "grid" && props.state.filter() !== "writing";
+  const options = () => [
+    { id: "list" as const, label: t("launcher.workbench.list") },
+    { id: "grid" as const, label: t("launcher.workbench.grid") },
+  ];
   return (
     <>
-      <div class="titlebar wtb-toolbar">
-        <NavHistory filter={props.state.filter()} />
-        <label class="wtb-search">
-          <IconSearch size={13} />
-          <input
-            ref={(el) => props.onRef(el)}
-            class="ui-input is-sm"
-            type="text"
-            aria-label={t("launcher.search")}
-            placeholder={t("launcher.search")}
-            value={props.state.query()}
-            spellcheck={false}
-            onInput={(event) => {
-              props.state.setQuery(event.currentTarget.value);
-              props.state.setSelected(null);
-            }}
-          />
-        </label>
-        <ToolbarActions {...props} onAddWidget={() => setAdding(true)} />
+      <div class="wtb-top">
+        <div class="wtb-crumb">
+          <span>{t("launcher.cards")}</span>
+          <IconChevron size={10} />
+          <b>{currentCrumb(props.state)}</b>
+        </div>
+        <div data-actions>
+          <Show when={props.state.filter() !== "writing"}>
+            <Segmented
+              size="sm"
+              value={props.tableMode}
+              options={options()}
+              onPick={props.onTableMode}
+            />
+          </Show>
+          <Show when={layoutView()}>
+            <EditActions
+              editing={props.state.editing()}
+              onEdit={props.onEdit}
+              onAddWidget={() => setAdding(true)}
+              onReset={props.onReset}
+            />
+          </Show>
+        </div>
       </div>
       <AddWidgets
         open={adding()}

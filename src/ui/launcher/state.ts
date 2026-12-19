@@ -76,7 +76,7 @@ export function createLauncherState() {
   const latest = createMemo(() => latestOf(workspaces()));
   const sorted = createMemo(() => [...workspaces()].sort(compareEntries));
   const visible = createMemo(() => filterEntries(sorted(), query(), filter()));
-  const showLatest = createMemo(() => isLatestVisible(latest(), filter()));
+  const showLatest = createMemo(() => isLatestVisible(latest(), filter()) && !query().trim());
   const rest = createMemo(() => excludeLatest(visible(), latest(), showLatest()));
   const order = createMemo(() => {
     const last = latest();

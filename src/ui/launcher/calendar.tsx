@@ -72,9 +72,9 @@ export function CalendarBody() {
 
   return (
     <>
-      <div class="wcard__top">
+      <div class="wtb-mod__head">
         <span class="wcard__title">{t("launcher.calendar")}</span>
-        <span class="cal__month">{title()}</span>
+        <span class="wtb-mod__meta cal__month">{title()}</span>
         <span class="cal__nav">
           <button title={t("launcher.monthPrev")} onClick={() => shift(-1)}>
             <IconChevron size={12} />

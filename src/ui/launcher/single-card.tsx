@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { baseName } from "../../app/paths";
 import { t } from "../../i18n";
 import { IconFolder, IconPlus } from "../icons";
+import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
 import { singleRoot, type SingleKind } from "./single";
 
@@ -11,7 +12,7 @@ export function SingleBody(props: { kind: SingleKind; actions: LauncherActions }
   const title = () => (props.kind === "note" ? t("launcher.singleNote") : t("launcher.singleBlog"));
   return (
     <>
-      <div class="wcard__top">
+      <div class="wtb-mod__head">
         <span class="wcard__title">{title()}</span>
       </div>
       <Show
@@ -20,29 +21,39 @@ export function SingleBody(props: { kind: SingleKind; actions: LauncherActions }
           <>
             <p class="single__hint">{t("launcher.singleHint")}</p>
             <div class="single__actions">
-              <button class="single__btn" onClick={() => void props.actions.pickSingle(props.kind)}>
-                <IconFolder size={12} />
+              <Button
+                size="sm"
+                appearance="ghost"
+                icon={<IconFolder size={12} />}
+                onClick={() => void props.actions.pickSingle(props.kind)}
+              >
                 {t("cmd.openFolder")}
-              </button>
-              <button
-                class="single__btn single__btn--ghost"
+              </Button>
+              <Button
+                size="sm"
+                appearance="ghost"
+                icon={<IconPlus size={12} />}
                 onClick={() => void props.actions.createSingle(props.kind)}
               >
-                <IconPlus size={12} />
                 {t("launcher.create")}
-              </button>
+              </Button>
             </div>
           </>
         }
       >
         {(path) => (
           <>
-            <div class="wcard__name">{baseName(path())}</div>
+            <div class="wtb-mod__name">{baseName(path())}</div>
             <div class="wcard__path">{path()}</div>
-            <div class="wcard__foot">
-              <button class="ws-cta" onClick={() => props.actions.openSingle(props.kind)}>
+            <div class="wtb-mod__foot">
+              <Button
+                size="sm"
+                tone="accent"
+                appearance="solid"
+                onClick={() => props.actions.openSingle(props.kind)}
+              >
                 {t("launcher.open")}
-              </button>
+              </Button>
             </div>
           </>
         )}

@@ -58,7 +58,16 @@ function SharedShell() {
   };
 
   return (
-    <Show keyed when={def()} fallback={<Launcher />}>
+    <Show
+      keyed
+      when={def()}
+      fallback={
+        <>
+          <TitleBar />
+          <Launcher />
+        </>
+      }
+    >
       {(mode) => (
         <ModeProvider def={mode}>
           <TitleBar />

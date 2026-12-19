@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import type { LauncherActions } from "./actions";
-import { Card } from "./card";
+import { WidgetModule } from "./card";
 import { EmptyBody } from "./cards";
 import { createCardDrag } from "./drag";
 import { animateLayout } from "./flip";
@@ -17,7 +17,7 @@ import {
 } from "./layout";
 import type { LauncherState } from "./state";
 
-/** 布局状态：读存储、跟上组件定义、保存改动。 */
+/** 布局状态：读存储、跟上模块定义、保存改动。 */
 export function useBoardLayout() {
   const [layout, setLayout] = createSignal<CardLayout[] | null>(readLayout());
   const items = createMemo(() => reconcile(layout() ?? defaultLayout()));
@@ -43,7 +43,7 @@ export function useBoardLayout() {
   };
 }
 
-function removeCard(board: ReturnType<typeof useBoardLayout>, item: CardLayout): void {
+function removeModule(board: ReturnType<typeof useBoardLayout>, item: CardLayout): void {
   if (board.items().length <= 1) return;
   animateLayout(() => board.remove(item.id));
 }
@@ -65,7 +65,7 @@ function Ghost(props: {
   );
 }
 
-/** 卡片仪表盘：显式坐标的 4 列网格，拖动可落进任意空格。 */
+/** 模块视图：四列细线网格，拖拽、改尺寸、右键菜单与增删都保留。 */
 export function Board(props: {
   state: LauncherState;
   actions: LauncherActions;
@@ -78,33 +78,33 @@ export function Board(props: {
   const showEmpty = () => filtered() && props.state.order().length === 0;
 
   return (
-    <div class="launcher__grid">
+    <div class="wtb-modules">
       <Show when={drag.slot()}>
         {(s) => (
           <div
-            class="wcard wcard--slot"
+            class="wtb-mod wtb-mod--slot"
             style={`grid-column:${s().x + 1} / span ${s().w};grid-row:${s().y + 1} / span ${s().h}`}
           />
         )}
       </Show>
       <Ghost ghost={drag.ghost()} />
       <Show when={showEmpty()}>
-        <div class="wcard wcard--empty" style="grid-column:1 / span 2;grid-row:1 / span 1">
-          <div class="wcard__body">
+        <div class="wtb-mod" style="grid-column:1 / span 2;grid-row:1 / span 1">
+          <div class="wtb-mod__body wtb-empty">
             <EmptyBody state={props.state} />
           </div>
         </div>
       </Show>
       <For each={board.items()}>
         {(item) => (
-          <Card
+          <WidgetModule
             item={item}
             state={props.state}
             actions={props.actions}
             editing={props.editing}
             dragging={drag.ghost()?.id === item.id}
             onSize={(w, h) => animateLayout(() => board.setSize(item.id, w, h))}
-            onRemove={() => removeCard(board, item)}
+            onRemove={() => removeModule(board, item)}
             onDragStart={(event, title) => drag.begin(event, item, title)}
           />
         )}

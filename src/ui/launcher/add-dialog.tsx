@@ -36,12 +36,14 @@ export function AddWidgets(props: {
               {(widget) => (
                 <div class="addw__item">
                   <div class="addw__preview">
-                    <div class="wcard__body">
-                      {contentFor(
-                        { id: widget.id, w: 2, h: 1, x: 0, y: 0 },
-                        props.state,
-                        props.actions,
-                      )}
+                    <div class="wtb-mod wtb-mod--preview">
+                      <div class="wtb-mod__body">
+                        {contentFor(
+                          { id: widget.id, w: 2, h: 1, x: 0, y: 0 },
+                          props.state,
+                          props.actions,
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div class="addw__foot">

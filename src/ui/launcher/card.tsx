@@ -16,7 +16,7 @@ import { SingleBody } from "./single-card";
 import type { LauncherState } from "./state";
 import { ClockBody } from "./widgets";
 
-/** 卡片内容：预览与正式卡片共用。 */
+/** 模块内容：正式模块与添加弹窗的预览共用。 */
 export function contentFor(item: CardLayout, state: LauncherState, actions: LauncherActions) {
   const id = item.id;
   if (id === "continue") {
@@ -48,7 +48,7 @@ function titleOf(item: CardLayout): string {
   return widgetDef(item.id)?.title() ?? item.id;
 }
 
-function CardFrame(props: {
+function ModuleFrame(props: {
   item: CardLayout;
   editing: boolean;
   dragging: boolean;
@@ -57,11 +57,11 @@ function CardFrame(props: {
   children: JSX.Element;
 }) {
   return (
-    <div
-      class="wcard"
+    <article
+      class="wtb-mod"
       classList={{ "is-editing": props.editing, "is-dragging": props.dragging }}
       data-kind={props.item.id}
-      data-card-id={props.item.id}
+      data-widget-id={props.item.id}
       data-size={`${props.item.w}x${props.item.h}`}
       style={`grid-column:${props.item.x + 1} / span ${props.item.w};grid-row:${props.item.y + 1} / span ${props.item.h}`}
       onContextMenu={props.onMenu}
@@ -69,8 +69,8 @@ function CardFrame(props: {
         if (props.editing) props.onDragStart(event);
       }}
     >
-      <div class="wcard__body">{props.children}</div>
-    </div>
+      <div class="wtb-mod__body">{props.children}</div>
+    </article>
   );
 }
 
@@ -94,7 +94,8 @@ function menuItems(
   return items;
 }
 
-export function Card(props: {
+/** 一个可拖拽、可改尺寸的工作台模块：共享纸面与细线，不再套旧的圆角卡片。 */
+export function WidgetModule(props: {
   item: CardLayout;
   state: LauncherState;
   actions: LauncherActions;
@@ -116,7 +117,7 @@ export function Card(props: {
   };
 
   return (
-    <CardFrame
+    <ModuleFrame
       item={props.item}
       editing={props.editing}
       dragging={props.dragging}
@@ -124,6 +125,6 @@ export function Card(props: {
       onDragStart={(event) => props.onDragStart(event, titleOf(props.item))}
     >
       {contentFor(props.item, props.state, props.actions)}
-    </CardFrame>
+    </ModuleFrame>
   );
 }

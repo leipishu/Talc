@@ -13,15 +13,15 @@ function defaultStorage(): StorageLike | null {
 }
 
 export function parseTableMode(saved: string | null): TableMode {
-  return saved === "list" ? "list" : "grid";
+  return saved === "grid" ? "grid" : "list";
 }
 
-/** 未知值、坏数据与禁用存储都回网格，启动台不因一份偏好读不出来而停摆。 */
+/** 未知值、坏数据与禁用存储都回列表，启动台不因一份偏好读不出来而停摆。 */
 export function readTableMode(source: StorageLike | null = defaultStorage()): TableMode {
   try {
     return parseTableMode(source?.getItem(TABLE_KEY) ?? null);
   } catch {
-    return "grid";
+    return "list";
   }
 }
 

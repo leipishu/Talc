@@ -14,14 +14,14 @@ export function ClockBody() {
   const words = () => wordsOn(dayKey(now().getTime()));
   return (
     <>
-      <div class="wcard__top">
+      <div class="wtb-mod__head">
         <span class="wcard__title">{t("launcher.clock")}</span>
-        <span class="wcard__count">{weekday()}</span>
+        <span class="wtb-mod__meta">{weekday()}</span>
       </div>
-      <div class="clock__time">{time()}</div>
-      <div class="clock__words">
+      <div class="wtb-clock">{time()}</div>
+      <p class="wtb-mod__meta">
         {words() > 0 ? t("launcher.clockWords", { count: words() }) : t("launcher.clockEmpty")}
-      </div>
+      </p>
     </>
   );
 }

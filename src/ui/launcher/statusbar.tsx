@@ -2,14 +2,19 @@ import { dayKey, wordsOn } from "../../app/activity";
 import { locale, t } from "../../i18n";
 import type { LauncherState } from "./state";
 
-/** 启动台状态栏：只说工作区数、今日字数与两枚入口提示，不搬编辑器状态栏。 */
+/** 底栏沿用博客模式 .bstatus 的密度与表面，只铺在主区下面。 */
 export function Statusbar(props: { state: LauncherState }) {
   const words = () => wordsOn(dayKey(Date.now()));
   return (
-    <footer class="side__foot wtb-status">
-      <span>{t("launcher.workbench.workspaceCount", { count: props.state.counts().all })}</span>
-      <span>{t("launcher.clockWords", { count: words().toLocaleString(locale()) })}</span>
-      <span data-right>{t("launcher.workbench.shortcuts")}</span>
+    <footer class="bstatus">
+      <span class="bstatus__item">
+        {t("launcher.workbench.workspaceCount", { count: props.state.counts().all })}
+      </span>
+      <span class="bstatus__item">
+        {t("launcher.clockWords", { count: words().toLocaleString(locale()) })}
+      </span>
+      <span class="bstatus__gap" />
+      <span class="bstatus__item">{t("launcher.workbench.shortcuts")}</span>
     </footer>
   );
 }
