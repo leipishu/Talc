@@ -143,25 +143,25 @@
   animation: m-fade var(--t-mid) var(--ease);
 }
 
-/* ── 侧栏开合：滑 margin，不改宽度，栏内文字不会重排 ────── */
+/* ── 侧栏开合：滑 margin，不改宽度，栏内文字不会重排 ──────
+   不做 opacity 淡出：透明度比位移先到 0 时，侧栏与内容区之间会短暂露出
+   没有组件覆盖的空白；有背景图时那就是一条直接闪出来的原图。整栏保持
+   不透明滑到底，再用 visibility 隐藏。 */
 
 .side {
   transition:
     margin-left var(--t-slide) var(--ease),
-    opacity var(--t-mid) var(--ease),
     visibility 0s,
     background-color var(--t-mid) var(--ease),
     border-color var(--t-mid) var(--ease);
 }
 .ws.side-off .side {
   margin-left: calc(-1 * var(--w-side));
-  opacity: 0;
   visibility: hidden;
   pointer-events: none;
   /* 滑完再隐藏，收起的动画才看得见 */
   transition:
     margin-left var(--t-slide) var(--ease),
-    opacity var(--t-mid) var(--ease),
     visibility 0s var(--t-slide),
     background-color var(--t-mid) var(--ease),
     border-color var(--t-mid) var(--ease);

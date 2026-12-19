@@ -1,4 +1,4 @@
-import { For, Match, Switch } from "solid-js";
+import { Match, Switch } from "solid-js";
 import type { MessageKey } from "../../i18n";
 import { t } from "../../i18n";
 import { IconX } from "../../ui/icons";
@@ -9,6 +9,7 @@ import { OutlinePane } from "./OutlinePane";
 import { OutgoingPane } from "./OutgoingPane";
 import { PropsPane } from "../props/PropsPane";
 import { IconButton } from "../../ui/kit/core/IconButton";
+import { Segmented } from "../../ui/kit/core/Segmented";
 
 /** 右栏：反链 / 出链 / 大纲 / 属性。
  *
@@ -37,23 +38,18 @@ export function Aside() {
       data-tour="aside"
       style={{ width: `${workspace.right.width}px` }}
     >
-      <div class="naside__tabs" role="tablist">
-        <For each={VIEWS}>
-          {(item) => (
-            <button
-              class="naside__tab"
-              classList={{ "is-on": view() === item.id }}
-              role="tab"
-              aria-selected={view() === item.id}
-              onClick={() => setWorkspace("right", "view", item.id)}
-            >
-              {t(item.label)}
-            </button>
-          )}
-        </For>
+      <div class="naside__tabs">
+        <Segmented
+          value={view()}
+          options={VIEWS.map((item) => ({ id: item.id, label: t(item.label) }))}
+          onPick={(id) => setWorkspace("right", "view", id)}
+          role="tablist"
+          size="sm"
+          label={t("notes.aside.views")}
+        />
         <IconButton
+          size="sm"
           label={t("notes.aside.close")}
-          class="naside__close"
           onClick={() => setWorkspace("right", "open", false)}
         >
           <IconX size={11} />

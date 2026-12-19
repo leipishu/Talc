@@ -108,24 +108,28 @@
    深色主题下强调色是浅灰绿，白字对比度只有 2.31:1（旧 .btn--primary 的问题）。 */
 .ui-btn.is-solid.is-accent {
   border-color: var(--accent);
-  background-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) var(--control-alpha, 100%), transparent);
   color: var(--accent-ink);
   font-weight: 590;
-  --hover-ink: var(--accent-hover);
+  --hover-ink: color-mix(in srgb, var(--accent-hover) var(--control-alpha, 100%), transparent);
 }
 
 .ui-btn.is-solid.is-danger {
   border-color: var(--danger);
-  background-color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) var(--control-alpha, 100%), transparent);
   color: var(--accent-ink);
-  --hover-ink: var(--danger);
+  --hover-ink: color-mix(in srgb, var(--danger) var(--control-alpha, 100%), transparent);
 }
 
 /* 软底：强调色水洗，用于"次一级的主操作" */
 .ui-btn.is-soft {
   background-color: var(--accent-soft);
   color: var(--text-1);
-  --hover-ink: color-mix(in srgb, var(--accent) 32%, transparent);
+  --hover-ink: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--accent) 32%, transparent) var(--control-alpha, 100%),
+    transparent
+  );
 }
 
 /* 描边：透明底 + 描边 */
@@ -157,7 +161,11 @@
   border-color: var(--accent);
   background-color: var(--accent-soft);
   color: var(--text-1);
-  --hover-ink: color-mix(in srgb, var(--accent) 32%, transparent);
+  --hover-ink: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--accent) 32%, transparent) var(--control-alpha, 100%),
+    transparent
+  );
 }
 
 /* ── 图标按钮 ───────────────────────────────────────────── */
@@ -191,7 +199,11 @@
 .ui-icon-btn.is-on {
   background-color: var(--accent-soft);
   color: var(--accent);
-  --hover-ink: color-mix(in srgb, var(--accent) 32%, transparent);
+  --hover-ink: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--accent) 32%, transparent) var(--control-alpha, 100%),
+    transparent
+  );
 }
 
 /* ── 输入框 ─────────────────────────────────────────────── */
@@ -386,11 +398,11 @@
 }
 
 .ui-switch.is-on {
-  background-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) var(--control-alpha, 100%), transparent);
 }
 
 .ui-switch.is-on:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+  background-color: color-mix(in srgb, var(--accent-hover) var(--control-alpha, 100%), transparent);
 }
 
 .ui-switch.is-on::after {

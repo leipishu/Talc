@@ -167,7 +167,7 @@ export const FILES_MAIN: JSX.CSSProperties = {
   border: "1px solid var(--stroke)",
   "border-radius": "var(--r-md)",
   overflow: "hidden",
-  background: "var(--bg-canvas)",
+  background: "var(--bg-elevated)",
 };
 
 /** 编辑器内部：工具条 + 正文，撑满外框。 */

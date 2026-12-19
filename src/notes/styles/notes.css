@@ -120,7 +120,6 @@
 .nside--left {
   transition:
     margin-left var(--t-slide) var(--ease),
-    opacity var(--t-mid) var(--ease),
     visibility 0s,
     background-color var(--t-mid) var(--ease),
     border-color var(--t-mid) var(--ease);
@@ -128,13 +127,11 @@
 
 .napp__body.side-off .nside--left {
   margin-left: calc(-1 * var(--n-side-w, 268px));
-  opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  /* 滑完再隐藏，收起的动画才看得见 */
+  /* 滑完再隐藏，收起的动画才看得见；不做 opacity 淡出，避免露出无组件覆盖的背景 */
   transition:
     margin-left var(--t-slide) var(--ease),
-    opacity var(--t-mid) var(--ease),
     visibility 0s var(--t-slide),
     background-color var(--t-mid) var(--ease),
     border-color var(--t-mid) var(--ease);
@@ -851,47 +848,26 @@
   border-left: 1px solid var(--n-border);
 }
 
+/* 顶部页签改用全局分段控件：与站点控制台、顶栏视图切换同一套外观。
+   四个选项等分剩余宽度，关闭按钮仍走 .ui-icon-btn。 */
 .naside__tabs {
   flex: none;
-  height: var(--n-tab);
   display: flex;
-  align-items: stretch;
-  gap: 2px;
-  padding: 0 4px;
-  border-bottom: 1px solid var(--n-border);
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 4px;
   background: var(--bg-bar);
-  overflow: hidden;
+  border-bottom: 1px solid var(--n-border);
 }
 
-.naside__tab {
+.naside__tabs .ui-seg {
   flex: 1;
   min-width: 0;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: var(--fs-meta);
-  cursor: default;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
 }
 
-.naside__tab:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-
-.naside__tab.is-on {
-  background: var(--bg-active);
-  color: var(--text-1);
-  font-weight: 590;
-}
-
-.naside__close {
-  flex: none;
-  align-self: center;
+.naside__tabs .ui-seg__item {
+  flex: 1;
+  padding: 0 4px;
 }
 
 .naside__body {
