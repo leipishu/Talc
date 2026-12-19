@@ -3,14 +3,16 @@ import { setAssetPrefixes, setAssetRoot } from "../editor/assets";
 import { setImmersiveBridge } from "../app/immersiveBridge";
 import type { ViewMode } from "../app/modes/types";
 import { collectLeaves } from "../layout/layoutTree";
+import { consumeNotesIntent } from "../app/store";
 import { vault } from "../app/vault";
 import { Aside } from "./aside/Aside";
 import { BookmarksPane } from "./bookmarks/BookmarksPane";
 import { FileExplorer } from "./explorer/FileExplorer";
 import { TrashPanel } from "./explorer/TrashPanel";
 import { GraphView } from "./graph/GraphView";
-import { graphOpen } from "./graph/store";
+import { graphOpen, openGraph } from "./graph/store";
 import { closeIndex, openIndex, useIndexEvents } from "./index/state";
+import { openPath } from "./links/open";
 import { PaneGrid } from "./layout/PaneGrid";
 import { useNotesLifecycle } from "./lifecycle";
 import { Palette } from "./palette/Palette";
@@ -82,6 +84,16 @@ function useFirstRunTour(): void {
   );
 }
 
+/** 消费启动台交来的一次性意图：直接打开某篇笔记，或进入全局图谱。 */
+function useNotesIntent(): void {
+  createEffect(() => {
+    const intent = consumeNotesIntent();
+    if (!intent || !workspace.vault) return;
+    if (intent.kind === "graph") openGraph(null);
+    else void openPath(intent.path);
+  });
+}
+
 /** 已经有一个库、又想再建一个：向导盖在原来的库上，取消能退回去。
  *  没有库时走 Welcome（首次进入的向导），此时没有可退的地方，不给取消。 */
 function FirstScreen() {
@@ -148,6 +160,7 @@ export function NotesApp() {
   useIndexEvents();
   useNotesLifecycle();
   useFirstRunTour();
+  useNotesIntent();
 
   onMount(() => {
     measure("notes:mount", "notes:route");

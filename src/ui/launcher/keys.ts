@@ -3,7 +3,7 @@ import { workspaceKey } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import type { LauncherState } from "./state";
 
-/** 输入框里：/ 聚焦、Esc 清空、Enter 打开第一条。返回 true 表示已经消费。 */
+/** 输入框里：/ 聚焦、Esc 清空、Enter 打开当前页第一条。返回 true 表示已经消费。 */
 function handleTyping(
   event: KeyboardEvent,
   typing: boolean,
@@ -24,7 +24,7 @@ function handleTyping(
     return true;
   }
   if (event.key === "Enter") {
-    const first = state.order()[0];
+    const first = state.currentOrder()[0];
     if (first) actions.open(first);
     return true;
   }
@@ -43,7 +43,7 @@ function handleNavigation(
     return;
   }
   if (event.key !== "Enter" || !state.selected()) return;
-  const entry = state.order().find((item) => workspaceKey(item) === state.selected());
+  const entry = state.currentOrder().find((item) => workspaceKey(item) === state.selected());
   if (entry) actions.open(entry);
 }
 

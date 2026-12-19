@@ -3,7 +3,6 @@ import { drawGraph, groupOf, readTheme } from "./draw";
 import type { GraphTheme } from "./draw";
 import type { GraphMessage, PositionsMessage } from "./graph.worker";
 import { loadPositions, savePositions } from "./positions";
-import { workspace } from "../store/workspace";
 
 const MIN_K = 0.15;
 const MAX_K = 4;
@@ -13,6 +12,8 @@ const PING_MS = 1100;
 const CAMERA_MS = 320;
 
 export interface CanvasProps {
+  /** 位置缓存按库根分开；图谱引擎不再直接读笔记模式的 workspace store */
+  root: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
   centerId: string | null;
@@ -230,7 +231,7 @@ export function startSim(engine: Engine): void {
     type: "start",
     ids: props.nodes.map((node) => node.id),
     edges,
-    cached: loadPositions(workspace.vault ?? ""),
+    cached: loadPositions(props.root),
   };
   worker.postMessage(message);
 }
@@ -296,7 +297,7 @@ export function handlePositions(engine: Engine, message: PositionsMessage): void
 
   if (engine.alpha <= ALPHA_MIN) {
     savePositions(
-      workspace.vault ?? "",
+      engine.props.root,
       engine.props.nodes.map((node) => node.id),
       engine.px,
       engine.py,

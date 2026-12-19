@@ -141,7 +141,7 @@ async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
     void fileStamp(target)
       .then((stamp) => noteStamp(target, stamp))
       .catch(() => undefined);
-    recordWriting(previous, next);
+    recordWriting(id, historyOf(id, sessions[id].root, target), previous, next);
     // 存盘会改 git 变更列表，也会让「未保存」标记消失
     refreshGit();
     bumpFs();

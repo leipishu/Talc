@@ -69,12 +69,12 @@ export async function notesIndexClose(): Promise<void> {
   await invoke("notes_index_close");
 }
 
+/** 批量指纹：冲突轮询一次问完所有打开的文件（绝对路径），与 `paths` 等长。 */
 export async function notesMeta(root: string): Promise<NoteBrief[]> {
   requireDesktop();
   return invoke<NoteBrief[]>("notes_meta", { root });
 }
 
-/** 批量指纹：冲突轮询一次问完所有打开的文件（绝对路径），与 `paths` 等长。 */
 export async function notesStamps(paths: string[]): Promise<(FileStamp | null)[]> {
   requireDesktop();
   return invoke<(FileStamp | null)[]>("notes_stamps", { paths });

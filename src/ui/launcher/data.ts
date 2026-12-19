@@ -1,11 +1,10 @@
-import { MODE_IDS, type ModeId } from "../../app/modes/types";
+import type { ModeId } from "../../app/modes/types";
 import { parentOf, relativeTo } from "../../app/paths";
 import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { locale, t } from "../../i18n";
 
-export type Filter = "all" | ModeId;
-
-export const FILTERS: Filter[] = ["all", ...MODE_IDS];
+/** 工作区页的筛选：全部、三种模式与收藏共用这一个来源。 */
+export type Filter = "all" | ModeId | "pinned";
 
 /** 相对时间交给 Intl：中文「昨天」、英文「yesterday」都由平台给，不用维护一份词表。 */
 export function ago(ts: number): string {
@@ -19,15 +18,6 @@ export function ago(ts: number): string {
   if (days > -7) return rtf.format(days, "day");
   if (days > -35) return rtf.format(Math.round(days / 7), "week");
   return new Date(ts).toLocaleDateString(locale(), { month: "numeric", day: "numeric" });
-}
-
-export function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 5) return t("launcher.night");
-  if (hour < 11) return t("launcher.morning");
-  if (hour < 14) return t("launcher.noon");
-  if (hour < 18) return t("launcher.afternoon");
-  return t("launcher.evening");
 }
 
 export function today(): string {
@@ -44,30 +34,6 @@ export function docOf(entry: WorkspaceEntry): string {
   return relativeTo(entry.root, entry.lastDoc) || entry.lastDoc;
 }
 
-export function tabsOf(entry: WorkspaceEntry): string {
-  return entry.tabs > 0 ? t("launcher.tabs", { count: entry.tabs }) : t("launcher.blank");
-}
-
-export function metaOf(entry: WorkspaceEntry): string {
-  // 简单模式的条目就是一篇文件，"几个标签"在这里没有意义，只留时间
-  if (entry.mode === "simple") return ago(entry.lastUsed);
-  return t("launcher.rowMeta", { tabs: tabsOf(entry), time: ago(entry.lastUsed) });
-}
-
-export function openLabel(mode: ModeId): string {
-  if (mode === "blog") return t("launcher.openRepo");
-  if (mode === "notes") return t("launcher.openVault");
-  // 简单模式的单位是文件，只有"打开文件"
-  return t("cmd.openFile");
-}
-
-/** 「新建」卡里每一行右侧的动作说明：三行都不是"打开"。 */
-export function createLabel(mode: ModeId): string {
-  if (mode === "blog") return t("launcher.fromFramework");
-  if (mode === "notes") return t("launcher.newVault");
-  return t("launcher.blankDoc");
-}
-
 export function compareEntries(a: WorkspaceEntry, b: WorkspaceEntry): number {
   return Number(b.pinned) - Number(a.pinned) || b.lastUsed - a.lastUsed;
 }
@@ -79,7 +45,8 @@ export function filterEntries(
 ): WorkspaceEntry[] {
   const q = query.trim().toLowerCase();
   return list.filter((entry) => {
-    if (filter !== "all" && entry.mode !== filter) return false;
+    if (filter === "pinned" && !entry.pinned) return false;
+    if (filter !== "all" && filter !== "pinned" && entry.mode !== filter) return false;
     if (!q) return true;
     return (
       entry.name.toLowerCase().includes(q) ||
@@ -97,10 +64,11 @@ export function latestOf(list: WorkspaceEntry[], mode?: ModeId): WorkspaceEntry 
   );
 }
 
-/** 继续写不参与搜索：搜索的是仓库名，不该把「继续」整块藏掉。 */
 export function isLatestVisible(latest: WorkspaceEntry | null, filter: Filter): boolean {
   if (!latest) return false;
-  return filter === "all" || latest.mode === filter;
+  if (filter === "all") return true;
+  if (filter === "pinned") return latest.pinned;
+  return latest.mode === filter;
 }
 
 export function excludeLatest(

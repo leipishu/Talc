@@ -138,41 +138,6 @@
   --shape: #8f7bd8;
 }
 
-.ext-canvas__shape {
-  fill: color-mix(in srgb, var(--shape, var(--accent)) 16%, transparent);
-  stroke: var(--shape, var(--accent));
-  stroke-width: 1.6;
-}
-
-.ext-canvas__label {
-  fill: var(--text-body);
-  font-family: var(--font-ui);
-  font-size: 15px;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  pointer-events: none;
-}
-
-.ext-canvas__line {
-  stroke: var(--shape, var(--accent));
-  stroke-width: 1.8;
-}
-
-.ext-canvas__head {
-  fill: var(--shape, var(--accent));
-}
-
-.ext-canvas__text {
-  fill: var(--text-body);
-  font-family: var(--font-ui);
-  font-size: 15px;
-}
-
-.ext-canvas__svg .is-on .ext-canvas__shape,
-.ext-canvas__svg .is-on .ext-canvas__line {
-  stroke-width: 2.8;
-}
-
 /* ── 弹窗 ─────────────────────────────────────────────────── */
 
 /* 外壳来自 .ui-dialog（ui/kit/overlay/Dialog.tsx），这里只留尺寸 */
