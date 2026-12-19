@@ -27,8 +27,6 @@ export function liftGhost(source: HTMLElement, rect: DOMRect): HTMLElement {
   node.style.width = `${rect.width}px`;
   node.style.height = `${rect.height}px`;
   for (const tip of node.querySelectorAll("[title]")) tip.removeAttribute("title");
-  // 把手留在原工具栏上：幽灵收成一格时要露出的是第一个按钮，不是把手
-  for (const grip of node.querySelectorAll(".toolbar__grip")) grip.classList.remove("is-on");
   document.body.append(node);
   return node;
 }

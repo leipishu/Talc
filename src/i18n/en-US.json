@@ -1006,7 +1006,6 @@
   "editor.gitPeekRemoved": "{count} lines deleted",
   "editor.attachFailed": "Cannot save image: {reason}",
   "fmt.toolbar": "Format",
-  "fmt.dragHandle": "Drag to dock",
   "notes.side.search": "Search",
   "notes.side.tags": "Tags",
   "notes.side.bookmarks": "Bookmarks",

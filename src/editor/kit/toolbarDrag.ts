@@ -111,7 +111,6 @@ function measure(source: HTMLElement, rect: DOMRect, box: DockBox): Sizes {
   );
   probe.classList.add("toolbar-measure");
   probe.style.setProperty("--tb-scale", "1");
-  for (const grip of probe.querySelectorAll(".toolbar__grip")) grip.classList.remove("is-on");
   document.body.append(probe);
   probe.style.maxWidth = `${Math.max(80, (box.width - 28) / scale)}px`;
   const horizontal = { width: probe.offsetWidth * scale, height: probe.offsetHeight * scale };

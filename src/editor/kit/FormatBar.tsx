@@ -19,7 +19,7 @@ import type { ExtKind } from "../../ext/blockSource";
 import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/core/Button";
 import type { Component } from "solid-js";
-import { IconCanvas, IconGrip, IconMath, IconMermaid } from "../../ui/formatIcons";
+import { IconCanvas, IconMath, IconMermaid } from "../../ui/formatIcons";
 import { IconImage, IconRedo, IconUndo } from "../../ui/icons";
 import { openImageDialog } from "../../app/imageDialog";
 import { runFormat } from "../format";
@@ -31,7 +31,12 @@ import { GithubMenu } from "./GithubMenu";
 import { EDITOR_COMMANDS } from "./commands";
 import type { EditorCommand } from "./commands";
 import { CELL_SIZE } from "./toolbarDock";
-import { bindGestures, createGrip, trackTopInset } from "./toolbarGestures";
+import {
+  bindGestures,
+  isDragModifierHeld,
+  trackDragModifier,
+  trackTopInset,
+} from "./toolbarGestures";
 import { createToolbarDrag, type ToolbarPreview } from "./toolbarDrag";
 
 /** 按钮上的提示：短名字 + 快捷键（有的话）。 */
@@ -252,7 +257,6 @@ function CommandButtons(props: { view: () => EditorView | null; mode: FeatureMod
 export function FormatBar(props: { view: () => EditorView | null; mode: FeatureMode }) {
   let root: HTMLDivElement | undefined;
   const drag = createToolbarDrag(() => root);
-  const grip = createGrip(drag.dragging);
   const [insetTop, setInsetTop] = createSignal(0);
   const dock = () => settings().editor.toolbarDock;
 
@@ -261,7 +265,15 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
     if (!node) return;
     onCleanup(bindGestures(node));
     onCleanup(trackTopInset(node, setInsetTop));
+    onCleanup(trackDragModifier());
   });
+
+  /** 按住 Alt / ⌘ 时，工具栏任意位置按下都交给拖拽；否则按钮照常点击。
+   *  读事件自带的修饰键而非信号：焦点在编辑区、侧栏或空白处时，全局 keydown
+   *  可能因窗口 blur（Windows 按 Alt 激活菜单栏）被清掉，事件本身才最可靠。 */
+  const onPointerDown = (event: PointerEvent): void => {
+    if (event.altKey || event.metaKey || isDragModifierHeld()) drag.onPointerDown(event);
+  };
 
   createEffect(
     on(
@@ -283,6 +295,7 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
           "is-dock-bottom": dock() === "bottom",
           "is-drag-source": drag.dragging(),
           "is-landing": drag.landing(),
+          "is-draggable": isDragModifierHeld(),
         }}
         data-dock={dock()}
         style={{
@@ -292,18 +305,8 @@ export function FormatBar(props: { view: () => EditorView | null; mode: FeatureM
         role="toolbar"
         aria-label={t("fmt.toolbar")}
         ref={root}
-        onPointerEnter={grip.arm}
-        onPointerLeave={grip.disarm}
+        onPointerDown={onPointerDown}
       >
-        <div
-          class="toolbar__grip"
-          classList={{ "is-on": grip.on() }}
-          role="button"
-          aria-label={t("fmt.dragHandle")}
-          onPointerDown={drag.onPointerDown}
-        >
-          <IconGrip size={12} />
-        </div>
         <CommandButtons view={props.view} mode={props.mode} />
         <HistoryButtons view={props.view} />
       </div>

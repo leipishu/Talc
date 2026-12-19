@@ -1006,7 +1006,6 @@
   "editor.gitPeekRemoved": "{count} 行已删除",
   "editor.attachFailed": "图片保存失败：{reason}",
   "fmt.toolbar": "格式",
-  "fmt.dragHandle": "拖动停靠",
   "notes.side.search": "搜索",
   "notes.side.tags": "标签",
   "notes.side.bookmarks": "书签",
