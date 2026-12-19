@@ -248,7 +248,9 @@ export function GitCard(props: {
           <h2>{t("launcher.detail.git")}</h2>
           <p>{t("launcher.detail.gitHint")}</p>
         </div>
-        <Show when={props.status}>{(repo) => <span class="wtb-pill">{repo().branch}</span>}</Show>
+        <Button size="sm" appearance="soft" icon={<IconGit size={14} />} onClick={props.onOpen}>
+          {t("launcher.detail.openGit")}
+        </Button>
       </header>
       <GitContent
         loading={props.loading}
@@ -265,11 +267,6 @@ export function GitCard(props: {
           onMore: () => void feed.loadMore(),
         }}
       />
-      <footer class="single__actions">
-        <Button appearance="soft" icon={<IconGit size={14} />} onClick={props.onOpen}>
-          {t("launcher.detail.openGit")}
-        </Button>
-      </footer>
       <Show when={sheet.sheet()}>
         {(state) => (
           <DiffSheet

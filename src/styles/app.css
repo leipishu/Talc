@@ -1334,6 +1334,9 @@ body.is-resizing-row {
   margin: 4px 0 0;
   color: var(--text-meta);
 }
+.wtb-card__head .single__actions {
+  margin-top: 0;
+}
 .wtb-card__section {
   margin-top: 16px;
   padding: 14px 0 12px;

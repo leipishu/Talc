@@ -214,23 +214,24 @@ export function GraphCard(props: { entry: WorkspaceEntry; actions: LauncherActio
             })}
           </p>
         </div>
-        <Show when={state.graph.loading}>
-          <span class="wtb-pill">{t("embed.loading")}</span>
-        </Show>
+        <div class="single__actions">
+          <Show when={state.graph.loading}>
+            <span class="wtb-pill">{t("embed.loading")}</span>
+          </Show>
+          <Button
+            size="sm"
+            appearance="soft"
+            icon={<IconGraph size={14} />}
+            onClick={() => props.actions.openGraph(props.entry)}
+          >
+            {t("launcher.detail.openGraph")}
+          </Button>
+        </div>
       </header>
       <div class="wtb-graph__panel">
         <GraphToolbar state={state} />
         <GraphStage state={state} entry={props.entry} actions={props.actions} />
       </div>
-      <footer class="single__actions">
-        <Button
-          appearance="soft"
-          icon={<IconGraph size={14} />}
-          onClick={() => props.actions.openGraph(props.entry)}
-        >
-          {t("launcher.detail.openGraph")}
-        </Button>
-      </footer>
     </article>
   );
 }
