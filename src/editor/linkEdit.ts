@@ -1,7 +1,19 @@
 import { EditorView } from "@codemirror/view";
+import { Facet } from "@codemirror/state";
 import type { EditorState, Extension } from "@codemirror/state";
 import { linkSpan } from "./kit/linkSpan";
 import { openExternal } from "../ipc";
+
+/** 双链的行为由笔记侧提供，编辑器核心只认接口：表格单元格里也要能染出
+ *  已解析 / 未解析两种颜色，Ctrl+点击也要和正文双链一样跳转。 */
+export interface WikiLinkHooks {
+  resolved: (target: string, from: string) => boolean;
+  open: (target: string) => void;
+}
+
+export const wikiLinkHooks = Facet.define<WikiLinkHooks, WikiLinkHooks | null>({
+  combine: (values) => values[0] ?? null,
+});
 
 /** 直观模式不显示 `[]()`，所以地址不能靠改源码来改。
  *

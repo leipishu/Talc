@@ -19,8 +19,7 @@ import {
 } from "./session";
 import type { TableCtx } from "./session";
 import { caretOffset, pointOf, readGrid, setCaret, textOf } from "./cells";
-import { openLinkPopover } from "../linkEdit";
-import { openExternal } from "../../ipc";
+import { attachLinks } from "./links";
 import { colSelection, moveSelection, rowSelection, single, step, tabTarget } from "./selection";
 import type { Direction } from "./selection";
 import type { TablePoint } from "./grid";
@@ -177,33 +176,6 @@ function onModifierKey(ctx: TableCtx, event: KeyboardEvent): boolean {
   return true;
 }
 
-/** 表格里的链接：点文字改地址，Ctrl/Cmd+点击交给系统浏览器。 */
-function openLink(ctx: TableCtx, link: HTMLAnchorElement): void {
-  const cell = link.closest("td,th");
-  if (!(cell instanceof HTMLElement)) return;
-  const rect = link.getBoundingClientRect();
-  openLinkPopover({
-    target: link.getAttribute("href") ?? "",
-    anchor: { left: rect.left, bottom: rect.bottom },
-    label: "链接地址",
-    placeholder: "https://",
-    onCommit: (next) => {
-      if (!ctx.wrap.contains(link) || ctx.dead) return;
-      if (next) link.setAttribute("href", next);
-      else link.replaceWith(...link.childNodes);
-      const grid = readGrid(ctx.table, ctx.grid);
-      ctx.grid = grid;
-      const point = pointOf(cell);
-      rememberFocus(grid, point, caretOffset(cell));
-      commit(ctx);
-    },
-    onClose: (refocus) => {
-      if (refocus && ctx.wrap.contains(cell)) cell.focus();
-    },
-    scrollTarget: ctx.view.scrollDOM,
-  });
-}
-
 function onPointerDown(
   ctx: TableCtx,
   event: MouseEvent,
@@ -261,29 +233,7 @@ export function attachInput(ctx: TableCtx): void {
   });
   ctx.wrap.addEventListener("mousemove", (event) => onPointerMove(ctx, event, drag));
   ctx.wrap.addEventListener("keydown", (event) => onKey(ctx, event));
-  ctx.wrap.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const link = target.closest("a[href]");
-    if (!(link instanceof HTMLAnchorElement) || !ctx.wrap.contains(link)) return;
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      void openExternal(link.getAttribute("href") ?? "").catch(() => undefined);
-      return;
-    }
-    const selection = window.getSelection();
-    // 拖选链接文字时不要弹输入框，先让用户把选区拉出来
-    if (
-      selection &&
-      !selection.isCollapsed &&
-      selection.anchorNode &&
-      link.contains(selection.anchorNode)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    openLink(ctx, link);
-  });
+  attachLinks(ctx);
 
   // 粘贴只取纯文本：网页里的表格样式带进来会污染源码
   ctx.wrap.addEventListener("paste", (event) => {

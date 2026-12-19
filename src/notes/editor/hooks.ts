@@ -14,9 +14,12 @@ import { useEditorSync } from "../../editor/kit/tabSync";
 import type { SessionStore } from "../../editor/kit/session";
 import { createMirror } from "../../editor/mirror";
 import { notePathReader } from "../../editor/notePath";
+import { wikiLinkHooks } from "../../editor/linkEdit";
 import { mark, measure } from "../../perf/marks";
 import { saveAttachmentBytes, saveAttachmentFile } from "../fs";
 import { ensureTabText, hydrateRest, saveTab, scheduleSave } from "../io";
+import { resolveTarget } from "../index/lookup";
+import { openWikiTarget } from "../links/open";
 import { bumpFs, noteNames, setCursor } from "../store/status";
 import { setTabCursor, setTabScroll, updateTabText } from "../store/tabs";
 import { workspace } from "../store/workspace";
@@ -82,6 +85,14 @@ export function notesBuild(
           wiki: notesWikiSource(() => workspace.tabs[tabId()]?.path ?? ""),
         }),
         wikiLinks(() => workspace.tabs[tabId()]?.path ?? ""),
+        // 表格里的双链复用正文的解析与跳转，不另写一套
+        wikiLinkHooks.of({
+          resolved: (target, from) =>
+            resolveTarget(from, target.split("#")[0].split("^")[0].trim()) !== null,
+          open: (target) => {
+            void openWikiTarget(target);
+          },
+        }),
         // 光标位置单独听 selection：状态栏的行列号不该等到下一次输入才更新
         EditorView.updateListener.of((update) => {
           if (!update.selectionSet && !update.docChanged) return;

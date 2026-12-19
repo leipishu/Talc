@@ -16,21 +16,37 @@ import { paint } from "./session";
 import type { TableCtx } from "./session";
 import { single } from "./selection";
 import type { TableGrid } from "./grid";
+import type { TableLinkOptions } from "./inline";
+
+export interface TableWidgetInit {
+  syntax: "gfm" | "html";
+  from: number;
+  to: number;
+  source: string;
+  links: TableLinkOptions;
+}
 
 export class TableWidget extends WidgetType {
   constructor(
     readonly grid: TableGrid,
-    readonly syntax: "gfm" | "html",
-    readonly from: number,
-    readonly to: number,
-    readonly source: string,
+    readonly init: TableWidgetInit,
   ) {
     super();
   }
 
-  /** 源码一变就重画：文本与跨度都可能变了，DOM 必须跟着换。 */
+  /** 源码一变就重画：文本与跨度都可能变了，DOM 必须跟着换。
+   *  切标签 / 切视图时路径、双链解析与左键口径也变了，同样不能复用旧 DOM。 */
   override eq(other: TableWidget): boolean {
-    return other.from === this.from && other.to === this.to && other.source === this.source;
+    const a = this.init;
+    const b = other.init;
+    return (
+      a.from === b.from &&
+      a.to === b.to &&
+      a.source === b.source &&
+      a.links.editable === b.links.editable &&
+      a.links.path === b.links.path &&
+      a.links.wiki === b.links.wiki
+    );
   }
 
   /** 表格内部的事件一律自己处理，编辑器不要插一脚。 */
@@ -41,12 +57,12 @@ export class TableWidget extends WidgetType {
   override toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "cm-table";
-    wrap.dataset.syntax = this.syntax;
+    wrap.dataset.syntax = this.init.syntax;
 
     // 横向滚动交给内层：外层要留纵向 padding 当间距，滚动条不能被推到间距下面
     const scroll = document.createElement("div");
     scroll.className = "cm-table__scroll";
-    const table = buildTable(this.grid);
+    const table = buildTable(this.grid, this.init.links);
     scroll.append(table);
     wrap.append(scroll);
 
@@ -55,10 +71,11 @@ export class TableWidget extends WidgetType {
       wrap,
       table,
       grid: this.grid,
-      syntax: this.syntax,
+      syntax: this.init.syntax,
+      links: this.init.links,
       selection: single({ row: 0, col: 0 }),
-      from: this.from,
-      to: this.to,
+      from: this.init.from,
+      to: this.init.to,
       dead: false,
     };
 

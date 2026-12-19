@@ -153,6 +153,13 @@ function inlineMarkdown(raw: string): string {
   return raw
     .replace(/<br\s*\/?>/gi, " ")
     .replace(
+      /<a\b(?=[^>]*data-wiki-target\s*=\s*"([^"]*)")[^>]*>([\s\S]*?)<\/a>/gi,
+      (_whole, target: string, text: string) => {
+        const alias = textOnly(text);
+        return alias && alias !== target ? `[[${target}|${alias}]]` : `[[${target}]]`;
+      },
+    )
+    .replace(
       /<a\b[^>]*href\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
       (_whole, href: string, text: string) => `[${textOnly(text)}](${href})`,
     )
@@ -177,8 +184,20 @@ function inlineHtml(raw: string): string {
   const escaped = escapeHtml(raw);
   return escaped
     .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[\[([^\]]+)\]\]/g, (_whole, inner: string) => {
+      const bar = inner.indexOf("|");
+      const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+      const alias = (bar < 0 ? "" : inner.slice(bar + 1)).trim();
+      const aliasAttr = alias && alias !== target ? ` data-wiki-alias="${alias}"` : "";
+      return (
+        `<a class="cm-wikilink" data-talc-link="table" data-wiki-target="${target}"${aliasAttr}` +
+        ` href="#wikilink:${encodeURIComponent(target)}">${alias || target}</a>`
+      );
+    })
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_whole, text: string, href: string) =>
-      /^(https?:|mailto:|#|\/|\.)/i.test(href) ? `<a href="${href}">${text}</a>` : text,
+      /^(https?:|mailto:|#|\/|\.)/i.test(href)
+        ? `<a class="cm-link" data-talc-link="table" href="${href}">${text}</a>`
+        : text,
     )
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
