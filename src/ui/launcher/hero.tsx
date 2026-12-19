@@ -8,7 +8,7 @@ import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
 import { ago, docOf } from "./data";
 
-/** 列表顶部的继续写：像纸页抬头一样直接落在主区，不再套旧仪表盘卡片。 */
+/** 主页顶部的继续写卡：直接继续写，或跳到工作区详情页。 */
 export function Hero(props: { entry: WorkspaceEntry | null; actions: LauncherActions }) {
   return (
     <Show when={props.entry}>
@@ -34,6 +34,9 @@ export function Hero(props: { entry: WorkspaceEntry | null; actions: LauncherAct
               onClick={() => props.actions.open(entry())}
             >
               {t("launcher.resume")}
+            </Button>
+            <Button size="lg" appearance="soft" onClick={() => props.actions.openDetail(entry())}>
+              {t("launcher.detail.view")}
             </Button>
           </div>
         </section>

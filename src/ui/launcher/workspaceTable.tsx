@@ -1,38 +1,67 @@
 import { For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
-import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
+import type { WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { IconStar } from "./star";
+import { IconPen } from "../icons";
+import { Button } from "../kit/core/Button";
 import type { LauncherActions } from "./actions";
 import { ago, docOf } from "./data";
 import { EmptyBody } from "./empty";
 import { RowActions } from "./rows";
+import { IconStar } from "./star";
 import type { LauncherState } from "./state";
 
-function ListRow(props: {
-  entry: WorkspaceEntry;
-  selected: boolean;
-  state: LauncherState;
-  actions: LauncherActions;
-  onPreview: (entry: WorkspaceEntry) => void;
-}) {
+function RowButtons(props: { entry: WorkspaceEntry; actions: LauncherActions }) {
   const entry = () => props.entry;
-  const select = () => {
-    props.state.setSelected(workspaceKey(entry()));
-    props.onPreview(entry());
-  };
+  return (
+    <span data-acts>
+      <Button
+        size="sm"
+        appearance="soft"
+        icon={<IconPen size={12} />}
+        onClick={(event) => {
+          event.stopPropagation();
+          props.actions.open(entry());
+        }}
+      >
+        {t("launcher.resume")}
+      </Button>
+      <Button
+        size="sm"
+        appearance="ghost"
+        onClick={(event) => {
+          event.stopPropagation();
+          props.actions.openDetail(entry());
+        }}
+      >
+        {t("launcher.detail.view")}
+      </Button>
+      <RowActions
+        entry={entry()}
+        onPin={() => props.actions.pin(entry())}
+        onRemove={() => props.actions.remove(entry())}
+      />
+    </span>
+  );
+}
+
+function ListRow(props: { entry: WorkspaceEntry; actions: LauncherActions }) {
+  const entry = () => props.entry;
   return (
     <div
       class="ui-row wtb-item"
-      classList={{ "is-sel": props.selected }}
       role="row"
-      aria-selected={props.selected}
       tabIndex={0}
       title={entry().root}
-      onClick={select}
-      onFocus={select}
-      onDblClick={() => props.actions.open(entry())}
+      onClick={() => props.actions.openDetail(entry())}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          props.actions.openDetail(entry());
+        }
+      }}
     >
       <span data-main>
         <Dynamic component={MODES[entry().mode].icon} size={16} />
@@ -48,25 +77,14 @@ function ListRow(props: {
       </span>
       <span data-kind>{MODES[entry().mode].label}</span>
       <span data-time>{ago(entry().lastUsed)}</span>
-      <span data-acts>
-        <RowActions
-          entry={entry()}
-          onPin={() => props.actions.pin(entry())}
-          onRemove={() => props.actions.remove(entry())}
-        />
-      </span>
+      <RowButtons entry={entry()} actions={props.actions} />
     </div>
   );
 }
 
-/** 主区工作区列表：安静的两行式行项目，选中沿用 .ui-row 的交互规则。 */
-export function WorkspaceTable(props: {
-  state: LauncherState;
-  actions: LauncherActions;
-  onPreview: (entry: WorkspaceEntry) => void;
-}) {
-  const selected = (entry: WorkspaceEntry) => props.state.selected() === workspaceKey(entry);
-  const rows = () => props.state.order();
+/** 主页最近使用列表：每行都提供「继续写」与「详情」两个明确入口。 */
+export function WorkspaceTable(props: { state: LauncherState; actions: LauncherActions }) {
+  const rows = () => props.state.homeOrder();
   return (
     <Show
       when={rows().length > 0}
@@ -88,17 +106,7 @@ export function WorkspaceTable(props: {
           <span />
         </div>
         <div role="rowgroup">
-          <For each={rows()}>
-            {(entry) => (
-              <ListRow
-                entry={entry}
-                selected={selected(entry)}
-                state={props.state}
-                actions={props.actions}
-                onPreview={props.onPreview}
-              />
-            )}
-          </For>
+          <For each={rows()}>{(entry) => <ListRow entry={entry} actions={props.actions} />}</For>
         </div>
       </section>
     </Show>

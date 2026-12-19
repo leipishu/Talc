@@ -3,8 +3,8 @@ import { parentOf, relativeTo } from "../../app/paths";
 import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { locale, t } from "../../i18n";
 
-/** 工作台的活动栏筛选：主页、三种模式、收藏与写作记录共用这一个来源。 */
-export type Filter = "all" | ModeId | "pinned" | "writing";
+/** 工作区页的筛选：全部、三种模式与收藏共用这一个来源。 */
+export type Filter = "all" | ModeId | "pinned";
 
 /** 相对时间交给 Intl：中文「昨天」、英文「yesterday」都由平台给，不用维护一份词表。 */
 export function ago(ts: number): string {
@@ -45,7 +45,6 @@ export function filterEntries(
 ): WorkspaceEntry[] {
   const q = query.trim().toLowerCase();
   return list.filter((entry) => {
-    if (filter === "writing") return false;
     if (filter === "pinned" && !entry.pinned) return false;
     if (filter !== "all" && filter !== "pinned" && entry.mode !== filter) return false;
     if (!q) return true;
@@ -69,7 +68,6 @@ export function isLatestVisible(latest: WorkspaceEntry | null, filter: Filter): 
   if (!latest) return false;
   if (filter === "all") return true;
   if (filter === "pinned") return latest.pinned;
-  if (filter === "writing") return false;
   return latest.mode === filter;
 }
 

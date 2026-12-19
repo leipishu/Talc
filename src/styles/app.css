@@ -1044,12 +1044,6 @@ body.is-resizing-row {
   overflow-x: hidden;
   padding: 4px 8px 14px;
 }
-.wtb-side h2 {
-  margin: 0;
-  padding: 6px 8px 4px;
-  color: var(--text-meta);
-  font-size: var(--fs-meta);
-}
 .wtb-row {
   display: flex;
   align-items: center;
@@ -1078,10 +1072,6 @@ body.is-resizing-row {
   background: var(--accent-soft);
   color: var(--text-1);
 }
-.wtb-side .wtb-empty {
-  padding: 8px;
-}
-/* 行尾的置顶与移除：与侧栏一样小、一样安静。 */
 .ws-row__acts {
   display: flex;
   align-items: center;
@@ -1131,12 +1121,6 @@ body.is-resizing-row {
   min-height: 0;
   overflow: auto;
   background: var(--bg-canvas);
-}
-/* 有背景图时主区是一张磨砂纸：保留少量透图，但文字与细线始终读得清。 */
-html[data-bg="on"] .wtb-main {
-  background: color-mix(in srgb, var(--bg-elevated-solid) 86%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 0px));
-  backdrop-filter: blur(var(--glass-blur, 0px));
 }
 .wtb-page {
   padding: 30px 32px 56px;
@@ -1193,7 +1177,7 @@ html[data-bg="on"] .wtb-main {
 .wtb-cols,
 .wtb-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 84px 44px;
+  grid-template-columns: minmax(0, 1fr) 64px 84px auto;
   align-items: center;
   gap: 10px;
 }
@@ -1206,9 +1190,6 @@ html[data-bg="on"] .wtb-main {
   min-height: 54px;
   padding: 7px 12px;
   border-radius: var(--r-md);
-}
-.wtb-item.is-sel {
-  background: var(--accent-soft);
 }
 .wtb-item [data-main] {
   display: flex;
@@ -1255,7 +1236,9 @@ html[data-bg="on"] .wtb-main {
 }
 .wtb-item [data-acts] {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px;
 }
 .wtb-empty {
   display: flex;
@@ -1274,12 +1257,6 @@ html[data-bg="on"] .wtb-main {
   font-size: var(--fs-meta);
 }
 /* 工作区详情：左对齐标题 + 填满宽度的信息卡片网格 */
-.wtb-back {
-  margin: 0 0 14px -4px;
-}
-.wtb-back svg {
-  transform: rotate(180deg);
-}
 .wtb-detail__head {
   display: flex;
   align-items: flex-end;
@@ -1309,6 +1286,7 @@ html[data-bg="on"] .wtb-main {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
   margin-top: 24px;
+  container-type: inline-size;
 }
 .wtb-card {
   display: flex;
@@ -1329,11 +1307,18 @@ html[data-bg="on"] .wtb-main {
   grid-column: span 4;
 }
 .wtb-graph,
-.wtb-git {
-  grid-column: span 7;
-}
+.wtb-git,
 .wtb-activity {
-  grid-column: span 5;
+  grid-column: span 12;
+}
+@container (min-width: 820px) {
+  .wtb-graph,
+  .wtb-git {
+    grid-column: span 7;
+  }
+  .wtb-activity {
+    grid-column: span 5;
+  }
 }
 .wtb-card__head {
   display: flex;
@@ -1462,11 +1447,6 @@ html[data-bg="on"] .wtb-main {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.wtb-metrics dd small {
-  color: var(--text-meta);
-  font-size: var(--fs-meta);
-  font-weight: 400;
-}
 .wtb-metrics--compact {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
@@ -1502,9 +1482,6 @@ html[data-bg="on"] .wtb-main {
   border-radius: var(--r-sm) var(--r-sm) 0 0;
   background: var(--accent);
 }
-.wtb-bars[data-tone="git"] .wtb-bars__bar {
-  background: var(--modified);
-}
 .wtb-bars__label {
   color: var(--text-meta);
   font-size: var(--fs-meta);
@@ -1523,92 +1500,105 @@ html[data-bg="on"] .wtb-main {
   color: var(--text-meta);
   font-size: var(--fs-meta);
 }
-.wtb-graph__canvas {
-  display: block;
-  flex: 1;
-  width: 100%;
-  border-radius: var(--r-md);
+.wtb-search--top {
+  width: 240px;
+  margin: 0 0 0 auto;
 }
-.wtb-graphmap {
-  display: block;
-  width: 100%;
-  height: 190px;
+.wtb-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px 24px;
+  margin-top: 18px;
 }
-.wtb-graphmap__edge {
-  stroke: var(--stroke-strong);
-  stroke-width: 1;
-}
-.wtb-graphmap__node {
-  fill: var(--text-3);
-}
-.wtb-graphmap__node[data-root="true"] {
-  fill: var(--accent);
-}
-.wtb-git__last {
+.wtb-quick__group {
   display: flex;
-  gap: 7px;
-  margin: 14px 0 0;
-  overflow: hidden;
-  color: var(--text-meta);
-  font-size: var(--fs-meta);
-  white-space: nowrap;
-}
-.wtb-git__last code {
-  font-family: var(--font-mono);
-}
-/* 专注视图：一张有上下细线的扉页，不再复用任何旧卡片 */
-.wtb-focus {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
-  padding: 32px;
-  overflow: auto;
-  background: var(--bg-canvas);
-  text-align: center;
 }
-.wtb-focus__inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  width: min(520px, 100%);
-}
-.wtb-focus__lead {
-  width: 100%;
-  padding: 28px 0 30px;
-  border-top: 1px solid var(--stroke);
-  border-bottom: 1px solid var(--stroke);
-}
-.wtb-focus__lead h1 {
-  margin: 10px 0 8px;
-  font-size: 34px;
-  font-weight: 650;
-  line-height: 1.15;
-}
-.wtb-focus__doc {
-  margin: 0 0 22px;
-  overflow: hidden;
+.wtb-quick__label {
   color: var(--text-meta);
-  font-family: var(--font-mono);
   font-size: var(--fs-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.wtb-focus__new {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.wtb-quick__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.wtb-focus__new p,
-.wtb-empty-line {
+.wtb-quick__item {
+  height: auto;
+  min-height: 46px;
+  justify-content: flex-start;
+  padding: 7px 10px;
+  text-align: left;
+}
+.wtb-quick__item svg {
+  color: var(--accent);
+}
+.wtb-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 8px;
+}
+.wtb-filter__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.wtb-filter__btn.is-on {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+.wtb-filter__btn em {
+  color: var(--text-meta);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.wtb-graph__panel {
+  display: flex;
+  flex-direction: column;
+  height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background: var(--bg-canvas);
+}
+.wtb-graph__empty {
+  justify-content: center;
+  height: 100%;
+}
+.wtb-git__history {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stroke);
+}
+.wtb-git__history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.wtb-git__history-head h3 {
   margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.wtb-git__history-head span {
   color: var(--text-meta);
   font-size: var(--fs-meta);
 }
-/* 写作记录：独立的大开本月历、四项统计与五档热度，不复用旧热力图 */
+.wtb-git__scroll {
+  max-height: 300px;
+  margin: 0 -8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .wtb-journal__head {
   display: flex;
   align-items: flex-end;

@@ -70,15 +70,21 @@ export function createLauncherActions(state: LauncherState) {
     showToast(t("launcher.removed", { name: entry.name }));
   };
   const move = (step: number) => {
-    const list = state.order();
+    const list = state.currentOrder();
     if (list.length === 0) return;
     const index = list.findIndex((entry) => workspaceKey(entry) === state.selected());
     const next =
       index < 0 ? (step > 0 ? 0 : list.length - 1) : (index + step + list.length) % list.length;
     state.setSelected(workspaceKey(list[next]));
   };
+  /** 主页卡片上的「查看详情」：切到工作区页并选中这一项。 */
+  const openDetail = (entry: WorkspaceEntry) => {
+    state.setSelected(workspaceKey(entry));
+    state.setPage("workspaces");
+  };
   return {
     open,
+    openDetail,
     openDocument,
     openGraph,
     openGit,

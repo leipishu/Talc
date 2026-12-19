@@ -1,31 +1,47 @@
-import { MODES } from "../../app/modes/registry";
+import { Show } from "solid-js";
 import { workspaceKey, workspaces } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { IconChevron } from "../icons";
-import type { Filter } from "./data";
-import type { LauncherState } from "./state";
+import { IconChevron, IconSearch } from "../icons";
+import type { LauncherPage, LauncherState } from "./state";
 
-export function filterLabel(filter: Filter): string {
-  if (filter === "all") return t("launcher.workbench.all");
-  if (filter === "pinned") return t("launcher.workbench.favorites");
-  if (filter === "writing") return t("launcher.workbench.writing");
-  return MODES[filter].label;
+function pageLabel(page: LauncherPage): string {
+  if (page === "home") return t("launcher.page.home");
+  if (page === "workspaces") return t("launcher.page.workspaces");
+  return t("launcher.page.journal");
 }
 
-function currentCrumb(state: LauncherState): string {
-  const selected = workspaces().find((entry) => workspaceKey(entry) === state.selected());
-  return selected?.name ?? filterLabel(state.filter());
-}
-
-/** 主区顶条：只显示当前位置，切视图与自定义布局都不再出现。 */
-export function Toolbar(props: { state: LauncherState }) {
+/** 主区顶条：页面位置 + 主页搜索框（工作区页的搜索在左栏）。 */
+export function Toolbar(props: { state: LauncherState; onRef?: (el: HTMLInputElement) => void }) {
+  const current = () => {
+    const entry = workspaces().find((item) => workspaceKey(item) === props.state.selected());
+    if (props.state.page() === "workspaces" && entry) return entry.name;
+    return pageLabel(props.state.page());
+  };
   return (
     <div class="wtb-top">
       <div class="wtb-crumb">
         <span>{t("launcher.cards")}</span>
         <IconChevron size={10} />
-        <b>{currentCrumb(props.state)}</b>
+        <b>{current()}</b>
       </div>
+      <Show when={props.state.page() === "home"}>
+        <label class="wtb-search wtb-search--top">
+          <IconSearch size={14} />
+          <input
+            ref={(el) => props.onRef?.(el)}
+            class="ui-input is-sm"
+            type="text"
+            aria-label={t("launcher.search")}
+            placeholder={t("launcher.search")}
+            value={props.state.query()}
+            spellcheck={false}
+            onInput={(event) => {
+              props.state.setQuery(event.currentTarget.value);
+              props.state.setSelected(null);
+            }}
+          />
+        </label>
+      </Show>
     </div>
   );
 }

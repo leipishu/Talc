@@ -1,104 +1,97 @@
-import { Show, createEffect } from "solid-js";
-import { workspaceKey, workspaces } from "../app/workspaces";
+import { Match, Show, Switch, createEffect } from "solid-js";
+import { workspaceKey } from "../app/workspaces";
 import { ActivityBar } from "./launcher/activityBar";
 import { createLauncherActions, type LauncherActions } from "./launcher/actions";
-import type { Filter } from "./launcher/data";
-import { WorkspaceDetail } from "./launcher/detail";
-import { Focus } from "./launcher/focus";
 import { Hero } from "./launcher/hero";
+import { HomeActions } from "./launcher/homeActions";
 import { Journal } from "./launcher/journal";
 import { useLauncherKeys } from "./launcher/keys";
-import { Sidebar } from "./launcher/sidebar";
-import { createLauncherState, type LauncherState, type LauncherView } from "./launcher/state";
+import type { LauncherPage, LauncherState } from "./launcher/state";
+import { createLauncherState } from "./launcher/state";
 import { Statusbar } from "./launcher/statusbar";
 import { Toolbar } from "./launcher/toolbar";
+import { WorkspaceList } from "./launcher/workspaceList";
 import { WorkspaceTable } from "./launcher/workspaceTable";
+import { WorkspacesPage } from "./launcher/workspacesPage";
 
-function MainView(props: { state: LauncherState; actions: LauncherActions }) {
-  const selected = () =>
-    workspaces().find((entry) => workspaceKey(entry) === props.state.selected());
-  const overview = () => (
+function HomePage(props: { state: LauncherState; actions: LauncherActions }) {
+  const hero = () => (props.state.query().trim() ? null : props.state.latest());
+  return (
     <div class="wtb-page">
-      <Hero
-        entry={props.state.showLatest() ? props.state.latest() : null}
-        actions={props.actions}
-      />
-      <WorkspaceTable
-        state={props.state}
-        actions={props.actions}
-        onPreview={(entry) => props.state.setSelected(workspaceKey(entry))}
-      />
+      <Hero entry={hero()} actions={props.actions} />
+      <HomeActions actions={props.actions} />
+      <WorkspaceTable state={props.state} actions={props.actions} />
     </div>
   );
-  return (
-    <Show
-      when={selected()}
-      fallback={
-        <Show when={props.state.filter() === "writing"} fallback={overview()}>
-          <div class="wtb-page wtb-page--journal">
-            <Journal />
-          </div>
-        </Show>
-      }
-    >
-      {(entry) => (
-        <div class="wtb-page">
-          <WorkspaceDetail
-            entry={entry()}
-            actions={props.actions}
-            onBack={() => props.state.setSelected(null)}
-          />
-        </div>
-      )}
-    </Show>
-  );
 }
 
-function viewHandlers(state: LauncherState) {
-  const changeView = (view: LauncherView) => state.setView(view);
-  const changeFilter = (filter: Filter) => {
-    if (state.view() === "minimal") state.setView("cards");
-    state.setSelected(null);
-    state.setFilter(filter);
+/** 工作区页的选中项跟着筛选/搜索走：当前项被过滤掉时自动落到第一条。 */
+function useWorkspaceSelection(state: LauncherState) {
+  const selectFirst = () => {
+    const list = state.order();
+    const selected = state.selected();
+    if (selected && list.some((entry) => workspaceKey(entry) === selected)) return;
+    const first = list[0];
+    state.setSelected(first ? workspaceKey(first) : null);
   };
-  return { changeView, changeFilter };
+  createEffect(() => {
+    if (state.page() === "workspaces") selectFirst();
+  });
+  return () => {
+    if (state.page() === "workspaces") selectFirst();
+  };
 }
 
-/** 工作台：共享外壳 + 左对齐概览列表；按模式进入工作区详情，写作记录独立成页。 */
+/** 启动台：共享外壳 + 主页 / 工作区（列表+详情）/ 写作记录三页。 */
 export function Launcher() {
   const state = createLauncherState();
   const actions = createLauncherActions(state);
   let searchEl: HTMLInputElement | undefined;
   useLauncherKeys(state, actions, () => searchEl);
-  const { changeView, changeFilter } = viewHandlers(state);
-  createEffect(() => {
-    if (state.view() === "minimal" && state.query().trim()) state.setView("cards");
-  });
+  const ensureSelection = useWorkspaceSelection(state);
+
+  const changePage = (page: LauncherPage) => {
+    state.setPage(page);
+    if (page === "journal") searchEl = undefined;
+    else ensureSelection();
+  };
 
   return (
-    <div class="ws wtb" data-view={state.view()}>
-      <ActivityBar
-        filter={state.filter()}
-        onFilter={changeFilter}
-        view={state.view()}
-        onView={changeView}
-      />
-      <Show when={state.view() === "cards"} fallback={<Focus state={state} actions={actions} />}>
-        <Sidebar
+    <div class="ws wtb">
+      <ActivityBar page={state.page()} onPage={changePage} />
+      <Show when={state.page() === "workspaces"}>
+        <WorkspaceList
           state={state}
           actions={actions}
           onRef={(el) => {
             searchEl = el;
           }}
         />
-        <div class="ws__main">
-          <Toolbar state={state} />
-          <main class="wtb-main">
-            <MainView state={state} actions={actions} />
-          </main>
-          <Statusbar state={state} />
-        </div>
       </Show>
+      <div class="ws__main">
+        <Toolbar
+          state={state}
+          onRef={(el) => {
+            searchEl = el;
+          }}
+        />
+        <main class="wtb-main">
+          <Switch>
+            <Match when={state.page() === "home"}>
+              <HomePage state={state} actions={actions} />
+            </Match>
+            <Match when={state.page() === "workspaces"}>
+              <WorkspacesPage state={state} actions={actions} />
+            </Match>
+            <Match when={state.page() === "journal"}>
+              <div class="wtb-page wtb-page--journal">
+                <Journal />
+              </div>
+            </Match>
+          </Switch>
+        </main>
+        <Statusbar state={state} />
+      </div>
     </div>
   );
 }
