@@ -13,7 +13,8 @@ const shell = {
   // 边框盒算坐标，内边距留在 content 上会让整段选区向左多涂一条空白。
   ".cm-scroller": {
     overflow: "auto",
-    padding: "18px 28px 8vh",
+    // 顶部留白可被祖先覆盖：顶部停靠悬浮工具栏时调大，避免第一行被浮窗盖住。
+    padding: "var(--editor-top-pad, 18px) 28px 8vh",
   },
   ".cm-content": {
     maxWidth: "var(--measure)",

@@ -1796,6 +1796,15 @@ body.is-dragging * {
    以前横向滚动条藏在栏底，用户根本不知道右边还有按钮。 */
 .toolbar {
   --tb-scale: 1;
+  /* 真正脱离文档流的浮窗：不再占据编辑区顶部一行，也不再有一条撑满宽度的深色底。
+     --tb-top 是属性条高度，有属性条时让浮窗落在它下方（通过 trackTopInset 写入）。 */
+  position: absolute;
+  top: calc(var(--tb-top, 0px) + 8px);
+  /* left+right 都锚定、再用 margin-inline:auto 居中：
+     这样 fit-content 的可用宽度是整个容器，按钮不会因为只剩半幅而换行。 */
+  inset-inline: 0;
+  margin-inline: auto;
+  z-index: var(--z-panel);
   flex: none;
   display: flex;
   flex-wrap: nowrap;
@@ -1803,77 +1812,41 @@ body.is-dragging * {
   gap: 4px;
   min-height: 36px;
   /* 悬浮工具条：纸面上的一张浮起卡片，宽度随内容（不撑满整行），圆角 + 细边 + 轻阴影。
-     高度收紧到一行按钮（26）加 4px 上下内边距，别把正文往下顶太多。
-     缩放走 --tb-scale（滚轮 / 设置页写入），transform 过渡保持平滑。 */
+     高度收紧到一行按钮（26）加 4px 上下内边距。缩放走 --tb-scale（滚轮 / 设置页写入）。 */
   width: fit-content;
   /* 缩放由 transform 完成，可用宽度要按比例折算回去，放大后仍留出两侧边距 */
   max-width: calc((100% - 28px) / var(--tb-scale));
-  margin: 8px auto 4px;
   padding: 4px 10px;
   border: 1px solid var(--stroke);
   border-radius: var(--r-lg);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-1);
   transform: scale(var(--tb-scale));
-  transform-origin: center center;
+  transform-origin: center top;
   transition:
     transform var(--t-mid) var(--ease),
     opacity var(--t-mid) var(--ease),
     box-shadow var(--t-fast) var(--ease);
 }
+/* 顶部悬浮工具栏给正文留白：工具栏浮在编辑区之上、不占文档流，
+   正文滚到顶时第一行不能被它盖住。变量由 cm-scroller 继承，只调滚动层内边距，
+   不压缩编辑器高度。只有 dock=top 需要；停靠左/右/下时正文本就让位了。 */
+.paper__main:has(> .toolbar[data-dock="top"]),
+.nleaf__body:has(> .toolbar[data-dock="top"]) {
+  --editor-top-pad: 56px;
+}
 /* 格式按钮区：换行只发生在这一块内部，右端的撤销 / 重做不跟着跑 */
-/* 拖动把手：悬停 1 秒后从第一个按钮左侧（竖排时上方）伸出六个点 */
-.toolbar__grip {
-  flex: none;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 0;
-  /* 与 .toolbar 的 gap 4px 抵消，收起时完全不占位 */
-  margin-right: -4px;
-  overflow: hidden;
-  opacity: 0;
-  color: var(--text-3);
+/* 修饰键按住时整条工具栏进入可拖态：光标变 grab、描边点亮，明确"现在能拖"。
+   按钮位置不动，只是整条卡片给出反馈——取代原先悬停伸出的把手。 */
+.toolbar.is-draggable {
   cursor: grab;
-  transition:
-    width var(--t-mid) var(--ease),
-    margin-right var(--t-mid) var(--ease),
-    opacity var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--stroke));
 }
-.toolbar__grip.is-on {
-  width: 14px;
-  margin-right: 2px;
-  opacity: 1;
+.toolbar.is-draggable .toolbar__btn {
+  cursor: grab;
 }
-.toolbar__grip:hover {
-  color: var(--text-1);
-}
-.toolbar__grip:active {
+.toolbar.is-drag-source {
   cursor: grabbing;
-}
-.toolbar.is-dock-left .toolbar__grip,
-.toolbar.is-dock-right .toolbar__grip {
-  align-self: center;
-  width: 24px;
-  height: 0;
-  margin-right: 0;
-  margin-bottom: -4px;
-  transition:
-    height var(--t-mid) var(--ease),
-    margin-bottom var(--t-mid) var(--ease),
-    opacity var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.toolbar.is-dock-left .toolbar__grip svg,
-.toolbar.is-dock-right .toolbar__grip svg {
-  transform: rotate(90deg);
-}
-.toolbar.is-dock-left .toolbar__grip.is-on,
-.toolbar.is-dock-right .toolbar__grip.is-on {
-  height: 14px;
-  margin-bottom: 2px;
 }
 
 .toolbar__main {
@@ -1903,6 +1876,16 @@ body.is-dragging * {
   min-width: var(--ctl-h-sm);
   padding: 0 4px;
 }
+/* GitHub 入口是「图标 + 下拉箭头」组合：收紧间隙，别让两个图标撑宽按钮 */
+.toolbar .toolbar__btn--github {
+  gap: 2px;
+  padding-inline: 6px;
+}
+/* 竖排停靠时收起下拉箭头：竖条里按钮按图标对齐，箭头既多余又会把按钮撑宽 */
+.toolbar.is-dock-left .toolbar__github-caret,
+.toolbar.is-dock-right .toolbar__github-caret {
+  display: none;
+}
 .toolbar__label {
   font-size: 12px;
   font-weight: 600;
@@ -1923,24 +1906,22 @@ body.is-dragging * {
 
 /* ── 格式栏停靠与缩放 ─────────────────────────────────── */
 
-/* 底部：仍留在流内，用 order 落到正文之后 */
+/* 底部：浮在正文下缘居中（原来靠 order 留在流内，现在统一走 absolute） */
 .toolbar.is-dock-bottom {
-  order: 2;
-  margin: 4px auto 8px;
+  top: auto;
+  bottom: 8px;
+  transform-origin: center bottom;
 }
-/* 左右：脱离文档流贴在容器边缘，竖排；不挤压正文 */
+/* 左右：贴在容器边缘，竖排；不挤压正文 */
 .toolbar.is-dock-left,
 .toolbar.is-dock-right {
-  position: absolute;
   /* --tb-top 是属性条（frontmatter）占掉的高度：竖排只在其下方居中 */
   top: calc(var(--tb-top, 0px) + (100% - var(--tb-top, 0px)) / 2);
-  z-index: var(--z-panel);
   flex-direction: column;
   align-items: center;
   width: auto;
   max-width: none;
   max-height: calc((100% - var(--tb-top, 0px) - 20px) / var(--tb-scale));
-  margin: 0;
   padding: 6px 4px;
   overflow-y: auto;
   scrollbar-width: none;
@@ -1948,10 +1929,16 @@ body.is-dragging * {
 }
 .toolbar.is-dock-left {
   left: 10px;
+  right: auto;
+  margin-inline: 0;
   transform-origin: left center;
 }
 .toolbar.is-dock-right {
-  right: 10px;
+  /* 覆盖基础规则的 left: 0 + margin-inline: auto，改用右缘定位。
+     right 留出滚动条宽度 + 间距（20px），让浮条落在滚动条左侧、不挡住它。 */
+  left: auto;
+  right: 20px;
+  margin-inline: 0;
   transform-origin: right center;
 }
 .toolbar.is-dock-left::-webkit-scrollbar,
@@ -2014,15 +2001,13 @@ body.is-dragging * {
   visibility: hidden;
   pointer-events: none;
 }
-/* 左右停靠时给正文让出位置，浮条不压住内容（位移与浮条停靠同一条曲线） */
+/* 左右停靠时给正文让出位置，浮条不压住内容（位移与浮条停靠同一条曲线）。
+   右停靠不再让位：滚动条要留在容器最右，浮条悬浮在滚动条左侧。 */
 .paper__main > .editor-host {
   transition: padding var(--t-slow) var(--ease);
 }
 .paper__main:has(> .toolbar.is-dock-left) > .editor-host {
   padding-left: 84px;
-}
-.paper__main:has(> .toolbar.is-dock-right) > .editor-host {
-  padding-right: 84px;
 }
 
 /* 拖拽幽灵：保留横排 / 竖排方向类，只把定位、尺寸与过渡交给幽灵自己 */

@@ -240,12 +240,9 @@
   flex-direction: column;
   transition: padding var(--t-slow) var(--ease);
 }
-/* 左右停靠时给正文让出位置，浮条不压住内容 */
+/* 左停靠给正文让位；右停靠不让位，滚动条留在容器最右，浮条悬浮在滚动条左侧 */
 .nleaf__body:has(> .toolbar.is-dock-left) .nleaf__edit {
   padding-left: 84px;
-}
-.nleaf__body:has(> .toolbar.is-dock-right) .nleaf__edit {
-  padding-right: 84px;
 }
 
 /* 预览沿用博客的 .pane--preview，这里只把纸面背景换成笔记画布 */
@@ -1899,18 +1896,13 @@
    笔记里让它和 .cm-content 同一个栏宽：max-width 取正文宽加两侧 padding，
    按钮从正文左边缘开始；窄窗改横向滚动，不再折行把正文挤下去。 */
 [data-app="notes"] .toolbar {
-  /* 悬浮条宽度随内容，不再拉成正文栏宽；居中由共享规则负责 */
+  /* 悬浮条宽度随内容，不再拉成正文栏宽；居中与离顶距离由共享规则负责 */
   max-width: calc((100% - 28px) / var(--tb-scale));
-  margin: 8px auto 4px;
 }
-[data-app="notes"] .toolbar.is-dock-bottom {
-  margin: 4px auto 8px;
-}
-/* 左右停靠时由共享规则接管定位与边距，这里把笔记的宽度 / 外边距让开 */
+/* 左右停靠时由共享规则接管定位，这里只把笔记的宽度让开 */
 [data-app="notes"] .toolbar.is-dock-left,
 [data-app="notes"] .toolbar.is-dock-right {
   max-width: none;
-  margin: 0;
 }
 
 /* 按钮从正文左边缘开始；窄窗里按组换行，按钮本身不折。
