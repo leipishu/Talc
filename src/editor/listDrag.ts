@@ -1,17 +1,17 @@
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import type { PluginValue, ViewUpdate } from "@codemirror/view";
 import { computeDrop, type DragInfo, type ListDrop } from "./listDrop";
-import { PREVIEW, previewField } from "./listDragPreview";
-import {
-  blockOf,
-  indentOf,
-  indentUnit,
-  itemAt,
-  markerWidth,
-  movePlan,
-  reindent,
-  renumberAfterMove,
-} from "./listOrder";
+import { PREVIEW, previewField, type Preview } from "./listDragPreview";
+import { captureFlip, FlipAnimations, playFlip } from "./listFlip";
+import { createGhost, placeGhost } from "./listGhost";
+import { planListMove } from "./listMove";
+import { blockOf, indentOf, indentUnit, itemAt, markerWidth, taskMarkerAt } from "./listOrder";
+
+interface TaskClick {
+  from: number;
+  to: number;
+  done: boolean;
+}
 
 interface Drag extends DragInfo {
   /** 标记结束的位置：没拖动就松手时，把光标放回正文开头 */
@@ -22,26 +22,41 @@ interface Drag extends DragInfo {
   moved: boolean;
   /** 条目在屏幕上的高度：落点要占同样高的一块，其它条目才会真的让位 */
   height: number;
+  /** 按在任务方框上时记住 `[ ]` 的位置：没移动就松手当作勾选 */
+  task: TaskClick | null;
 }
+
+const MOVE_THRESHOLD = 4;
+const PROBE_DISTANCE = 4;
+const PROBE_INTERVAL = 70;
 
 function sameDrop(a: ListDrop | null, b: ListDrop | null): boolean {
   if (!a || !b) return a === b;
   return a.pos === b.pos && a.depth === b.depth;
 }
 
-/** 列表条目拖动排序 + 左右拖动调整嵌套层级。
+function eventElement(event: PointerEvent): Element | null {
+  return event.target instanceof Element ? event.target : null;
+}
+
+/** 列表条目拖动排序 + 左右拖动调整嵌套层级 + 任务方框点击勾选。
  *
- *  只在直观 / 混合模式里挂。抓取区是行首那段标记；正文上的按下仍然交给
+ *  只在直观 / 混合模式里挂。抓取区是行首标记与任务方框；正文上的按下仍然交给
  *  CodeMirror 做选区。拖动期间不动文档：原文收进跟着指针走的卡片，落点开一个
- *  同高的洞，松手时一次事务完成"删 + 插 + 缩进调整 + 编号重排"。 */
+ *  同高的洞，其它条目平滑让位，松手时一次事务完成"删 + 插 + 缩进 + 编号重排"。 */
 class ListDrag implements PluginValue {
   private drag: Drag | null = null;
   private drop: ListDrop | null = null;
   private ghost: HTMLDivElement | null = null;
-  private lifting = false;
+  private previewActive = false;
+  private readonly flip = new FlipAnimations();
+  private probeTimer: number | null = null;
+  private pending: { x: number; y: number } | null = null;
+  /** 上次判定落点的时间：防抖节流，避免快速划过时预览反复重排 */
+  private lastProbeAt = 0;
   /** 上次判定落点时指针的位置：位置没变就不重算，避免布局一变就来回跳 */
-  private probedX = 0;
-  private probedY = 0;
+  private probedX = Number.NEGATIVE_INFINITY;
+  private probedY = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly view: EditorView) {
     // 捕获阶段先拿到事件：拖动一旦成立，CodeMirror 不该再按"点了一下正文"处理
@@ -55,6 +70,7 @@ class ListDrag implements PluginValue {
 
   destroy(): void {
     this.end();
+    this.flip.cancel();
     this.view.contentDOM.removeEventListener("pointerdown", this.down, true);
   }
 
@@ -65,6 +81,7 @@ class ListDrag implements PluginValue {
     if (!grab) return;
     event.preventDefault();
     event.stopPropagation();
+    this.flip.cancel();
 
     const top = this.view.coordsAtPos(grab.from);
     const bottom = this.view.coordsAtPos(grab.to, -1);
@@ -77,15 +94,17 @@ class ListDrag implements PluginValue {
       moved: false,
     };
     this.drop = null;
-    this.probedX = event.clientX;
-    this.probedY = event.clientY;
+    this.probedX = Number.NEGATIVE_INFINITY;
+    this.probedY = Number.NEGATIVE_INFINITY;
+    this.lastProbeAt = 0;
     this.view.dom.classList.add("is-list-dragging");
     window.addEventListener("pointermove", this.move, true);
     window.addEventListener("pointerup", this.up, true);
     window.addEventListener("pointercancel", this.up, true);
+    window.addEventListener("keydown", this.key, true);
   };
 
-  /** 光标下是不是某一行的行首标记；是就返回这次拖动的范围。 */
+  /** 光标下是不是某一行的行首标记 / 任务方框；是就返回这次拖动的范围。 */
   private grab(
     event: PointerEvent,
   ): Omit<Drag, "offsetY" | "startY" | "startX" | "moved" | "height"> | null {
@@ -99,90 +118,145 @@ class ListDrag implements PluginValue {
     if (state.doc.lineAt(pos).number !== line.number) return null;
     const width = markerWidth(line.text);
     if (!width) return null;
-    const markerEnd = line.from + width;
-    const edge = this.view.coordsAtPos(markerEnd);
-    // 抓取区到标记右边缘为止（再留 6px 容差）；正文上的按下还是选字
-    if (edge && event.clientX > edge.left + 6) return null;
+
+    const target = eventElement(event);
+    const taskEl = target?.closest(".cm-task") ?? null;
+    const marker = taskMarkerAt(line.text);
+    if (taskEl && !marker) return null;
+    if (!taskEl && !this.nearMarker(event, target, line.from + width)) return null;
     const list = item.parent;
     if (!list) return null;
+
     const kind = list.name;
+    const task =
+      taskEl && marker
+        ? { from: line.from + marker.from, to: line.from + marker.to, done: marker.done }
+        : null;
     return {
       ...blockOf(state, item),
       kind,
       indent: indentOf(state, item),
       unit: indentUnit(kind),
-      markerEnd,
+      markerEnd: line.from + width,
+      task,
     };
+  }
+
+  private nearMarker(event: PointerEvent, target: Element | null, markerEnd: number): boolean {
+    if (target?.closest(".cm-bullet, .cm-list-mark")) return true;
+    const edge = this.view.coordsAtPos(markerEnd);
+    // 抓取区到标记右边缘为止（再留 6px 容差）；正文上的按下还是选字
+    return !edge || event.clientX <= edge.left + 6;
   }
 
   private move = (event: PointerEvent): void => {
     const drag = this.drag;
     if (!drag) return;
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
     if (!drag.moved) {
-      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (Math.abs(dx) < MOVE_THRESHOLD && Math.abs(dy) < MOVE_THRESHOLD) return;
       drag.moved = true;
-      this.lift(drag);
+      const ghost = createGhost(this.view, drag);
+      this.ghost = ghost.element;
+      drag.height = ghost.height;
       this.probedX = Number.NEGATIVE_INFINITY;
       this.probedY = Number.NEGATIVE_INFINITY;
-    }
-    if (
-      Math.abs(event.clientX - this.probedX) >= 4 ||
-      Math.abs(event.clientY - this.probedY) >= 4
-    ) {
-      this.probedX = event.clientX;
-      this.probedY = event.clientY;
-      const next = computeDrop(this.view, event, drag);
-      if (!sameDrop(next, this.drop)) {
-        this.drop = next;
-        this.preview();
-      }
+      this.lastProbeAt = 0;
     }
     this.show(event);
+    this.scheduleProbe(event.clientX, event.clientY);
   };
 
-  /** 把这一段的 DOM 复制成一张跟着指针走的卡片。 */
-  private lift(drag: Drag): void {
-    const ghost = document.createElement("div");
-    ghost.className = "cm-list-ghost";
-    ghost.style.width = `${Math.round(this.view.contentDOM.getBoundingClientRect().width)}px`;
-    for (const line of this.linesOf(drag.from, drag.to)) ghost.append(line.cloneNode(true));
-    document.body.append(ghost);
-    this.ghost = ghost;
-    // 落点的洞按卡片的实际高度开：松手前看到的那块空位，就是卡片落下去的尺寸
-    drag.height = Math.round(ghost.getBoundingClientRect().height);
+  private show(event: PointerEvent): void {
+    this.showAt(event.clientY);
   }
 
-  private show(event: PointerEvent): void {
-    if (!this.ghost) return;
-    const rect = this.view.contentDOM.getBoundingClientRect();
-    const indentPx = this.drop?.indentPx ?? 0;
-    const top = event.clientY - (this.drag?.offsetY ?? 0);
-    this.ghost.style.width = `${Math.max(80, Math.round(rect.width - indentPx))}px`;
-    this.ghost.style.transform = `translate(${Math.round(rect.left + indentPx)}px, ${Math.round(top)}px)`;
-    this.ghost.dataset.hint = this.drop?.hint ?? "";
+  private showAt(clientY: number): void {
+    if (!this.ghost || !this.drag) return;
+    placeGhost(this.ghost, this.view, {
+      clientY,
+      offsetY: this.drag.offsetY,
+      indentPx: this.drop?.indentPx ?? 0,
+      hint: this.drop?.hint ?? "",
+    });
+  }
+
+  /** 落点判定做 70ms 节流 + 4px 位移阈值：指针划得再快也不会每个事件都重排。 */
+  private scheduleProbe(x: number, y: number): void {
+    this.pending = { x, y };
+    if (this.probeTimer !== null) return;
+    const elapsed = this.lastProbeAt === 0 ? PROBE_INTERVAL : performance.now() - this.lastProbeAt;
+    const wait = Math.max(0, PROBE_INTERVAL - elapsed);
+    if (wait === 0) {
+      this.runProbe();
+      return;
+    }
+    this.probeTimer = window.setTimeout(() => {
+      this.probeTimer = null;
+      this.runProbe();
+    }, wait);
+  }
+
+  private runProbe(): void {
+    const point = this.pending;
+    this.pending = null;
+    const drag = this.drag;
+    if (!point || !drag) return;
+    this.lastProbeAt = performance.now();
+    if (
+      Math.abs(point.x - this.probedX) < PROBE_DISTANCE &&
+      Math.abs(point.y - this.probedY) < PROBE_DISTANCE
+    ) {
+      return;
+    }
+    this.probedX = point.x;
+    this.probedY = point.y;
+    const next = computeDrop(this.view, point.x, point.y, drag);
+    if (sameDrop(next, this.drop)) return;
+    this.drop = next;
+    this.preview();
+    this.showAt(point.y);
   }
 
   private preview(): void {
     const drag = this.drag;
     if (!drag) return;
-    this.lifting = true;
     const drop = this.drop;
     if (!drop) {
+      this.clear();
+      return;
+    }
+    this.setPreview({
+      from: drag.from,
+      to: drag.to,
+      gap: drop.pos,
+      height: drag.height,
+      indentPx: drop.indentPx,
+      hint: drop.hint,
+    });
+    this.previewActive = true;
+  }
+
+  private setPreview(next: Preview | null): void {
+    const before = captureFlip(this.view);
+    this.flip.cancel();
+    this.view.dispatch({ effects: PREVIEW.of(next) });
+    playFlip(this.view, before, this.flip, next?.indentPx ?? null);
+  }
+
+  private clear(animate = true): void {
+    if (!this.previewActive) {
+      if (!animate) this.flip.cancel();
+      return;
+    }
+    this.previewActive = false;
+    if (!animate) {
+      this.flip.cancel();
       this.view.dispatch({ effects: PREVIEW.of(null) });
       return;
     }
-    this.view.dispatch({
-      effects: PREVIEW.of({
-        from: drag.from,
-        to: drag.to,
-        gap: drop.pos,
-        height: drag.height,
-        indentPx: drop.indentPx,
-        hint: drop.hint,
-      }),
-    });
+    this.setPreview(null);
   }
 
   private up = (): void => {
@@ -190,111 +264,79 @@ class ListDrag implements PluginValue {
     const drop = this.drop;
     if (!drag) return;
     this.end();
-    if (!drag.moved) {
-      // 只是点了一下标记：把光标放到正文开头，和点在这一行上一样
-      this.view.dispatch({ selection: { anchor: drag.markerEnd }, effects: PREVIEW.of(null) });
-      this.view.focus();
-      return;
+    try {
+      if (!drag.moved) {
+        this.click(drag);
+        return;
+      }
+      if (!drop || !this.apply(drag, drop)) this.clear();
+    } catch (error) {
+      // 任何一步失手都要把预览收干净，不能把虚线框留在页面上
+      this.clear(false);
+      console.error("[talc] 列表拖动失败", error);
     }
-    if (!drop || !this.apply(drag, drop)) this.clear();
   };
 
-  /** 原地只改缩进（左右拖动、纵向位置没变）。 */
-  private reindentInPlace(drag: Drag, drop: ListDrop): boolean {
-    if (drop.indent === drag.indent) return false;
-    const { state } = this.view;
-    const text = reindent(state.doc.sliceString(drag.from, drag.to), drag.indent, drop.indent);
-    const changes = state.changes({ from: drag.from, to: drag.to, insert: text });
-    const after = changes.apply(state.doc);
-    const anchor = drag.from + drop.indent.length;
-    this.lifting = false;
-    const numbers = renumberAfterMove(state, drag.from, changes, after, {
-      at: drag.from,
-      anchor,
-    });
-    const tail = state.changes(numbers);
-    this.view.dispatch({
-      changes: numbers.length > 0 ? changes.compose(tail) : changes,
-      effects: PREVIEW.of(null),
-      selection: { anchor: numbers.length > 0 ? tail.mapPos(anchor, 1) : anchor },
-      scrollIntoView: true,
-    });
-    return true;
+  private click(drag: Drag): void {
+    if (drag.task) {
+      this.view.dispatch({
+        changes: {
+          from: drag.task.from,
+          to: drag.task.to,
+          insert: drag.task.done ? "[ ]" : "[x]",
+        },
+        userEvent: "input",
+      });
+      return;
+    }
+    // 只是点了一下标记：把光标放到正文开头，和点在这一行上一样
+    this.view.dispatch({ selection: { anchor: drag.markerEnd } });
+    this.view.focus();
   }
 
-  /** 一次事务里删掉整段、改缩进后插到落点，再把受影响的有序列表重新编号。
-   *  两批改动合成一个 ChangeSet：撤销是一步，编号也不会出现"先 2,3,1 再跳一下"。 */
+  /** 一次事务完成删、插、缩进与编号重排；撤销是一步。 */
   private apply(drag: Drag, drop: ListDrop): boolean {
-    if (drop.pos >= drag.from && drop.pos <= drag.to + 1) {
-      return this.reindentInPlace(drag, drop);
-    }
-    const { state } = this.view;
-    const plan = movePlan(drag.from, drag.to, drop.pos, state.doc.length);
-    if (!plan) return false;
-
-    const text =
-      reindent(state.doc.sliceString(drag.from, drag.to), drag.indent, drop.indent) +
-      (plan.newline ? "\n" : "");
-    const remove = { from: drag.from, to: plan.cut, insert: "" };
-    const insert = { from: drop.pos, insert: text };
-    const moved = state.changes(drop.pos < drag.from ? [insert, remove] : [remove, insert]);
-    const after = moved.apply(state.doc);
-
-    this.lifting = false;
-    const numbers = renumberAfterMove(state, drag.from, moved, after, {
-      at: drop.pos,
-      anchor: plan.anchor,
-    });
-    const tail = state.changes(numbers);
+    const result = planListMove(this.view.state.doc, drag, drop);
+    if (!result) return false;
+    this.flip.cancel();
     this.view.dispatch({
-      changes: numbers.length > 0 ? moved.compose(tail) : moved,
+      changes: result.changes,
       effects: PREVIEW.of(null),
-      selection: { anchor: numbers.length > 0 ? tail.mapPos(plan.anchor, 1) : plan.anchor },
+      selection: { anchor: result.anchor },
       scrollIntoView: true,
     });
+    this.previewActive = false;
     return true;
   }
 
-  private linesOf(from: number, to: number): HTMLElement[] {
-    const out: HTMLElement[] = [];
-    const last = this.lineElement(to);
-    let el = this.lineElement(from);
-    while (el) {
-      out.push(el);
-      if (el === last) break;
-      el = el.nextElementSibling instanceof HTMLElement ? el.nextElementSibling : null;
-    }
-    return out;
-  }
-
-  private lineElement(pos: number): HTMLElement | null {
-    const { node } = this.view.domAtPos(pos, 1);
-    const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement);
-    return element?.closest<HTMLElement>(".cm-line") ?? null;
-  }
-
-  private clear(): void {
-    if (!this.lifting) return;
-    this.lifting = false;
-    this.view.dispatch({ effects: PREVIEW.of(null) });
-  }
+  private key = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !this.drag) return;
+    event.preventDefault();
+    this.abort();
+  };
 
   private abort(): void {
     if (!this.drag) return;
     this.end();
-    this.clear();
+    this.clear(false);
   }
 
   /** 收掉卡片与监听，文档与预览留给 apply / clear。 */
   private end(): void {
     this.drag = null;
     this.drop = null;
+    if (this.probeTimer !== null) {
+      window.clearTimeout(this.probeTimer);
+      this.probeTimer = null;
+    }
+    this.pending = null;
     this.ghost?.remove();
     this.ghost = null;
     this.view.dom.classList.remove("is-list-dragging");
     window.removeEventListener("pointermove", this.move, true);
     window.removeEventListener("pointerup", this.up, true);
     window.removeEventListener("pointercancel", this.up, true);
+    window.removeEventListener("keydown", this.key, true);
   }
 }
 
