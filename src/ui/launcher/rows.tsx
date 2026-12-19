@@ -3,8 +3,9 @@ import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
 import type { WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { IconBookmark, IconStar, IconX } from "../icons";
+import { IconBookmark, IconX } from "../icons";
 import { ago, docOf, metaOf } from "./data";
+import { IconStar } from "./star";
 
 /** 继续上次：列表第一行，书脊 + 底色 + 主按钮，与普通行共用同一套网格。 */
 export function ContinueRow(props: {

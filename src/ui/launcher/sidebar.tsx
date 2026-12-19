@@ -67,7 +67,7 @@ export function Sidebar(props: { state: LauncherState; actions: LauncherActions 
       .sort(compareEntries);
   const selected = (entry: WorkspaceEntry) => props.state.selected() === workspaceKey(entry);
   return (
-    <aside class="side wtb-side" aria-label={t("launcher.workbench.workspace")}>
+    <aside class="side wtb-side" aria-label={t("launcher.workbench.all")}>
       <section>
         <h2>{t("launcher.workbench.favorites")}</h2>
         <Show when={pinned().length > 0}>
@@ -79,7 +79,7 @@ export function Sidebar(props: { state: LauncherState; actions: LauncherActions 
         </Show>
       </section>
       <section>
-        <h2>{t("launcher.workbench.workspace")}</h2>
+        <h2>{t("launcher.workbench.all")}</h2>
         <For each={props.state.order()}>
           {(entry) => <SideRow entry={entry} selected={selected(entry)} actions={props.actions} />}
         </For>

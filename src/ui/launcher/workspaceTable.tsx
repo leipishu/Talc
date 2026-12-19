@@ -3,11 +3,11 @@ import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
 import { workspaceKey, type WorkspaceEntry } from "../../app/workspaces";
 import { t } from "../../i18n";
-import { IconStar } from "../icons";
 import type { LauncherActions } from "./actions";
 import { EmptyBody } from "./cards";
 import { ago, docOf } from "./data";
 import { RowActions } from "./rows";
+import { IconStar } from "./star";
 import type { LauncherState } from "./state";
 
 function TableRow(props: {

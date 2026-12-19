@@ -2,9 +2,10 @@ import { For } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { MODES } from "../../app/modes/registry";
 import { t } from "../../i18n";
-import { IconCalendar, IconFocus, IconGlobe, IconGrid, IconNote, IconStar } from "../icons";
+import { IconCalendar, IconFocus, IconGlobe, IconGrid, IconNote } from "../icons";
 import { IconButton } from "../kit/core/IconButton";
 import type { Filter } from "./data";
+import { IconStar } from "./star";
 import type { LauncherView } from "./state";
 
 /** 活动栏：五个入口都落到同一个 filter()；底部的专注开关保留原极简视图的往返。 */
@@ -39,7 +40,7 @@ export function ActivityBar(props: {
   ];
   const focusLabel = () => (props.view === "minimal" ? t("launcher.cards") : t("launcher.minimal"));
   return (
-    <nav class="rail wtb-rail" aria-label={t("launcher.workbench.workspace")}>
+    <nav class="rail wtb-rail" aria-label={t("launcher.workbench.all")}>
       <For each={items()}>
         {(item) => (
           <IconButton

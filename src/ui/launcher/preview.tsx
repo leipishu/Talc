@@ -49,7 +49,7 @@ export function Preview(props: { entry: WorkspaceEntry | null; actions: Launcher
                     : t("launcher.blank")
                 }
               />
-              <Fact label={t("launcher.workbench.recentDoc")} value={docOf(entry())} mono />
+              <Fact label={t("notes.bookmarks.recent")} value={docOf(entry())} mono />
               <Fact label={t("launcher.workbench.modified")} value={ago(entry().lastUsed)} />
               <Fact
                 label={t("launcher.workbench.wordsToday")}

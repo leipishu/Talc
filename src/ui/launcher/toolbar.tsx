@@ -33,15 +33,15 @@ function filterLabel(filter: Filter): string {
 
 function NavHistory(props: { filter: Filter }) {
   return (
-    <nav aria-label={t("launcher.workbench.workspace")}>
-      <IconButton size="sm" label={t("launcher.workbench.back")} disabled>
+    <nav aria-label={t("launcher.workbench.all")}>
+      <IconButton size="sm" label={t("notes.cmd.back")} disabled>
         <IconChevron size={12} />
       </IconButton>
-      <IconButton size="sm" label={t("launcher.workbench.forward")} disabled>
+      <IconButton size="sm" label={t("notes.cmd.forward")} disabled>
         <IconChevron size={12} />
       </IconButton>
       <span class="crumb" data-crumbs>
-        <span>{t("launcher.workbench.workspace")}</span>
+        <span>{t("launcher.cards")}</span>
         <IconChevron size={10} />
         <b>{filterLabel(props.filter)}</b>
       </span>
@@ -102,13 +102,7 @@ function ToolbarActions(props: ToolbarProps & { onAddWidget: () => void }) {
   ];
   return (
     <div data-actions>
-      <Segmented
-        size="sm"
-        label={t("launcher.workbench.view")}
-        value={props.tableMode}
-        options={options()}
-        onPick={props.onTableMode}
-      />
+      <Segmented size="sm" value={props.tableMode} options={options()} onPick={props.onTableMode} />
       <Show when={layoutView()}>
         <EditActions
           editing={props.state.editing()}

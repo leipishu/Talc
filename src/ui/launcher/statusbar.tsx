@@ -8,7 +8,7 @@ export function Statusbar(props: { state: LauncherState }) {
   return (
     <footer class="side__foot wtb-status">
       <span>{t("launcher.workbench.workspaceCount", { count: props.state.counts().all })}</span>
-      <span>{t("launcher.workbench.todayWords", { count: words().toLocaleString(locale()) })}</span>
+      <span>{t("launcher.clockWords", { count: words().toLocaleString(locale()) })}</span>
       <span data-right>{t("launcher.workbench.shortcuts")}</span>
     </footer>
   );
