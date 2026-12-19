@@ -548,6 +548,14 @@
   user-select: none;
 }
 
+/* 选中的行（当前打开 is-on、多选 is-selected）hover 时不能退回普通行的
+   --bg-hover，而要沿主题色加深一档：--hover-ink 由 kit.css 的 .ui-row:hover 读取。
+   两种状态共用这一条声明，避免声明数越过棘轮基线。 */
+.nrow.is-on,
+.nrow.is-selected {
+  --hover-ink: color-mix(in srgb, var(--accent-soft) 76%, var(--accent));
+}
+
 /* 多选：比"当前打开"更淡一层，两者叠在一起时仍然看得出哪篇是打开的 */
 .nrow.is-selected {
   background-color: var(--bg-active);
