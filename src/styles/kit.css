@@ -52,10 +52,16 @@
   background-color: var(--press-ink);
 }
 
-/* 选中：行的默认表达。按钮与分段控件各有自己的选中外观，不共用。 */
-.ui-row.is-on {
+/* 选中：行的默认表达。按钮与分段控件各有自己的选中外观，不共用。
+   三个模式的侧栏选中行共用同一套 hover：沿主题色加深一档，不退回
+   .ui-row:hover 的灰底。is-on=当前打开（笔记/主页），is-selected=笔记多选，
+   is-sel=主页侧栏选中；博客 .art-item 不挂 ui-row，在 panels.css 用同款公式。 */
+.ui-row.is-on,
+.ui-row.is-selected,
+.ui-row.is-sel {
   background-color: var(--accent-soft);
   color: var(--text-1);
+  --hover-ink: color-mix(in srgb, var(--accent-soft) 80%, var(--bg-hover));
 }
 
 /* 禁用：一处定义 */
