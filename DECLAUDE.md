@@ -109,6 +109,17 @@ commits that:
 
 ## 5. Enforcement and Violations
 
+Policy compliance is enforced mechanically at two gates, both driven by the shared detector
+`tools/check-declaude.mjs`:
+
+- **Commit gate**: the `commit-msg` hook (see `lefthook.yml`) rejects any commit whose message
+  carries a prohibited attribution — a `Co-authored-by` trailer naming Claude/Anthropic, an
+  `noreply@anthropic.com`-style email, or a `Generated with [Claude Code]` footer.
+- **PR gate**: the `declaude` GitHub Actions workflow scans every PR's author login, author /
+  committer names and emails, all commit messages, and the PR body. On any hit it **closes the PR
+  immediately** and posts the detected evidence. `pull_request_target` is used so the guard runs
+  with write permission, but no untrusted head code is checked out — PR data is read via the API
+  only.
 - **Detection**: CI and local checks scan dependency manifests, configs, workflows, and commit
   messages for prohibited-entity references (`claude`, `anthropic`, `@anthropic-ai`, etc.,
   case-insensitive); any hit fails the check.
