@@ -15,6 +15,7 @@ import {
 import { fieldsForSite, type FieldSpec } from "../../doc/fields";
 import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
+import { AutoComplete } from "../AutoComplete";
 import { ChipInput } from "../ChipInput";
 import { IconPlus, IconX } from "../icons";
 import { Button } from "../kit/core/Button";
@@ -138,18 +139,16 @@ function Control(props: { spec: FieldSpec; value: FieldValue | undefined; write:
   return <TextControl spec={props.spec} value={props.value} write={props.write} />;
 }
 
-let fieldListSeq = 0;
-
-/** 新增字段：字段名有站点建议，回车落一个空值，光标接着填。 */
+/** 新增字段：字段名有站点建议，回车落一个空值，光标接着填。
+ *  候选列表用自绘浮层（见 AutoComplete），不用系统 datalist——那个展开层
+ *  在 WebView 里是浏览器默认样式，CSS 管不着。 */
 function AddField(props: { keys: string[]; onAdd: (key: string) => void }) {
   const [draft, setDraft] = createSignal("");
-  // 属性条与笔记右栏可能同时挂载，datalist 的 id 不能撞
-  const listId = `props-field-names-${++fieldListSeq}`;
 
-  const add = () => {
-    const key = draft().trim();
-    if (!key) return;
-    props.onAdd(key);
+  const add = (key: string) => {
+    const next = key.trim();
+    if (!next) return;
+    props.onAdd(next);
     setDraft("");
   };
 
@@ -157,26 +156,19 @@ function AddField(props: { keys: string[]; onAdd: (key: string) => void }) {
     <div class="props__row props__row--add">
       <span class="props__key props__key--muted">{t("props.addField")}</span>
       <div class="props__val props__val--inline">
-        <input
+        <AutoComplete
           class="props__input"
           value={draft()}
-          list={listId}
+          suggestions={props.keys}
           placeholder={t("props.addFieldHint")}
-          onInput={(event) => setDraft(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              add();
-            }
-          }}
+          label={t("props.addField")}
+          onChange={setDraft}
+          onCommit={add}
         />
-        <button class="props__del" title={t("props.addField")} onClick={add}>
+        <button class="props__del" title={t("props.addField")} onClick={() => add(draft())}>
           <IconPlus size={11} />
         </button>
       </div>
-      <datalist id={listId}>
-        <For each={props.keys}>{(key) => <option value={key} />}</For>
-      </datalist>
     </div>
   );
 }
