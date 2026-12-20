@@ -9,6 +9,10 @@ conventions live in [AGENTS.md](AGENTS.md); licensing is covered by [LICENSE](LI
 in [SECURITY.md](SECURITY.md), which also documents the security boundary, known trade-offs, and
 dependency gates.
 
+**Mandatory policy:** [DECLAUDE.md](DECLAUDE.md) is a project-wide, non-negotiable policy that
+supersedes this file. It strictly prohibits the use of Claude, Claude Code, and any Anthropic model,
+product, or agent in any contribution. Read and comply with it before submitting anything.
+
 ## Development environment
 
 | Requirement | Version                                                                  |

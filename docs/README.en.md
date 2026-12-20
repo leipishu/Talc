@@ -22,7 +22,8 @@
   <a href="#keyboard-shortcuts">Shortcuts</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#getting-started">Getting started</a> ·
-  <a href="../CONTRIBUTING.md">Contributing</a>
+  <a href="../CONTRIBUTING.md">Contributing</a> ·
+  <a href="../DECLAUDE.md">Policy</a>
 </p>
 
 <p align="center">
@@ -40,6 +41,11 @@
 > Current status: **usable prototype**. No installer has been released yet, and the UI and internal
 > formats may change. Browser mode uses in-memory sample data; real files and Git operations work
 > only in the desktop build.
+
+> [!IMPORTANT]
+> This project enforces the mandatory [DECLAUDE.md](../DECLAUDE.md) policy: the use of Claude,
+> Claude Code, or any Anthropic model, product, or agent in any contribution is strictly prohibited.
+> Read it before contributing.
 
 > [!IMPORTANT]
 > **Installation (Windows)**

@@ -21,7 +21,8 @@
   <a href="#常用键位">键位</a> ·
   <a href="#技术架构">架构</a> ·
   <a href="#开始使用">开始使用</a> ·
-  <a href="CONTRIBUTING.md">贡献</a>
+  <a href="CONTRIBUTING.md">贡献</a> ·
+  <a href="DECLAUDE.md">政策声明</a>
 </p>
 
 <p align="center">
@@ -37,6 +38,9 @@
 </p>
 
 > 当前状态：**可用原型**，尚未发布安装包，界面与内部格式可能调整。浏览器模式使用内存样例数据，真实文件与 Git 操作只在桌面版可用。
+
+> [!IMPORTANT]
+> 本项目实行 [DECLAUDE.md](DECLAUDE.md) 强制政策：严禁使用 Claude、Claude Code 及任何 Anthropic 及其子公司的 AI 模型、产品与 Agent 参与本项目的任何贡献。参与贡献前请先阅读。
 
 > [!IMPORTANT]
 > **安装步骤（Windows）**
