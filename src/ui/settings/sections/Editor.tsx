@@ -3,6 +3,7 @@ import {
   updateSettings,
   TOOLBAR_SCALE_MAX,
   TOOLBAR_SCALE_MIN,
+  type CopyFormat,
   type DefaultView,
   type MenuItemId,
   type ToolbarDock,
@@ -27,6 +28,17 @@ function EditorBasics() {
             { id: "source" as const, label: t("mode.source") },
           ]}
           onPick={(id) => updateSettings({ editor: { defaultView: id as DefaultView } })}
+        />
+      </Row>
+      <Row label={t("settings.copyFormat")} hint={t("settings.copyFormatHint")}>
+        <Segmented
+          value={settings().editor.copyFormat}
+          options={[
+            { id: "markdown" as const, label: t("settings.copyFormatMarkdown") },
+            { id: "plain" as const, label: t("settings.copyFormatPlain") },
+            { id: "rich" as const, label: t("settings.copyFormatRich") },
+          ]}
+          onPick={(id) => updateSettings({ editor: { copyFormat: id as CopyFormat } })}
         />
       </Row>
       <Row label={t("settings.lineNumbers")}>

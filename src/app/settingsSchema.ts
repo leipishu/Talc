@@ -32,6 +32,8 @@ export type {
 export type { AppearanceSettings } from "./settingsAppearance";
 
 export type DefaultView = "wysiwyg" | "hybrid" | "source";
+/** 直观模式下的复制格式：Markdown 源文本 / 纯文本 / 富文本（兼容 Word） */
+export type CopyFormat = "markdown" | "plain" | "rich";
 export type AutosaveDelay = 1000 | 2000 | 5000;
 export type TabSize = 2 | 4;
 /** 格式栏停靠位置：顶部（默认，正文上方居中）/ 左侧 / 右侧 / 底部 */
@@ -82,6 +84,8 @@ function allMenuItems(): Record<MenuItemId, boolean> {
 export interface EditorSettings {
   /** 新文档默认进入的编辑模式 */
   defaultView: DefaultView;
+  /** 直观模式下复制选区时写入剪贴板的格式 */
+  copyFormat: CopyFormat;
   /** 源码模式显示行号 */
   lineNumbers: boolean;
   /** 博客模式的自动保存：默认开，与笔记模式对齐；不想要可以在设置里关掉 */
@@ -136,6 +140,7 @@ export interface SettingsPatch {
 }
 
 const VIEW_IDS: DefaultView[] = ["wysiwyg", "hybrid", "source"];
+const COPY_FORMATS: CopyFormat[] = ["markdown", "plain", "rich"];
 const DELAY_IDS: AutosaveDelay[] = [1000, 2000, 5000];
 const TAB_IDS: TabSize[] = [2, 4];
 
@@ -144,6 +149,7 @@ const DEFAULTS: AppSettings = {
   appearance: defaultAppearance(),
   editor: {
     defaultView: "wysiwyg",
+    copyFormat: "markdown",
     lineNumbers: true,
     blogAutosave: true,
     autosaveDelayMs: 2000,
@@ -241,6 +247,7 @@ export function sanitize(raw: unknown): AppSettings {
     appearance: sanitizeAppearance(root.appearance),
     editor: {
       defaultView: isOneOf(editor.defaultView, VIEW_IDS, DEFAULTS.editor.defaultView),
+      copyFormat: isOneOf(editor.copyFormat, COPY_FORMATS, DEFAULTS.editor.copyFormat),
       lineNumbers: bool(editor.lineNumbers, DEFAULTS.editor.lineNumbers),
       blogAutosave: bool(editor.blogAutosave, DEFAULTS.editor.blogAutosave),
       autosaveDelayMs: numberOneOf(

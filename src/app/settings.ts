@@ -30,6 +30,7 @@ export type {
   AutosaveDelay,
   BackgroundSettings,
   ContextEditAction,
+  CopyFormat,
   DefaultView,
   Density,
   EditorSettings,
