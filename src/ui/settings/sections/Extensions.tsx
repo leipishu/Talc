@@ -21,6 +21,8 @@ const FEATURE_LABEL: Record<ExtFeature, MessageKey> = {
   mermaid: "ext.mermaid",
   canvas: "ext.canvas",
   github: "ext.github",
+  callout: "ext.callout",
+  container: "ext.container",
 };
 
 const FEATURE_HINT: Record<ExtFeature, MessageKey> = {
@@ -28,6 +30,8 @@ const FEATURE_HINT: Record<ExtFeature, MessageKey> = {
   mermaid: "ext.mermaidHint",
   canvas: "ext.canvasHint",
   github: "ext.githubHint",
+  callout: "ext.calloutHint",
+  container: "ext.containerHint",
 };
 
 /** 扩展能力按模式分别开关：同一个库在博客里发出去要克制，在笔记里可以全开。

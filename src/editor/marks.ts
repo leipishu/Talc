@@ -1,10 +1,26 @@
-import { StateField, type EditorState, type Range } from "@codemirror/state";
+import { Facet, StateField, type EditorState, type Range } from "@codemirror/state";
 import { type Decoration } from "@codemirror/view";
 import { lineOf } from "./deco";
 import { silentJump } from "./silent";
 
 /** 两种"实时预览"：hybrid 保留标记只改样式，wysiwyg 把标记藏起来。 */
 export type PreviewLevel = "hybrid" | "wysiwyg";
+
+/** 当前编辑器状态处在哪一档预览。源码模式不挂实时预览扩展，读出来是 null；
+ *  复制逻辑据此决定是否应用"直观模式复制格式"设置。 */
+export const previewLevelFacet = Facet.define<PreviewLevel | null, PreviewLevel | null>({
+  combine: (values) => values[0] ?? null,
+});
+
+/** 提示块扩展在当前模式是否开启：右键菜单据此决定要不要给"修改类型"。 */
+export const calloutEnabledFacet = Facet.define<boolean, boolean>({
+  combine: (values) => values[0] ?? false,
+});
+
+/** VitePress 容器扩展在当前模式是否开启。 */
+export const containerEnabledFacet = Facet.define<boolean, boolean>({
+  combine: (values) => values[0] ?? false,
+});
 
 /** 用户正在敲、还没按回车的那一行。`---` 与 ``` 在这一行上先保持源码形态，
  *  回车或把光标移走之后才算"落定"，这时才变成分割线 / 代码块。

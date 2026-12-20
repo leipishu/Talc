@@ -92,6 +92,26 @@ export const IconGrip = (p: Props) =>
     </>,
   );
 
+/** 容器提示块入口：圆角框里排两行小点，暗示 VitePress 的 ::: 容器。 */
+export const IconContainer = (p: Props) =>
+  svg(
+    p,
+    <>
+      <rect x="2" y="2.8" width="12" height="10.4" rx="2.2" />
+      <path d="M4.8 6.4h.01M4.8 9.6h.01M7 6.4h.01M7 9.6h.01M9.2 6.4h.01M9.2 9.6h.01" />
+    </>,
+  );
+
+/** 提示块入口：带感叹号的对话框，与 GitHub 提示块标题同形。 */
+export const IconCallout = (p: Props) =>
+  svg(
+    p,
+    <>
+      <path d="M2.4 2.8h11.2a1.2 1.2 0 0 1 1.2 1.2v6.4a1.2 1.2 0 0 1-1.2 1.2H7.4l-2.6 2.2v-2.2H2.4A1.2 1.2 0 0 1 1.2 10.4V4A1.2 1.2 0 0 1 2.4 2.8Z" />
+      <path d="M8 5.2v2.6M8 9.8h.01" />
+    </>,
+  );
+
 /** GitHub 链接入口：描边的章鱼猫剪影，和格式栏其余图标同一套笔触。
  *  下拉指示用小箭头另画，图标本体只表意"GitHub"。 */
 export const IconGitHub = (p: Props) =>
