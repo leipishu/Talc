@@ -115,7 +115,8 @@ html[data-transparent="on"] .toolbar {
 
 .titlebar {
   position: relative;
-  z-index: 30;
+  /* 不设 z-index：设了就会自成层叠上下文，模式菜单的下拉被锁在本层，
+     压不过编辑区里浮动的格式栏（--z-panel）。下拉自己用 --z-pop 参与根层。 */
   flex: none;
   height: var(--h-bar);
   display: flex;
@@ -247,7 +248,8 @@ html[data-transparent="on"] .toolbar {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 41;
+  /* 与其他浮层菜单同一档：盖过浮动格式栏（--z-panel），仍在弹窗之下。 */
+  z-index: var(--z-pop);
   min-width: 236px;
   padding: 5px;
   border-radius: var(--r-lg);
