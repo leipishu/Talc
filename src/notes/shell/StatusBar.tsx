@@ -1,6 +1,6 @@
 import { Show, createDeferred, createMemo } from "solid-js";
-import { countWords } from "../../app/text";
 import { t } from "../../i18n";
+import { WordCountButton } from "../../ui/wordCount/WordCountButton";
 import type { LinkInfo } from "../../ipc/notes";
 import { showAside } from "../aside/Aside";
 import * as api from "../index/api";
@@ -17,7 +17,6 @@ const EMPTY: LinkInfo = { backlinks: [], outgoing: [] };
 export function StatusBar() {
   const text = createMemo(() => activeTab()?.text ?? "");
   const deferred = createDeferred(text);
-  const words = createMemo(() => countWords(deferred()));
   const chars = createMemo(() => deferred().length);
 
   const path = () => activeTab()?.path ?? null;
@@ -45,7 +44,7 @@ export function StatusBar() {
       <Show when={activeTab()}>
         {/* 图片标签没有正文，也没有光标：字数与行列号对它是假的 */}
         <Show when={activeTab()?.kind !== "image"}>
-          <span class="nstatus__item">{t("notes.status.words", { count: words() })}</span>
+          <WordCountButton text={deferred} class="nstatus__item nstatus__btn" />
           <span class="nstatus__item">{t("notes.status.chars", { count: chars() })}</span>
           <Show when={cursor()}>
             {(pos) => (

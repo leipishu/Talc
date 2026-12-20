@@ -2,8 +2,8 @@ import { Show, createDeferred, createMemo } from "solid-js";
 import { cursor } from "../../app/cursor";
 import { useMode } from "../../app/modes/context";
 import { focusPane, paneTab, paneText, tabById } from "../../app/modes/store";
-import { countWords } from "../../app/text";
 import { t } from "../../i18n";
+import { WordCountButton } from "../wordCount/WordCountButton";
 
 /** 博客的底栏：字数 · 字符 · 行列 · 存盘状态，与笔记状态栏同一套信息。
  *
@@ -16,13 +16,12 @@ export function BlogStatus() {
 
   const text = createMemo(() => paneText(ctx.id, pane()));
   const deferred = createDeferred(text);
-  const words = createMemo(() => countWords(deferred()));
   const chars = createMemo(() => deferred().length);
 
   return (
     <footer class="bstatus" aria-live="polite">
       <Show when={tab()}>
-        <span class="bstatus__item">{t("status.words", { count: words() })}</span>
+        <WordCountButton text={deferred} class="bstatus__item nstatus__btn" />
         <span class="bstatus__item">{t("status.chars", { count: chars() })}</span>
         <Show when={cursor()}>
           {(pos) => (

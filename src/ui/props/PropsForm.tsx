@@ -1,7 +1,6 @@
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { useMode } from "../../app/modes/context";
 import { focusPane, paneText, replaceDocIn, viewFor } from "../../app/modes/store";
-import { countWords } from "../../app/text";
 import { vault } from "../../app/vault";
 import {
   fieldsOf,
@@ -19,6 +18,7 @@ import { t } from "../../i18n";
 import { ChipInput } from "../ChipInput";
 import { IconPlus, IconX } from "../icons";
 import { Button } from "../kit/core/Button";
+import { WordCountButton } from "../wordCount/WordCountButton";
 
 function asText(value: FieldValue | undefined): string {
   if (value === undefined) return "";
@@ -305,7 +305,9 @@ export function PropsForm(props: { leafId?: LeafId }) {
 
         <AddField keys={addable()} onAdd={(key) => writer.write(key, "")} />
 
-        <div class="props__foot">{t("status.words", { count: countWords(text()) })}</div>
+        <div class="props__foot">
+          <WordCountButton text={text} class="props__foot-btn" />
+        </div>
       </Show>
     </div>
   );
