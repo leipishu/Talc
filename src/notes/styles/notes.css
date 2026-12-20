@@ -9,7 +9,7 @@
   --n-panel: var(--bg-sidebar);
   --n-canvas: var(--bg-canvas);
   --n-border: var(--stroke);
-  --n-link: color-mix(in srgb, var(--accent-blue) 78%, var(--text-body));
+  --n-link: color-mix(in srgb, var(--md-quote) 78%, var(--text-body));
 }
 
 .napp {

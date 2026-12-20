@@ -14,14 +14,7 @@ export interface GraphTheme {
   font: string;
 }
 
-const GROUP_TOKENS = [
-  "--accent-blue",
-  "--accent-amber",
-  "--accent-green",
-  "--accent-violet",
-  "--accent-rose",
-  "--accent",
-];
+const GROUP_TOKENS = ["--md-quote", "--modified", "--diff-add", "--md-em", "--md-hash", "--accent"];
 
 export function readTheme(el: HTMLElement): GraphTheme {
   const style = getComputedStyle(el);
@@ -29,7 +22,7 @@ export function readTheme(el: HTMLElement): GraphTheme {
     style.getPropertyValue(name).trim() || fallback;
   return {
     edge: pick("--stroke", "rgba(127, 127, 127, 0.3)"),
-    edgeHot: pick("--accent-blue", "#6ea8f0"),
+    edgeHot: pick("--md-quote", "#6ea8f0"),
     label: pick("--text-2", "#a1a1a6"),
     halo: pick("--bg-canvas", "#1c1c1e"),
     unresolved: pick("--text-3", "#6e6e73"),

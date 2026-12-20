@@ -219,7 +219,7 @@ function addLabels(container: HTMLElement, labels: string[]): void {
 
 function applyBadge(badge: HTMLElement, details: ThreadDetails): void {
   badge.textContent = details.kind === "pr" ? "PR" : "Issue";
-  const tone = details.kind === "pr" ? "var(--accent-violet)" : "var(--accent-blue)";
+  const tone = details.kind === "pr" ? "var(--md-em)" : "var(--md-quote)";
   badge.style.color = tone;
   badge.style.background = `color-mix(in srgb, ${tone} 16%, transparent)`;
 }

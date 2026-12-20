@@ -10,10 +10,10 @@ export function stateLabel(details: ThreadDetails): string {
 }
 
 export function stateColor(details: ThreadDetails): string {
-  if (details.merged) return "var(--accent-violet)";
-  if (details.draft) return "var(--accent-amber)";
+  if (details.merged) return "var(--md-em)";
+  if (details.draft) return "var(--modified)";
   if (details.state === "closed") return "var(--danger)";
-  return "var(--accent-green)";
+  return "var(--diff-add)";
 }
 
 function span(text: string, style: string): HTMLElement {

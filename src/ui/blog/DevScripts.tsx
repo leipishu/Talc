@@ -7,9 +7,9 @@ import { Button } from "../kit/core/Button";
  *  清理是危险色（它删东西），其余按用途分。 */
 const COLOR: Record<ScriptKind, string> = {
   install: "var(--accent)",
-  server: "var(--accent-blue)",
+  server: "var(--md-quote)",
   build: "var(--text-2)",
-  deploy: "var(--accent-blue)",
+  deploy: "var(--md-quote)",
   check: "var(--text-3)",
   clean: "var(--danger)",
   other: "var(--text-meta)",
