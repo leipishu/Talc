@@ -28,7 +28,6 @@ import {
 import type { LeafId } from "../app/modes/types";
 import { settings } from "../app/settings";
 import { reportCursor } from "../app/cursor";
-import { countWords } from "../app/text";
 import { refreshVault, vault } from "../app/vault";
 import { exportTableFromEditor } from "../app/export/table";
 import { setTableExport } from "./tableExport";
@@ -74,9 +73,7 @@ export function useBlogChange(ctx: ModeContextValue, pane: () => LeafId) {
   const textAfter = createMirror();
 
   const onUpdate = (update: ViewUpdate): void => {
-    const { text, edit } = textAfter(update);
-    // 先把字数算掉（只重数改动那一段），页脚与属性条随后读同一个字符串就直接命中
-    countWords(text, edit);
+    const { text } = textAfter(update);
 
     const tabId = paneTab(ctx.id, pane());
     if (focusPane(ctx.id) !== pane()) {

@@ -3,7 +3,6 @@ import { EditorView } from "@codemirror/view";
 import type { ViewUpdate } from "@codemirror/view";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { extensions } from "../../app/extensions";
-import { countWords } from "../../app/text";
 import { createEditorState } from "../../editor/kit/base";
 import { attachments } from "../../editor/kit/modules/attachments";
 import { noteMarkdown } from "../../editor/imageMarkdown";
@@ -55,9 +54,7 @@ export function useNotesChange(tabId: () => string): (update: ViewUpdate) => voi
   const textAfter = createMirror();
 
   return (update) => {
-    const { text, edit } = textAfter(update);
-    // 状态栏稍后读同一个字符串就能直接命中缓存，不必再全量扫一遍
-    countWords(text, edit);
+    const { text } = textAfter(update);
 
     const id = tabId();
     if (!id) return;
