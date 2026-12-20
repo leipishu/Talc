@@ -1,109 +1,125 @@
-# 安全规定
+# Security Policy
 
-Talc 是一个本地优先的 Markdown 编辑器：它读写你指定的仓库、调用本机的 Git、并且能把
-文件推到远端。这类工具的安全边界比"一个网页"要宽，所以这份文档写清楚三件事——
-**怎么报漏洞、哪些算漏洞、我们靠什么约束守住边界**。
+Talc is a local-first Markdown editor: it reads and writes the repositories you point it at, calls
+the local Git, and can push files to a remote. Its security boundary is therefore wider than that
+of "a web page". This document covers three things — **how to report a vulnerability, what counts
+as one, and what constraints keep the boundary intact**.
 
-## 支持的版本
+## Supported versions
 
-Talc 目前是**可用原型**（`version = "0.0.0"`），没有正式发布分支，也不维护旧版本。
+Talc is currently a **usable prototype** (`version = "0.1.0"` in `Cargo.toml` and `package.json`).
+There is no released branch and no old-version maintenance.
 
-| 版本       | 是否接受安全修复    |
-| ---------- | ------------------- |
-| `main`     | 是                  |
-| 更早的提交 | 否，请先升到 `main` |
+| Version         | Security fixes accepted?     |
+| --------------- | ---------------------------- |
+| `main`          | Yes                          |
+| Earlier commits | No — upgrade to `main` first |
 
-安全修复只进 `main`。若你在旧提交上复现了问题，请先在 `main` 上确认它仍然存在。
+Security fixes land only on `main`. If you reproduce an issue on an older commit, first confirm it
+still exists on `main`.
 
-## 报告漏洞
+## Reporting a vulnerability
 
-**请不要开公开 Issue。** 用 GitHub 的私密漏洞报告：
+**Please do not open a public Issue.** Use GitHub's private vulnerability report:
 
 <https://github.com/leipishu/Talc/security/advisories/new>
 
-（仓库 Security 页 → Report a vulnerability。只有维护者能看到内容，修复发布后再按你的意愿
-公开。）
+(Repository Security tab → Report a vulnerability. Only maintainers can see the content; it is
+disclosed after a fix is released, as you prefer.)
 
-不涉及机密的问题——文档写错、加固建议、依赖许可疑问——走普通 Issue 更合适。
+Non-sensitive matters — documentation errors, hardening suggestions, dependency-license questions —
+are better suited to a normal Issue.
 
-报告里请尽量给到：
+Please include as much of the following as possible in a report:
 
-- 受影响的提交（`git rev-parse HEAD`）与操作系统；桌面版还是浏览器模式（`pnpm dev`）。
-- 复现步骤，最好附一个最小的仓库结构或一份触发用的 `.md`。
-- 影响：能读什么、写什么、执行什么，以及是否需要用户先做某个操作（打开某个文件、
-  点某个链接、导入某个仓库）。
-- 如果你已经有想法，写上建议的修法；没有也可以。
+- The affected commit (`git rev-parse HEAD`) and operating system; desktop build or browser mode
+  (`pnpm dev`).
+- Steps to reproduce, ideally with a minimal repository layout or a triggering `.md`.
+- Impact: what can be read, written, or executed, and whether a user action is required first
+  (opening a certain file, clicking a link, importing a vault).
+- A suggested fix if you have one; not required.
 
-## 我们怎么处理
+## What to expect
 
-| 阶段           | 承诺                                                 |
-| -------------- | ---------------------------------------------------- |
-| 首次回复       | 5 个工作日内                                         |
-| 定性与影响评估 | 30 天内给出结论（是否修、影响范围、大致时间）        |
-| 修复与披露     | 修复进 `main` 后同步说明；公开细节前先与你确认时间线 |
+| Stage              | Commitment                                                                |
+| ------------------ | ------------------------------------------------------------------------- |
+| First response     | Within 5 business days                                                    |
+| Triage and impact  | Conclusion within 30 days (whether to fix, scope, rough timing)           |
+| Fix and disclosure | Note sent when the fix lands on `main`; timeline confirmed with you first |
 
-维护者是个人，不是安全团队。上面的时限是尽力而为的承诺，不是 SLA；如果拖过了时间，
-直接在那个私密报告里催。
+The maintainer is an individual, not a security team. The times above are best-effort commitments,
+not an SLA; if they slip, follow up in the private report.
 
-## 什么算漏洞
+## What counts as a vulnerability
 
-按信任边界分四层，任何一层被绕过都算：
+There are four trust layers. Bypassing any of them counts:
 
-1. **文件系统。** 只能碰用户显式打开的仓库。路径里的 `..`、符号链接、Windows 的
-   短名与 UNC 路径、以及附件写入，都不应让读写落到仓库之外；回收站与快照
-   （`.talc/snapshots`）同样不得成为越界写入的通道。
-2. **进程与协议。** `open_external` 只放行 `http://`、`https://`、`mailto:`。能借它
-   起任意进程（`file:`、`javascript:`、`ms-msdt:` 之类）就是漏洞。
-3. **渲染。** Markdown 里的内容不得变成可执行脚本：渲染器关闭了原始 HTML，CSP 里
-   `script-src` 只有 `'self'`。让 `![]()`、链接、公式或图表注入脚本、读本地文件、
-   或者把 `connect-src` 之外的数据发出去，都算漏洞。
-4. **IPC 与错误。** 前端只有 `src/ipc/` 一个出口，Rust 命令层负责校验参数。
-   绕过校验去写任意路径、或者把 `detail` 里的内部路径/堆栈直接呈现给用户，算问题。
+1. **File system.** Only the vault explicitly opened by the user may be touched. `..` in paths,
+   symlinks, Windows short names and UNC paths, and attachment writes must not let reads or writes
+   escape the vault; the trash and snapshots (`.talc/snapshots`) must not become an out-of-bounds
+   write channel either.
+2. **Processes and protocols.** `open_external` allows only `http://`, `https://`, and `mailto:`.
+   Being able to launch arbitrary processes through it (`file:`, `javascript:`, `ms-msdt:`, etc.)
+   is a vulnerability.
+3. **Rendering.** Markdown content must never become executable script: the renderer disables raw
+   HTML and `script-src` in CSP is `'self'`. If `![]()`, links, math, or diagrams can inject script,
+   read local files, or send data outside `connect-src`, that is a vulnerability.
+4. **IPC and errors.** The front end has a single exit in `src/ipc/`, and the Rust command layer
+   validates arguments. Bypassing validation to write arbitrary paths, or exposing internal paths
+   or stack traces from `detail` to the user, is a problem.
 
-供应链也算：依赖被投毒、构建产物被替换、安装器写注册表时越权，都是我们要处理的对象。
+Supply chain counts too: poisoned dependencies, replaced build artifacts, and installer registry
+writes beyond their scope are all in scope for us.
 
-## 什么不算漏洞
+## What does not count as a vulnerability
 
-以下是我们知情的取舍，报上来会被当作"已知"处理。如果你认为其中某条不该这样，欢迎开
-Issue 讨论设计，而不是走私密报告：
+The following are known trade-offs and will be treated as "known" if reported. If you think one
+should change, open an Issue to discuss the design rather than a private report:
 
-- **渲染远程图片。** `img-src` 允许 `https:`，所以笔记里的远程图片会被加载，远端因此
-  知道你打开过哪篇笔记。这是 Markdown 编辑器的默认预期；不想暴露就别在笔记里放远程图。
-- **本地预览端口。** `frame-src` 放行 `http://localhost:*`，用于博客模式的内嵌预览；
-  它连的是你自己起的开发服务器。
-- **需要本机账户权限的攻击。** 例如有人已经能以你的身份运行程序、改你的仓库文件。
-  这超出应用自身的边界。
-- **浏览器开发模式。** `pnpm dev` 没有 CSP，也不接真实文件系统；它只是 UI 开发环境，
-  不作为安全边界评估。桌面构建（`pnpm tauri build`）才是产品形态。
-- **拒绝服务。** 打开一个刻意构造的巨型文件把界面卡住，属于性能问题，按普通 Issue 处理。
+- **Rendering remote images.** `img-src` allows `https:`, so remote images in notes are loaded and
+  the remote server learns that a note was opened. This is standard Markdown-editor behaviour; do
+  not put remote images in notes if you want to avoid it.
+- **Local preview port.** `frame-src` allows `http://localhost:*` and `http://127.0.0.1:*` for the
+  embedded preview in blog mode; it connects to a dev server you started yourself.
+- **Attacks requiring local account privileges.** For example, someone already able to run programs
+  as you or modify your vault files. That is outside the app's own boundary.
+- **Browser development mode.** `pnpm dev` has no CSP and no real file system; it is a UI
+  development environment and is not evaluated as a security boundary. The desktop build
+  (`pnpm tauri build`) is the product form.
+- **Denial of service.** Opening a deliberately huge file and freezing the UI is a performance
+  issue and handled as a normal Issue.
 
-## 守住边界的实现约束
+## Implementation constraints that keep the boundary
 
-这些不是建议，是代码里已经生效的约束（细节见 [AGENTS.md](AGENTS.md)）：
+These are not suggestions but constraints already in effect in the code (details in
+[AGENTS.md](AGENTS.md)):
 
-| 约束                    | 落点                                                                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 不启用 Tauri 的 fs 插件 | `src-tauri/capabilities/default.json` 只给 `core` 与 `dialog`                                                                                                  |
-| 文件读写只走自有命令    | `src-tauri/src/commands/` + `talc-vault`，前端不得直连文件系统                                                                                                 |
-| 外链协议白名单          | `src-tauri/src/commands/vault.rs` 的 `open_external`                                                                                                           |
-| 渲染不执行原始 HTML     | `src/preview/markdown.ts` 的 `html: false`                                                                                                                     |
-| CSP 收紧脚本、放宽样式  | `src-tauri/tauri.conf.json`：`script-src 'self'`；`style-src` 必须停在 `'unsafe-inline'`，否则运行时注入的编辑器/图表样式会被静默拦掉（见 AGENTS.md 第 15 条） |
-| 错误只给稳定码          | `talc_core::AppError { code, detail }`，`detail` 不面向用户                                                                                                    |
+| Constraint                             | Where                                                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tauri fs plugin is not enabled         | `src-tauri/capabilities/default.json` grants only `core` and `dialog`                                                                                                                     |
+| File I/O only through our own commands | `src-tauri/src/commands/` + `talc-vault`; the front end must not touch the file system directly                                                                                           |
+| External-link protocol allowlist       | `open_external` in `src-tauri/src/commands/vault.rs`                                                                                                                                      |
+| Rendering does not execute raw HTML    | `html: false` in `src/preview/markdown.ts`                                                                                                                                                |
+| CSP tightens scripts, relaxes styles   | `src-tauri/tauri.conf.json`: `script-src 'self'`; `style-src` must stay at `'unsafe-inline'` or runtime-injected editor/diagram styles are silently blocked (see AGENTS.md constraint 15) |
+| Errors expose only stable codes        | `talc_core::AppError { code, detail }`, `detail` is not user-facing                                                                                                                       |
 
-改这些配置需要同时更新本文档；PR 模板里也留了对应的检查项。
+Changing any of these configurations requires updating this document at the same time; the PR
+template has a matching checklist item.
 
-## 依赖与供应链
+## Dependencies and supply chain
 
-- **Dependabot** 每周检查 npm、Cargo 与 GitHub Actions 的更新，配置见
-  [`.github/dependabot.yml`](.github/dependabot.yml)。分组提交，补丁与次版本走一个 PR，
-  主版本单独评估。
-- **许可与禁用门禁** 由 `cargo-deny`（`deny.toml`）与 `pnpm licenses` 执行，CI 里目前
-  只报告；放宽允许清单要在 `NOTICE.md` 里说明理由。
-- **新增直接依赖** 需要在 PR 里说明用途、许可与体积影响。前端首屏有体积棘轮
-  （`tools/bundle-baseline.json`），后端有 `unsafe_code = "forbid"` 与 clippy 的
-  `unwrap_used` / `panic` 禁止项。
+- **Dependabot** checks npm, Cargo, and GitHub Actions updates **monthly** — see
+  [`.github/dependabot.yml`](.github/dependabot.yml). Updates are grouped, with patch and minor
+  versions in one PR and majors evaluated separately; security updates are published immediately
+  regardless of schedule.
+- **License and deny gates** are enforced by `cargo-deny` (`deny.toml`) and `pnpm licenses`, and are
+  currently report-only in CI; widening the allowlist requires a rationale in `NOTICE.md`.
+- **New direct dependencies** must state their purpose, license, and size impact in the PR. The
+  front-end startup has a bundle ratchet (`tools/bundle-baseline.json`), and the back end forbids
+  `unsafe_code = "forbid"` violations plus clippy's `unwrap_used` / `panic` denials.
 
-## 披露
+## Disclosure
 
-修复进 `main` 之后，我们会在安全公告里写清楚影响范围与修法，并按你的意愿署名致谢。
-在你同意之前，我们不会公开技术细节；也请你在公告发布前不要公开。
+Once a fix lands on `main`, we will write a security advisory describing the impact and the fix and
+credit you as you wish. We will not publish technical details before you agree, and we ask you not to
+disclose them publicly before the advisory is released.

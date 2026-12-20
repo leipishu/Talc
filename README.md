@@ -25,6 +25,10 @@
 </p>
 
 <p align="center">
+  <a href="docs/README.en.md">English version / 英文版</a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/stage-prototype-6f8f77?style=flat-square" alt="阶段：可用原型" />
   <img src="https://img.shields.io/badge/Tauri-2-orange?style=flat-square" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/Rust-1.92+-dea584?style=flat-square" alt="Rust 1.92+" />
@@ -83,7 +87,8 @@
 - 源码、混合、直观三种视图共用同一个编辑器，切换时不改写文件、不丢撤销栈。源码模式有行号、语法高亮和缩略图；直观模式有格式栏和 `/` 菜单。
 - front-matter 用表单编辑，写回时只改被修改的字段，注释、键序和引号保持原样。
 - 表格可直接编辑：单元格导航、增删行列、对齐，可导出为 `.xlsx`。
-- 支持提示块（Note / Tip / Important / Warning / Caution）、脚注、任务列表、`[[双链]]`、`![[嵌入]]`、`@` 提及；图片可粘贴或插入，复制到附件目录，支持编辑、删除引用或移入回收站。
+- 支持 GitHub 提示块（Note / Tip / Important / Warning / Caution）、VitePress 容器（`::: tip`、`::: warning` 等）、脚注、任务列表、`[[双链]]`、`![[嵌入]]`、`@` 提及；图片可粘贴或插入，复制到附件目录，支持编辑、删除引用或移入回收站。
+- 直观模式复制可选 Markdown、纯文本或富文本（Word 兼容），富文本保留标题、列表、表格、代码与提示块格式。
 - 公式：行内 `$x$` 与块级 `$$`，KaTeX 渲染，可用 MathLive 面板或 LaTeX 源码编辑。图表：Mermaid 支持流程图、时序图、类图、状态图、甘特图、饼图，提供表单和源码两种编辑方式。白板：`canvas` 代码块内可画矩形、椭圆、箭头和文字。三类扩展按模式开关，按需加载。
 - 文件被其他程序修改时会提示，可对比差异、载入磁盘版本或保留本地修改。
 
@@ -114,7 +119,7 @@
 ### 桌面体验
 
 - 启动台：最近工作区、置顶收藏，可拖拽卡片布局（继续写、新建、打开、收藏、日历、时钟），支持搜索和极简布局。
-- 外观：深色、浅色、米色三套主题，六套主题色，三档字号和正文宽度，紧凑 / 标准两种密度。
+- 外观：深色、浅色、米色三套主题，八套预设主题色（另有自定义与跟随系统），三档字号和正文宽度，紧凑 / 标准两种密度。
 - 沉浸写作（`F11`）：进入原生全屏，可在设置里逐项选择保留顶栏、模式切换、侧栏、状态栏、格式栏和退出按钮；沉浸中最多两栏。
 - 所有快捷键可在设置里改键、清空或恢复默认，并检测冲突；界面支持简体中文和 English；Windows 下可注册 `.md` 文件关联，双击文件由单实例窗口打开。
 
@@ -150,15 +155,15 @@
 
 ## 技术架构
 
-Tauri 2 桌面壳；前端 SolidJS + TypeScript（strict）+ Vite + CodeMirror 6；Markdown 用 markdown-it，公式用 KaTeX + MathLive，图表用 Mermaid，代码高亮用 highlight.js。业务逻辑放在 Rust workspace 的 11 个 crate 中，命令层只做参数校验和转发：
+Tauri 2 桌面壳；前端 SolidJS + TypeScript（strict）+ Vite + CodeMirror 6；Markdown 用 markdown-it，公式用 KaTeX + MathLive，图表用 Mermaid，代码高亮用 highlight.js。业务逻辑放在 Rust workspace 的 12 个 crate 中，命令层只做参数校验和转发：
 
-- `talc-core` / `talc-md` / `talc-watch` / `talc-assoc`：错误码与路径工具、front-matter 文本改写、300ms 防抖的文件监听、Windows `.md` 文件关联。
+- `talc-core` / `talc-md` / `talc-watch` / `talc-assoc` / `talc-open`：错误码与路径工具、front-matter 文本改写、300ms 防抖的文件监听、Windows `.md` 文件关联、从资源管理器打开文件。
 - `talc-vault` / `talc-index` / `talc-git`：文件读写、回收站、附件与历史快照；笔记索引、搜索替换、双链与图谱；libgit2 读取与系统 git 写入、分支与合并。
 - `talc-site` / `talc-dev` / `talc-job` / `talc-converter`：六种静态站点识别与站点控制台、开发服务器进程与预览代理、后台任务进度与取消、HTML / DOCX / XLSX / PDF 导出。
 - 跨进程调用集中在 `src/ipc/`，结构体以 Rust 为源头用 `ts-rs` 生成 TypeScript 绑定，错误码由 `talc-core::codes` 生成前端码表。
 - 编辑、装饰、光标、字数等每键路径在 TypeScript；I/O、进程、目录遍历、Git、搜索、文章库等放在 Rust。
 - 启动只加载外壳与启动台，编辑器、各模式和面板按需加载并在空闲时预取。
-- 检查命令覆盖类型、lint、格式、错误码、绑定漂移、文件行数和首屏包体；Rust 300+ 单元测试，前端 40 个测试文件。
+- 检查命令覆盖类型、lint、格式、错误码、绑定漂移、文件行数、样式和首屏包体；Rust 370+ 单元测试（`pnpm test:rust`），前端 50 个测试文件 / 429 项测试（`pnpm test`）。
 
 ## 开始使用
 
@@ -171,12 +176,13 @@ pnpm tauri dev    # 桌面应用（真实文件、Git、站点与导出）
 pnpm tauri build  # 构建三种安装包：MSI + NSIS（bundle/）+ HTML 向导（bundle/installer/）
 ```
 
-需要 Node.js ≥ 20、pnpm 12、Rust ≥ 1.92，以及 Tauri 2 对应平台的系统依赖（Windows 为 WebView2）。
+需要 Node.js ≥ 20、pnpm 12（与 `packageManager` 一致）、Rust ≥ 1.92（`Cargo.toml` 的 `rust-version`），以及 Tauri 2 对应平台的系统依赖（Windows 为 WebView2 与 MSVC 工具链）。
 
 ```bash
-pnpm check        # typecheck + lint + format + IPC / 行数 / 错误码 / 样式检查
+pnpm check        # typecheck + lint + format + IPC / 行数 / 错误码 / 样式 / i18n 检查
 pnpm test         # 前端 Vitest
-cargo test --workspace
+pnpm test:rust    # cargo test --workspace --exclude talc
+cargo test -p talc # 应用壳测试（先 pnpm build，会嵌入 dist/）
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```

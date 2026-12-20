@@ -1,32 +1,33 @@
-## 关联 Issue
+## Related issue
 
-<!-- 例如：Closes #12。没有对应 Issue 时，在下方写明动机。 -->
+<!-- E.g. Closes #12. If there is no matching issue, state the motivation below. -->
 
-## 变更内容
+## What changed
 
 -
 
-## 动机与取舍
+## Motivation and trade-offs
 
-<!-- 说明为什么这样做，以及考虑过但没有采用的方案。 -->
+<!-- Explain why this approach was taken, and alternatives considered but not adopted. -->
 
-## 影响范围
+## Impact
 
-- [ ] 不破坏三种模式的会话隔离（blog / notes / simple）
-- [ ] 不改变 `src/ipc` 的调用边界或错误码语义
-- [ ] 用户可见文案已走 `t()`，中英文典同步
-- [ ] 未新增依赖；若新增，已说明用途与许可，并更新 `NOTICE.md`
+- [ ] Session isolation across the three modes (blog / notes / simple) is preserved
+- [ ] The `src/ipc` call boundary and error-code semantics are unchanged
+- [ ] User-visible copy goes through `t()` and both dictionaries are in sync
+- [ ] No new dependency; if one was added, its purpose and license are stated and `NOTICE.md` updated
 
-## 验证
+## Verification
 
 - [ ] `pnpm check`
+- [ ] `pnpm test`
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test -p talc-core -p talc-md -p talc-vault -p talc-site`
-- [ ] 改动 `talc-git` 时另跑 `cargo test -p talc-git`
-- [ ] 已在桌面版手动验证受影响的模式与视图
+- [ ] `pnpm test:rust` (crate tests)
+- [ ] `cargo test -p talc` when changing the app shell (run `pnpm build` first)
+- [ ] Affected modes and views verified manually in the desktop build
 
-## 提交信息
+## Commit message
 
-提交遵循 Conventional Commits：scope 必填且取模块名，header 不超过 72 字符，
-例如 `feat(editor): 表格 Widget 支持 Tab 导航`。
+Commits follow Conventional Commits: scope is required and names a module; headers are at most 72
+characters, e.g. `feat(editor): table widget supports Tab navigation`.
