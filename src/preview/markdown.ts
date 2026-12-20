@@ -2,12 +2,19 @@ import markdownIt from "markdown-it";
 import type { MarkdownIt } from "markdown-it";
 import hljs from "./hljs";
 import { parseFields, splitFrontMatter } from "../doc/frontmatter";
+import {
+  calloutIconHtml,
+  DEFAULT_CALLOUT_LABELS,
+  type CalloutKind,
+  type RenderLabels,
+} from "../doc/callouts";
 import type { FeatureFlags } from "../app/features";
 import { resolveAsset } from "../editor/assets";
 import { ghModeClass } from "../editor/htmlTags";
 import { chevron } from "../app/embedFold";
 import { embedOfWiki } from "../editor/embedRef";
 import { installExtensions } from "../ext/markdownRules";
+import { installContainers } from "../ext/containers";
 import { replaceWikilinks } from "./wikilink";
 import { rewriteHtmlImages } from "./htmlImages";
 
@@ -63,7 +70,10 @@ const md = new markdownIt({
 const CALLOUT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
 
 function callouts(instance: MarkdownIt): void {
+  instance.renderer.rules.callout_title = (tokens, index) => tokens[index].content;
   instance.core.ruler.after("inline", "talc-callouts", (state) => {
+    const env = state.env as RenderEnv | undefined;
+    if (!env?.flags?.callout) return;
     const tokens = state.tokens;
     for (let index = 0; index < tokens.length; index++) {
       if (tokens[index].type !== "blockquote_open") continue;
@@ -74,9 +84,17 @@ function callouts(instance: MarkdownIt): void {
       const first = inline.children?.[0];
       if (!match || !first || first.type !== "text") continue;
 
+      const kind = match[1].toLowerCase() as CalloutKind;
       inline.content = inline.content.slice(match[0].length);
       first.content = first.content.replace(CALLOUT, "");
-      tokens[index].attrJoin("class", `callout callout--${match[1].toLowerCase()}`);
+      tokens[index].attrJoin("class", `callout callout--${kind}`);
+      const label = env.labels?.[kind] ?? DEFAULT_CALLOUT_LABELS[kind];
+      const title = new state.Token("callout_title", "div", 0);
+      title.content =
+        `<div class="is-callout-title">${calloutIconHtml(kind)}` +
+        `<span>${escapeHtml(label)}</span></div>`;
+      tokens.splice(index + 1, 0, title);
+      index += 1;
     }
   });
 }
@@ -192,7 +210,7 @@ function htmlBlocks(instance: MarkdownIt): void {
   };
 }
 
-md.use(callouts).use(tables).use(images).use(htmlBlocks).use(installEmbeds);
+md.use(callouts).use(installContainers).use(tables).use(images).use(htmlBlocks).use(installEmbeds);
 installExtensions(md);
 
 export interface Article {
@@ -211,17 +229,30 @@ function asList(value: string | string[] | undefined): string[] {
   return typeof value === "string" && value ? [value] : [];
 }
 
-const NO_FEATURES: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
-
 /** 渲染环境：开关决定扩展块怎么出，base 是当前文档路径（相对图片解析用）。 */
 interface RenderEnv {
   [key: string | symbol]: unknown;
   flags: FeatureFlags;
   base?: string;
+  labels?: RenderLabels;
 }
 
-function renderBody(body: string, flags: FeatureFlags, base?: string): string {
-  const env: RenderEnv = { flags, base };
+const NO_FEATURES: FeatureFlags = {
+  math: false,
+  mermaid: false,
+  canvas: false,
+  github: false,
+  callout: true,
+  container: true,
+};
+
+function renderBody(
+  body: string,
+  flags: FeatureFlags,
+  base?: string,
+  labels?: RenderLabels,
+): string {
+  const env: RenderEnv = { flags, base, labels };
   return md.render(replaceWikilinks(body), env);
 }
 
@@ -231,6 +262,7 @@ export function renderArticle(
   src: string,
   flags: FeatureFlags = NO_FEATURES,
   base?: string,
+  labels?: RenderLabels,
 ): Article {
   const front = splitFrontMatter(src);
   const fields = parseFields(front.inner);
@@ -240,7 +272,7 @@ export function renderArticle(
     title: asText(read("title")),
     date: asText(read("date")),
     tags: asList(read("tags")),
-    html: renderBody(front.body, flags, base),
+    html: renderBody(front.body, flags, base, labels),
   };
 }
 
@@ -254,6 +286,7 @@ export function renderNoteBody(
   body: string,
   flags: FeatureFlags = NO_FEATURES,
   base?: string,
+  labels?: RenderLabels,
 ): string {
-  return renderBody(body.replace(BLOCK_ID, ""), flags, base);
+  return renderBody(body.replace(BLOCK_ID, ""), flags, base, labels);
 }

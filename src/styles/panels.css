@@ -502,6 +502,12 @@
 .cm-tok-quote {
   color: var(--md-quote);
 }
+/* 源码模式的提示块标记：只改文字颜色，压掉链接语法给 [!KIND] 带的下划线 */
+.cm-src-callout,
+.cm-src-callout span {
+  color: var(--callout-tone);
+  text-decoration: none;
+}
 .cm-tok-list {
   color: var(--md-list);
 }
@@ -1200,7 +1206,7 @@
   border-left-color: var(--modified);
 }
 .check__item[data-level="note"] {
-  border-left-color: var(--accent-blue);
+  border-left-color: var(--md-quote);
 }
 /* 消息最多两行：侧栏可用宽只有约 178px，单行省略会把整句吞掉 */
 .check__message {
@@ -1434,74 +1440,40 @@
 }
 
 .pv blockquote.callout {
-  margin: 1.4em 0;
-  padding: 10px 14px;
-  border-left: 3px solid var(--callout);
-  border-radius: 0 8px 8px 0;
-  background: var(--callout-bg);
+  margin: 16px 0;
+  padding: 8px 16px;
+  border-left: 4px solid var(--callout);
   color: var(--text-1);
 }
-.pv blockquote.callout::before {
-  display: block;
-  margin-bottom: 4px;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--callout);
-}
-.pv blockquote.callout p:first-child {
+.pv .callout p:first-of-type {
   margin-top: 0;
 }
-.pv blockquote.callout p:last-child {
+.pv .callout p:last-child {
   margin-bottom: 0;
 }
-/* 提示块：五种类型全部从语义基色派生，深色/浅色/米色共用一套规则 */
+/* 提示块：五种类型全部从主题语义色派生，深色/浅色/米色共用一套规则 */
 .pv .callout--note,
 .cm-callout--note {
-  --callout: var(--accent-blue);
+  --callout: var(--md-quote);
 }
 .pv .callout--tip,
 .cm-callout--tip {
-  --callout: var(--accent-green);
+  --callout: var(--diff-add);
 }
 .pv .callout--important,
 .cm-callout--important {
-  --callout: var(--accent-violet);
+  --callout: var(--md-em);
 }
 .pv .callout--warning,
 .cm-callout--warning {
-  --callout: var(--accent-amber);
+  --callout: var(--modified);
 }
 .pv .callout--caution,
 .cm-callout--caution {
   --callout: var(--danger);
 }
-.pv .callout--note,
-.pv .callout--tip,
-.pv .callout--important,
-.pv .callout--warning,
-.pv .callout--caution,
-.cm-callout--note,
-.cm-callout--tip,
-.cm-callout--important,
-.cm-callout--warning,
-.cm-callout--caution {
-  --callout-bg: color-mix(in srgb, var(--callout) 12%, transparent);
-}
-.pv .callout--note::before {
-  content: "备注";
-}
-.pv .callout--tip::before {
-  content: "提示";
-}
-.pv .callout--important::before {
-  content: "重要";
-}
-.pv .callout--warning::before {
-  content: "警告";
-}
-.pv .callout--caution::before {
-  content: "危险";
+.pv .is-callout-title {
+  margin: 0 0 6px;
 }
 
 /* ── Git 历史 ───────────────────────────────────────────── */
@@ -1820,28 +1792,38 @@
 
 /* ── 编辑器内的 GitHub 提示块 ──────────────────────────── */
 
-/* 提示块自带底色。竖线用 border 画，别用 ::before：
+/* 竖线用 border 画，别用 ::before：
    引用块的竖线是绝对定位的伪元素，谁占了同一个 ::before 谁就被压成 3px 宽的竖排文字。 */
 .cm-callout {
-  --quote-r: 8px;
-  --quote-pad: 10px;
-  background: var(--callout-bg);
-  border-left: 3px solid var(--callout);
+  --quote-r: 0px;
+  --quote-pad: 0px;
+  background: none;
+  border-left: 4px solid var(--callout);
   color: var(--text-1);
-  padding-inline: 14px !important;
+  padding-inline: 16px !important;
 }
 .cm-quote.cm-callout::before,
 .cm-quote.cm-callout::after {
   content: none;
 }
-/* 标签由 widget 渲染，跟着行内流走，不会和竖线的伪元素打架 */
-.cm-callout-label {
-  display: inline-block;
-  margin-right: 8px;
-  font-size: 0.76em;
+.cm-callout.is-callout-last {
+  padding-bottom: 8px !important;
+}
+/* 标题行：编辑器由不可编辑的块 widget 渲染，预览由 markdown-it 生成 */
+.cm-callout-label,
+.pv .is-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.94em;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  line-height: 1.4;
   color: var(--callout);
+  user-select: none;
+}
+.cm-callout-label {
+  padding-block: 8px;
+  pointer-events: none;
 }
 
 /* ── Git：变更分组、差异、追溯 ─────────────────────────── */

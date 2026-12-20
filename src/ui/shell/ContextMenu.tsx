@@ -15,7 +15,7 @@ type Field = HTMLInputElement | HTMLTextAreaElement;
 
 type MenuState =
   | { kind: "file"; x: number; y: number; path: string }
-  | { kind: "editor"; x: number; y: number; view: EditorView | null }
+  | { kind: "editor"; x: number; y: number; view: EditorView | null; pos: number | null }
   | { kind: "field"; x: number; y: number; field: Field }
   | { kind: "link"; x: number; y: number; href: string };
 
@@ -143,7 +143,9 @@ function pickMenu(target: HTMLElement, point: { x: number; y: number }): MenuSta
   // 视图从命中的 DOM 反查：笔记模式的视图不进全局那张表，靠焦点状态拿不到
   const editor = target.closest<HTMLElement>(".cm-editor");
   if (editor && contextMenuWanted()) {
-    return { kind: "editor", ...point, view: EditorView.findFromDOM(editor) };
+    const view = EditorView.findFromDOM(editor);
+    const pos = view?.posAtCoords({ x: point.x, y: point.y }) ?? null;
+    return { kind: "editor", ...point, view, pos };
   }
   return null;
 }
@@ -219,6 +221,7 @@ export function ContextMenu() {
             <Show when={state().kind === "editor"}>
               <EditorMenu
                 view={(state() as { view: EditorView | null }).view}
+                pos={(state() as { pos: number | null }).pos}
                 onDone={() => setMenu(null)}
               />
             </Show>

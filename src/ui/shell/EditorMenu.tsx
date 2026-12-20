@@ -1,11 +1,17 @@
 import { For, Show } from "solid-js";
 import type { EditorView } from "@codemirror/view";
 import { settings, type MenuItemId } from "../../app/settings";
+import { CALLOUT_KINDS } from "../../doc/callouts";
+import { CONTAINER_KINDS } from "../../doc/containers";
+import { calloutAt, containerAt, setCalloutKind, setContainerKind } from "../../editor/calloutEdit";
 import { activeFormats } from "../../editor/kit/activeFormats";
+import { calloutEnabledFacet, containerEnabledFacet } from "../../editor/marks";
 import { runFormat } from "../../editor/format";
 import type { FormatAction } from "../../editor/format";
 import { t, type MessageKey } from "../../i18n";
-import { copyText, Item, Section } from "./menuParts";
+import { calloutLabels, containerLabels } from "../../i18n/callouts";
+import { selectionPayload, writePayload } from "../../editor/copy/clipboard";
+import { Item, Section } from "./menuParts";
 import { BLOCK_ENTRIES, EDIT_ENTRIES, INLINE_ENTRIES } from "./menuCatalog";
 import type { FormatEntry } from "./menuCatalog";
 
@@ -23,15 +29,19 @@ interface SectionProps {
 
 /** "编辑"那一节：剪切/复制只在有选区时出现。 */
 function EditSection(props: SectionProps) {
-  const text = (): string => {
+  const copy = () => {
     const span = hit(props.view);
-    return span ? span.view.state.sliceDoc(span.from, span.to) : "";
+    if (!span) return;
+    const payload = selectionPayload(span.view);
+    if (payload) void writePayload(payload);
   };
 
   const cut = () => {
     const span = hit(props.view);
     if (!span) return;
-    void copyText(span.view.state.sliceDoc(span.from, span.to));
+    const payload = selectionPayload(span.view);
+    if (!payload) return;
+    void writePayload(payload);
     span.view.dispatch(span.view.state.replaceSelection(""));
   };
 
@@ -54,7 +64,7 @@ function EditSection(props: SectionProps) {
         <Item label={t("ctx.cut")} run={props.run(cut)} />
       </Show>
       <Show when={props.on("copy") && hit(props.view)}>
-        <Item label={t("ctx.copy")} run={props.run(() => void copyText(text()))} />
+        <Item label={t("ctx.copy")} run={props.run(copy)} />
       </Show>
       <Show when={props.on("paste")}>
         <Item label={t("ctx.paste")} run={props.run(paste)} />
@@ -66,12 +76,66 @@ function EditSection(props: SectionProps) {
   );
 }
 
+/** 右键落在提示块里时给"修改类型"：五种类型平铺，当前类型点亮。 */
+function CalloutSection(props: {
+  view: EditorView;
+  pos: number | null;
+  run: (action: () => void) => () => void;
+}) {
+  const at = calloutAt(props.view.state, props.pos ?? props.view.state.selection.main.head);
+  if (!at) return null;
+  const labels = calloutLabels();
+  return (
+    <>
+      <Section title={t("ctx.section.callout")} />
+      <For each={CALLOUT_KINDS}>
+        {(kind) => (
+          <Item
+            label={labels[kind]}
+            on={kind === at.kind}
+            run={props.run(() => setCalloutKind(props.view, kind, at.lineFrom))}
+          />
+        )}
+      </For>
+    </>
+  );
+}
+
+/** 右键落在 VitePress `:::` 容器里时给"修改类型"。 */
+function ContainerSection(props: {
+  view: EditorView;
+  pos: number | null;
+  run: (action: () => void) => () => void;
+}) {
+  const at = containerAt(props.view.state, props.pos ?? props.view.state.selection.main.head);
+  if (!at) return null;
+  const labels = containerLabels();
+  return (
+    <>
+      <Section title={t("ctx.section.callout")} />
+      <For each={CONTAINER_KINDS}>
+        {(kind) => (
+          <Item
+            label={labels[kind]}
+            on={kind === at.kind}
+            run={props.run(() => setContainerKind(props.view, kind, at.openFrom))}
+          />
+        )}
+      </For>
+    </>
+  );
+}
+
 /** 编辑器里的右键菜单。有选区时多给剪切/复制，以及两节格式动作——
  *  "选中一段再右键"是这个应用里最常走的路径。
  *
  *  显示哪些项由设置里的逐项开关决定（`settings().editor.formatItems`，与顶部工具栏同一份）；
  *  已经应用的格式染强调色，再点一次是剥离。 */
-export function EditorMenu(props: { view: EditorView | null; onDone: () => void }) {
+export function EditorMenu(props: {
+  view: EditorView | null;
+  pos?: number | null;
+  onDone: () => void;
+}) {
   const on = (id: MenuItemId): boolean => settings().editor.formatItems[id];
   const active = (): Set<FormatAction> =>
     props.view ? activeFormats(props.view.state) : new Set<FormatAction>();
@@ -96,11 +160,22 @@ export function EditorMenu(props: { view: EditorView | null; onDone: () => void 
     </>
   );
 
+  const callout =
+    props.view && props.view.state.facet(calloutEnabledFacet) ? (
+      <CalloutSection view={props.view} pos={props.pos ?? null} run={run} />
+    ) : null;
+  const container =
+    props.view && props.view.state.facet(containerEnabledFacet) ? (
+      <ContainerSection view={props.view} pos={props.pos ?? null} run={run} />
+    ) : null;
+
   return (
     <>
       <Show when={EDIT_ENTRIES.some((entry) => on(entry.id))}>
         <EditSection view={props.view} on={on} run={run} />
       </Show>
+      {callout}
+      {container}
       <Show when={INLINE_ENTRIES.some((entry) => on(entry.id))}>
         {section("ctx.section.format", INLINE_ENTRIES)}
       </Show>

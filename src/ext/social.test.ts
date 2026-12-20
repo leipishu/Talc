@@ -10,7 +10,14 @@ import {
 import { renderArticle } from "../preview/markdown";
 import type { FeatureFlags } from "../app/features";
 
-const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
+const NONE: FeatureFlags = {
+  math: false,
+  mermaid: false,
+  canvas: false,
+  github: false,
+  callout: false,
+  container: false,
+};
 const GH: FeatureFlags = { ...NONE, github: true };
 
 describe("emoji shortcode", () => {

@@ -1,11 +1,19 @@
 import type { FeatureFlags } from "../app/features";
 import { loadRenderer } from "../preview/renderer";
+import { renderLabels } from "../i18n/callouts";
 
 /** 悬停卡里的 issue / PR 正文：按 Markdown 渲染并限制高度，超出的部分在卡片内滚动。
  *  这里只复用 `.pv` 的排版规则（类名已在样式表里），容器本身用内联样式压紧，
  *  不新增 CSS 类，避免把临时 UI 塞进样式棘轮。 */
 
-const NO_FLAGS: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
+const NO_FLAGS: FeatureFlags = {
+  math: false,
+  mermaid: false,
+  canvas: false,
+  github: false,
+  callout: true,
+  container: true,
+};
 
 function boxStyle(maxHeight: string): string {
   return [
@@ -62,7 +70,7 @@ export function fillMarkdownBody(
   box.textContent = trimmed;
   void loadRenderer()
     .then((module) => {
-      box.innerHTML = module.renderNoteBody(trimmed, NO_FLAGS);
+      box.innerHTML = module.renderNoteBody(trimmed, NO_FLAGS, undefined, renderLabels());
       box.style.whiteSpace = "normal";
       styleRendered(box);
     })

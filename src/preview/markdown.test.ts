@@ -3,8 +3,22 @@ import type { FeatureFlags } from "../app/features";
 import { setAssetPrefixes, setAssetRoot } from "../editor/assets";
 import { renderArticle, renderNoteBody } from "./markdown";
 
-const ALL: FeatureFlags = { math: true, mermaid: true, canvas: true, github: true };
-const NONE: FeatureFlags = { math: false, mermaid: false, canvas: false, github: false };
+const ALL: FeatureFlags = {
+  math: true,
+  mermaid: true,
+  canvas: true,
+  github: true,
+  callout: true,
+  container: true,
+};
+const NONE: FeatureFlags = {
+  math: false,
+  mermaid: false,
+  canvas: false,
+  github: false,
+  callout: true,
+  container: true,
+};
 
 afterEach(() => {
   setAssetRoot(null);
@@ -214,5 +228,54 @@ describe("长文格式回归（test/long.md）", () => {
   it("连续两个块级公式都成为独立块", () => {
     const html = renderArticle("$$\na\n$$\n\n$$\nb\n$$", ALL).html;
     expect(html.match(/data-ext-math/g)?.length).toBe(2);
+  });
+});
+
+describe("GitHub 提示块", () => {
+  it("输出图标与本地化标题，并去掉首行标记", () => {
+    const html = renderArticle("> [!IMPORTANT]\n> 正文", NONE, undefined, {
+      important: "Important",
+    }).html;
+    expect(html).toContain('class="callout callout--important"');
+    expect(html).toContain('class="is-callout-title"');
+    expect(html).toContain("<svg");
+    expect(html).toContain(">Important</span>");
+    expect(html).not.toContain("[!IMPORTANT]");
+  });
+
+  it("扩展关闭时退回普通引用", () => {
+    const html = renderArticle("> [!NOTE]\n> 正文", { ...NONE, callout: false }).html;
+    expect(html).not.toContain("callout");
+    expect(html).not.toContain("is-callout-title");
+  });
+});
+
+describe("VitePress / VuePress 容器", () => {
+  it("渲染圆角容器、标题与正文", () => {
+    const html = renderArticle("::: warning\n**注意** 内容\n:::", NONE, undefined, {
+      warning: "Warning",
+    }).html;
+    expect(html).toContain('class="callout callout--warning is-container"');
+    expect(html).toContain('class="is-callout-title"');
+    expect(html).toContain(">Warning</span>");
+    expect(html).toContain("<strong>注意</strong>");
+    expect(html).not.toContain("::: warning");
+  });
+
+  it("自定义标题优先于默认文案", () => {
+    const html = renderArticle("::: tip 小技巧\n正文\n:::", NONE).html;
+    expect(html).toContain(">小技巧</span>");
+  });
+
+  it("关闭容器扩展后保留原文", () => {
+    const html = renderArticle("::: tip\n正文\n:::", { ...NONE, container: false }).html;
+    expect(html).not.toContain("is-container");
+    expect(html).toContain("::: tip");
+  });
+
+  it("围栏代码块里的 ::: 不当作容器", () => {
+    const html = renderArticle("```md\n::: tip\n正文\n:::\n```", NONE).html;
+    expect(html).not.toContain("is-container");
+    expect(html).toContain("::: tip");
   });
 });

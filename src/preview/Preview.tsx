@@ -4,6 +4,7 @@ import { noteEmbedHost } from "../app/embedHost";
 import { featuresOf } from "../ext/features";
 import { hydrateExt } from "../ext/hydrate";
 import { t } from "../i18n";
+import { renderLabels } from "../i18n/callouts";
 import { openExternal } from "../ipc";
 import { IconChevron } from "../ui/icons";
 import { hydrateNoteEmbeds } from "./embeds";
@@ -60,7 +61,9 @@ function useArticle(
         rendered = text;
         renderedPath = base;
         flagsKey = key;
-        void loadRenderer().then((module) => setArticle(module.renderArticle(text, flags, base)));
+        void loadRenderer().then((module) =>
+          setArticle(module.renderArticle(text, flags, base, renderLabels())),
+        );
       });
     }, DEBOUNCE_MS);
     onCleanup(() => window.clearTimeout(timer));

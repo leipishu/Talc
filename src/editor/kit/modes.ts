@@ -15,6 +15,8 @@ import { gitDiffGutter, gitDiffTheme, gitPeekGuard } from "../gitDiff";
 import { imageHover } from "../imageHover";
 import { noteHover } from "../noteHover";
 import { livePreview } from "../livePreview";
+import { previewLevelFacet, calloutEnabledFacet, containerEnabledFacet } from "../marks";
+import { copyExtension } from "../copy/clipboard";
 import { featureOn } from "../../ext/features";
 import { githubEditor } from "../githubEditLazy";
 import { githubHover } from "../mentions";
@@ -44,10 +46,17 @@ export const COMPS: Comps = {
  *  diff 只留行号槽的色条，不给正文涂底。 */
 export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
   const githubOn = featureOn(modeId, "github");
+  const callout = calloutEnabledFacet.of(featureOn(modeId, "callout"));
+  const container = containerEnabledFacet.of(featureOn(modeId, "container"));
   // 源码模式不渲染图片与嵌入，改成悬停预览：链接看得见，效果也能确认
   if (mode === "source") {
     return [
-      sourceTokens(githubOn),
+      callout,
+      container,
+      sourceTokens(githubOn, {
+        callout: featureOn(modeId, "callout"),
+        container: featureOn(modeId, "container"),
+      }),
       imageHover(),
       noteHover(),
       externalLinkEditor(),
@@ -55,7 +64,8 @@ export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
     ];
   }
   const github = githubOn ? [githubHover(), githubEditor()] : [];
-  return [livePreview(mode, modeId), externalLinkEditor(), ...github];
+  const copy = mode === "wysiwyg" ? [previewLevelFacet.of(mode), copyExtension()] : [];
+  return [callout, container, livePreview(mode, modeId), externalLinkEditor(), ...github, ...copy];
 }
 
 /** 源码模式：左对齐的代码排版 + 右侧 minimap + diff 配色。 */

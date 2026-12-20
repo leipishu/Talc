@@ -12,6 +12,7 @@ import { frontMatterRange } from "./frontMatterField";
 import { isFootnoteRef, scanFootnotes } from "./footnotes";
 import type { FootnoteDef, FootnoteRef, Footnotes } from "./footnotes";
 import { scanGithubIn } from "./mentions";
+import { pushCalloutHighlight, type SourceCalloutFlags } from "./sourceCallouts";
 
 /** 源码模式下按语法节点上色。
  *
@@ -158,7 +159,7 @@ function pushDefBody(
   if (line.to > def.to) out.push(FN_GAP.range(def.to, line.to));
 }
 
-function build(view: EditorView, githubOn: boolean): DecorationSet {
+function build(view: EditorView, githubOn: boolean, callouts: SourceCalloutFlags): DecorationSet {
   const { state } = view;
   const out: Range<Decoration>[] = [];
   const front = frontMatterRange(state);
@@ -205,6 +206,13 @@ function build(view: EditorView, githubOn: boolean): DecorationSet {
       // 脚注在 lezer 里被误解析成链接 / 引用式链接：整棵子树跳过，
       // 交给 pushFootnoteMarks 统一上色（与直观 / 混合模式的跳过口径一致）
       if (node.name === "Link" && isFootnoteRef(state, node.from)) return false;
+      // `[!NOTE]` 也会被 lezer 当成快捷链接：跳过它，避免链接下划线压住提示块标记
+      if (
+        node.name === "Link" &&
+        /^\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/i.test(state.sliceDoc(node.from, node.to))
+      ) {
+        return false;
+      }
       if (node.name === "LinkReference" && isFootnoteRef(state, node.from)) {
         pushDefBody(state, node.from, footnotes.defs, out);
         return false;
@@ -215,22 +223,26 @@ function build(view: EditorView, githubOn: boolean): DecorationSet {
   });
 
   for (const link of github) pushGithubTokens(state, link, out);
+  pushCalloutHighlight(state, { from: view.viewport.from, to: view.viewport.to }, out, callouts);
   return Decoration.set(out, true);
 }
 
 /** 源码模式的语法着色。只跟随文档与视口变化，不跟随光标。 */
-export function sourceTokens(githubOn: boolean): Extension {
+export function sourceTokens(
+  githubOn: boolean,
+  callouts: SourceCalloutFlags = { callout: false, container: false },
+): Extension {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
 
       constructor(view: EditorView) {
-        this.decorations = build(view, githubOn);
+        this.decorations = build(view, githubOn, callouts);
       }
 
       update(update: ViewUpdate): void {
         if (update.docChanged || update.viewportChanged) {
-          this.decorations = build(update.view, githubOn);
+          this.decorations = build(update.view, githubOn, callouts);
         }
       }
     },

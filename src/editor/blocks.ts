@@ -1,10 +1,13 @@
 import { syntaxTree } from "@codemirror/language";
 import { frontMatterRange } from "./frontMatterField";
-import { CalloutWidget } from "./callout";
+import { calloutHeaderDecoration, calloutKindOf, quoteBlockLines } from "./calloutBlock";
+import { containerDecorations } from "./containerBlock";
+import { refreshBlocks } from "./blockEffects";
 import { HIDE, lineOf } from "./deco";
 import type { FeatureMode } from "../app/features";
 import type { SyntaxNode } from "@lezer/common";
 import { extKindOf } from "../ext/blockSource";
+import { featureOn } from "../ext/features";
 import { pushExtBlocks } from "./extBlocks";
 import { fenceClosed } from "./fence";
 import { mayCreateBlock } from "./structural";
@@ -90,35 +93,60 @@ function tableDecoration(
   }).range(from, to);
 }
 
+interface BlockScan {
+  tables: boolean;
+  level: PreviewLevel;
+  callout: boolean;
+  links: TableLinkOptions;
+  front: { from: number; to: number } | null;
+}
+
+function blockDecoration(
+  state: EditorState,
+  node: SyntaxNode,
+  scan: BlockScan,
+): Range<Decoration> | null {
+  if (scan.front && node.from >= scan.front.from && node.to <= scan.front.to) return null;
+  if (scan.tables && node.name === "Table") {
+    return tableDecoration(state, node.from, node.to, scan.links);
+  }
+  if (scan.tables && node.name === "HTMLBlock") {
+    return htmlBlockDecoration(state, node.from, node.to, scan.links);
+  }
+  if (scan.level !== "wysiwyg") return null;
+  if (scan.callout && node.name === "Blockquote") {
+    return calloutHeaderDecoration(state, node.from);
+  }
+  // 行尾还没回车：仍然是三个减号，等换行落定再画线
+  if (node.name === "HorizontalRule" && !openBlock(state, node.from)) {
+    return RULE.range(node.from, node.to);
+  }
+  return null;
+}
+
 /** 块级装饰不能由 ViewPlugin 提供，必须是 StateField。 */
 function buildBlocks(state: EditorState, level: PreviewLevel, mode: FeatureMode): DecorationSet {
   const out: Range<Decoration>[] = [];
-  const front = frontMatterRange(state);
-  // 表格在直观与混合两档都渲染成网格：源码形态没法"像 Word 那样改"
-  const tables = level === "wysiwyg" || level === "hybrid";
-  const links = tableLinks(state, level);
+  const scan: BlockScan = {
+    // 表格在直观与混合两档都渲染成网格：源码形态没法"像 Word 那样改"
+    tables: level === "wysiwyg" || level === "hybrid",
+    level,
+    callout: featureOn(mode, "callout"),
+    links: tableLinks(state, level),
+    front: frontMatterRange(state),
+  };
 
   syntaxTree(state).iterate({
     enter: (node) => {
-      if (front && node.from >= front.from && node.to <= front.to) return;
-      if (tables && node.name === "Table") {
-        const deco = tableDecoration(state, node.from, node.to, links);
-        if (deco) out.push(deco);
-        return;
-      }
-      if (tables && node.name === "HTMLBlock") {
-        const deco = htmlBlockDecoration(state, node.from, node.to, links);
-        if (deco) out.push(deco);
-        return;
-      }
-      if (level !== "wysiwyg") return;
-      if (node.name === "HorizontalRule") {
-        // 行尾还没回车：仍然是三个减号，等换行落定再画线
-        if (!openBlock(state, node.from)) out.push(RULE.range(node.from, node.to));
-        return;
-      }
+      const deco = blockDecoration(state, node.node, scan);
+      if (deco) out.push(deco);
     },
   });
+
+  // VitePress / VuePress 的 ::: 容器只在直观模式渲染（混合模式保留源码围栏）。
+  if (level === "wysiwyg" && featureOn(mode, "container")) {
+    containerDecorations(state, out);
+  }
 
   // 公式 / 图表 / 白板：整块换成渲染结果，点击进可视化编辑器。
   // 混合模式也渲染：这几类块"看得见排版"才有意义，留着源码既不能看也不能点。
@@ -204,7 +232,7 @@ export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<D
       // 露出 / 收起 HTML 源码：整块装饰要跟着换（widget ↔ 源码）。
       // 光标移走时字段自己清空，没有 effect，所以直接比字段值。
       if (
-        tr.effects.some((effect) => effect.is(revealHtml)) ||
+        tr.effects.some((effect) => effect.is(revealHtml) || effect.is(refreshBlocks)) ||
         tr.startState.field(htmlRevealField, false) !== tr.state.field(htmlRevealField, false)
       ) {
         return buildBlocks(tr.state, level, mode);
@@ -227,77 +255,11 @@ export function blockField(level: PreviewLevel, mode: FeatureMode): StateField<D
   });
 }
 
-const CALLOUT = /\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i;
-
-/** 引用块首行是不是 GitHub 提示块。 */
-function calloutKind(state: EditorState, from: number): string | null {
-  const match = CALLOUT.exec(state.doc.lineAt(from).text);
-  return match ? match[1].toLowerCase() : null;
-}
-
-const QUOTE_LINES = new Map<string, Decoration>();
-
-/** 引用行的装饰：把嵌套层级写进 `--quote-depth`，CSS 据此缩进并画出内层竖线。
- *  同一 class 但不同深度不能共用 `lineOf` 的缓存。 */
-function quoteLineOf(depth: number, cls: string): Decoration {
-  const key = `${depth}\u0000${cls}`;
-  let deco = QUOTE_LINES.get(key);
-  if (!deco) {
-    deco = Decoration.line({ class: cls, attributes: { style: `--quote-depth: ${depth}` } });
-    QUOTE_LINES.set(key, deco);
-  }
-  return deco;
-}
-
-/** 一行开头的 `>` 个数：嵌套引用的层级直接由源码决定，比语法树稳。 */
-function quoteDepth(text: string): number {
-  const match = /^\s{0,3}(?:>\s?)+/.exec(text);
-  return match ? (match[0].match(/>/g) ?? []).length : 0;
-}
-
-/** 引用块的行装饰：整段是一块纸，首尾行各收一个圆角。
- *  只处理最外层 Blockquote（内层的行已经在 quoted 里），深度按每行 `>` 数算。 */
-function quoteLines(
-  sink: Sink,
-  first: number,
-  last: number,
-  kind: string | null,
-  quoted: Set<number>,
-): void {
-  let previous = 1;
-  for (let number = first; number <= last; number++) {
-    const line = sink.state.doc.line(number);
-    quoted.add(number);
-    if (!inside(line.from, sink.clip)) continue;
-    const edge =
-      number === first && number === last
-        ? " cm-quote-first cm-quote-last"
-        : number === first
-          ? " cm-quote-first"
-          : number === last
-            ? " cm-quote-last"
-            : "";
-    const base = kind ? `cm-quote cm-callout cm-callout--${kind}` : "cm-quote";
-    const depth = quoteDepth(line.text) || previous;
-    previous = depth;
-    sink.out.push(quoteLineOf(depth, `${base}${edge}`).range(line.from));
-  }
-}
-
-/** 直观模式把 [!TIP] 换成一个标签，正文里不再出现方括号。 */
-function calloutBadge(sink: Sink, from: number, kind: string): void {
-  const line = sink.state.doc.lineAt(from);
-  const marker = /^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(line.text);
-  if (!marker) return;
-  const start = line.from + marker[0].indexOf("[");
-  const end = line.from + marker[0].length;
-  if (!inside(start, sink.clip) || !inside(end, sink.clip)) return;
-  sink.out.push(Decoration.replace({ widget: new CalloutWidget(kind) }).range(start, end));
-}
-
 /** 块级节点：标题、引用、代码块、分割线、表格。返回 true 表示已处理。 */
 interface BlockCtx extends Sink {
   hideMarks: boolean;
+  /** 当前模式是否启用了提示块扩展 */
+  callout: boolean;
   /** 已经被块级逻辑整段收起的起点：行内那套别再处理一遍 */
   hidden: Set<number>;
   /** 已经加过引用行装饰的行：嵌套 Blockquote 不重复处理 */
@@ -312,12 +274,11 @@ function handleHeading(name: string, from: number, ctx: BlockCtx): boolean {
 }
 
 function handleQuote(from: number, to: number, ctx: BlockCtx): boolean {
-  const kind = calloutKind(ctx.state, from);
   const first = ctx.state.doc.lineAt(from).number;
   if (ctx.quoted.has(first)) return true;
   const last = ctx.state.doc.lineAt(lastPos(ctx.state, to)).number;
-  quoteLines(ctx, first, last, kind, ctx.quoted);
-  if (kind && ctx.hideMarks) calloutBadge(ctx, from, kind);
+  const kind = ctx.callout ? calloutKindOf(ctx.state, from) : null;
+  quoteBlockLines(ctx, first, last, { kind, hideMarks: ctx.hideMarks, quoted: ctx.quoted });
   return true;
 }
 

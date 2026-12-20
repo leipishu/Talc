@@ -1,34 +1,37 @@
 import { WidgetType } from "@codemirror/view";
-import { t, type MessageKey } from "../i18n";
+import { calloutIconHtml, isCalloutKind } from "../doc/callouts";
+import { calloutLabels } from "../i18n/callouts";
 
-const LABELS: Record<string, MessageKey> = {
-  note: "callout.note",
-  tip: "callout.tip",
-  important: "callout.important",
-  warning: "callout.warning",
-  caution: "callout.caution",
-};
-
-/** 直观模式把 `[!NOTE]` 换成一个标签。
- *  用 widget 而不是 CSS `::before`：首行同时挂着引用块的竖线伪元素，
- *  两个 `::before` 抢同一个节点，标签会被竖线的绝对定位压成一条竖排文字。 */
-export class CalloutWidget extends WidgetType {
+/** GitHub 提示块的标题行：图标 + 标题，作为块级 widget 插在提示块最前面。
+ *
+ *  不用行内替换装饰：行内 widget 会和首行正文挤在同一行，而且文字仍在可编辑流里。
+ *  块级 widget 独立成块、不可编辑（CodeMirror 会给它加 contenteditable=false），
+ *  CSS 再关掉选中与指针事件，标题就不可能被选中或改动。 */
+export class CalloutHeaderWidget extends WidgetType {
   constructor(private readonly kind: string) {
     super();
   }
 
+  get editable(): boolean {
+    return false;
+  }
+
   override toDOM(): HTMLElement {
-    const span = document.createElement("span");
-    span.className = `cm-callout-label cm-callout-label--${this.kind}`;
-    span.textContent = t(LABELS[this.kind] ?? "callout.note");
-    return span;
+    const kind = isCalloutKind(this.kind) ? this.kind : "note";
+    const head = document.createElement("div");
+    head.className = `cm-callout cm-callout--${kind} cm-callout-label is-callout-head`;
+    head.innerHTML = calloutIconHtml(kind);
+    const label = document.createElement("span");
+    label.textContent = calloutLabels()[kind];
+    head.append(label);
+    return head;
   }
 
   override ignoreEvent(): boolean {
     return true;
   }
 
-  override eq(other: CalloutWidget): boolean {
+  override eq(other: CalloutHeaderWidget): boolean {
     return other.kind === this.kind;
   }
 }

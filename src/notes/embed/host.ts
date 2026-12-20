@@ -2,6 +2,7 @@ import { setNoteEmbedHost } from "../../app/embedHost";
 import type { NoteEmbedAsk, NoteEmbedResult } from "../../app/embedHost";
 import { splitFrontMatter } from "../../doc/frontmatter";
 import { featuresOf } from "../../ext/features";
+import { renderLabels } from "../../i18n/callouts";
 import { loadRenderer } from "../../preview/renderer";
 import { relativeOf } from "../fs";
 import { briefOf, resolveTarget, stem } from "../index/lookup";
@@ -57,7 +58,7 @@ async function load(ask: NoteEmbedAsk): Promise<NoteEmbedResult> {
   if (slice === null) return { ok: false, reason: "section", title: titleOf(path) };
 
   const renderer = await loadRenderer();
-  const html = renderer.renderNoteBody(slice, featuresOf("notes"), path);
+  const html = renderer.renderNoteBody(slice, featuresOf("notes"), path, renderLabels());
   const title = ask.heading ? `${titleOf(path)} › ${ask.heading}` : titleOf(path);
   return { ok: true, path, key, title, html };
 }

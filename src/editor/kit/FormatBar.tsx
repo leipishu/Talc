@@ -28,6 +28,7 @@ import { activeFormatsFor } from "./activeFormats";
 import { editTick } from "./tick";
 import { insertExtBlock } from "../extInsert";
 import { GithubMenu } from "./GithubMenu";
+import { CalloutMenu } from "./CalloutMenu";
 import { EDITOR_COMMANDS } from "./commands";
 import type { EditorCommand } from "./commands";
 import { CELL_SIZE } from "./toolbarDock";
@@ -240,6 +241,12 @@ function CommandButtons(props: { view: () => EditorView | null; mode: FeatureMod
         )}
       </For>
       <ExtButtons view={props.view} mode={props.mode} />
+      <Show when={featureOn(props.mode, "callout")}>
+        <CalloutMenu view={props.view} variant="github" />
+      </Show>
+      <Show when={featureOn(props.mode, "container")}>
+        <CalloutMenu view={props.view} variant="container" />
+      </Show>
       <Show when={showGithub()}>
         <GithubMenu view={props.view} />
       </Show>

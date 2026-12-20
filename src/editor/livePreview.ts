@@ -125,6 +125,7 @@ function collect(
 ): void {
   const sink: Sink = { state, out, clip };
   const hideMarks = level === "wysiwyg";
+  const callout = featureOn(mode, "callout");
   const front = frontMatterRange(state);
 
   // 混合与直观两档都把嵌入整段换成本体；源码模式保留语法，
@@ -180,7 +181,9 @@ function collect(
       // 子节点照样会进来——脚注的 `[^1]` 于是被当成链接再收一遍，两层替换
       // 叠在同一个区间上，脚注编号就渲染不出来。
       if (skip(node.from, node.to, name)) return false;
-      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, hidden, quoted })) return;
+      if (handleBlock(name, node.from, node.to, { ...sink, hideMarks, callout, hidden, quoted })) {
+        return;
+      }
 
       enterInline(
         { name, from: node.from, to: node.to, parent: node.node.parent?.name },
