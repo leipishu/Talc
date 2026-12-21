@@ -29,10 +29,12 @@ pub use check::{check, Issue};
 pub use config::{site_config, ConfigEntry, ConfigShape};
 pub use config_file::{list_config_files, read_config, write_config, ConfigFileInfo};
 pub use covers::{
-    assign_cover, assign_covers, cover_config, import_cover, remove_cover, save_cover_config,
-    scan_covers, undo_cover, ArticleCover, CoverAssignItem, CoverCandidate, CoverConfig,
-    CoverFolderInfo, CoverImage, CoverIndex, CoverKind, CoverPatchResult, CoverRef, CoverStatus,
-    FolderScore, GroupInfo, RemoteCover, RemotePolicy, ScanGroup, ScoreReason,
+    assign_cover, assign_covers, cover_config, delete_cover, import_cover, remove_cover,
+    rename_cover, resize_cover, save_cover_config, scan_covers, undo_cover, ArticleCover,
+    CoverAssignItem, CoverCandidate, CoverConfig, CoverDeleteResult, CoverFolderInfo, CoverImage,
+    CoverIndex, CoverKind, CoverPatchResult, CoverRef, CoverRenameResult, CoverResizeResult,
+    CoverSize, CoverStatus, FolderScore, GroupInfo, RemoteCover, RemotePolicy, ScanGroup,
+    ScoreReason,
 };
 pub use data::{list_data, patch_entry, DataEntry, DataField, DataFile};
 pub use dev::{

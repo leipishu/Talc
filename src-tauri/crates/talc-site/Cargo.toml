@@ -14,3 +14,4 @@ talc-core = { path = "../talc-core" }
 talc-md = { path = "../talc-md" }
 serde.workspace = true
 serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

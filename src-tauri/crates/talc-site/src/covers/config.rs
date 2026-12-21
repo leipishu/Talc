@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use talc_core::{codes, AppError, Result};
 use ts_rs::TS;
 
-use super::{CoverConfig, RemotePolicy};
+use super::{CoverConfig, CoverSize, RemotePolicy};
 use crate::profile::{detect, RootKind};
 
 /// 规则文件的相对路径。
@@ -128,6 +128,7 @@ pub fn load_config(root: &Path) -> CoverConfig {
         version: CONFIG_VERSION,
         groups: default_groups(root),
         pins: BTreeMap::new(),
+        standard_size: None,
     }
 }
 
@@ -334,10 +335,21 @@ fn normalize_pins(pins: &BTreeMap<String, String>) -> Result<BTreeMap<String, St
     Ok(out)
 }
 
+fn normalize_size(size: Option<CoverSize>) -> Result<Option<CoverSize>> {
+    match size {
+        None => Ok(None),
+        Some(size) if (16..=8192).contains(&size.width) && (16..=8192).contains(&size.height) => {
+            Ok(Some(size))
+        }
+        Some(_) => Err(invalid("standard_size out of range")),
+    }
+}
+
 fn normalize(config: &CoverConfig) -> Result<CoverConfig> {
     Ok(CoverConfig {
         version: CONFIG_VERSION,
         groups: normalize_groups(&config.groups)?,
         pins: normalize_pins(&config.pins)?,
+        standard_size: normalize_size(config.standard_size)?,
     })
 }

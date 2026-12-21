@@ -11,6 +11,8 @@ mod folders;
 mod front;
 mod image;
 mod import;
+mod manage;
+mod resize;
 mod resolve;
 mod scan;
 mod score;
@@ -19,6 +21,9 @@ mod write;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests_manage;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests_more;
@@ -35,6 +40,8 @@ use crate::articles::ArticleKind;
 
 pub use config::{load_config as cover_config, save_config as save_cover_config, ScanGroup};
 pub use import::import_cover;
+pub use manage::{delete_cover, rename_cover, CoverDeleteResult, CoverRenameResult};
+pub use resize::{resize_cover, CoverResizeResult};
 pub use scan::scan_covers;
 pub use write::{
     assign_cover, assign_covers, remove_cover, undo_cover, CoverAssignItem, CoverPatchResult,
@@ -201,6 +208,14 @@ pub struct GroupInfo {
     pub include_pages: bool,
 }
 
+/// 封面标准尺寸：用户为这个博客设定的通用宽高。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct CoverSize {
+    pub width: u32,
+    pub height: u32,
+}
+
 /// 封面扫描的完整结果：工作台的所有只读视图都从这一份索引来。
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
@@ -209,6 +224,8 @@ pub struct CoverIndex {
     pub folders: Vec<CoverFolderInfo>,
     pub articles: Vec<ArticleCover>,
     pub remotes: Vec<RemoteCover>,
+    /// 本站的标准封面大小；未设置时为 `None`。
+    pub standard_size: Option<CoverSize>,
 }
 
 /// 扫描组与文章级固定规则。存 `.talc/covers.json`。
@@ -220,4 +237,7 @@ pub struct CoverConfig {
     /// 文章路径 → 封面文件夹路径。固定优先于打分。
     #[serde(default)]
     pub pins: BTreeMap<String, String>,
+    /// 本站的标准封面大小（宽 × 高）；未设置时为 `None`。
+    #[serde(default)]
+    pub standard_size: Option<CoverSize>,
 }

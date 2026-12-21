@@ -7,17 +7,18 @@ obligations to observe when distributing.
 
 ## Rust side
 
-| Component                                            | Version | License                           |
-| ---------------------------------------------------- | ------- | --------------------------------- |
-| `tauri`, `tauri-build`, `tauri-plugin-dialog`        | 2.x     | MIT OR Apache-2.0                 |
-| `tauri-plugin-single-instance`                       | 2.x     | MIT OR Apache-2.0                 |
-| `winreg`                                             | 0.56    | MIT                               |
-| `git2`                                               | 0.21    | MIT OR Apache-2.0                 |
-| `libgit2-sys` (binding crate)                        | 0.18    | MIT OR Apache-2.0                 |
-| `libgit2` (native library linked by the crate above) | 1.9     | LGPL-2.1 with a linking exception |
-| `pulldown-cmark`                                     | 0.13    | MIT                               |
-| `serde`、`serde_json`                                | 1.x     | MIT OR Apache-2.0                 |
-| `encoding_rs`                                        | 0.8     | MIT OR Apache-2.0                 |
+| Component                                              | Version | License                           |
+| ------------------------------------------------------ | ------- | --------------------------------- |
+| `tauri`, `tauri-build`, `tauri-plugin-dialog`          | 2.x     | MIT OR Apache-2.0                 |
+| `tauri-plugin-single-instance`                         | 2.x     | MIT OR Apache-2.0                 |
+| `winreg`                                               | 0.56    | MIT                               |
+| `git2`                                                 | 0.21    | MIT OR Apache-2.0                 |
+| `libgit2-sys` (binding crate)                          | 0.18    | MIT OR Apache-2.0                 |
+| `libgit2` (native library linked by the crate above)   | 1.9     | LGPL-2.1 with a linking exception |
+| `pulldown-cmark`                                       | 0.13    | MIT                               |
+| `serde`、`serde_json`                                  | 1.x     | MIT OR Apache-2.0                 |
+| `encoding_rs`                                          | 0.8     | MIT OR Apache-2.0                 |
+| `image`（封面尺寸调整：解码与重编码 jpg / png / webp） | 0.25    | MIT OR Apache-2.0                 |
 
 libgit2 is released under LGPL-2.1, but its `COPYING` file carries a linking exception that permits
 linking the compiled library into other programs and distributing the combined work without the

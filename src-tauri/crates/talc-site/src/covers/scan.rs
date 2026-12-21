@@ -338,5 +338,6 @@ pub fn scan_covers(root: &Path) -> CoverIndex {
         folders: folder_infos,
         articles,
         remotes,
+        standard_size: config.standard_size,
     }
 }

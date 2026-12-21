@@ -28,7 +28,7 @@ pub struct CoverPatchResult {
 }
 
 impl CoverPatchResult {
-    fn refused(article: &str, reason: &str) -> Self {
+    pub(crate) fn refused(article: &str, reason: &str) -> Self {
         Self {
             article: article.to_string(),
             applied: false,
@@ -55,8 +55,8 @@ fn stamp_millis() -> u128 {
         .unwrap_or(0)
 }
 
-/// 写前备份，返回备份相对仓库根的路径。每次写入独占一个时间戳目录。
-fn backup(root: &Path, relative: &str, text: &str) -> Result<String> {
+/// 每次备份独占一个时间戳目录，返回（目录名, 目录绝对路径）。
+fn fresh_backup_dir(root: &Path) -> Result<(String, std::path::PathBuf)> {
     let parent = root.join(".talc/backup");
     std::fs::create_dir_all(&parent).map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
     let base = stamp_millis();
@@ -64,19 +64,38 @@ fn backup(root: &Path, relative: &str, text: &str) -> Result<String> {
         let stamp = format!("{base}-{attempt}");
         let dir = parent.join(&stamp);
         match std::fs::create_dir(&dir) {
-            Ok(()) => {}
+            Ok(()) => return Ok((stamp, dir)),
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(err) => return Err(AppError::io(codes::COVER_UNWRITABLE, &err)),
         }
-        let target = dir.join(relative);
-        if let Some(folder) = target.parent() {
-            std::fs::create_dir_all(folder)
-                .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
-        }
-        std::fs::write(&target, text).map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
-        return Ok(format!(".talc/backup/{stamp}/{relative}"));
     }
     Err(AppError::new(codes::COVER_UNWRITABLE, "no backup slot"))
+}
+
+/// 写前备份文本，返回备份相对仓库根的路径。
+fn backup(root: &Path, relative: &str, text: &str) -> Result<String> {
+    let (stamp, dir) = fresh_backup_dir(root)?;
+    let target = dir.join(relative);
+    if let Some(folder) = target.parent() {
+        std::fs::create_dir_all(folder)
+            .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    }
+    std::fs::write(&target, text).map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    Ok(format!(".talc/backup/{stamp}/{relative}"))
+}
+
+/// 写前备份二进制文件（删除 / 缩放封面图前调用），返回备份相对仓库根的路径。
+pub(crate) fn backup_file(root: &Path, relative: &str) -> Result<String> {
+    let (stamp, dir) = fresh_backup_dir(root)?;
+    let target = dir.join(relative);
+    if let Some(folder) = target.parent() {
+        std::fs::create_dir_all(folder)
+            .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    }
+    let bytes = std::fs::read(root.join(relative))
+        .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    std::fs::write(&target, bytes).map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    Ok(format!(".talc/backup/{stamp}/{relative}"))
 }
 
 /// 校验文章路径：仓库内、非隐藏目录、Markdown 文件、确实存在。
@@ -277,6 +296,45 @@ pub fn remove_cover(root: &Path, article: &str, field: &str) -> Result<CoverPatc
         inner.join(newline),
         front.body
     );
+    let backup_rel = backup(root, &relative, &text)?;
+    std::fs::write(root.join(&relative), patched)
+        .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    Ok(CoverPatchResult {
+        article: relative,
+        applied: true,
+        line: Some((index + 2) as u32),
+        reason: None,
+        backup: Some(backup_rel),
+    })
+}
+
+/// 把封面字段留空（保留键、引号风格与行尾注释）。删除封面时用它清理正在使用的文章。
+pub fn clear_cover(root: &Path, article: &str, field: &str) -> Result<CoverPatchResult> {
+    let Some(relative) = article_path(root, article) else {
+        return Ok(CoverPatchResult::refused(article, "bad_article"));
+    };
+    let field = field.trim();
+    if field.is_empty() || field.contains('.') || field.contains(':') || field.contains(' ') {
+        return Ok(CoverPatchResult::refused(&relative, "nested"));
+    }
+    let text = std::fs::read_to_string(root.join(&relative))
+        .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;
+    let front = split(&text);
+    if !front.present {
+        return Ok(CoverPatchResult::refused(&relative, "no_front_matter"));
+    }
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let lines: Vec<&str> = front.inner.lines().collect();
+    let Some(index) = top_key_line(&lines, field) else {
+        return Ok(CoverPatchResult::refused(&relative, "not_found"));
+    };
+    if has_nested_block(&lines, index) {
+        return Ok(CoverPatchResult::refused(&relative, "nested"));
+    }
+    let mut inner: Vec<String> = lines.iter().map(|line| (*line).to_string()).collect();
+    inner[index] = rewrite_line(lines[index], field, "");
+    let joined = inner.join(newline);
+    let patched = format!("---{newline}{joined}{newline}---{newline}{}", front.body);
     let backup_rel = backup(root, &relative, &text)?;
     std::fs::write(root.join(&relative), patched)
         .map_err(|err| AppError::io(codes::COVER_UNWRITABLE, &err))?;

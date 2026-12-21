@@ -5,7 +5,10 @@
 
 use talc_core::{normalize, Result};
 
-use talc_site::{CoverAssignItem, CoverConfig, CoverImage, CoverIndex, CoverPatchResult};
+use talc_site::{
+    CoverAssignItem, CoverConfig, CoverDeleteResult, CoverImage, CoverIndex, CoverPatchResult,
+    CoverRenameResult, CoverResizeResult,
+};
 
 /// 当前生效的扫描组规则；没有规则文件时返回按站点画像推导的默认分组。
 #[tauri::command]
@@ -69,4 +72,30 @@ pub fn covers_undo(root: String, backup: String) -> Result<String> {
 pub fn covers_import(root: String, from: String, folder: String) -> Result<CoverImage> {
     let target = normalize(&root)?;
     talc_site::import_cover(&target, &from, &folder)
+}
+
+/// 删除封面文件。正在使用它的文章会把封面字段留空（写前备份）；清不掉时整体不动。
+#[tauri::command]
+pub fn covers_delete(root: String, path: String) -> Result<CoverDeleteResult> {
+    let target = normalize(&root)?;
+    talc_site::delete_cover(&target, &path)
+}
+
+/// 重命名封面文件，并同步更新引用它的文章 frontmatter。
+#[tauri::command]
+pub fn covers_rename(root: String, path: String, name: String) -> Result<CoverRenameResult> {
+    let target = normalize(&root)?;
+    talc_site::rename_cover(&target, &path, &name)
+}
+
+/// 把封面图调整到指定宽高（居中裁剪后缩放，原图先备份）。
+#[tauri::command]
+pub fn covers_resize(
+    root: String,
+    path: String,
+    width: u32,
+    height: u32,
+) -> Result<CoverResizeResult> {
+    let target = normalize(&root)?;
+    talc_site::resize_cover(&target, &path, width, height)
 }
