@@ -3,7 +3,9 @@ import type { MessageKey } from "../../../i18n";
 import {
   coversAssign,
   coversAssignMany,
+  coversConfig,
   coversRemove,
+  coversSetConfig,
   coversUndo,
   type ArticleCover,
   type CoverAssignItem,
@@ -181,6 +183,25 @@ async function undoMany(root: string, backups: string[]): Promise<void> {
       if (isOpenArticle(root, article)) await reloadFromDisk(articleAbs(root, article));
     }
     showToast(t("covers.undone"));
+  } catch {
+    showToast(t("covers.writeFailed"));
+  }
+}
+
+/** 固定 / 取消固定文章使用的封面文件夹：改 `.talc/covers.json` 的 pins，再重扫索引。 */
+export async function togglePin(
+  root: string,
+  article: ArticleCover,
+  folder: string | null,
+): Promise<void> {
+  try {
+    const config = await coversConfig(root);
+    const pins = { ...config.pins };
+    if (folder) pins[article.path] = folder;
+    else delete pins[article.path];
+    await coversSetConfig(root, { ...config, pins });
+    await loadCovers(root, true);
+    showToast(folder ? t("covers.pinned") : t("covers.unpinned"));
   } catch {
     showToast(t("covers.writeFailed"));
   }

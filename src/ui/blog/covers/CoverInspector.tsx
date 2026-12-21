@@ -194,6 +194,7 @@ export function CoverInspector(props: {
   root: string;
   onPick: (path: string) => void;
   onRemove: (path: string) => void;
+  onPin: (path: string, folder: string | null) => void;
   onOpen: (path: string) => void;
 }) {
   const cover = () => props.article.effective;
@@ -223,6 +224,19 @@ export function CoverInspector(props: {
           <Button size="sm" appearance="ghost" onClick={() => props.onRemove(props.article.path)}>
             {t("covers.remove")}
           </Button>
+        </Show>
+        <Show when={props.article.recommended_folder}>
+          {(folder) => (
+            <Button
+              size="sm"
+              appearance="ghost"
+              onClick={() =>
+                props.onPin(props.article.path, props.article.pinned_folder ? null : folder())
+              }
+            >
+              {props.article.pinned_folder ? t("covers.unpin") : t("covers.pin")}
+            </Button>
+          )}
         </Show>
         <Button size="sm" onClick={() => props.onOpen(props.article.path)}>
           {t("covers.openInEditor")}

@@ -1750,5 +1750,12 @@
   "covers.fieldLabel": "写入字段",
   "covers.currentCover": "当前封面",
   "covers.chooseThis": "选择",
-  "covers.newFolder": "新建"
+  "covers.newFolder": "新建",
+  "site.issue.cover_missing": "封面文件不存在，构建后会是坏图",
+  "site.issue.cover_remote_forbidden": "这个分组不允许图床封面",
+  "site.issue.cover_duplicate": "多篇文章共用了同一张封面",
+  "covers.pin": "固定此文件夹",
+  "covers.unpin": "取消固定",
+  "covers.pinned": "已固定到该文件夹",
+  "covers.unpinned": "已取消固定"
 }

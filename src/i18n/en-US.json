@@ -1750,5 +1750,12 @@
   "covers.fieldLabel": "Field",
   "covers.currentCover": "Current cover",
   "covers.chooseThis": "Select",
-  "covers.newFolder": "new"
+  "covers.newFolder": "new",
+  "site.issue.cover_missing": "Cover file is missing; the built site will show a broken image",
+  "site.issue.cover_remote_forbidden": "Remote covers aren't allowed in this group",
+  "site.issue.cover_duplicate": "Several articles share the same cover",
+  "covers.pin": "Pin this folder",
+  "covers.unpin": "Unpin",
+  "covers.pinned": "Pinned to this folder",
+  "covers.unpinned": "Unpinned"
 }

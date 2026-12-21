@@ -20,6 +20,7 @@ interface BodyProps {
   onFolder: (folder: string) => void;
   onPick: (path: string) => void;
   onRemove: (path: string) => void;
+  onPin: (path: string, folder: string | null) => void;
   onAssign: (value: string, label: string) => void;
   onOpen: (path: string) => void;
 }
@@ -90,6 +91,7 @@ export function CoverBody(props: BodyProps) {
                   onSelect={props.onArticle}
                   onPick={props.onPick}
                   onRemove={props.onRemove}
+                  onPin={props.onPin}
                   onOpen={props.onOpen}
                 />
               </Match>

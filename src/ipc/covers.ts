@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { requireDesktop } from "./desktop";
+import type { CoverConfig } from "./bindings/CoverConfig";
 import type { CoverIndex } from "./bindings/CoverIndex";
 import type { CoverImage } from "./bindings/CoverImage";
 import type { CoverPatchResult } from "./bindings/CoverPatchResult";
@@ -9,11 +10,11 @@ import type { CoverAssignItem } from "./bindings/CoverAssignItem";
 
 export type { ArticleCover } from "./bindings/ArticleCover";
 export type { CoverCandidate } from "./bindings/CoverCandidate";
-export type { CoverConfig } from "./bindings/CoverConfig";
 export type { CoverFolderInfo } from "./bindings/CoverFolderInfo";
 export type { CoverImage } from "./bindings/CoverImage";
 export type { CoverIndex } from "./bindings/CoverIndex";
 export type { CoverAssignItem } from "./bindings/CoverAssignItem";
+export type { CoverConfig } from "./bindings/CoverConfig";
 export type { CoverPatchResult } from "./bindings/CoverPatchResult";
 export type { CoverKind } from "./bindings/CoverKind";
 export type { CoverRef } from "./bindings/CoverRef";
@@ -75,4 +76,16 @@ export async function coversImport(
 ): Promise<CoverImage> {
   requireDesktop();
   return invoke<CoverImage>("covers_import", { root, from, folder });
+}
+
+/** 当前生效的扫描组规则；没有规则文件时返回按站点画像推导的默认分组。 */
+export async function coversConfig(root: string): Promise<CoverConfig> {
+  requireDesktop();
+  return invoke<CoverConfig>("covers_config", { root });
+}
+
+/** 校验并保存扫描组规则到 `.talc/covers.json`，返回规范化后的结果。 */
+export async function coversSetConfig(root: string, config: CoverConfig): Promise<CoverConfig> {
+  requireDesktop();
+  return invoke<CoverConfig>("covers_set_config", { root, config });
 }

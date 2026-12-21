@@ -9,6 +9,7 @@ function InspectorPane(props: {
   root: string;
   onPick: (path: string) => void;
   onRemove: (path: string) => void;
+  onPin: (path: string, folder: string | null) => void;
   onOpen: (path: string) => void;
 }) {
   return (
@@ -36,6 +37,7 @@ function InspectorPane(props: {
             root={props.root}
             onPick={props.onPick}
             onRemove={props.onRemove}
+            onPin={props.onPin}
             onOpen={props.onOpen}
           />
         )}
@@ -52,6 +54,7 @@ export function ArticleCovers(props: {
   onSelect: (path: string) => void;
   onPick: (path: string) => void;
   onRemove: (path: string) => void;
+  onPin: (path: string, folder: string | null) => void;
   onOpen: (path: string) => void;
 }) {
   const current = () => props.articles.find((item) => item.path === props.selected) ?? null;
@@ -89,6 +92,7 @@ export function ArticleCovers(props: {
         root={props.root}
         onPick={props.onPick}
         onRemove={props.onRemove}
+        onPin={props.onPin}
         onOpen={props.onOpen}
       />
     </div>

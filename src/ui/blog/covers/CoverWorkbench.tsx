@@ -6,12 +6,22 @@ import { isDesktop, type ArticleCover, type CoverIndex } from "../../../ipc";
 import { CoverBody } from "./CoverBody";
 import { CoverToolbar } from "./CoverToolbar";
 import { coverError, coverIndex, coverIndexRoot, coverLoading, loadCovers } from "./coverStore";
-import { refuseText, removeOne } from "./coverActions";
+import { refuseText, removeOne, togglePin } from "./coverActions";
 import { WorkbenchDialogs, type AssignTarget } from "./WorkbenchDialogs";
 
 function joinPath(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
   return `${root}${separator}${relative}`;
+}
+
+function pinArticle(
+  root: string,
+  index: CoverIndex | null,
+  path: string,
+  folder: string | null,
+): void {
+  const article = index?.articles.find((item) => item.path === path);
+  if (article) void togglePin(root, article, folder);
 }
 
 function openArticleAt(root: string, path: string): void {
@@ -135,6 +145,11 @@ function useCoverState(root: string) {
   };
 }
 
+function closeDialogs(state: ReturnType<typeof useCoverState>): void {
+  state.setPickerPath(null);
+  state.setAssignTarget(null);
+}
+
 /** 封面工作台：博客模式的全页虚拟标签，按文章 / 按封面两个视图，带选封面与分配弹层。 */
 export function CoverWorkbench(props: { root: string }) {
   const state = useCoverState(props.root);
@@ -142,10 +157,6 @@ export function CoverWorkbench(props: { root: string }) {
   const articles = createMemo(() =>
     filterArticles(index()?.articles ?? [], state.group(), state.status(), state.query()),
   );
-  const closeDialogs = () => {
-    state.setPickerPath(null);
-    state.setAssignTarget(null);
-  };
 
   return (
     <>
@@ -178,6 +189,7 @@ export function CoverWorkbench(props: { root: string }) {
           onFolder={state.setFolder}
           onPick={state.setPickerPath}
           onRemove={(path) => removeArticleCover(props.root, index(), path)}
+          onPin={(path, folder) => pinArticle(props.root, index(), path, folder)}
           onAssign={(value, label) => state.setAssignTarget({ value, label })}
           onOpen={(path) => openArticleAt(props.root, path)}
         />
@@ -191,7 +203,7 @@ export function CoverWorkbench(props: { root: string }) {
         onClosePicker={() => state.setPickerPath(null)}
         onCloseAssign={() => state.setAssignTarget(null)}
         onCloseUpload={() => state.setUploadOpen(false)}
-        onChanged={closeDialogs}
+        onChanged={() => closeDialogs(state)}
         onUploaded={() => refreshCovers(props.root)}
       />
     </>
