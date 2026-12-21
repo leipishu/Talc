@@ -8,6 +8,7 @@
 mod collect;
 mod config;
 mod folders;
+mod front;
 mod image;
 mod import;
 mod resolve;
@@ -29,6 +30,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::articles::ArticleKind;
 
 pub use config::{load_config as cover_config, save_config as save_cover_config, ScanGroup};
 pub use import::import_cover;
@@ -127,6 +130,8 @@ pub struct CoverCandidate {
 pub struct ArticleCover {
     pub path: String,
     pub group: String,
+    /// 文章分类：`post` / `page` / `meta`。工作台默认只展示文章，页面按框架策略过滤。
+    pub kind: ArticleKind,
     pub title: String,
     pub date: String,
     pub draft: bool,
@@ -192,6 +197,8 @@ pub struct GroupInfo {
     pub cover_fields: Vec<String>,
     pub default_folder: Option<String>,
     pub remote_policy: RemotePolicy,
+    /// 生效的页面策略：该组的页面是否纳入封面管理。
+    pub include_pages: bool,
 }
 
 /// 封面扫描的完整结果：工作台的所有只读视图都从这一份索引来。

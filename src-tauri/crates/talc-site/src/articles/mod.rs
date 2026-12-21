@@ -75,7 +75,7 @@ const PAGE_DIRS: [&str; 5] = ["/notes/", "/moments/", "/pages/", "/gallery/", "/
 
 const POST_DIRS: [&str; 4] = ["/posts/", "/_posts/", "/blog/", "/articles/"];
 
-fn classify(
+pub(crate) fn classify(
     relative: &str,
     stem: &str,
     has_front: bool,

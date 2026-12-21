@@ -9,9 +9,10 @@ use std::path::Path;
 use super::collect::{collect_md, parent_dir, parse_raw, RawArticle};
 use super::config::load_config;
 use super::folders::{derive_folders, list_images, FolderDef};
-use super::resolve::{remote_host, resolve_cover_fields};
+use super::resolve::{framework_covers_pages, remote_host, resolve_cover_fields};
 use super::score::{rank_candidate, score_folder, FolderProfile};
 use super::*;
+use crate::articles::ArticleKind;
 use crate::assets::{asset_dirs, AssetDir};
 use crate::profile::detect;
 
@@ -25,6 +26,9 @@ fn group_infos(groups: &[ScanGroup], site_framework: &str) -> (Vec<GroupInfo>, V
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| site_framework.to_string());
         let fields = resolve_cover_fields(group, &framework);
+        let include_pages = group
+            .include_pages
+            .unwrap_or_else(|| framework_covers_pages(&framework));
         infos.push(GroupInfo {
             id: group.id.clone(),
             name: group.name.clone(),
@@ -33,6 +37,7 @@ fn group_infos(groups: &[ScanGroup], site_framework: &str) -> (Vec<GroupInfo>, V
             cover_fields: fields.clone(),
             default_folder: group.default_folder.clone(),
             remote_policy: group.remote_policy,
+            include_pages,
         });
         fields_per_group.push(fields);
     }
@@ -42,12 +47,13 @@ fn group_infos(groups: &[ScanGroup], site_framework: &str) -> (Vec<GroupInfo>, V
 fn collect_raw(
     root: &Path,
     groups: &[ScanGroup],
+    group_infos: &[GroupInfo],
     fields_per_group: &[Vec<String>],
     assets: &[AssetDir],
 ) -> Vec<RawArticle> {
     let mut raws: Vec<RawArticle> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    for (group, fields) in groups.iter().zip(fields_per_group.iter()) {
+    for (index, (group, fields)) in groups.iter().zip(fields_per_group.iter()).enumerate() {
         for dir in &group.dirs {
             let base = if dir == "." {
                 root.to_path_buf()
@@ -63,9 +69,21 @@ fn collect_raw(
                 if !seen.insert(rel.clone()) {
                     continue;
                 }
-                if let Some(article) = parse_raw(root, &rel, dir, group, assets, fields) {
-                    raws.push(article);
+                let Some(article) = parse_raw(root, &rel, dir, group, assets, fields) else {
+                    continue;
+                };
+                // 仓库说明类文档永远不是封面管理对象；页面按框架策略过滤。
+                if article.kind == ArticleKind::Meta {
+                    continue;
                 }
+                let include_pages = group_infos
+                    .get(index)
+                    .map(|item| item.include_pages)
+                    .unwrap_or(false);
+                if article.kind == ArticleKind::Page && !include_pages {
+                    continue;
+                }
+                raws.push(article);
             }
         }
     }
@@ -193,7 +211,7 @@ pub fn scan_covers(root: &Path) -> CoverIndex {
     let folder_paths: Vec<String> = folders.iter().map(|item| item.path.clone()).collect();
     let (groups, fields_per_group) = group_infos(&config.groups, site_framework);
 
-    let raws = collect_raw(root, &config.groups, &fields_per_group, &assets);
+    let raws = collect_raw(root, &config.groups, &groups, &fields_per_group, &assets);
     let mut folder_images: Vec<Vec<CoverImage>> =
         folders.iter().map(|f| list_images(root, f)).collect();
     let usage = usage_maps(&raws, &folder_paths);
@@ -269,6 +287,7 @@ pub fn scan_covers(root: &Path) -> CoverIndex {
         articles.push(ArticleCover {
             path: raw.path.clone(),
             group: raw.group_id.clone(),
+            kind: raw.kind,
             title: raw.title.clone(),
             date: raw.date.clone(),
             draft: raw.draft,

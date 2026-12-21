@@ -10,6 +10,7 @@ use talc_md::{fields, list_value, split};
 use super::resolve::{convention_cover, front_value, resolve_cover_ref};
 use super::score::Signature;
 use super::{CoverRef, ScanGroup};
+use crate::articles::{classify, ArticleKind};
 use crate::assets::AssetDir;
 
 pub(crate) const MAX_DEPTH: usize = 8;
@@ -21,6 +22,7 @@ const EXCERPT_CHARS: usize = 2_000;
 pub(crate) struct RawArticle {
     pub path: String,
     pub group_id: String,
+    pub kind: ArticleKind,
     pub title: String,
     pub date: String,
     pub draft: bool,
@@ -267,6 +269,14 @@ pub(crate) fn parse_raw(
     let effective = explicit.clone().or_else(|| convention.clone());
 
     let section = section_of(rel, group_dir);
+    let kind = classify(
+        rel,
+        &stem,
+        !front.inner.trim().is_empty(),
+        !date.is_empty(),
+        !tags.is_empty(),
+        front.body.trim().len(),
+    );
     let signature = Signature::new(
         &title,
         &slug,
@@ -280,6 +290,7 @@ pub(crate) fn parse_raw(
     Some(RawArticle {
         path: rel.to_string(),
         group_id: group.id.clone(),
+        kind,
         title,
         date,
         draft,

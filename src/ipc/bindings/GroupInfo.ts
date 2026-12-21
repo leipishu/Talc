@@ -4,4 +4,8 @@ import type { RemotePolicy } from "./RemotePolicy";
 /**
  * 扫描组的解析结果：补全框架与封面字段后的视图。
  */
-export type GroupInfo = { id: string, name: string, dirs: Array<string>, framework: string, cover_fields: Array<string>, default_folder: string | null, remote_policy: RemotePolicy, };
+export type GroupInfo = { id: string, name: string, dirs: Array<string>, framework: string, cover_fields: Array<string>, default_folder: string | null, remote_policy: RemotePolicy, 
+/**
+ * 生效的页面策略：该组的页面是否纳入封面管理。
+ */
+include_pages: boolean, };

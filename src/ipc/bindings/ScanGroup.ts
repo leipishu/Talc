@@ -32,4 +32,10 @@ default_folder: string | null,
 /**
  * 文件夹路径 → 额外关键词。目录名本身会自动成为关键词。
  */
-folder_keywords: { [key in string]: Array<string> }, remote_policy: RemotePolicy, };
+folder_keywords: { [key in string]: Array<string> }, remote_policy: RemotePolicy, 
+/**
+ * 是否把被标记为「页面」的文章也纳入封面管理。`None` = 跟随框架默认：
+ * Hugo / Hexo / Docusaurus 的页面支持封面字段，VitePress / VuePress / Astro
+ * 与自定义站点默认不纳入（自定义站点可在工作台开关）。
+ */
+include_pages: boolean | null, };

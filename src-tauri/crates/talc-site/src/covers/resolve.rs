@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use super::config::join_relative;
+pub(crate) use super::front::front_value;
 use super::image;
 use super::{CoverKind, CoverRef, ScanGroup};
 use crate::assets::AssetDir;
@@ -17,6 +18,45 @@ const IMAGE_EXTS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp
 
 /// 资源包里按约定自动识别的封面文件名（不含扩展名），按优先级。
 const CONVENTION_NAMES: [&str; 4] = ["cover", "featured", "featured-image", "thumbnail"];
+
+/// 站点图标 / 头像 / 占位图这类文件名不是封面候选：它们通常由主题引用，
+/// 出现在封面库里只会污染候选与打分。
+const ICON_PREFIXES: [&str; 16] = [
+    "favicon",
+    "apple-touch-icon",
+    "android-chrome",
+    "mstile",
+    "safari-pinned-tab",
+    "icon-",
+    "icon_",
+    "logo",
+    "avatar",
+    "og-image",
+    "og_image",
+    "open-graph",
+    "social-card",
+    "placeholder",
+    "loading",
+    "spinner",
+];
+
+/// 图片是否像一张封面：排除 favicon / 图标 / logo 等命名，以及最大边不足 320px 的小图。
+pub(crate) fn is_cover_candidate(name: &str, width: Option<u32>, height: Option<u32>) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let stem = lower
+        .rsplit_once('.')
+        .map(|(stem, _)| stem)
+        .unwrap_or(&lower);
+    if stem == "icon" || ICON_PREFIXES.iter().any(|prefix| lower.starts_with(prefix)) {
+        return false;
+    }
+    if let (Some(w), Some(h)) = (width, height) {
+        if w.max(h) < 320 {
+            return false;
+        }
+    }
+    true
+}
 
 pub(crate) fn is_image_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -54,6 +94,17 @@ pub(crate) fn default_cover_fields(framework: &str) -> &'static [&'static str] {
     }
 }
 
+/// 框架的「页面」（about / links 等非文章页）是否有封面字段：
+/// - Hugo：主题字段（如 PaperMod 的 `cover`）对普通页面同样生效；
+/// - Hexo：NexT / Butterfly 的 Page Front-matter 支持 `top_img`；
+/// - Docusaurus：docs 页面 front matter 支持 `image`（社交卡片图）；
+/// - VitePress / VuePress 只有首页 hero 图，普通页面没有封面字段；
+/// - Astro 的内容集合 schema 由主题决定，默认不把页面当封面管理；
+/// - 自定义站点默认不纳入，由工作台开关控制。
+pub(crate) fn framework_covers_pages(framework: &str) -> bool {
+    matches!(framework, "hugo" | "hexo" | "docusaurus")
+}
+
 /// 组内配置了封面字段就按组来，否则用框架内置表。
 pub(crate) fn resolve_cover_fields(group: &ScanGroup, framework: &str) -> Vec<String> {
     if !group.cover_fields.is_empty() {
@@ -63,140 +114,6 @@ pub(crate) fn resolve_cover_fields(group: &ScanGroup, framework: &str) -> Vec<St
         .iter()
         .map(|field| (*field).to_string())
         .collect()
-}
-
-fn clean_scalar(raw: &str) -> String {
-    let trimmed = raw.trim();
-    let unquoted = if trimmed.len() >= 2
-        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
-            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
-    {
-        &trimmed[1..trimmed.len() - 1]
-    } else {
-        trimmed
-    };
-    let value = unquoted.trim();
-    if matches!(value, "~" | "null" | "Null" | "NULL") {
-        String::new()
-    } else {
-        value.to_string()
-    }
-}
-
-fn indent_of(line: &str) -> usize {
-    line.len() - line.trim_start().len()
-}
-
-/// `key: rest` → `Some(rest)`。键可带引号；`cover` 不会误命中 `coverImage`。
-fn key_rest<'a>(trimmed: &'a str, key: &str) -> Option<&'a str> {
-    let rest = if let Some(after) = trimmed.strip_prefix('"') {
-        let (name, tail) = after.split_once('"')?;
-        if name != key {
-            return None;
-        }
-        tail.trim_start().strip_prefix(':')?
-    } else {
-        trimmed.strip_prefix(key)?.strip_prefix(':')?
-    };
-    Some(rest)
-}
-
-/// 块列表的第一个条目：`images:` 下面第一行 `- x`。
-fn first_list_item(lines: &[&str], start: usize, parent_level: usize) -> Option<String> {
-    for line in &lines[start..] {
-        let trimmed = line.trim_start();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        if indent_of(line) <= parent_level {
-            return None;
-        }
-        let item = trimmed.strip_prefix('-')?;
-        let value = clean_scalar(item);
-        if !value.is_empty() {
-            return Some(value);
-        }
-    }
-    None
-}
-
-/// 在 `lines` 的 `level` 缩进层级上找 `parts` 路径指向的标量值。
-fn lookup(lines: &[&str], parts: &[&str], level: usize) -> Option<String> {
-    let (head, rest) = parts.split_first()?;
-    let mut index = 0;
-    while index < lines.len() {
-        let line = lines[index];
-        let trimmed = line.trim_start();
-        let indent = indent_of(line);
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            index += 1;
-            continue;
-        }
-        if indent < level {
-            return None;
-        }
-        if indent > level {
-            index += 1;
-            continue;
-        }
-        let Some(raw) = key_rest(trimmed, head) else {
-            index += 1;
-            continue;
-        };
-        let value = clean_scalar(raw);
-        if rest.is_empty() {
-            if !value.is_empty() {
-                return Some(value);
-            }
-            return first_list_item(lines, index + 1, level);
-        }
-        // 嵌套块：收集缩进更深的连续行，递归查剩余路径
-        let mut end = index + 1;
-        let mut block: Vec<&str> = Vec::new();
-        while end < lines.len() {
-            let candidate = lines[end];
-            if candidate.trim().is_empty() {
-                block.push(candidate);
-                end += 1;
-                continue;
-            }
-            if indent_of(candidate) <= level {
-                break;
-            }
-            block.push(candidate);
-            end += 1;
-        }
-        let child_level = block
-            .iter()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| indent_of(line))
-            .min()
-            .unwrap_or(level + 1);
-        if let Some(found) = lookup(&block, rest, child_level) {
-            return Some(found);
-        }
-        index = end;
-    }
-    None
-}
-
-/// 取 frontmatter 里某个字段的标量值。先按原样找顶层键，再按点分路径找嵌套块；
-/// 值为块列表时取第一项（`images: [- a]` 这类封面写法）。
-pub(crate) fn front_value(inner: &str, key: &str) -> Option<String> {
-    let lines: Vec<&str> = inner.lines().collect();
-    if let Some(value) = lookup(&lines, &[key], 0) {
-        let cleaned = clean_scalar(&value);
-        if !cleaned.is_empty() {
-            return Some(cleaned);
-        }
-    }
-    let parts: Vec<&str> = key.split('.').collect();
-    if parts.len() < 2 {
-        return None;
-    }
-    let value = lookup(&lines, &parts, 0)?;
-    let cleaned = clean_scalar(&value);
-    (!cleaned.is_empty()).then_some(cleaned)
 }
 
 /// 图床 URL 的主机名（小写）。不是 http(s) 或协议相对地址时返回 `None`。

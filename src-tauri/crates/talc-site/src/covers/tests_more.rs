@@ -3,8 +3,9 @@ use std::fs;
 use super::config::{default_groups, load_config, save_config};
 use super::image;
 use super::resolve::front_value;
-use super::tests::{article, hugo_site, sandbox, write, write_png};
+use super::tests::{article, folder, hugo_site, sandbox, write, write_png};
 use super::*;
+use crate::articles::ArticleKind;
 use talc_core::codes;
 
 #[test]
@@ -80,6 +81,7 @@ fn default_groups_follow_profile_and_config_roundtrips() {
         default_folder: None,
         folder_keywords: Default::default(),
         remote_policy: RemotePolicy::Warn,
+        include_pages: None,
     });
     let saved = save_config(&dir, &config).unwrap();
     assert_eq!(saved.groups[0].id, "group-1");
@@ -168,5 +170,107 @@ fn reads_image_headers_without_decoding() {
     fs::write(dir.join("e.txt"), "not an image").unwrap();
     assert_eq!(image::size(&dir.join("e.txt")), None);
     assert_eq!(image::size(&dir.join("missing.png")), None);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ignores_icons_and_root_static_folders() {
+    let dir = sandbox("icons");
+    write(&dir, "astro.config.mjs", "export default {};\n");
+    write(
+        &dir,
+        "src/content/posts/a.md",
+        "---\ntitle: A\ndate: 2026-01-01\ntags: [tech]\n---\n\n正文\n",
+    );
+    write_png(&dir, "public/favicon-32x32.png", 32, 32);
+    write_png(&dir, "public/apple-touch-icon.png", 180, 180);
+    write_png(&dir, "public/icon-192.png", 192, 192);
+    write_png(&dir, "public/covers/hero.png", 1600, 900);
+    write_png(&dir, "public/covers/favicon-16.png", 16, 16);
+
+    let index = scan_covers(&dir);
+    assert!(index.folders.iter().all(|item| item.path != "public"));
+    let covers = folder(&index, "public/covers");
+    assert_eq!(covers.images.len(), 1);
+    assert_eq!(covers.images[0].name, "hero.png");
+    assert_eq!(covers.images[0].url, "/covers/hero.png");
+
+    let item = article(&index, "src/content/posts/a.md");
+    assert_eq!(item.recommended_folder.as_deref(), Some("public/covers"));
+    assert_eq!(item.candidates.len(), 1);
+    assert_eq!(item.candidates[0].path, "public/covers/hero.png");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn hides_pages_by_default_and_shows_when_enabled() {
+    let dir = sandbox("pages");
+    write(&dir, "astro.config.mjs", "export default {};\n");
+    write(
+        &dir,
+        "src/content/about.md",
+        "---\ntitle: 关于\n---\n\n我是谁。\n",
+    );
+    write(
+        &dir,
+        "src/content/posts/a.md",
+        "---\ntitle: A\ndate: 2026-01-01\ntags: [x]\n---\n\n正文\n",
+    );
+
+    let index = scan_covers(&dir);
+    assert!(index
+        .articles
+        .iter()
+        .all(|item| item.kind != ArticleKind::Page));
+    assert!(index
+        .articles
+        .iter()
+        .any(|item| item.path == "src/content/posts/a.md"));
+    assert!(!index.groups[0].include_pages);
+
+    let mut config = load_config(&dir);
+    config.groups[0].include_pages = Some(true);
+    save_config(&dir, &config).unwrap();
+    let index = scan_covers(&dir);
+    let page = index
+        .articles
+        .iter()
+        .find(|item| item.path == "src/content/about.md")
+        .unwrap();
+    assert_eq!(page.kind, ArticleKind::Page);
+    assert!(index.groups[0].include_pages);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn custom_site_pages_follow_include_pages_switch() {
+    let dir = sandbox("custom-pages");
+    write(
+        &dir,
+        "posts/about.md",
+        "---\ntitle: 关于\n---\n\n我是谁。\n",
+    );
+    write(
+        &dir,
+        "posts/a.md",
+        "---\ntitle: A\ndate: 2026-01-01\ntags: [x]\n---\n\n正文\n",
+    );
+    let index = scan_covers(&dir);
+    assert_eq!(index.groups[0].framework, "custom");
+    assert!(!index.groups[0].include_pages);
+    assert!(index
+        .articles
+        .iter()
+        .all(|item| item.path != "posts/about.md"));
+    assert!(index.articles.iter().any(|item| item.path == "posts/a.md"));
+
+    let mut config = load_config(&dir);
+    config.groups[0].include_pages = Some(true);
+    save_config(&dir, &config).unwrap();
+    let index = scan_covers(&dir);
+    assert!(index
+        .articles
+        .iter()
+        .any(|item| item.path == "posts/about.md"));
     let _ = fs::remove_dir_all(&dir);
 }

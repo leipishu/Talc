@@ -45,6 +45,11 @@ pub struct ScanGroup {
     pub folder_keywords: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub remote_policy: RemotePolicy,
+    /// 是否把被标记为「页面」的文章也纳入封面管理。`None` = 跟随框架默认：
+    /// Hugo / Hexo / Docusaurus 的页面支持封面字段，VitePress / VuePress / Astro
+    /// 与自定义站点默认不纳入（自定义站点可在工作台开关）。
+    #[serde(default)]
+    pub include_pages: Option<bool>,
 }
 
 /// 没有规则文件时的默认扫描组：站点画像里 `kind = Blog` 的内容根。
@@ -102,6 +107,7 @@ pub fn default_groups(root: &Path) -> Vec<ScanGroup> {
                 default_folder: None,
                 folder_keywords: BTreeMap::new(),
                 remote_policy: RemotePolicy::Allow,
+                include_pages: None,
             }
         })
         .collect()
@@ -308,6 +314,7 @@ fn normalize_groups(groups: &[ScanGroup]) -> Result<Vec<ScanGroup>> {
             default_folder,
             folder_keywords,
             remote_policy: group.remote_policy,
+            include_pages: group.include_pages,
         });
     }
     Ok(out)

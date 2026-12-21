@@ -8,7 +8,7 @@ use std::path::Path;
 
 use super::config::normalize_relative;
 use super::image;
-use super::resolve::{is_image_name, join_url, url_for_path};
+use super::resolve::{is_cover_candidate, is_image_name, join_url, url_for_path};
 use super::{CoverImage, ScanGroup};
 use crate::assets::AssetDir;
 
@@ -63,7 +63,9 @@ pub(crate) fn derive_folders(
     let mut out: Vec<FolderDef> = Vec::new();
     for asset in assets {
         let base = asset.path.trim_end_matches('/').to_string();
-        if root.join(&base).is_dir() {
+        // 站点根目录（url 为空，如 `public` / `static`）放的是 favicon、robots 等杂项，
+        // 不作为封面文件夹；只收带 URL 前缀的图片目录（如 `static/images`）。
+        if root.join(&base).is_dir() && !asset.url.trim().is_empty() {
             add_folder(root, &mut out, base.clone(), asset.url.clone());
         }
         for sub in CONVENTION_DIRS {
@@ -117,6 +119,13 @@ pub(crate) fn list_images(root: &Path, folder: &FolderDef) -> Vec<CoverImage> {
     for (name, full) in files {
         let bytes = std::fs::metadata(&full).map(|meta| meta.len()).unwrap_or(0);
         let dims = image::size(&full);
+        if !is_cover_candidate(
+            &name,
+            dims.map(|(width, _)| width),
+            dims.map(|(_, height)| height),
+        ) {
+            continue;
+        }
         out.push(CoverImage {
             url: join_url(&folder.url, &name),
             path: format!("{}/{}", folder.path, name),
