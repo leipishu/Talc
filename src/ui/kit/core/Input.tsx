@@ -14,7 +14,8 @@ export interface InputProps {
   value?: string;
   placeholder?: string;
   size?: "sm" | "md";
-  type?: "text" | "search" | "url" | "password";
+  type?: "text" | "search" | "url" | "password" | "number";
+  style?: JSX.CSSProperties;
   disabled?: boolean;
   spellcheck?: boolean;
   autofocus?: boolean;
@@ -38,6 +39,7 @@ export function Input(props: InputProps) {
       ref={(element) => props.ref?.(element)}
       type={props.type ?? "text"}
       class={cls()}
+      style={props.style}
       value={props.value ?? ""}
       placeholder={props.placeholder ?? ""}
       disabled={props.disabled}

@@ -1,4 +1,4 @@
-import { resolveAsset } from "../../../editor/assets";
+import { assetVersionOf, resolveAsset } from "../../../editor/assets";
 import type { MessageKey } from "../../../i18n";
 import type { CoverRef, CoverStatus } from "../../../ipc";
 
@@ -33,6 +33,8 @@ export function coverSrc(cover: CoverRef | null | undefined): string | null {
 
 /** 仓库相对路径 → 本地可加载地址（封面库、候选封面用）。 */
 export function repoSrc(path: string): string {
+  // 读取资源版本号：工作台先于编辑器挂载时，等库根与静态目录前缀到位后自动重算地址。
+  assetVersionOf();
   return withRevision(resolveAsset(path, { rootRelative: true }));
 }
 

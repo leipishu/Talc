@@ -29,6 +29,9 @@ function WritePreview(props: { field: string; selection: Selection | null }) {
           "font-size": "var(--fs-meta)",
           color: "var(--text-1)",
           "word-break": "break-all",
+          padding: "3px 8px",
+          background: "var(--bg-inset)",
+          "border-radius": "var(--r-sm)",
         }}
       >
         {line()}
@@ -44,8 +47,8 @@ export function PickerFooter(props: FooterProps) {
       style={{
         display: "flex",
         "flex-direction": "column",
-        gap: "8px",
-        padding: "10px 16px 14px",
+        gap: "10px",
+        padding: "12px 18px 16px",
         "border-top": "0.5px solid var(--stroke)",
       }}
     >
@@ -58,7 +61,7 @@ export function PickerFooter(props: FooterProps) {
             </span>
           }
         >
-          <div style={{ width: "160px" }}>
+          <div style={{ width: "170px" }}>
             <Select
               value={props.field}
               options={props.fields.map((field) => ({ id: field, label: field }))}
@@ -69,18 +72,18 @@ export function PickerFooter(props: FooterProps) {
           <WritePreview field={props.field} selection={props.selection} />
         </Show>
       </div>
-      <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
+      <div style={{ display: "flex", gap: "10px", "align-items": "center" }}>
         <Show when={props.error}>
           <span style={{ "font-size": "var(--fs-meta)", color: "var(--danger)" }}>
             {props.error}
           </span>
         </Show>
-        <div style={{ "margin-left": "auto", display: "flex", gap: "8px" }}>
-          <Button size="sm" appearance="ghost" onClick={() => props.onClose()}>
+        <div style={{ "margin-left": "auto", display: "flex", gap: "10px" }}>
+          <Button size="md" appearance="ghost" onClick={() => props.onClose()}>
             {t("covers.cancel")}
           </Button>
           <Button
-            size="sm"
+            size="md"
             tone="accent"
             disabled={props.busy || !props.selection || !props.field}
             onClick={() => props.onApply()}

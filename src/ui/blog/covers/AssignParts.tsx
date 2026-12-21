@@ -3,6 +3,8 @@ import type { JSX } from "solid-js";
 import { t } from "../../../i18n";
 import type { ArticleCover, CoverIndex } from "../../../ipc";
 import { Button } from "../../kit/core/Button";
+import { Checkbox } from "../../kit/core/Checkbox";
+import { Input } from "../../kit/core/Input";
 import { CoverBadge } from "./CoverBadge";
 import { CoverThumb } from "./CoverThumb";
 import { coverSrc } from "./coverDisplay";
@@ -17,11 +19,13 @@ const clip: JSX.CSSProperties = {
 const rowStyle: JSX.CSSProperties = {
   display: "flex",
   "align-items": "center",
-  gap: "8px",
-  padding: "6px 8px",
+  gap: "10px",
+  width: "100%",
+  padding: "8px 10px",
   border: "1px solid var(--stroke)",
   "border-radius": "var(--r-md)",
   background: "var(--bg-canvas)",
+  "text-align": "left",
 };
 
 function AssignRow(props: {
@@ -32,21 +36,23 @@ function AssignRow(props: {
 }) {
   const field = () => writableField(props.index, props.article);
   return (
-    <label
+    <button
+      type="button"
+      class="ui-hit"
+      role="checkbox"
+      aria-checked={props.checked}
+      aria-disabled={!field()}
+      disabled={!field()}
       title={props.article.path}
+      onClick={() => props.onToggle()}
       style={{
         ...rowStyle,
         cursor: field() ? "pointer" : "not-allowed",
         opacity: field() ? 1 : 0.55,
       }}
     >
-      <input
-        type="checkbox"
-        checked={props.checked}
-        disabled={!field()}
-        onChange={() => props.onToggle()}
-      />
-      <div style={{ width: "48px", flex: "none" }}>
+      <Checkbox checked={props.checked} interactive={false} disabled={!field()} />
+      <div style={{ width: "56px", flex: "none" }}>
         <CoverThumb
           src={coverSrc(props.article.effective)}
           alt={props.article.title}
@@ -63,7 +69,35 @@ function AssignRow(props: {
         </div>
       </div>
       <CoverBadge status={props.article.status} />
-    </label>
+    </button>
+  );
+}
+
+function OnlyNoneToggle(props: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      class="ui-hit"
+      role="checkbox"
+      aria-checked={props.value}
+      onClick={() => props.onChange(!props.value)}
+      style={{
+        display: "inline-flex",
+        "align-items": "center",
+        gap: "6px",
+        height: "var(--ctl-h)",
+        padding: "0 10px",
+        border: "1px solid var(--stroke)",
+        "border-radius": "var(--r-md)",
+        background: "var(--bg-canvas)",
+        "font-size": "var(--fs-meta)",
+        color: "var(--text-2)",
+        cursor: "pointer",
+      }}
+    >
+      <Checkbox checked={props.value} interactive={false} />
+      {t("covers.assignOnlyNone")}
+    </button>
   );
 }
 
@@ -82,39 +116,24 @@ export function AssignTop(props: {
           "font-size": "var(--fs-meta)",
           color: "var(--text-2)",
           "word-break": "break-all",
-          padding: "6px 8px",
+          padding: "8px 10px",
           background: "var(--bg-inset)",
           "border-radius": "var(--r-sm)",
         }}
       >
         {props.label}
       </div>
-      <div style={{ display: "flex", gap: "8px", "align-items": "center", "flex-wrap": "wrap" }}>
-        <input
-          class="art-new__input"
-          style={{ flex: "1", "min-width": "140px" }}
-          placeholder={t("covers.assignSearch")}
-          aria-label={t("covers.assignSearch")}
-          value={props.query}
-          onInput={(event) => props.onQuery(event.currentTarget.value)}
-        />
-        <label
-          style={{
-            display: "flex",
-            gap: "6px",
-            "align-items": "center",
-            "font-size": "var(--fs-meta)",
-            color: "var(--text-2)",
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={props.onlyNone}
-            onChange={(event) => props.onOnlyNone(event.currentTarget.checked)}
+      <div style={{ display: "flex", gap: "10px", "align-items": "center", "flex-wrap": "wrap" }}>
+        <div style={{ flex: "1", "min-width": "160px" }}>
+          <Input
+            value={props.query}
+            placeholder={t("covers.assignSearch")}
+            onInput={props.onQuery}
+            style={{ width: "100%" }}
           />
-          {t("covers.assignOnlyNone")}
-        </label>
-        <Button size="sm" appearance="ghost" onClick={() => props.onSelectAll()}>
+        </div>
+        <OnlyNoneToggle value={props.onlyNone} onChange={props.onOnlyNone} />
+        <Button size="md" appearance="ghost" onClick={() => props.onSelectAll()}>
           {t("covers.assignSelectAll")}
         </Button>
       </div>
@@ -141,9 +160,10 @@ export function AssignList(props: {
         style={{
           display: "flex",
           "flex-direction": "column",
-          gap: "6px",
-          "max-height": "320px",
+          gap: "8px",
+          "max-height": "340px",
           overflow: "auto",
+          padding: "2px",
         }}
       >
         <For each={props.articles}>
@@ -198,8 +218,8 @@ export function AssignFooter(props: {
       style={{
         display: "flex",
         "flex-direction": "column",
-        gap: "8px",
-        padding: "10px 16px 14px",
+        gap: "10px",
+        padding: "12px 18px 16px",
         "border-top": "0.5px solid var(--stroke)",
       }}
     >
@@ -214,12 +234,12 @@ export function AssignFooter(props: {
         </Show>
       </div>
       <AssignFailures failed={props.failed} />
-      <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
-        <Button size="sm" appearance="ghost" onClick={() => props.onClose()}>
+      <div style={{ display: "flex", gap: "10px", "justify-content": "flex-end" }}>
+        <Button size="md" appearance="ghost" onClick={() => props.onClose()}>
           {t("covers.close")}
         </Button>
         <Button
-          size="sm"
+          size="md"
           tone="accent"
           disabled={props.busy || props.count === 0}
           onClick={() => props.onApply()}

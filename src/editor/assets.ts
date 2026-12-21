@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { isDesktop } from "../ipc/desktop";
 
@@ -7,6 +8,13 @@ import { isDesktop } from "../ipc/desktop";
  *  笔记模式的外壳只需要在换库时调一次，不该为了这一行把编辑器拖进首屏。 */
 
 let assetRoot = "";
+
+/** 资源根与静态目录前缀变化时递增：封面工作台等非编辑器界面据此重新计算图片地址。 */
+const [assetVersion, setAssetVersion] = createSignal(0);
+
+export function assetVersionOf(): number {
+  return assetVersion();
+}
 
 /** 站点静态目录：`/images` → `static/images`。
  *  博客正文写的是站点根绝对路径（构建后这些目录会被摊平到站点根），
@@ -46,6 +54,7 @@ export function assetPrefixesOf(): { url: string; path: string }[] {
 
 export function setAssetRoot(root: string | null): void {
   assetRoot = (root ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  setAssetVersion((value) => value + 1);
 }
 
 export function setAssetPrefixes(
@@ -59,6 +68,7 @@ export function setAssetPrefixes(
     }))
     // 长的先试：`/images/icons` 必须排在 `/images` 前面
     .sort((left, right) => right.url.length - left.url.length);
+  setAssetVersion((value) => value + 1);
 }
 
 /** 远程地址与 data URL：不需要拼库根，也不该被当成文件路径去探测。 */

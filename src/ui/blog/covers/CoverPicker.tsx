@@ -10,7 +10,7 @@ import { NO_PRESS } from "./noPress";
 
 function PickerPreview(props: { article: ArticleCover; selection: Selection | null }) {
   return (
-    <div style={{ display: "flex", "flex-direction": "column", gap: "8px", "min-width": "0" }}>
+    <div style={{ display: "flex", "flex-direction": "column", gap: "10px", "min-width": "0" }}>
       <span style={{ "font-size": "var(--fs-meta)", color: "var(--text-3)" }}>
         {t("covers.currentCover")}
       </span>
@@ -60,9 +60,9 @@ export function CoverPicker(props: {
       <div
         style={{
           display: "grid",
-          "grid-template-columns": "240px minmax(0, 1fr)",
-          gap: "16px",
-          padding: "0 16px 12px",
+          "grid-template-columns": "260px minmax(0, 1fr)",
+          gap: "18px",
+          padding: "0 18px 14px",
         }}
       >
         <PickerPreview article={props.article} selection={picker.selection()} />

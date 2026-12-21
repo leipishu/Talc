@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { t } from "../../../i18n";
 import type { CoverImage } from "../../../ipc";
 import { Button } from "../../kit/core/Button";
+import { Input } from "../../kit/core/Input";
 import { Select } from "../../Select";
 import { CoverThumb } from "./CoverThumb";
 import { repoSrc } from "./coverDisplay";
@@ -16,8 +17,8 @@ function CandidateCard(props: { image: CoverImage; selected: boolean; onPick: ()
       style={{
         display: "flex",
         "flex-direction": "column",
-        gap: "4px",
-        padding: "5px",
+        gap: "6px",
+        padding: "6px",
         border: "1px solid var(--stroke)",
         "border-radius": "var(--r-md)",
         background: "var(--bg-canvas)",
@@ -69,9 +70,9 @@ function CandidateGrid(props: {
       <div
         style={{
           display: "grid",
-          "grid-template-columns": "repeat(auto-fill, minmax(130px, 1fr))",
-          gap: "8px",
-          "max-height": "260px",
+          "grid-template-columns": "repeat(auto-fill, minmax(140px, 1fr))",
+          gap: "10px",
+          "max-height": "300px",
           overflow: "auto",
         }}
       >
@@ -106,8 +107,8 @@ interface SourcesProps {
 /** 选择器右栏：文件夹切换、候选网格、本地上传与图床 URL。 */
 export function PickerSources(props: SourcesProps) {
   return (
-    <div style={{ display: "flex", "flex-direction": "column", gap: "10px", "min-width": "0" }}>
-      <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
+    <div style={{ display: "flex", "flex-direction": "column", gap: "12px", "min-width": "0" }}>
+      <div style={{ display: "flex", gap: "10px", "align-items": "center" }}>
         <div style={{ flex: "1", "min-width": "0" }}>
           <Select
             value={props.folder}
@@ -116,7 +117,7 @@ export function PickerSources(props: SourcesProps) {
             label={t("covers.uploadFolder")}
           />
         </div>
-        <Button size="sm" disabled={props.busy || !props.folder} onClick={() => props.onUpload()}>
+        <Button size="md" disabled={props.busy || !props.folder} onClick={() => props.onUpload()}>
           {t("covers.uploadPickOne")}
         </Button>
       </div>
@@ -125,15 +126,14 @@ export function PickerSources(props: SourcesProps) {
         selectedValue={props.selectedValue}
         onPick={props.onPick}
       />
-      <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
-        <input
-          class="art-new__input"
-          placeholder={t("covers.remoteInput")}
-          aria-label={t("covers.remoteInput")}
+      <div style={{ display: "flex", gap: "10px", "align-items": "center" }}>
+        <Input
           value={props.url}
-          onInput={(event) => props.onUrl(event.currentTarget.value)}
+          placeholder={t("covers.remoteInput")}
+          onInput={props.onUrl}
+          style={{ flex: "1", "min-width": "0" }}
         />
-        <Button size="sm" appearance="ghost" onClick={() => props.onUseUrl()}>
+        <Button size="md" appearance="ghost" onClick={() => props.onUseUrl()}>
           {t("covers.remoteUse")}
         </Button>
       </div>

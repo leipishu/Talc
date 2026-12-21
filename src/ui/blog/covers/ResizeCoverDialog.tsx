@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { t } from "../../../i18n";
 import type { CoverImage, CoverIndex } from "../../../ipc";
 import { Button } from "../../kit/core/Button";
+import { Input } from "../../kit/core/Input";
 import { Dialog } from "../../kit/overlay/Dialog";
 import { CoverThumb } from "./CoverThumb";
 import { formatBytes, repoSrc } from "./coverDisplay";
@@ -20,14 +21,11 @@ function SizeField(props: { label: string; value: number; onChange: (value: numb
       }}
     >
       <span style={{ color: "var(--text-3)" }}>{props.label}</span>
-      <input
-        class="art-new__input"
-        style={{ width: "84px" }}
+      <Input
         type="number"
-        min="16"
-        max="8192"
-        value={props.value}
-        onChange={(event) => props.onChange(Number(event.currentTarget.value))}
+        value={String(props.value)}
+        onChange={(value) => props.onChange(Number(value))}
+        style={{ width: "96px" }}
       />
     </label>
   );
@@ -50,9 +48,9 @@ function StandardSection(props: {
   onSave: () => void;
 }) {
   return (
-    <div style={{ display: "flex", "flex-direction": "column", gap: "6px" }}>
+    <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
       <SectionTitle>{t("covers.resizeStandard")}</SectionTitle>
-      <div style={{ display: "flex", gap: "10px", "align-items": "center", "flex-wrap": "wrap" }}>
+      <div style={{ display: "flex", gap: "12px", "align-items": "center", "flex-wrap": "wrap" }}>
         <SizeField label={t("covers.width")} value={props.width} onChange={props.onWidth} />
         <SizeField label={t("covers.height")} value={props.height} onChange={props.onHeight} />
         <Button size="sm" appearance="ghost" disabled={props.busy} onClick={() => props.onSave()}>
@@ -77,20 +75,20 @@ function TargetSection(props: {
   onCustom: () => void;
 }) {
   return (
-    <div style={{ display: "flex", "flex-direction": "column", gap: "6px" }}>
+    <div style={{ display: "flex", "flex-direction": "column", gap: "8px" }}>
       <SectionTitle>{t("covers.resizeTarget")}</SectionTitle>
-      <div style={{ display: "flex", gap: "10px", "align-items": "center", "flex-wrap": "wrap" }}>
+      <div style={{ display: "flex", gap: "12px", "align-items": "center", "flex-wrap": "wrap" }}>
         <SizeField label={t("covers.width")} value={props.width} onChange={props.onWidth} />
         <SizeField label={t("covers.height")} value={props.height} onChange={props.onHeight} />
         <Button
-          size="sm"
+          size="md"
           appearance="ghost"
           disabled={props.busy || !props.canStandard}
           onClick={() => props.onStandard()}
         >
           {t("covers.resizeToStandard")}
         </Button>
-        <Button size="sm" tone="accent" disabled={props.busy} onClick={() => props.onCustom()}>
+        <Button size="md" tone="accent" disabled={props.busy} onClick={() => props.onCustom()}>
           {t("covers.resizeApply")}
         </Button>
       </div>
@@ -107,8 +105,8 @@ function ResizeSummary(props: { image: CoverImage; current: CoverImage }) {
       ? `${props.current.width} × ${props.current.height}`
       : "—";
   return (
-    <div style={{ display: "flex", gap: "12px", "align-items": "center" }}>
-      <div style={{ width: "120px", flex: "none" }}>
+    <div style={{ display: "flex", gap: "14px", "align-items": "center" }}>
+      <div style={{ width: "140px", flex: "none" }}>
         <CoverThumb
           src={repoSrc(props.image.path)}
           alt={props.image.name}
@@ -177,7 +175,7 @@ export function ResizeCoverDialog(props: {
           </span>
         </Show>
         <div style={{ display: "flex", "justify-content": "flex-end" }}>
-          <Button size="sm" appearance="ghost" onClick={() => props.onClose()}>
+          <Button size="md" appearance="ghost" onClick={() => props.onClose()}>
             {t("covers.close")}
           </Button>
         </div>

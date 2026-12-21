@@ -21,7 +21,12 @@ export function UploadCoverDialog(props: {
         <h2>{t("covers.uploadTitle")}</h2>
       </header>
       <div
-        style={{ display: "flex", "flex-direction": "column", gap: "10px", padding: "0 16px 14px" }}
+        style={{
+          display: "flex",
+          "flex-direction": "column",
+          gap: "12px",
+          padding: "14px 18px 18px",
+        }}
       >
         <Select
           value={state.folder()}
@@ -32,7 +37,7 @@ export function UploadCoverDialog(props: {
         <p class="art-hint" style={{ margin: "0" }}>
           {t("covers.uploadHint")}
         </p>
-        <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
+        <div style={{ display: "flex", gap: "10px", "align-items": "center" }}>
           <Show when={state.error()}>
             <span style={{ "font-size": "var(--fs-meta)", color: "var(--danger)" }}>
               {state.error()}
@@ -43,12 +48,12 @@ export function UploadCoverDialog(props: {
               {t("covers.uploadDone", { count: state.done() })}
             </span>
           </Show>
-          <div style={{ "margin-left": "auto", display: "flex", gap: "8px" }}>
-            <Button size="sm" appearance="ghost" onClick={() => props.onClose()}>
+          <div style={{ "margin-left": "auto", display: "flex", gap: "10px" }}>
+            <Button size="md" appearance="ghost" onClick={() => props.onClose()}>
               {t("covers.close")}
             </Button>
             <Button
-              size="sm"
+              size="md"
               tone="accent"
               disabled={state.busy() || !state.folder()}
               onClick={() => void state.choose()}

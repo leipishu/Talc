@@ -25,8 +25,8 @@ export function AssignArticlesDialog(props: {
         style={{
           display: "flex",
           "flex-direction": "column",
-          gap: "10px",
-          padding: "0 16px 12px",
+          gap: "12px",
+          padding: "0 18px 14px",
           "min-height": "0",
         }}
       >

@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { t } from "../../../i18n";
 import type { CoverImage } from "../../../ipc";
 import { Button } from "../../kit/core/Button";
+import { Input } from "../../kit/core/Input";
 import { Dialog } from "../../kit/overlay/Dialog";
 import { BlockedList } from "./ManageParts";
 import { useRenameCover } from "./manageState";
@@ -32,14 +33,14 @@ export function RenameCoverDialog(props: {
         >
           {props.image.path}
         </div>
-        <input
-          class="art-new__input"
-          aria-label={t("covers.renameTitle")}
+        <Input
           value={state.name()}
-          onInput={(event) => state.setName(event.currentTarget.value)}
+          autofocus
+          onInput={state.setName}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !state.busy()) state.confirm();
           }}
+          style={{ width: "100%" }}
         />
         <p style={{ margin: 0, "font-size": "var(--fs-meta)", color: "var(--text-3)" }}>
           {t("covers.renameHint")}
@@ -50,12 +51,12 @@ export function RenameCoverDialog(props: {
           </span>
         </Show>
         <BlockedList blocked={state.blocked()} />
-        <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
-          <Button size="sm" appearance="ghost" onClick={() => props.onClose()}>
+        <div style={{ display: "flex", gap: "10px", "justify-content": "flex-end" }}>
+          <Button size="md" appearance="ghost" onClick={() => props.onClose()}>
             {t("covers.cancel")}
           </Button>
           <Button
-            size="sm"
+            size="md"
             tone="accent"
             disabled={state.busy() || !state.name().trim()}
             onClick={() => state.confirm()}

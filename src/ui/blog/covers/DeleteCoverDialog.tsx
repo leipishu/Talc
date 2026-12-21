@@ -13,7 +13,7 @@ function DeleteSummary(props: { image: CoverImage; titles: string[] }) {
   const used = () => props.image.used_by.length;
   return (
     <>
-      <div style={{ width: "120px" }}>
+      <div style={{ width: "140px" }}>
         <CoverThumb
           src={repoSrc(props.image.path)}
           alt={props.image.name}
@@ -80,11 +80,11 @@ export function DeleteCoverDialog(props: {
           </span>
         </Show>
         <BlockedList blocked={state.blocked()} />
-        <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
-          <Button size="sm" appearance="ghost" onClick={() => props.onClose()}>
+        <div style={{ display: "flex", gap: "10px", "justify-content": "flex-end" }}>
+          <Button size="md" appearance="ghost" onClick={() => props.onClose()}>
             {t("covers.cancel")}
           </Button>
-          <Button size="sm" tone="danger" disabled={state.busy()} onClick={() => state.confirm()}>
+          <Button size="md" tone="danger" disabled={state.busy()} onClick={() => state.confirm()}>
             {t("covers.deleteApply")}
           </Button>
         </div>
