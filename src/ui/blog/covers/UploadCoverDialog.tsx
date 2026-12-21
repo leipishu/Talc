@@ -5,6 +5,7 @@ import { Button } from "../../kit/core/Button";
 import { Dialog } from "../../kit/overlay/Dialog";
 import { Select } from "../../Select";
 import { useUploadCover } from "./uploadState";
+import { NO_PRESS } from "./noPress";
 
 /** 上传封面：选一个封面文件夹，把本地图片复制进去（可多选），重名自动加序号。 */
 export function UploadCoverDialog(props: {
@@ -15,7 +16,7 @@ export function UploadCoverDialog(props: {
 }) {
   const state = useUploadCover(props);
   return (
-    <Dialog label={t("covers.uploadTitle")} size="md" onClose={props.onClose}>
+    <Dialog label={t("covers.uploadTitle")} size="md" style={NO_PRESS} onClose={props.onClose}>
       <header class="sheet__head">
         <h2>{t("covers.uploadTitle")}</h2>
       </header>

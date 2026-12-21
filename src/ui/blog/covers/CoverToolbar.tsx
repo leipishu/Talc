@@ -1,10 +1,20 @@
 import { Show } from "solid-js";
+import type { JSX } from "solid-js";
 import type { CoverStatusFilter, CoverView } from "../../../app/covers";
 import { t } from "../../../i18n";
 import type { GroupInfo } from "../../../ipc";
 import { Button } from "../../kit/core/Button";
 import { Segmented } from "../../kit/core/Segmented";
 import { Select } from "../../Select";
+import { NO_PRESS } from "./noPress";
+
+const barStyle: JSX.CSSProperties = {
+  ...NO_PRESS,
+  "align-items": "center",
+  "flex-wrap": "wrap",
+  gap: "8px",
+  padding: "8px 10px 6px",
+};
 
 interface FilterProps {
   group: string;
@@ -78,10 +88,7 @@ interface ToolbarProps extends FilterProps {
 /** 工作台顶栏：视图切换、筛选、重扫。 */
 export function CoverToolbar(props: ToolbarProps) {
   return (
-    <div
-      class="art-new"
-      style={{ "align-items": "center", "flex-wrap": "wrap", gap: "8px", padding: "8px 10px 6px" }}
-    >
+    <div class="art-new" style={barStyle}>
       <span style={{ "font-size": "var(--fs-ui-lg)", "font-weight": 500, color: "var(--text-1)" }}>
         {t("covers.title")}
       </span>

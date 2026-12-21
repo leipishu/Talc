@@ -8,6 +8,7 @@ import { CoverToolbar } from "./CoverToolbar";
 import { coverError, coverIndex, coverIndexRoot, coverLoading, loadCovers } from "./coverStore";
 import { refuseText, removeOne, setIncludePages, togglePin } from "./coverActions";
 import { resolveFocus } from "./coverRules";
+import { NO_PRESS } from "./noPress";
 import { WorkbenchDialogsHost, type AssignTarget } from "./WorkbenchDialogs";
 
 function joinPath(root: string, relative: string): string {
@@ -185,7 +186,7 @@ export function CoverWorkbench(props: { root: string }) {
         pagesShown={pagesShownOf(customGroups())}
         onTogglePages={() => togglePages(props.root, customGroups())}
       />
-      <div class="art-list">
+      <div class="art-list" style={NO_PRESS}>
         <CoverBody
           data={index()}
           view={state.view()}

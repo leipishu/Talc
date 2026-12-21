@@ -6,6 +6,7 @@ import { PickerFooter } from "./PickerFooter";
 import { PickerSources } from "./PickerSources";
 import { createCoverPicker } from "./pickerController";
 import { selectionOfImage, type Selection } from "./pickerState";
+import { NO_PRESS } from "./noPress";
 
 function PickerPreview(props: { article: ArticleCover; selection: Selection | null }) {
   return (
@@ -52,7 +53,7 @@ export function CoverPicker(props: {
   const title = () => t("covers.pickerTitle", { title: props.article.title || props.article.path });
 
   return (
-    <Dialog label={title()} size="wide" onClose={props.onClose}>
+    <Dialog label={title()} size="wide" style={NO_PRESS} onClose={props.onClose}>
       <header class="sheet__head">
         <h2>{title()}</h2>
       </header>

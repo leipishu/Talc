@@ -6,6 +6,7 @@ import { t } from "../../../i18n";
 import { isDesktop } from "../../../ipc";
 import { Button } from "../../kit/core/Button";
 import { coverIndex, coverIndexRoot, coverLoading, loadCovers } from "./coverStore";
+import { NO_PRESS } from "./noPress";
 
 interface Counts {
   total: number;
@@ -84,7 +85,7 @@ export function CoverPanel() {
 
   return (
     <Show when={root()} fallback={<p class="art-hint">{t("covers.panel.noRepo")}</p>}>
-      <div class="art-list">
+      <div class="art-list" style={NO_PRESS}>
         <div
           style={{ display: "flex", "flex-direction": "column", gap: "10px", padding: "8px 6px" }}
         >

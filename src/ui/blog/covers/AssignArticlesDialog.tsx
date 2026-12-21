@@ -3,6 +3,7 @@ import type { CoverIndex } from "../../../ipc";
 import { Dialog } from "../../kit/overlay/Dialog";
 import { AssignFooter, AssignList, AssignTop } from "./AssignParts";
 import { togglePath, toggleVisible, useAssignDialog } from "./assignState";
+import { NO_PRESS } from "./noPress";
 
 /** 把一张封面批量分配给文章：先选文章，再写入各自的封面字段，逐条带回结果。 */
 export function AssignArticlesDialog(props: {
@@ -16,7 +17,7 @@ export function AssignArticlesDialog(props: {
   const state = useAssignDialog(props);
 
   return (
-    <Dialog label={t("covers.assignTitle")} size="lg" onClose={props.onClose}>
+    <Dialog label={t("covers.assignTitle")} size="lg" style={NO_PRESS} onClose={props.onClose}>
       <header class="sheet__head">
         <h2>{t("covers.assignTitle")}</h2>
       </header>
