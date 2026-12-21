@@ -83,6 +83,8 @@ export interface DialogProps {
   place?: "center" | "top";
   /** 追加在 .ui-dialog 上的布局类（各弹窗自己的内部结构） */
   class?: string;
+  /** 追加在弹窗面板上的内联样式（例如局部覆盖 `--press-scale`）。 */
+  style?: JSX.CSSProperties;
   children: JSX.Element;
 }
 
@@ -112,6 +114,7 @@ export function Dialog(props: DialogProps) {
         <div
           ref={panel}
           class={cls()}
+          style={props.style}
           role="dialog"
           aria-modal="true"
           aria-label={props.label}

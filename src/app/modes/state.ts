@@ -264,7 +264,13 @@ function rememberRoot(id: ModeId): void {
 export function tabName(tab: TabState): string {
   // 虚拟标签没有文件名，标题按种类走文案
   if (tab.virtual) {
-    return t(tab.virtual.kind === "console" ? "console.title" : "preview.title");
+    const title =
+      tab.virtual.kind === "console"
+        ? "console.title"
+        : tab.virtual.kind === "preview"
+          ? "preview.title"
+          : "covers.title";
+    return t(title);
   }
   if (!tab.path) return "未命名.md";
   const parts = tab.path.split(/[\\/]/);

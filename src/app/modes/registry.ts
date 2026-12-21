@@ -5,6 +5,7 @@ import {
   IconChecklist,
   IconGit,
   IconGlobe,
+  IconImage,
   IconList,
   IconNote,
   IconPen,
@@ -34,6 +35,7 @@ const SimpleWorkspace = Async("chunk:simple", chunk.simpleWorkspace, workspaceFa
 
 const ArticleLibrary = Async("chunk:articles", chunk.articleLibrary);
 const ArticleSearch = Async("chunk:search", chunk.articleSearch);
+const CoverPanel = Async("chunk:cover-panel", chunk.coverPanel);
 const Outline = Async("chunk:outline", chunk.outline);
 const GitPanel = Async("chunk:git", chunk.gitPanel);
 const SitePanel = Async("chunk:site", chunk.sitePanel);
@@ -65,6 +67,14 @@ export const MODES: Record<ModeId, ModeDef> = {
         },
         icon: IconNote,
         Panel: ArticleLibrary,
+      },
+      {
+        id: "covers",
+        get label() {
+          return t("tool.covers");
+        },
+        icon: IconImage,
+        Panel: CoverPanel,
       },
       {
         id: "search",

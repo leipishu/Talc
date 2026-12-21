@@ -17,9 +17,10 @@ import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
 import { AutoComplete } from "../AutoComplete";
 import { ChipInput } from "../ChipInput";
-import { IconPlus, IconX } from "../icons";
+import { IconImage, IconPlus, IconX } from "../icons";
 import { Button } from "../kit/core/Button";
 import { WordCountButton } from "../wordCount/WordCountButton";
+import { coverJump } from "./coverJump";
 
 function asText(value: FieldValue | undefined): string {
   if (value === undefined) return "";
@@ -38,6 +39,8 @@ function isOn(value: FieldValue | undefined): boolean {
 interface RowProps {
   label: string;
   onRemove?: () => void;
+  /** 封面字段：跳到封面工作台并定位当前文章。 */
+  onCover?: () => void;
   children: JSX.Element;
 }
 
@@ -49,6 +52,13 @@ function Row(props: RowProps) {
       </span>
       <div class="props__val props__val--inline">
         <div class="props__control">{props.children}</div>
+        <Show when={props.onCover}>
+          {(open) => (
+            <button class="props__del" title={t("covers.openFromProps")} onClick={open()}>
+              <IconImage size={11} />
+            </button>
+          )}
+        </Show>
         <Show when={props.onRemove}>
           {(remove) => (
             <button class="props__del" title={t("props.remove")} onClick={remove()}>
@@ -198,12 +208,18 @@ interface FieldWriter {
   drop: (key: string) => void;
 }
 
-function FieldRow(props: { spec: FieldSpec; writer: FieldWriter; removable: boolean }) {
+function FieldRow(props: {
+  spec: FieldSpec;
+  writer: FieldWriter;
+  removable: boolean;
+  onCover?: () => void;
+}) {
   const label = () => (props.spec.label ? t(props.spec.label) : props.spec.key);
   return (
     <Row
       label={label()}
       onRemove={props.removable ? () => props.writer.drop(props.spec.key) : undefined}
+      onCover={props.onCover}
     >
       <Control
         spec={props.spec}
@@ -214,11 +230,15 @@ function FieldRow(props: { spec: FieldSpec; writer: FieldWriter; removable: bool
   );
 }
 
-function ExtraRows(props: { keys: string[]; writer: FieldWriter }) {
+function ExtraRows(props: {
+  keys: string[];
+  writer: FieldWriter;
+  onCover: (key: string) => (() => void) | undefined;
+}) {
   return (
     <For each={props.keys}>
       {(key) => (
-        <Row label={key} onRemove={() => props.writer.drop(key)}>
+        <Row label={key} onRemove={() => props.writer.drop(key)} onCover={props.onCover(key)}>
           <Control
             spec={{ key, kind: "text" }}
             value={props.writer.read(key)}
@@ -242,6 +262,16 @@ function EmptyState(props: { onCreate: () => void }) {
   );
 }
 
+/** 还没有 front-matter 时按正文一级标题建一份最小属性。 */
+function createFrontMatter(pane: LeafId, text: string): void {
+  const body = splitFrontMatter(text).body;
+  const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.trim();
+  replaceDocIn(
+    pane,
+    `---\ntitle: ${heading ?? t("meta.titlePlaceholder")}\ndate: ${nowStamp()}\n---\n\n${body.trimStart()}`,
+  );
+}
+
 /** front-matter 的表单本体：两栏属性条与笔记右栏共用这一份。
  *  pane 决定改哪一篇：副栏的表单不能写到主栏去。 */
 export function PropsForm(props: { leafId?: LeafId }) {
@@ -250,13 +280,12 @@ export function PropsForm(props: { leafId?: LeafId }) {
   const text = () => paneText(ctx.id, pane());
   const site = () => vault()?.site?.id ?? null;
   const front = () => splitFrontMatter(text());
-
   const writer: FieldWriter = {
     read: (key) => readField(text(), key),
     write: (key, next) => replaceDocIn(pane(), setField(text(), key, next)),
     drop: (key) => replaceDocIn(pane(), removeField(text(), key)),
   };
-
+  const cover = (key: string) => coverJump(ctx.id, ctx.session.root, pane(), key);
   const specs = () => fieldsForSite(site());
   const fields = () => fieldsOf(text());
   const known = () => new Set(specs().map((spec) => spec.key));
@@ -271,28 +300,29 @@ export function PropsForm(props: { leafId?: LeafId }) {
     specs()
       .filter((spec) => !present().has(spec.key))
       .map((spec) => spec.key);
-
-  const create = () => {
-    const heading = /^#\s+(.+)$/m.exec(front().body)?.[1]?.trim();
-    replaceDocIn(
-      pane(),
-      `---\ntitle: ${heading ?? t("meta.titlePlaceholder")}\ndate: ${nowStamp()}\n---\n\n${front().body.trimStart()}`,
-    );
-  };
-
   return (
     <div class="props" onKeyDown={(event) => undoKey(pane(), event)}>
-      <Show when={front().present} fallback={<EmptyState onCreate={create} />}>
+      <Show
+        when={front().present}
+        fallback={<EmptyState onCreate={() => createFrontMatter(pane(), text())} />}
+      >
         <For each={core()}>
-          {(spec) => <FieldRow spec={spec} writer={writer} removable={spec.key !== "title"} />}
+          {(spec) => (
+            <FieldRow
+              spec={spec}
+              writer={writer}
+              removable={spec.key !== "title"}
+              onCover={cover(spec.key)}
+            />
+          )}
         </For>
 
         <Show when={optional().length + extra().length > 0}>
           <div class="props__sub">{t("meta.other")}</div>
           <For each={optional()}>
-            {(spec) => <FieldRow spec={spec} writer={writer} removable />}
+            {(spec) => <FieldRow spec={spec} writer={writer} removable onCover={cover(spec.key)} />}
           </For>
-          <ExtraRows keys={extra()} writer={writer} />
+          <ExtraRows keys={extra()} writer={writer} onCover={cover} />
         </Show>
 
         <AddField keys={addable()} onAdd={(key) => writer.write(key, "")} />

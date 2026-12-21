@@ -6,6 +6,11 @@ export { cycleTheme, setTheme, theme };
 export type { ThemeName };
 
 export const [toastText, setToastText] = createSignal("");
+/** 提示条上的可选动作（如「撤销」）；没有动作时为 null。 */
+export const [toastAction, setToastAction] = createSignal<{
+  label: string;
+  run: () => void;
+} | null>(null);
 /** 正文顶部属性条的展开态：标题栏的文件名按钮、快捷键、Esc 都操作它。 */
 export const [propsOpen, setPropsOpen] = createSignal(false);
 /** 副栏的属性条单独开合：两栏是两套编辑器，展开状态不该互相牵连 */
@@ -43,8 +48,23 @@ export function consumeNotesIntent(): NotesIntent | null {
 
 let toastTimer: number | undefined;
 
+function armToast(ms: number): void {
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    setToastText("");
+    setToastAction(null);
+  }, ms);
+}
+
 export function showToast(message: string): void {
   setToastText(message);
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => setToastText(""), 1900);
+  setToastAction(null);
+  armToast(1900);
+}
+
+/** 带动作的提示：留更久，让用户来得及点「撤销」。 */
+export function showActionToast(message: string, label: string, run: () => void): void {
+  setToastText(message);
+  setToastAction({ label, run });
+  armToast(6000);
 }

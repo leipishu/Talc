@@ -25,6 +25,7 @@ import { requireDesktop } from "./desktop";
 export { isDesktop, DesktopOnlyError } from "./desktop";
 export * from "./assoc";
 export * from "./assets";
+export * from "./covers";
 export * from "./git";
 export * from "./open";
 

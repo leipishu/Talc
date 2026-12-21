@@ -23,34 +23,34 @@ corrected as part of the change.
 
 ## Directory responsibilities (per code)
 
-| Path                                   | Responsibility                                                                                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/`                             | App assembly, global state, shortcuts, document-open flow                                                                                                                 |
-| `src/app/modes/`                       | Mode registry and sessions: independent state for blog / notes / simple                                                                                                   |
-| `src/layout/`                          | Pane layout tree (pure functions) and splitters; shared by blog and notes                                                                                                 |
-| `src/editor/`                          | CodeMirror 6 integration, decoration layers, three views, live preview                                                                                                    |
-| `src/editor/copy/`                     | Selection-to-clipboard conversion (plain text / Word-compatible HTML) and copy/cut capture                                                                                |
-| `src/preview/`                         | Markdown rendering and preview container                                                                                                                                  |
-| `src/ui/`                              | Shell, panels, mode workspaces; `src/ui/git/` holds Git-specific components                                                                                               |
-| `src/notes/index/`                     | Front-end layer of the notes index: state, query facade, local link resolution                                                                                            |
-| `src/notes/graph/`                     | Graph: worker force layout, canvas drawing, filtering, position cache                                                                                                     |
-| `src/notes/daily/`                     | Daily-note paths, template variable expansion; pure string work, no disk I/O                                                                                              |
-| `src/notes/snapshots/`                 | History: list, preview, restore (restore does not write to disk directly)                                                                                                 |
-| `src/ext/`                             | Extension blocks: math / Mermaid / whiteboard rendering, flag reads, hydration                                                                                            |
-| `src/ui/ext/`                          | Visual editors for extension blocks (math / diagram / whiteboard panels)                                                                                                  |
-| `src/ipc/`                             | Typed boundary with Rust; the **only** place allowed to call `invoke`                                                                                                     |
-| `src/doc/`、`src/i18n/`、`src/styles/` | Front-matter, bilingual dictionaries, design tokens                                                                                                                       |
-| `src-tauri/src/commands/`              | Tauri command layer: 10 files (`vault` / `git` / `site` / `notes` / `assoc` / `dev` / `open` / `export` / `export_pdf` / `export_remote`); validation and forwarding only |
-| `src-tauri/crates/`                    | All business logic; independently compilable and unit-testable                                                                                                            |
-| `src-tauri/crates/talc-index`          | Notes index: parsing, link resolution, queries, replacement, rename propagation, graph                                                                                    |
-| `src-tauri/crates/talc-vault`          | File tree, read/write, trash, attachments, snapshots (`.talc/snapshots`)                                                                                                  |
-| `src-tauri/crates/talc-watch`          | Vault-level file watching with 300 ms debounce; knows nothing about the index                                                                                             |
-| `src-tauri/crates/talc-assoc`          | `.md` file association: registry read/write and status queries; Windows only                                                                                              |
-| `src-tauri/crates/talc-converter`      | Export converters: HTML / DOCX / XLSX / PDF output                                                                                                                        |
-| `src-tauri/crates/talc-job`            | Cancellable background jobs and progress events                                                                                                                           |
-| `src-tauri/crates/talc-dev`            | Site dev server process and local preview proxy                                                                                                                           |
-| `src-tauri/crates/talc-open`           | Opening files in the desktop shell from the OS file manager                                                                                                               |
-| `src-tauri/windows/`                   | NSIS installer hooks: file-association checkbox and its registry writes / cleanup                                                                                         |
+| Path                                   | Responsibility                                                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/app/`                             | App assembly, global state, shortcuts, document-open flow                                                                                                                            |
+| `src/app/modes/`                       | Mode registry and sessions: independent state for blog / notes / simple                                                                                                              |
+| `src/layout/`                          | Pane layout tree (pure functions) and splitters; shared by blog and notes                                                                                                            |
+| `src/editor/`                          | CodeMirror 6 integration, decoration layers, three views, live preview                                                                                                               |
+| `src/editor/copy/`                     | Selection-to-clipboard conversion (plain text / Word-compatible HTML) and copy/cut capture                                                                                           |
+| `src/preview/`                         | Markdown rendering and preview container                                                                                                                                             |
+| `src/ui/`                              | Shell, panels, mode workspaces; `src/ui/git/` holds Git-specific components                                                                                                          |
+| `src/notes/index/`                     | Front-end layer of the notes index: state, query facade, local link resolution                                                                                                       |
+| `src/notes/graph/`                     | Graph: worker force layout, canvas drawing, filtering, position cache                                                                                                                |
+| `src/notes/daily/`                     | Daily-note paths, template variable expansion; pure string work, no disk I/O                                                                                                         |
+| `src/notes/snapshots/`                 | History: list, preview, restore (restore does not write to disk directly)                                                                                                            |
+| `src/ext/`                             | Extension blocks: math / Mermaid / whiteboard rendering, flag reads, hydration                                                                                                       |
+| `src/ui/ext/`                          | Visual editors for extension blocks (math / diagram / whiteboard panels)                                                                                                             |
+| `src/ipc/`                             | Typed boundary with Rust; the **only** place allowed to call `invoke`                                                                                                                |
+| `src/doc/`、`src/i18n/`、`src/styles/` | Front-matter, bilingual dictionaries, design tokens                                                                                                                                  |
+| `src-tauri/src/commands/`              | Tauri command layer: 11 files (`vault` / `git` / `site` / `covers` / `notes` / `assoc` / `dev` / `open` / `export` / `export_pdf` / `export_remote`); validation and forwarding only |
+| `src-tauri/crates/`                    | All business logic; independently compilable and unit-testable                                                                                                                       |
+| `src-tauri/crates/talc-index`          | Notes index: parsing, link resolution, queries, replacement, rename propagation, graph                                                                                               |
+| `src-tauri/crates/talc-vault`          | File tree, read/write, trash, attachments, snapshots (`.talc/snapshots`)                                                                                                             |
+| `src-tauri/crates/talc-watch`          | Vault-level file watching with 300 ms debounce; knows nothing about the index                                                                                                        |
+| `src-tauri/crates/talc-assoc`          | `.md` file association: registry read/write and status queries; Windows only                                                                                                         |
+| `src-tauri/crates/talc-converter`      | Export converters: HTML / DOCX / XLSX / PDF output                                                                                                                                   |
+| `src-tauri/crates/talc-job`            | Cancellable background jobs and progress events                                                                                                                                      |
+| `src-tauri/crates/talc-dev`            | Site dev server process and local preview proxy                                                                                                                                      |
+| `src-tauri/crates/talc-open`           | Opening files in the desktop shell from the OS file manager                                                                                                                          |
+| `src-tauri/windows/`                   | NSIS installer hooks: file-association checkbox and its registry writes / cleanup                                                                                                    |
 
 ## Non-negotiable architectural constraints
 

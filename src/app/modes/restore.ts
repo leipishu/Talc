@@ -88,11 +88,13 @@ export function project(tab: TabState | null) {
   };
 }
 
-/** 只认这两种 kind：旧数据、手工改坏的记录都当普通标签处理。 */
+/** 只认这三种 kind：旧数据、手工改坏的记录都当普通标签处理。 */
 function virtualOf(raw: Partial<TabState>): TabState["virtual"] {
   const value = raw.virtual;
   if (!value) return undefined;
-  if (value.kind !== "console" && value.kind !== "preview") return undefined;
+  if (value.kind !== "console" && value.kind !== "preview" && value.kind !== "covers") {
+    return undefined;
+  }
   if (typeof value.key !== "string") return undefined;
   return { kind: value.kind, key: value.key };
 }

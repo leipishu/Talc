@@ -24,6 +24,8 @@ error_codes! {
     ARTICLE_UNWRITABLE => "article.unwritable",
     ASSOC_FAILED => "assoc.failed",
     ASSOC_UNSUPPORTED => "assoc.unsupported",
+    COVER_CONFIG_INVALID => "cover.config_invalid",
+    COVER_UNWRITABLE => "cover.unwritable",
     DEV_PROXY_FAILED => "dev.proxy_failed",
     DEV_SPAWN_FAILED => "dev.spawn_failed",
     EXPORT_FAILED => "export.failed",

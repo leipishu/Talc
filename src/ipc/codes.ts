@@ -7,6 +7,8 @@ export const ERROR_CODES = [
   "article.unwritable",
   "assoc.failed",
   "assoc.unsupported",
+  "cover.config_invalid",
+  "cover.unwritable",
   "dev.proxy_failed",
   "dev.spawn_failed",
   "export.failed",

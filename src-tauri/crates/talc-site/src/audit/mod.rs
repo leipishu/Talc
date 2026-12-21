@@ -6,6 +6,8 @@
 //! 文案不在 Rust 里：`code` 是稳定的点分标识，界面翻 `site.issue.<code>`，
 //! `detail` 只放具体的键名或文件名。
 
+mod covers;
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests;
@@ -389,5 +391,6 @@ pub fn check_site(root: &Path) -> Vec<SiteIssue> {
         _ => {}
     }
 
+    covers::check_covers(root, &mut out);
     out
 }

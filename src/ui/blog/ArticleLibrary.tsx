@@ -1,5 +1,6 @@
 import { Show, createSignal } from "solid-js";
 import { openFolder, readInto } from "../../app/document";
+import { openCovers } from "../../app/covers";
 import { useMode } from "../../app/modes/context";
 import { focusPane, paneTab, sessions } from "../../app/modes/store";
 import { t } from "../../i18n";
@@ -77,6 +78,30 @@ function NewArticleRow(props: { onCreate: (title: string) => void }) {
   );
 }
 
+function LibraryTools(props: { view: string; onToggle: () => void; onCovers: () => void }) {
+  return (
+    <div class="art-new">
+      <Button
+        size="sm"
+        appearance="ghost"
+        on={props.view === "dir"}
+        title={t("article.viewHint")}
+        onClick={props.onToggle}
+      >
+        {props.view === "dir" ? t("article.byDir") : t("article.byStatus")}
+      </Button>
+      <Button
+        size="sm"
+        appearance="ghost"
+        title={t("covers.openCurrentHint")}
+        onClick={props.onCovers}
+      >
+        {t("covers.openCover")}
+      </Button>
+    </div>
+  );
+}
+
 /** 文章库：新建一行 + 虚拟滚动的文章列表。
  *  列表本身在 `LibraryList` 里，这里只负责数据源与"新建"动作。 */
 export function ArticleLibrary() {
@@ -89,6 +114,14 @@ export function ArticleLibrary() {
   const openSource = (relative: string) => {
     const root = ctx.session.root;
     if (root) void readInto(join(root, relative));
+  };
+  const relativeCurrent = () => {
+    const root = ctx.session.root;
+    const path = current();
+    if (!root || !path) return null;
+    const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+    const target = path.replace(/\\/g, "/");
+    return target.startsWith(`${base}/`) ? target.slice(base.length + 1) : null;
   };
   // 打开态跟着焦点栏：分屏时在哪一栏写作，列表里就强调哪一篇
   const current = () => {
@@ -111,17 +144,14 @@ export function ArticleLibrary() {
       }
     >
       <NewArticleRow onCreate={(title) => void create(title)} />
-      <div class="art-new">
-        <Button
-          size="sm"
-          appearance="ghost"
-          on={view() === "dir"}
-          title={t("article.viewHint")}
-          onClick={toggleView}
-        >
-          {view() === "dir" ? t("article.byDir") : t("article.byStatus")}
-        </Button>
-      </div>
+      <LibraryTools
+        view={view()}
+        onToggle={toggleView}
+        onCovers={() => {
+          const root = ctx.session.root;
+          if (root) openCovers(root, { article: relativeCurrent() ?? undefined });
+        }}
+      />
       <Show
         when={view() === "dir"}
         fallback={<LibraryList lib={lib} current={current()} onOpen={open} />}
