@@ -5,7 +5,7 @@ import { useMode } from "../../app/modes/context";
 import { focusPane, paneTab, sessions } from "../../app/modes/store";
 import { t } from "../../i18n";
 import type { ModeContextValue } from "../../app/modes/context";
-import { showToast } from "../../app/store";
+import { bumpFs, showToast } from "../../app/store";
 import { nowStamp } from "../../doc/frontmatter";
 import { newArticle, type Article } from "../../ipc";
 import { blogConfig, updateBlogConfig } from "../../app/blogConfig";
@@ -39,7 +39,8 @@ function makeActions(ctx: ModeContextValue, lib: ReturnType<typeof useLibrary>) 
         config.articleDir || undefined,
         config.draft,
       );
-      await lib.refetch();
+      // 通知磁盘版本变化：文章库与封面索引都跟着 fsRev 刷新，新文章才会出现在封面工作台里
+      bumpFs();
       await lib.refetchStatus();
       await readInto(path);
       showToast("已创建");

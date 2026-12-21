@@ -1,8 +1,10 @@
+import { createEffect } from "solid-js";
 import { t } from "../../../i18n";
 import type { CoverIndex } from "../../../ipc";
 import { Dialog } from "../../kit/overlay/Dialog";
 import { AssignFooter, AssignList, AssignTop } from "./AssignParts";
 import { togglePath, toggleVisible, useAssignDialog } from "./assignState";
+import { loadCovers } from "./coverStore";
 import { NO_PRESS } from "./noPress";
 
 /** 把一张封面批量分配给文章：先选文章，再写入各自的封面字段，逐条带回结果。 */
@@ -15,6 +17,10 @@ export function AssignArticlesDialog(props: {
   onDone: () => void;
 }) {
   const state = useAssignDialog(props);
+  // 每次打开都强制重扫：应用打开后新建的文章不在缓存的索引里，不重扫这里就选不到
+  createEffect(() => {
+    void loadCovers(props.root, true);
+  });
 
   return (
     <Dialog label={t("covers.assignTitle")} size="lg" style={NO_PRESS} onClose={props.onClose}>
