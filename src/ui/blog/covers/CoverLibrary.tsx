@@ -134,9 +134,6 @@ function LibraryTabs(props: {
 }) {
   return (
     <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap", "align-items": "center" }}>
-      <span style={{ "font-size": "var(--fs-ui)", "font-weight": 500, color: "var(--text-1)" }}>
-        {t("covers.coverLibrary")}
-      </span>
       <Button
         size="sm"
         appearance="ghost"

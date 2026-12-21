@@ -1661,7 +1661,6 @@
   "covers.noCover": "No cover",
   "covers.previewFailed": "Preview unavailable",
   "covers.recommendFolder": "Suggested folder",
-  "covers.folderScores": "Folder scores",
   "covers.candidates": "Cover candidates",
   "covers.usedBy": "Used by {count}",
   "covers.unused": "Unused",
@@ -1674,7 +1673,6 @@
   "covers.emptyLibrary": "No images in the cover folders yet",
   "covers.emptyFolder": "This folder has no images yet",
   "covers.selectCover": "Select a cover to see its articles",
-  "covers.score": "{score} pts",
   "covers.sourceKind": "Source",
   "covers.source.local": "Local",
   "covers.source.remote": "Remote",
@@ -1686,12 +1684,6 @@
   "covers.folder": "Cover folder",
   "covers.remoteHost": "Host",
   "covers.remoteUrl": "Image URL",
-  "covers.reason.tag": "Tag match: {terms}",
-  "covers.reason.keyword": "Keyword match: {terms}",
-  "covers.reason.section": "Folder affinity: {terms}",
-  "covers.reason.usage": "Used by similar articles: {terms}",
-  "covers.reason.pin": "Pinned to this folder",
-  "covers.reason.other": "Other signal",
   "covers.panel.summary": "{articles} articles · {missing} without cover · {broken} broken",
   "covers.panel.open": "Open cover workbench",
   "covers.panel.byCover": "Browse by cover",
@@ -1757,5 +1749,8 @@
   "covers.pin": "Pin this folder",
   "covers.unpin": "Unpin",
   "covers.pinned": "Pinned to this folder",
-  "covers.unpinned": "Unpinned"
+  "covers.unpinned": "Unpinned",
+  "covers.openFromProps": "Open in cover workbench",
+  "covers.showPages": "Show pages",
+  "covers.showPagesHint": "Custom sites manage posts only by default; turn on to include pages"
 }

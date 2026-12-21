@@ -70,6 +70,9 @@ interface ToolbarProps extends FilterProps {
   onView: (view: CoverView) => void;
   onRefresh: () => void;
   onUpload: () => void;
+  pagesAvailable: boolean;
+  pagesShown: boolean;
+  onTogglePages: () => void;
 }
 
 /** 工作台顶栏：视图切换、筛选、重扫。 */
@@ -93,6 +96,17 @@ export function CoverToolbar(props: ToolbarProps) {
         ]}
         onPick={props.onView}
       />
+      <Show when={props.pagesAvailable}>
+        <Button
+          size="sm"
+          appearance="ghost"
+          on={props.pagesShown}
+          title={t("covers.showPagesHint")}
+          onClick={() => props.onTogglePages()}
+        >
+          {t("covers.showPages")}
+        </Button>
+      </Show>
       <Show when={props.view === "articles"}>
         <CoverFilters
           group={props.group}

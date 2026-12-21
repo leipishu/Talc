@@ -1,3 +1,4 @@
+import type { CoverStatusFilter, CoverView } from "../../../app/covers";
 import type { ArticleCover, CoverImage, CoverIndex } from "../../../ipc";
 
 /** 封面相关的纯函数规则：不依赖 i18n、Solid 或 Tauri，单测直接覆盖。 */
@@ -68,4 +69,38 @@ export function filterAssignable(
     if (!text) return true;
     return [article.title, article.path, ...article.tags].join("\n").toLowerCase().includes(text);
   });
+}
+
+export interface FocusInput {
+  view?: CoverView;
+  group?: string;
+  status?: CoverStatusFilter;
+  query?: string;
+  article?: string;
+  folder?: string;
+  cover?: string;
+}
+
+export interface ResolvedFocus {
+  view: CoverView | null;
+  group: string;
+  status: CoverStatusFilter;
+  query: string;
+  folder: string;
+  article: string | null;
+  cover: string | null;
+}
+
+/** 每次从外部定位都把筛选归位到默认值，避免上一次的「只看失效 / 只看无封面」残留。 */
+export function resolveFocus(focus: FocusInput): ResolvedFocus {
+  const view = focus.view ?? (focus.article ? "articles" : focus.cover ? "covers" : null);
+  return {
+    view,
+    group: focus.group ?? "all",
+    status: focus.status ?? "all",
+    query: focus.query ?? "",
+    folder: focus.folder ?? "all",
+    article: focus.article ?? null,
+    cover: focus.cover ?? null,
+  };
 }

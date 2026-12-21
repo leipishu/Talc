@@ -5,62 +5,7 @@ import { Button } from "../../kit/core/Button";
 import { CoverBadge } from "./CoverBadge";
 import { MetaRow } from "./CoverMeta";
 import { CoverThumb } from "./CoverThumb";
-import { coverSrc, formatBytes, reasonText, repoSrc } from "./coverDisplay";
-
-function FolderScores(props: { article: ArticleCover }) {
-  return (
-    <Show when={props.article.folder_scores.length > 0}>
-      <div style={{ display: "flex", "flex-direction": "column", gap: "6px" }}>
-        <span style={{ "font-size": "var(--fs-meta)", color: "var(--text-3)" }}>
-          {t("covers.folderScores")}
-        </span>
-        <For each={props.article.folder_scores.slice(0, 5)}>
-          {(item) => (
-            <div
-              style={{
-                display: "flex",
-                "flex-direction": "column",
-                gap: "2px",
-                padding: "6px 8px",
-                background: "var(--bg-inset)",
-                "border-radius": "var(--r-sm)",
-              }}
-            >
-              <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
-                <span
-                  title={item.folder}
-                  style={{
-                    flex: "1",
-                    "min-width": "0",
-                    overflow: "hidden",
-                    "text-overflow": "ellipsis",
-                    "white-space": "nowrap",
-                    "font-size": "var(--fs-meta)",
-                    color: "var(--text-1)",
-                  }}
-                >
-                  {item.folder}
-                </span>
-                <span
-                  style={{ flex: "none", "font-size": "var(--fs-meta)", color: "var(--text-2)" }}
-                >
-                  {t("covers.score", { score: item.score })}
-                </span>
-              </div>
-              <For each={item.reasons}>
-                {(reason) => (
-                  <span style={{ "font-size": "var(--fs-meta)", color: "var(--text-3)" }}>
-                    {reasonText(reason)}
-                  </span>
-                )}
-              </For>
-            </div>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
-}
+import { coverSrc, formatBytes, repoSrc } from "./coverDisplay";
 
 function Candidates(props: { article: ArticleCover }) {
   return (
@@ -207,14 +152,13 @@ export function CoverInspector(props: {
         label={cover() ? t("covers.previewFailed") : t("covers.noCover")}
       />
       <CoverFacts article={props.article} />
-      <Show when={!cover() && props.article.recommended_folder}>
+      <Show when={props.article.recommended_folder}>
         <MetaRow
           label={t("covers.recommendFolder")}
           value={props.article.recommended_folder ?? ""}
           mono
         />
       </Show>
-      <FolderScores article={props.article} />
       <Candidates article={props.article} />
       <div style={{ display: "flex", gap: "8px", "flex-wrap": "wrap" }}>
         <Button size="sm" tone="accent" onClick={() => props.onPick(props.article.path)}>

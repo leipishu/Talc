@@ -71,3 +71,39 @@ export function WorkbenchDialogs(props: {
     </>
   );
 }
+
+interface DialogState {
+  pickerPath: () => string | null;
+  setPickerPath: (value: string | null) => void;
+  assignTarget: () => AssignTarget | null;
+  setAssignTarget: (value: AssignTarget | null) => void;
+  uploadOpen: () => boolean;
+  setUploadOpen: (value: boolean) => void;
+}
+
+/** 工作台内嵌的弹层宿主：把关闭动作收在一处，工作台本体不必逐个传回调。 */
+export function WorkbenchDialogsHost(props: {
+  root: string;
+  index: CoverIndex | null;
+  state: DialogState;
+  onUploaded: () => void;
+}) {
+  const close = () => {
+    props.state.setPickerPath(null);
+    props.state.setAssignTarget(null);
+  };
+  return (
+    <WorkbenchDialogs
+      root={props.root}
+      index={props.index}
+      pickerPath={props.state.pickerPath()}
+      assignTarget={props.state.assignTarget()}
+      uploadOpen={props.state.uploadOpen()}
+      onClosePicker={() => props.state.setPickerPath(null)}
+      onCloseAssign={() => props.state.setAssignTarget(null)}
+      onCloseUpload={() => props.state.setUploadOpen(false)}
+      onChanged={close}
+      onUploaded={props.onUploaded}
+    />
+  );
+}

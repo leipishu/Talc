@@ -1661,7 +1661,6 @@
   "covers.noCover": "未设置封面",
   "covers.previewFailed": "无法预览",
   "covers.recommendFolder": "推荐文件夹",
-  "covers.folderScores": "文件夹打分",
   "covers.candidates": "候选封面",
   "covers.usedBy": "使用 {count} 篇",
   "covers.unused": "未使用",
@@ -1674,7 +1673,6 @@
   "covers.emptyLibrary": "封面文件夹里还没有图片",
   "covers.emptyFolder": "这个文件夹还没有图片",
   "covers.selectCover": "选择一张封面查看对应文章",
-  "covers.score": "{score} 分",
   "covers.sourceKind": "来源",
   "covers.source.local": "本地",
   "covers.source.remote": "图床",
@@ -1686,12 +1684,6 @@
   "covers.folder": "封面文件夹",
   "covers.remoteHost": "主机",
   "covers.remoteUrl": "图床地址",
-  "covers.reason.tag": "标签命中：{terms}",
-  "covers.reason.keyword": "关键词命中：{terms}",
-  "covers.reason.section": "目录关联：{terms}",
-  "covers.reason.usage": "同类文章已在使用：{terms}",
-  "covers.reason.pin": "手动固定到这个文件夹",
-  "covers.reason.other": "其他信号",
   "covers.panel.summary": "共 {articles} 篇 · {missing} 篇无封面 · {broken} 张失效",
   "covers.panel.open": "打开封面工作台",
   "covers.panel.byCover": "按封面浏览",
@@ -1757,5 +1749,8 @@
   "covers.pin": "固定此文件夹",
   "covers.unpin": "取消固定",
   "covers.pinned": "已固定到该文件夹",
-  "covers.unpinned": "已取消固定"
+  "covers.unpinned": "已取消固定",
+  "covers.openFromProps": "在封面工作台中打开",
+  "covers.showPages": "显示页面",
+  "covers.showPagesHint": "自定义站点默认只管理文章；打开后把页面也纳入封面管理"
 }

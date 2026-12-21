@@ -2,12 +2,13 @@ import { createEffect, createMemo, createSignal, on } from "solid-js";
 import { coverFocus, type CoverStatusFilter, type CoverView } from "../../../app/covers";
 import { readInto } from "../../../app/document";
 import { fsRev, showToast } from "../../../app/store";
-import { isDesktop, type ArticleCover, type CoverIndex } from "../../../ipc";
+import { isDesktop, type ArticleCover, type CoverIndex, type GroupInfo } from "../../../ipc";
 import { CoverBody } from "./CoverBody";
 import { CoverToolbar } from "./CoverToolbar";
 import { coverError, coverIndex, coverIndexRoot, coverLoading, loadCovers } from "./coverStore";
-import { refuseText, removeOne, togglePin } from "./coverActions";
-import { WorkbenchDialogs, type AssignTarget } from "./WorkbenchDialogs";
+import { refuseText, removeOne, setIncludePages, togglePin } from "./coverActions";
+import { resolveFocus } from "./coverRules";
+import { WorkbenchDialogsHost, type AssignTarget } from "./WorkbenchDialogs";
 
 function joinPath(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
@@ -22,6 +23,23 @@ function pinArticle(
 ): void {
   const article = index?.articles.find((item) => item.path === path);
   if (article) void togglePin(root, article, folder);
+}
+
+function customGroupsOf(index: CoverIndex | null): GroupInfo[] {
+  return (index?.groups ?? []).filter((group) => group.framework === "custom");
+}
+
+function pagesShownOf(groups: GroupInfo[]): boolean {
+  return groups.length > 0 && groups.every((group) => group.include_pages);
+}
+
+function togglePages(root: string, groups: GroupInfo[]): void {
+  if (groups.length === 0) return;
+  void setIncludePages(
+    root,
+    groups.map((group) => group.id),
+    !pagesShownOf(groups),
+  );
 }
 
 function openArticleAt(root: string, path: string): void {
@@ -53,19 +71,14 @@ interface FocusSetters {
 
 /** 把外部定位参数落到工作台的筛选与选中状态上。 */
 function applyFocus(focus: ReturnType<typeof coverFocus>, setters: FocusSetters): void {
-  if (focus.view) setters.setView(focus.view);
-  if (focus.group) setters.setGroup(focus.group);
-  if (focus.status) setters.setStatus(focus.status);
-  if (focus.query !== undefined) setters.setQuery(focus.query);
-  if (focus.folder) setters.setFolder(focus.folder);
-  if (focus.article) {
-    setters.setView("articles");
-    setters.setArticle(focus.article);
-  }
-  if (focus.cover) {
-    setters.setView("covers");
-    setters.setCover(focus.cover);
-  }
+  const next = resolveFocus(focus);
+  if (next.view) setters.setView(next.view);
+  setters.setGroup(next.group);
+  setters.setStatus(next.status);
+  setters.setQuery(next.query);
+  setters.setFolder(next.folder);
+  if (next.article) setters.setArticle(next.article);
+  if (next.cover) setters.setCover(next.cover);
 }
 
 function filterArticles(
@@ -145,11 +158,6 @@ function useCoverState(root: string) {
   };
 }
 
-function closeDialogs(state: ReturnType<typeof useCoverState>): void {
-  state.setPickerPath(null);
-  state.setAssignTarget(null);
-}
-
 /** 封面工作台：博客模式的全页虚拟标签，按文章 / 按封面两个视图，带选封面与分配弹层。 */
 export function CoverWorkbench(props: { root: string }) {
   const state = useCoverState(props.root);
@@ -157,7 +165,7 @@ export function CoverWorkbench(props: { root: string }) {
   const articles = createMemo(() =>
     filterArticles(index()?.articles ?? [], state.group(), state.status(), state.query()),
   );
-
+  const customGroups = () => customGroupsOf(index());
   return (
     <>
       <CoverToolbar
@@ -173,6 +181,9 @@ export function CoverWorkbench(props: { root: string }) {
         onQuery={state.setQuery}
         onRefresh={() => refreshCovers(props.root)}
         onUpload={() => state.setUploadOpen(true)}
+        pagesAvailable={customGroups().length > 0}
+        pagesShown={pagesShownOf(customGroups())}
+        onTogglePages={() => togglePages(props.root, customGroups())}
       />
       <div class="art-list">
         <CoverBody
@@ -194,16 +205,10 @@ export function CoverWorkbench(props: { root: string }) {
           onOpen={(path) => openArticleAt(props.root, path)}
         />
       </div>
-      <WorkbenchDialogs
+      <WorkbenchDialogsHost
         root={props.root}
         index={index()}
-        pickerPath={state.pickerPath()}
-        assignTarget={state.assignTarget()}
-        uploadOpen={state.uploadOpen()}
-        onClosePicker={() => state.setPickerPath(null)}
-        onCloseAssign={() => state.setAssignTarget(null)}
-        onCloseUpload={() => state.setUploadOpen(false)}
-        onChanged={() => closeDialogs(state)}
+        state={state}
         onUploaded={() => refreshCovers(props.root)}
       />
     </>

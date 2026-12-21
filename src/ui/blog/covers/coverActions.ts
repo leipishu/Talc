@@ -206,3 +206,21 @@ export async function togglePin(
     showToast(t("covers.writeFailed"));
   }
 }
+
+/** 自定义站点开关：把页面纳入 / 移出封面管理，写回扫描组配置后重扫。 */
+export async function setIncludePages(
+  root: string,
+  groupIds: string[],
+  next: boolean,
+): Promise<void> {
+  try {
+    const config = await coversConfig(root);
+    const groups = config.groups.map((group) =>
+      groupIds.includes(group.id) ? { ...group, include_pages: next } : group,
+    );
+    await coversSetConfig(root, { ...config, groups });
+    await loadCovers(root, true);
+  } catch {
+    showToast(t("covers.writeFailed"));
+  }
+}

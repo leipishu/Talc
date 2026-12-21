@@ -4,6 +4,7 @@ import {
   filterAssignable,
   orderedImages,
   remoteSelection,
+  resolveFocus,
   togglePath,
   toggleVisible,
 } from "./coverRules";
@@ -24,6 +25,7 @@ function article(path: string, overrides: Partial<ArticleCover> = {}): ArticleCo
   return {
     path,
     group: "content",
+    kind: "post",
     title: path,
     date: "2026-12-01",
     draft: false,
@@ -51,6 +53,7 @@ function coverIndex(articles: ArticleCover[]): CoverIndex {
     cover_fields: fields,
     default_folder: null,
     remote_policy: "allow" as const,
+    include_pages: false,
   });
   return {
     groups: [group("content", ["cover"]), group("nested", ["cover.image"])],
@@ -79,6 +82,29 @@ describe("cover picker helpers", () => {
     expect(remoteSelection("//cdn.example.com/a.jpg")?.value).toBe("//cdn.example.com/a.jpg");
     expect(remoteSelection("ftp://example.com/a.jpg")).toBeNull();
     expect(remoteSelection("")).toBeNull();
+  });
+});
+
+describe("focus helpers", () => {
+  it("resets filters when focusing an article or cover", () => {
+    const focus = resolveFocus({ article: "content/posts/a.md" });
+    expect(focus.view).toBe("articles");
+    expect(focus.status).toBe("all");
+    expect(focus.group).toBe("all");
+    expect(focus.query).toBe("");
+    expect(focus.folder).toBe("all");
+    expect(focus.article).toBe("content/posts/a.md");
+
+    const filtered = resolveFocus({
+      view: "articles",
+      status: "repo_missing",
+      query: "x",
+      group: "g",
+    });
+    expect(filtered.status).toBe("repo_missing");
+    expect(filtered.group).toBe("g");
+    expect(filtered.query).toBe("x");
+    expect(filtered.article).toBeNull();
   });
 });
 
