@@ -1375,6 +1375,8 @@
   "ctx.clear": "Clear",
   "errors.unknown": "Something went wrong",
   "errors.article.unwritable": "Couldn't write the article",
+  "errors.cover.config_invalid": "Invalid cover rules: folders must be relative paths inside the repository",
+  "errors.cover.unwritable": "Couldn't write the cover rules",
   "errors.file.bad_base64": "The attachment data is corrupt",
   "errors.file.empty": "The file is empty",
   "errors.file.encoding_unknown": "Unknown text encoding",

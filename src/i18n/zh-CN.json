@@ -1377,6 +1377,8 @@
   "errors.assoc.failed": "写不进注册表",
   "errors.assoc.unsupported": "当前系统不支持这个操作",
   "errors.article.unwritable": "文章写不进去",
+  "errors.cover.config_invalid": "封面规则不合法：目录必须是仓库内的相对路径",
+  "errors.cover.unwritable": "封面规则写不进去",
   "errors.file.bad_base64": "附件数据损坏了",
   "errors.file.empty": "文件是空的",
   "errors.file.encoding_unknown": "不认识的文本编码",

@@ -9,6 +9,7 @@ mod audit;
 mod check;
 mod config;
 mod config_file;
+mod covers;
 mod data;
 mod dev;
 mod dict;
@@ -27,6 +28,11 @@ pub use audit::{check_site, SiteIssue};
 pub use check::{check, Issue};
 pub use config::{site_config, ConfigEntry, ConfigShape};
 pub use config_file::{list_config_files, read_config, write_config, ConfigFileInfo};
+pub use covers::{
+    cover_config, save_cover_config, scan_covers, ArticleCover, CoverCandidate, CoverConfig,
+    CoverFolderInfo, CoverImage, CoverIndex, CoverKind, CoverRef, CoverStatus, FolderScore,
+    GroupInfo, RemoteCover, RemotePolicy, ScanGroup, ScoreReason,
+};
 pub use data::{list_data, patch_entry, DataEntry, DataField, DataFile};
 pub use dev::{
     dev_command, install_command, needs_install, script_command, site_scripts, DevCommand,
