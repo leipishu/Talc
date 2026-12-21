@@ -9,9 +9,11 @@ mod collect;
 mod config;
 mod folders;
 mod image;
+mod import;
 mod resolve;
 mod scan;
 mod score;
+mod write;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -19,6 +21,9 @@ mod tests;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests_more;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests_write;
 
 use std::collections::BTreeMap;
 
@@ -26,7 +31,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use config::{load_config as cover_config, save_config as save_cover_config, ScanGroup};
+pub use import::import_cover;
 pub use scan::scan_covers;
+pub use write::{
+    assign_cover, assign_covers, remove_cover, undo_cover, CoverAssignItem, CoverPatchResult,
+};
 
 /// 图床策略：允许 / 提示 / 禁止。只影响检查与提示，不改变解析结果。
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, TS)]

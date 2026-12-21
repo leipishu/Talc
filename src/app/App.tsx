@@ -12,7 +12,7 @@ import { currentMode, route } from "./modes/state";
 import { ModeProvider } from "./modes/context";
 import { MODES } from "./modes/registry";
 import { applyTheme, settings, settingsOpen } from "./settings";
-import { theme, toastText } from "./store";
+import { setToastAction, setToastText, theme, toastAction, toastText } from "./store";
 import { mark } from "../perf/marks";
 
 /** 笔记模式有自己的外壳，整块按需加载：博客用户永远不会下载它。
@@ -78,6 +78,38 @@ function SharedShell() {
   );
 }
 
+function Toast() {
+  return (
+    <div class="toast" classList={{ "is-on": toastText() !== "" }}>
+      {toastText()}
+      <Show when={toastAction()}>
+        {(action) => (
+          <button
+            type="button"
+            class="ui-hit"
+            style={{
+              "margin-left": "10px",
+              background: "transparent",
+              border: "none",
+              color: "var(--accent)",
+              cursor: "pointer",
+              "font-size": "inherit",
+              padding: "0",
+            }}
+            onClick={() => {
+              action().run();
+              setToastText("");
+              setToastAction(null);
+            }}
+          >
+            {action().label}
+          </button>
+        )}
+      </Show>
+    </div>
+  );
+}
+
 export function App() {
   createEffect(() => {
     applyTheme(theme());
@@ -140,9 +172,7 @@ export function App() {
       <Show when={shellReady()}>
         <ShellRuntime />
       </Show>
-      <div class="toast" classList={{ "is-on": toastText() !== "" }}>
-        {toastText()}
-      </div>
+      <Toast />
     </div>
   );
 }

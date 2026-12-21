@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../../../i18n";
 import type { CoverImage, CoverIndex, RemoteCover } from "../../../ipc";
+import { Button } from "../../kit/core/Button";
 import { MetaRow } from "./CoverMeta";
 import { CoverThumb } from "./CoverThumb";
 import { formatBytes, repoSrc } from "./coverDisplay";
@@ -98,7 +99,12 @@ function UsedBy(props: { index: CoverIndex; paths: string[]; onOpen: (path: stri
   );
 }
 
-function RepoBody(props: { item: PickedRepo; index: CoverIndex; onOpen: (path: string) => void }) {
+function RepoBody(props: {
+  item: PickedRepo;
+  index: CoverIndex;
+  onAssign: (value: string, label: string) => void;
+  onOpen: (path: string) => void;
+}) {
   const image = () => props.item.image;
   const dims = () =>
     image().width && image().height ? `${image().width} × ${image().height}` : "—";
@@ -124,6 +130,7 @@ function RepoBody(props: { item: PickedRepo; index: CoverIndex; onOpen: (path: s
 function RemoteBody(props: {
   item: PickedRemote;
   index: CoverIndex;
+  onAssign: (value: string, label: string) => void;
   onOpen: (path: string) => void;
 }) {
   const remote = () => props.item.remote;
@@ -134,6 +141,9 @@ function RemoteBody(props: {
         <MetaRow label={t("covers.remoteHost")} value={remote().host} mono />
         <MetaRow label={t("covers.remoteUrl")} value={remote().url} mono />
       </div>
+      <Button size="sm" tone="accent" onClick={() => props.onAssign(remote().url, remote().host)}>
+        {t("covers.assign")}
+      </Button>
       <UsedBy index={props.index} paths={remote().used_by} onOpen={props.onOpen} />
     </>
   );
@@ -158,6 +168,7 @@ function pick(index: CoverIndex, selected: string | null): Picked | null {
 export function CoverDetail(props: {
   index: CoverIndex;
   selected: string | null;
+  onAssign: (value: string, label: string) => void;
   onOpen: (path: string) => void;
 }) {
   const picked = createMemo(() => pick(props.index, props.selected));
@@ -181,10 +192,24 @@ export function CoverDetail(props: {
         }
       >
         <Show when={repo()}>
-          {(item) => <RepoBody item={item()} index={props.index} onOpen={props.onOpen} />}
+          {(item) => (
+            <RepoBody
+              item={item()}
+              index={props.index}
+              onAssign={props.onAssign}
+              onOpen={props.onOpen}
+            />
+          )}
         </Show>
         <Show when={remote()}>
-          {(item) => <RemoteBody item={item()} index={props.index} onOpen={props.onOpen} />}
+          {(item) => (
+            <RemoteBody
+              item={item()}
+              index={props.index}
+              onAssign={props.onAssign}
+              onOpen={props.onOpen}
+            />
+          )}
         </Show>
       </Show>
     </div>

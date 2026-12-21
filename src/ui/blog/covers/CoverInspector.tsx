@@ -144,6 +144,11 @@ function CoverFacts(props: { article: ArticleCover }) {
   );
 }
 
+function removable(article: ArticleCover): boolean {
+  const field = article.explicit?.field;
+  return Boolean(field) && !field?.includes(".");
+}
+
 function InspectorHead(props: { article: ArticleCover }) {
   return (
     <div
@@ -187,6 +192,8 @@ function InspectorHead(props: { article: ArticleCover }) {
 export function CoverInspector(props: {
   article: ArticleCover;
   root: string;
+  onPick: (path: string) => void;
+  onRemove: (path: string) => void;
   onOpen: (path: string) => void;
 }) {
   const cover = () => props.article.effective;
@@ -208,7 +215,15 @@ export function CoverInspector(props: {
       </Show>
       <FolderScores article={props.article} />
       <Candidates article={props.article} />
-      <div style={{ display: "flex", gap: "8px" }}>
+      <div style={{ display: "flex", gap: "8px", "flex-wrap": "wrap" }}>
+        <Button size="sm" tone="accent" onClick={() => props.onPick(props.article.path)}>
+          {t("covers.pick")}
+        </Button>
+        <Show when={removable(props.article)}>
+          <Button size="sm" appearance="ghost" onClick={() => props.onRemove(props.article.path)}>
+            {t("covers.remove")}
+          </Button>
+        </Show>
         <Button size="sm" onClick={() => props.onOpen(props.article.path)}>
           {t("covers.openInEditor")}
         </Button>

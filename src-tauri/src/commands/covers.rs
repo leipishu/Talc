@@ -5,7 +5,7 @@
 
 use talc_core::{normalize, Result};
 
-use talc_site::{CoverConfig, CoverIndex};
+use talc_site::{CoverAssignItem, CoverConfig, CoverImage, CoverIndex, CoverPatchResult};
 
 /// 当前生效的扫描组规则；没有规则文件时返回按站点画像推导的默认分组。
 #[tauri::command]
@@ -26,4 +26,47 @@ pub fn covers_set_config(root: String, config: CoverConfig) -> Result<CoverConfi
 pub fn covers_scan(root: String) -> Result<CoverIndex> {
     let target = normalize(&root)?;
     Ok(talc_site::scan_covers(&target))
+}
+
+/// 把一张候选封面（仓库路径或图床 URL）写进某篇文章的封面字段。行级补丁 + 写前备份。
+#[tauri::command]
+pub fn covers_assign(
+    root: String,
+    article: String,
+    field: String,
+    value: String,
+) -> Result<CoverPatchResult> {
+    let target = normalize(&root)?;
+    talc_site::assign_cover(&target, &article, &field, &value)
+}
+
+/// 批量写入封面字段（「分配给文章」）。逐条执行，失败项带回原因码。
+#[tauri::command]
+pub fn covers_assign_many(
+    root: String,
+    items: Vec<CoverAssignItem>,
+) -> Result<Vec<CoverPatchResult>> {
+    let target = normalize(&root)?;
+    Ok(talc_site::assign_covers(&target, &items))
+}
+
+/// 移除某篇文章的封面字段（只清 frontmatter，不删图片文件）。
+#[tauri::command]
+pub fn covers_remove(root: String, article: String, field: String) -> Result<CoverPatchResult> {
+    let target = normalize(&root)?;
+    talc_site::remove_cover(&target, &article, &field)
+}
+
+/// 按写前备份还原文章，返回被还原的相对路径。
+#[tauri::command]
+pub fn covers_undo(root: String, backup: String) -> Result<String> {
+    let target = normalize(&root)?;
+    talc_site::undo_cover(&target, &backup)
+}
+
+/// 把一张本地图片复制进封面文件夹，重名自动加序号。
+#[tauri::command]
+pub fn covers_import(root: String, from: String, folder: String) -> Result<CoverImage> {
+    let target = normalize(&root)?;
+    talc_site::import_cover(&target, &from, &folder)
 }

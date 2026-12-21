@@ -1,15 +1,34 @@
 import { createEffect, createMemo, createSignal, on } from "solid-js";
 import { coverFocus, type CoverStatusFilter, type CoverView } from "../../../app/covers";
 import { readInto } from "../../../app/document";
-import { fsRev } from "../../../app/store";
-import { isDesktop, type ArticleCover } from "../../../ipc";
+import { fsRev, showToast } from "../../../app/store";
+import { isDesktop, type ArticleCover, type CoverIndex } from "../../../ipc";
 import { CoverBody } from "./CoverBody";
 import { CoverToolbar } from "./CoverToolbar";
 import { coverError, coverIndex, coverIndexRoot, coverLoading, loadCovers } from "./coverStore";
+import { refuseText, removeOne } from "./coverActions";
+import { WorkbenchDialogs, type AssignTarget } from "./WorkbenchDialogs";
 
 function joinPath(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
   return `${root}${separator}${relative}`;
+}
+
+function openArticleAt(root: string, path: string): void {
+  void readInto(joinPath(root, path));
+}
+
+function refreshCovers(root: string): void {
+  if (isDesktop && root) void loadCovers(root, true);
+}
+
+function removeArticleCover(root: string, index: CoverIndex | null, path: string): void {
+  const article = index?.articles.find((item) => item.path === path);
+  const field = article?.explicit?.field;
+  if (!article || !field || field.includes(".")) return;
+  void removeOne(root, article, field).then((result) => {
+    if (!result.applied) showToast(refuseText(result.reason));
+  });
 }
 
 interface FocusSetters {
@@ -62,6 +81,9 @@ function useCoverState(root: string) {
   const [folder, setFolder] = createSignal("all");
   const [article, setArticle] = createSignal<string | null>(null);
   const [cover, setCover] = createSignal<string | null>(null);
+  const [pickerPath, setPickerPath] = createSignal<string | null>(null);
+  const [assignTarget, setAssignTarget] = createSignal<AssignTarget | null>(null);
+  const [uploadOpen, setUploadOpen] = createSignal(false);
 
   createEffect(() => {
     if (isDesktop && root) void loadCovers(root);
@@ -104,19 +126,25 @@ function useCoverState(root: string) {
     setArticle,
     cover,
     setCover,
+    pickerPath,
+    setPickerPath,
+    assignTarget,
+    setAssignTarget,
+    uploadOpen,
+    setUploadOpen,
   };
 }
 
-/** 封面工作台：博客模式的全页虚拟标签，按文章 / 按封面两个只读视图。 */
+/** 封面工作台：博客模式的全页虚拟标签，按文章 / 按封面两个视图，带选封面与分配弹层。 */
 export function CoverWorkbench(props: { root: string }) {
   const state = useCoverState(props.root);
   const index = () => (coverIndexRoot() === props.root ? coverIndex() : null);
   const articles = createMemo(() =>
     filterArticles(index()?.articles ?? [], state.group(), state.status(), state.query()),
   );
-  const openArticle = (path: string) => void readInto(joinPath(props.root, path));
-  const refresh = () => {
-    if (isDesktop && props.root) void loadCovers(props.root, true);
+  const closeDialogs = () => {
+    state.setPickerPath(null);
+    state.setAssignTarget(null);
   };
 
   return (
@@ -132,7 +160,8 @@ export function CoverWorkbench(props: { root: string }) {
         onGroup={state.setGroup}
         onStatus={state.setStatus}
         onQuery={state.setQuery}
-        onRefresh={refresh}
+        onRefresh={() => refreshCovers(props.root)}
+        onUpload={() => state.setUploadOpen(true)}
       />
       <div class="art-list">
         <CoverBody
@@ -147,9 +176,24 @@ export function CoverWorkbench(props: { root: string }) {
           onArticle={state.setArticle}
           onCover={state.setCover}
           onFolder={state.setFolder}
-          onOpen={openArticle}
+          onPick={state.setPickerPath}
+          onRemove={(path) => removeArticleCover(props.root, index(), path)}
+          onAssign={(value, label) => state.setAssignTarget({ value, label })}
+          onOpen={(path) => openArticleAt(props.root, path)}
         />
       </div>
+      <WorkbenchDialogs
+        root={props.root}
+        index={index()}
+        pickerPath={state.pickerPath()}
+        assignTarget={state.assignTarget()}
+        uploadOpen={state.uploadOpen()}
+        onClosePicker={() => state.setPickerPath(null)}
+        onCloseAssign={() => state.setAssignTarget(null)}
+        onCloseUpload={() => state.setUploadOpen(false)}
+        onChanged={closeDialogs}
+        onUploaded={() => refreshCovers(props.root)}
+      />
     </>
   );
 }

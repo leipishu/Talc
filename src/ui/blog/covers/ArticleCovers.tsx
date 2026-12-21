@@ -7,6 +7,8 @@ import { CoverInspector } from "./CoverInspector";
 function InspectorPane(props: {
   article: ArticleCover | null;
   root: string;
+  onPick: (path: string) => void;
+  onRemove: (path: string) => void;
   onOpen: (path: string) => void;
 }) {
   return (
@@ -29,7 +31,13 @@ function InspectorPane(props: {
         }
       >
         {(article) => (
-          <CoverInspector article={article()} root={props.root} onOpen={props.onOpen} />
+          <CoverInspector
+            article={article()}
+            root={props.root}
+            onPick={props.onPick}
+            onRemove={props.onRemove}
+            onOpen={props.onOpen}
+          />
         )}
       </Show>
     </div>
@@ -42,6 +50,8 @@ export function ArticleCovers(props: {
   selected: string | null;
   root: string;
   onSelect: (path: string) => void;
+  onPick: (path: string) => void;
+  onRemove: (path: string) => void;
   onOpen: (path: string) => void;
 }) {
   const current = () => props.articles.find((item) => item.path === props.selected) ?? null;
@@ -74,7 +84,13 @@ export function ArticleCovers(props: {
           </For>
         </div>
       </Show>
-      <InspectorPane article={current()} root={props.root} onOpen={props.onOpen} />
+      <InspectorPane
+        article={current()}
+        root={props.root}
+        onPick={props.onPick}
+        onRemove={props.onRemove}
+        onOpen={props.onOpen}
+      />
     </div>
   );
 }

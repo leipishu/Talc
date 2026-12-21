@@ -69,6 +69,7 @@ interface ToolbarProps extends FilterProps {
   loading: boolean;
   onView: (view: CoverView) => void;
   onRefresh: () => void;
+  onUpload: () => void;
 }
 
 /** 工作台顶栏：视图切换、筛选、重扫。 */
@@ -109,6 +110,9 @@ export function CoverToolbar(props: ToolbarProps) {
             {t("covers.loading")}
           </span>
         </Show>
+        <Button size="sm" tone="accent" onClick={() => props.onUpload()}>
+          {t("covers.upload")}
+        </Button>
         <Button size="sm" appearance="ghost" onClick={() => props.onRefresh()}>
           {t("covers.refresh")}
         </Button>
