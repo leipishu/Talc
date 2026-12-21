@@ -95,6 +95,16 @@ thumbnails/`（不存在也列出，作为上传落点）+ 惯例目录下已存
   字段、预览即将写入的那一行、应用。写入字段只列非点分键；组里只有嵌套字段时禁用并说明。
 - **分配给文章**：多选文章（默认只看无封面，可搜索、全选），逐条写回并回显失败原因。
 - **上传封面**：选目标文件夹，多选本地图片复制进封面文件夹，重名自动加序号。
+- **封面文件管理**（按封面视图右侧详情）：本地封面提供「重命名」「调整大小」「删除封面」。
+  - 删除：有文章使用时先列出受影响文章并确认；确认后把这些文章的封面字段留空（保留键、引号风格
+    与行尾注释），图片先备份到 `.talc/backup` 再移出封面文件夹。任何一篇文章的字段清不掉（如嵌套
+    字段）就整体回滚、不删文件。
+  - 重命名：输入新文件名（省略扩展名时沿用原扩展名），文件改名后同步替换引用它的文章 frontmatter
+    值里的文件名（保留目录前缀、引号风格与注释）；重名或非法文件名报错；嵌套字段同样整体回滚。
+  - 调整大小：弹窗里可保存本站「标准封面大小」（写入 `.talc/covers.json` 的 `standard_size`），
+    然后一键「调整为标准大小」或手输宽高「按此尺寸调整」。缩放按目标比例居中裁剪（cover 方式），
+    不拉伸变形；原图备份到 `.talc/backup` 后覆盖原路径。支持 jpg / jpeg / png / webp。
+  - 缩略图带索引修订号（`?v=N`），重命名 / 缩放 / 删除后绕开 WebView 缓存。
 - **反馈**：写入成功给出带「撤销」的提示（6 秒）；批量写入先执行再汇总失败；文章在编辑器里
   有未保存修改时拒绝写入并说明原因。
 
@@ -105,6 +115,12 @@ thumbnails/`（不存在也列出，作为上传落点）+ 惯例目录下已存
 - `remove_cover`：只删字段所在行；字段不存在返回 `not_found`。
 - `import_cover`：只接受图片扩展名、体积 ≤ 25 MB，目标必须是推导出的封面文件夹；重名加序号。
 - `undo_cover`：只接受 `.talc/backup/` 下的备份路径，还原到原文章。
+- `clear_cover`：把顶层封面字段留空（`cover: ""`，保留引号与行尾注释）。
+- `delete_cover`：先对引用文章 `clear_cover`，全部成功才备份并删除图片；否则回滚。
+- `rename_cover`：校验新文件名（不能为空、带路径分隔符或非图片扩展名，重名拒绝），改名并同步
+  `assign_cover`；任一篇失败则还原文章并改回文件名。
+- `resize_cover`：`image` crate 解码 → `resize_to_fill` 居中裁剪缩放 → 按原格式重编码（JPEG 质量 88、
+  PNG、WebP 无损），原图先备份；宽高限制 16–8192。
 - 写盘之后：重扫索引；文章开着就按磁盘重载编辑器，避免旧封面留在缓冲里。
 
 ## 7. 数据与模块
@@ -119,8 +135,10 @@ thumbnails/`（不存在也列出，作为上传落点）+ 惯例目录下已存
 - Rust：`talc-site::covers`（`mod / config / collect / folders / image / import / resolve /
 score / scan / write`），每个文件 ≤ 400 行；`audit/covers.rs` 复用 `scan_covers`。
 - 命令：`covers_config`、`covers_set_config`、`covers_scan`、`covers_assign`、
-  `covers_assign_many`、`covers_remove`、`covers_undo`、`covers_import`。
-- 错误码：`cover.config_invalid`、`cover.unwritable`。
+  `covers_assign_many`、`covers_remove`、`covers_undo`、`covers_import`、`covers_delete`、
+  `covers_rename`、`covers_resize`。
+- 错误码：`cover.config_invalid`、`cover.name_exists`、`cover.name_invalid`、
+  `cover.unsupported_image`、`cover.unwritable`。
 - 检查新增：`cover_missing`（warn）、`cover_remote_forbidden`（error）、`cover_duplicate`（note）。
 
 ## 8. 待做
