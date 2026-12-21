@@ -4,9 +4,15 @@ import {
   coversAssign,
   coversAssignMany,
   coversConfig,
+  coversDelete,
   coversRemove,
+  coversRename,
+  coversResize,
   coversSetConfig,
   coversUndo,
+  type CoverDeleteResult,
+  type CoverRenameResult,
+  type CoverResizeResult,
   type ArticleCover,
   type CoverAssignItem,
   type CoverIndex,
@@ -223,4 +229,74 @@ export async function setIncludePages(
   } catch {
     showToast(t("covers.writeFailed"));
   }
+}
+
+/** 把后端错误码翻成用户文案；没有对应文案就退回通用失败提示。 */
+export function errorText(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  if (code && hasMessage(`errors.${code}`)) return t(`errors.${code}` as MessageKey);
+  return t("covers.writeFailed");
+}
+
+async function refreshAfterMany(root: string, articles: string[]): Promise<void> {
+  await loadCovers(root, true);
+  for (const article of articles) {
+    if (isOpenArticle(root, article)) await reloadFromDisk(articleAbs(root, article));
+  }
+}
+
+/** 删除封面：成功后刷新索引、重载受影响的文章，并提示清理了多少篇。 */
+export async function deleteCoverFile(root: string, path: string): Promise<CoverDeleteResult> {
+  const result = await coversDelete(root, path);
+  if (result.deleted) {
+    const articles = result.cleared.map((item) => item.article);
+    await refreshAfterMany(root, articles);
+    showToast(
+      articles.length > 0
+        ? t("covers.deleted", { count: articles.length })
+        : t("covers.deletedUnused"),
+    );
+  }
+  return result;
+}
+
+/** 重命名封面：成功后刷新索引并重载引用它的文章。 */
+export async function renameCoverFile(
+  root: string,
+  path: string,
+  name: string,
+): Promise<CoverRenameResult> {
+  const result = await coversRename(root, path, name);
+  if (result.renamed) {
+    const articles = result.updated.map((item) => item.article);
+    await refreshAfterMany(root, articles);
+    showToast(
+      t("covers.renamed", {
+        name: result.new_path.split("/").pop() ?? name,
+        count: articles.length,
+      }),
+    );
+  }
+  return result;
+}
+
+/** 调整封面大小：成功后刷新索引（缩略图带修订号绕开缓存）。 */
+export async function resizeCoverFile(
+  root: string,
+  path: string,
+  width: number,
+  height: number,
+): Promise<CoverResizeResult> {
+  const result = await coversResize(root, path, width, height);
+  await loadCovers(root, true);
+  showToast(t("covers.resized", { width, height }));
+  return result;
+}
+
+/** 保存本站的标准封面大小到 `.talc/covers.json`。 */
+export async function saveStandardSize(root: string, width: number, height: number): Promise<void> {
+  const config = await coversConfig(root);
+  await coversSetConfig(root, { ...config, standard_size: { width, height } });
+  await loadCovers(root, true);
+  showToast(t("covers.standardSaved"));
 }

@@ -22,6 +22,9 @@ interface BodyProps {
   onRemove: (path: string) => void;
   onPin: (path: string, folder: string | null) => void;
   onAssign: (value: string, label: string) => void;
+  onRename: (path: string) => void;
+  onResize: (path: string) => void;
+  onDelete: (path: string) => void;
   onOpen: (path: string) => void;
 }
 
@@ -32,6 +35,9 @@ function CoverSplit(props: {
   onCover: (key: string) => void;
   onFolder: (folder: string) => void;
   onAssign: (value: string, label: string) => void;
+  onRename: (path: string) => void;
+  onResize: (path: string) => void;
+  onDelete: (path: string) => void;
   onOpen: (path: string) => void;
 }) {
   return (
@@ -65,6 +71,9 @@ function CoverSplit(props: {
           index={props.data}
           selected={props.cover}
           onAssign={props.onAssign}
+          onRename={props.onRename}
+          onResize={props.onResize}
+          onDelete={props.onDelete}
           onOpen={props.onOpen}
         />
       </div>
@@ -103,6 +112,9 @@ export function CoverBody(props: BodyProps) {
                   onCover={props.onCover}
                   onFolder={props.onFolder}
                   onAssign={props.onAssign}
+                  onRename={props.onRename}
+                  onResize={props.onResize}
+                  onDelete={props.onDelete}
                   onOpen={props.onOpen}
                 />
               </Match>

@@ -5,6 +5,9 @@ import type { CoverIndex } from "./bindings/CoverIndex";
 import type { CoverImage } from "./bindings/CoverImage";
 import type { CoverPatchResult } from "./bindings/CoverPatchResult";
 import type { CoverAssignItem } from "./bindings/CoverAssignItem";
+import type { CoverDeleteResult } from "./bindings/CoverDeleteResult";
+import type { CoverRenameResult } from "./bindings/CoverRenameResult";
+import type { CoverResizeResult } from "./bindings/CoverResizeResult";
 
 /** 博客封面：扫描组规则与封面索引。读接口在前，写回 frontmatter 的命令随后补齐。 */
 
@@ -14,6 +17,10 @@ export type { CoverFolderInfo } from "./bindings/CoverFolderInfo";
 export type { CoverImage } from "./bindings/CoverImage";
 export type { CoverIndex } from "./bindings/CoverIndex";
 export type { CoverAssignItem } from "./bindings/CoverAssignItem";
+export type { CoverDeleteResult } from "./bindings/CoverDeleteResult";
+export type { CoverRenameResult } from "./bindings/CoverRenameResult";
+export type { CoverResizeResult } from "./bindings/CoverResizeResult";
+export type { CoverSize } from "./bindings/CoverSize";
 export type { CoverConfig } from "./bindings/CoverConfig";
 export type { CoverPatchResult } from "./bindings/CoverPatchResult";
 export type { CoverKind } from "./bindings/CoverKind";
@@ -88,4 +95,31 @@ export async function coversConfig(root: string): Promise<CoverConfig> {
 export async function coversSetConfig(root: string, config: CoverConfig): Promise<CoverConfig> {
   requireDesktop();
   return invoke<CoverConfig>("covers_set_config", { root, config });
+}
+
+/** 删除封面文件；正在使用它的文章会把封面字段留空（写前备份），清不掉时整体不动。 */
+export async function coversDelete(root: string, path: string): Promise<CoverDeleteResult> {
+  requireDesktop();
+  return invoke<CoverDeleteResult>("covers_delete", { root, path });
+}
+
+/** 重命名封面文件，并同步更新引用它的文章 frontmatter。 */
+export async function coversRename(
+  root: string,
+  path: string,
+  name: string,
+): Promise<CoverRenameResult> {
+  requireDesktop();
+  return invoke<CoverRenameResult>("covers_rename", { root, path, name });
+}
+
+/** 把封面图调整到指定宽高（居中裁剪后缩放，原图先备份）。 */
+export async function coversResize(
+  root: string,
+  path: string,
+  width: number,
+  height: number,
+): Promise<CoverResizeResult> {
+  requireDesktop();
+  return invoke<CoverResizeResult>("covers_resize", { root, path, width, height });
 }

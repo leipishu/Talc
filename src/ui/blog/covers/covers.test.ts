@@ -60,6 +60,7 @@ function coverIndex(articles: ArticleCover[]): CoverIndex {
     folders: [],
     articles,
     remotes: [],
+    standard_size: null,
   };
 }
 

@@ -103,6 +103,9 @@ function RepoBody(props: {
   item: PickedRepo;
   index: CoverIndex;
   onAssign: (value: string, label: string) => void;
+  onRename: (path: string) => void;
+  onResize: (path: string) => void;
+  onDelete: (path: string) => void;
   onOpen: (path: string) => void;
 }) {
   const image = () => props.item.image;
@@ -121,6 +124,25 @@ function RepoBody(props: {
         <MetaRow label={t("covers.folder")} value={props.item.folder} mono />
         <MetaRow label={t("covers.size")} value={dims()} />
         <MetaRow label={t("covers.bytes")} value={formatBytes(image().bytes)} />
+      </div>
+      <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap" }}>
+        <Button size="sm" tone="accent" onClick={() => props.onAssign(image().url, image().name)}>
+          {t("covers.assign")}
+        </Button>
+        <Button size="sm" appearance="ghost" onClick={() => props.onRename(image().path)}>
+          {t("covers.rename")}
+        </Button>
+        <Button size="sm" appearance="ghost" onClick={() => props.onResize(image().path)}>
+          {t("covers.resize")}
+        </Button>
+        <Button
+          size="sm"
+          appearance="ghost"
+          tone="danger"
+          onClick={() => props.onDelete(image().path)}
+        >
+          {t("covers.delete")}
+        </Button>
       </div>
       <UsedBy index={props.index} paths={image().used_by} onOpen={props.onOpen} />
     </>
@@ -169,6 +191,9 @@ export function CoverDetail(props: {
   index: CoverIndex;
   selected: string | null;
   onAssign: (value: string, label: string) => void;
+  onRename: (path: string) => void;
+  onResize: (path: string) => void;
+  onDelete: (path: string) => void;
   onOpen: (path: string) => void;
 }) {
   const picked = createMemo(() => pick(props.index, props.selected));
@@ -197,6 +222,9 @@ export function CoverDetail(props: {
               item={item()}
               index={props.index}
               onAssign={props.onAssign}
+              onRename={props.onRename}
+              onResize={props.onResize}
+              onDelete={props.onDelete}
               onOpen={props.onOpen}
             />
           )}

@@ -9,6 +9,7 @@ import { coverError, coverIndex, coverIndexRoot, coverLoading, loadCovers } from
 import { refuseText, removeOne, setIncludePages, togglePin } from "./coverActions";
 import { resolveFocus } from "./coverRules";
 import { NO_PRESS } from "./noPress";
+import type { ManageTarget } from "./CoverManageDialog";
 import { WorkbenchDialogsHost, type AssignTarget } from "./WorkbenchDialogs";
 
 function joinPath(root: string, relative: string): string {
@@ -97,6 +98,23 @@ function filterArticles(
   });
 }
 
+function useCoverDialogs() {
+  const [pickerPath, setPickerPath] = createSignal<string | null>(null);
+  const [assignTarget, setAssignTarget] = createSignal<AssignTarget | null>(null);
+  const [uploadOpen, setUploadOpen] = createSignal(false);
+  const [manage, setManage] = createSignal<ManageTarget | null>(null);
+  return {
+    pickerPath,
+    setPickerPath,
+    assignTarget,
+    setAssignTarget,
+    uploadOpen,
+    setUploadOpen,
+    manage,
+    setManage,
+  };
+}
+
 function useCoverState(root: string) {
   const [view, setView] = createSignal<CoverView>("articles");
   const [group, setGroup] = createSignal("all");
@@ -105,9 +123,7 @@ function useCoverState(root: string) {
   const [folder, setFolder] = createSignal("all");
   const [article, setArticle] = createSignal<string | null>(null);
   const [cover, setCover] = createSignal<string | null>(null);
-  const [pickerPath, setPickerPath] = createSignal<string | null>(null);
-  const [assignTarget, setAssignTarget] = createSignal<AssignTarget | null>(null);
-  const [uploadOpen, setUploadOpen] = createSignal(false);
+  const dialogs = useCoverDialogs();
 
   createEffect(() => {
     if (isDesktop && root) void loadCovers(root);
@@ -150,12 +166,7 @@ function useCoverState(root: string) {
     setArticle,
     cover,
     setCover,
-    pickerPath,
-    setPickerPath,
-    assignTarget,
-    setAssignTarget,
-    uploadOpen,
-    setUploadOpen,
+    ...dialogs,
   };
 }
 
@@ -203,6 +214,9 @@ export function CoverWorkbench(props: { root: string }) {
           onRemove={(path) => removeArticleCover(props.root, index(), path)}
           onPin={(path, folder) => pinArticle(props.root, index(), path, folder)}
           onAssign={(value, label) => state.setAssignTarget({ value, label })}
+          onRename={(path) => state.setManage({ kind: "rename", path })}
+          onResize={(path) => state.setManage({ kind: "resize", path })}
+          onDelete={(path) => state.setManage({ kind: "delete", path })}
           onOpen={(path) => openArticleAt(props.root, path)}
         />
       </div>

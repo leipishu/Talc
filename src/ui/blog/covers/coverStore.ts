@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { coversScan, type CoverIndex } from "../../../ipc";
+import { bumpCoverRevision } from "./coverDisplay";
 
 /** 封面索引的共享状态：侧栏面板与工作台读同一份，避免同一仓库扫两遍。
  *  索引是只读缓存，磁盘一改（`fsRev`）由使用方触发重扫。 */
@@ -36,6 +37,7 @@ export async function loadCovers(root: string, force = false): Promise<void> {
   try {
     const data = await coversScan(root);
     if (current !== ticket) return;
+    bumpCoverRevision();
     setIndex(data);
     setRootOf(root);
   } catch (err) {

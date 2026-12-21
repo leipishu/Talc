@@ -12,16 +12,28 @@ export function remoteKey(url: string): string {
   return `remote:${url}`;
 }
 
+let revision = 0;
+
+/** 每次重扫索引递增：重命名 / 缩放 / 删除后让同路径缩略图绕开 WebView 缓存。 */
+export function bumpCoverRevision(): void {
+  revision += 1;
+}
+
+function withRevision(url: string): string {
+  if (!revision) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}v=${revision}`;
+}
+
 /** 仓库封面按库根相对路径取本地可加载地址；图床封面直接用 URL。 */
 export function coverSrc(cover: CoverRef | null | undefined): string | null {
   if (!cover) return null;
   if (cover.kind === "remote") return cover.url ?? cover.resolved;
-  return resolveAsset(cover.resolved, { rootRelative: true });
+  return repoSrc(cover.resolved);
 }
 
 /** 仓库相对路径 → 本地可加载地址（封面库、候选封面用）。 */
 export function repoSrc(path: string): string {
-  return resolveAsset(path, { rootRelative: true });
+  return withRevision(resolveAsset(path, { rootRelative: true }));
 }
 
 export function coverStatusKey(status: CoverStatus): MessageKey {
