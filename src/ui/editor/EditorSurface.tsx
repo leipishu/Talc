@@ -30,6 +30,11 @@ const Preview = Async<{ root: string }>("chunk:preview", chunk.devPreview, () =>
   <div class="editor-host" />
 ));
 
+/** 封面工作台也是虚拟标签：封面库与文章封面并排看，按需加载。 */
+const Covers = Async<{ root: string }>("chunk:covers", chunk.coversWorkbench, () => (
+  <div class="editor-host" />
+));
+
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
 export function EditorSurface(props: { leafId?: LeafId }) {
@@ -52,6 +57,9 @@ export function EditorSurface(props: { leafId?: LeafId }) {
       </Match>
       <Match when={kind() === "preview"}>
         <Preview root={root()} />
+      </Match>
+      <Match when={kind() === "covers"}>
+        <Covers root={root()} />
       </Match>
     </Switch>
   );
