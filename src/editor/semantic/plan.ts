@@ -1,7 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import { boundaryOf, isPlainContext } from "./caret";
 import { lineModel, type LineModel, type MarkSpan, type Unit } from "./inline";
-import { parsePrefix } from "./prefix";
 
 export interface TextChange {
   from: number;
@@ -13,6 +12,8 @@ export interface EditPlan {
   changes: TextChange[];
   selection: { anchor: number; head: number };
 }
+
+export { splitPlan } from "./split";
 
 export interface DeletePlan extends EditPlan {
   /** 删除后光标所在的源码位置（替换文本时从这里插入）。 */
@@ -60,69 +61,33 @@ function unitRanges(
   return { ranges, removedMarks };
 }
 
-function prefixOf(model: LineModel): string {
-  return model.line.text.slice(0, model.prefixEnd - model.line.from);
-}
-
-/** 回车：在光标处拆行，跨行的行内格式在两侧各自闭合、重新打开。
- *  加粗中间回车会得到两个加粗行，而不是一行半截标记。 */
-export function splitPlan(state: EditorState, pos: number): EditPlan | null {
+/** 在格式边界输入空白：空白不能落进标记内侧，挪到标记外侧再插入。 */
+export function spacePlan(state: EditorState, pos: number, text: string): EditPlan | null {
   if (!isPlainContext(state, pos)) return null;
   const line = state.doc.lineAt(pos);
   const model = lineModel(state, line);
-  const prefix = parsePrefix(prefixOf(model));
-  const units = model.units;
-  const boundary = boundaryOf(model, pos);
-
-  if (units.length === 0) {
-    if (prefix.isList) {
-      // 空列表项回车：退出列表，回到引用前缀（若有）
-      const from = line.from + prefix.quotePart.length;
-      return {
-        changes: [{ from, to: model.prefixEnd, insert: "" }],
-        selection: { anchor: from, head: from },
-      };
-    }
-    const at = line.to;
-    const insert = `\n${prefix.newPrefix}`;
-    const caret = at + insert.length;
-    return { changes: [{ from: at, to: at, insert }], selection: { anchor: caret, head: caret } };
+  const ending = model.marks.some((mark) => mark.contentTo === pos && mark.kind !== "autolink");
+  const starting = model.marks.some((mark) => mark.contentFrom === pos && mark.kind !== "autolink");
+  if (!ending && !starting) return null;
+  let target = pos;
+  // 嵌套格式（`***x***`）要一路挪到最外层标记之外
+  for (let guard = 0; guard < 8; guard += 1) {
+    const marks = ending
+      ? model.marks.filter((mark) => mark.contentTo === target && mark.kind !== "autolink")
+      : model.marks.filter((mark) => mark.contentFrom === target && mark.kind !== "autolink");
+    if (marks.length === 0) break;
+    const next = ending
+      ? Math.max(...marks.map((mark) => mark.closeTo))
+      : Math.min(...marks.map((mark) => mark.openFrom));
+    if (next === target) break;
+    target = next;
   }
-
-  const left = units.slice(0, boundary);
-  const right = units.slice(boundary);
-  const leftMarks = left.length > 0 ? left[left.length - 1].marks : [];
-  const rightMarks = right.length > 0 ? right[0].marks : [];
-  const splittable = (mark: MarkSpan) => mark.kind !== "autolink";
-  // 自动链接 `<url>` 从中间拆开没有合法写法，交回默认行为
-  if (leftMarks.some((mark) => mark.kind === "autolink" && rightMarks.includes(mark))) return null;
-  const continuing = leftMarks.filter((mark) => splittable(mark) && rightMarks.includes(mark));
-  const closers = continuing
-    .slice()
-    .reverse()
-    .map((mark) => mark.closeText)
-    .join("");
-  const openers = continuing.map((mark) => mark.openText).join("");
-
-  if (boundary === 0) {
-    const start =
-      rightMarks.length > 0 ? Math.min(...rightMarks.map((mark) => mark.openFrom)) : right[0].from;
-    const existingOpen = rightMarks.reduce((sum, mark) => sum + mark.openText.length, 0);
-    const insert = `\n${prefix.newPrefix}`;
-    const caret = start + insert.length + existingOpen;
-    return {
-      changes: [{ from: start, to: start, insert }],
-      selection: { anchor: caret, head: caret },
-    };
-  }
-
-  const leftLast = left[left.length - 1];
-  const closingLeft = leftMarks.filter((mark) => !continuing.includes(mark));
-  const at = leftLast.to + closingLeft.reduce((sum, mark) => sum + mark.closeText.length, 0);
-  const insert = `${closers}\n${prefix.newPrefix}${openers}`;
-  const rightOpen = rightMarks.reduce((sum, mark) => sum + mark.openText.length, 0);
-  const caret = at + closers.length + 1 + prefix.newPrefix.length + rightOpen;
-  return { changes: [{ from: at, to: at, insert }], selection: { anchor: caret, head: caret } };
+  if (target === pos) return null;
+  const caret = target + text.length;
+  return {
+    changes: [{ from: target, to: target, insert: text }],
+    selection: { anchor: caret, head: caret },
+  };
 }
 
 function singleLineDelete(model: LineModel, deleted: Unit[]): DeletePlan | null {
@@ -264,10 +229,22 @@ export function replaceSelectionPlan(
     .reverse()
     .map((mark) => mark.closeText)
     .join("");
-  const wrapped = `${open}${text}${close}`;
+  let wrapped = text;
+  let caretOffset = text.length;
+  if (wrap.length > 0) {
+    // 空白放在标记外侧，避免拼出 `** 文字 **`
+    const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+    const lead = match?.[1] ?? "";
+    const core = match?.[2] ?? text;
+    const trail = match?.[3] ?? "";
+    if (core.length > 0) {
+      wrapped = `${lead}${open}${core}${close}${trail}`;
+      caretOffset = lead.length + open.length + core.length;
+    }
+  }
   const changes = del.changes.map((change) => ({ ...change }));
   if (changes.length > 0 && changes[0].from === del.caret) changes[0].insert = wrapped;
   else changes.unshift({ from: del.caret, to: del.caret, insert: wrapped });
-  const caret = del.caret + open.length + text.length;
+  const caret = del.caret + caretOffset;
   return { changes, selection: { anchor: caret, head: caret } };
 }

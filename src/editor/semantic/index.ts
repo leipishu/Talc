@@ -20,11 +20,11 @@ import {
   deleteForwardPlan,
   deleteSelectionPlan,
   replaceSelectionPlan,
+  spacePlan,
   splitPlan,
   type EditPlan,
 } from "./plan";
 import type { PreviewLevel } from "../marks";
-import { rescueView } from "./rescueView";
 
 const NORMALIZED = Annotation.define<boolean>();
 
@@ -148,8 +148,19 @@ function normalizeFilter(): Extension {
 /** 替换选区时走语义计划：继承首字符格式，空的标记一并收走。 */
 function replaceInput(): Extension {
   return EditorView.inputHandler.of((view, from, to, text) => {
-    if (from === to || view.composing || text.includes("\n")) return false;
+    if (view.composing || text.includes("\n")) return false;
     const { state } = view;
+    if (from === to) {
+      if (!/^\s+$/.test(text)) return false;
+      const plan = spacePlan(state, from, text);
+      if (!plan) return false;
+      view.dispatch({
+        changes: plan.changes,
+        selection: EditorSelection.single(plan.selection.anchor, plan.selection.head),
+        userEvent: "input.type",
+      });
+      return true;
+    }
     const plan = replaceSelectionPlan(
       state,
       canonicalPos(state, from),
@@ -199,6 +210,6 @@ function initialCaret(): Extension {
 /** 语义编辑层：wysiwyg 启用完整的光标规范化与操作；
  *  混合模式保留标记可编辑，只同步"回车拆行不破坏行内格式"。 */
 export function semanticEditing(level: PreviewLevel): Extension {
-  if (level === "hybrid") return [hybridKeys(), rescueView(level)];
-  return [normalizeFilter(), replaceInput(), wysiwygKeys(), initialCaret(), rescueView(level)];
+  if (level === "hybrid") return [hybridKeys()];
+  return [normalizeFilter(), replaceInput(), wysiwygKeys(), initialCaret()];
 }

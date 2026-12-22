@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
-import { markdown } from "@codemirror/lang-markdown";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { relaxedEmphasis } from "../doc/markdownEmphasis";
 import { toggleKind } from "./format";
 import { activeFormats } from "./kit/activeFormats";
 import { linkSpan } from "./kit/linkSpan";
@@ -187,5 +188,27 @@ describe("linkSpan", () => {
 
   it("光标不在链接里时返回 null", () => {
     expect(linkSpan(stateOf("看 [文字](https://x) 结尾", 1), 1, 1)).toBeNull();
+  });
+});
+
+describe("中文标点强调的反复切换", () => {
+  it("切换多次不叠加标记、不重复文本", () => {
+    const doc = "**《生化危机》**里的保护伞**唯一**";
+    let cur = EditorState.create({
+      doc,
+      selection: { anchor: 2, head: 7 },
+      extensions: [markdown({ base: markdownLanguage, extensions: [relaxedEmphasis] })],
+    });
+    let from = 2;
+    let to = 7;
+    for (let i = 0; i < 6; i += 1) {
+      const target = markStats(cur, from, to, "bold") !== "all";
+      const plan = planRewrite(cur, from, to, "bold", target);
+      if (!plan) throw new Error("expected rewrite plan");
+      cur = cur.update({ changes: plan.changes }).state;
+      from = plan.selection.anchor;
+      to = plan.selection.head;
+    }
+    expect(cur.doc.toString()).toBe(doc);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { relaxedEmphasis } from "../../doc/markdownEmphasis";
 import { canonicalPos, canonicalSet, lineEdge, moveByCharacter } from "./caret";
 import { lineModel } from "./inline";
 import {
@@ -13,7 +14,10 @@ import {
 } from "./plan";
 
 function stateOf(doc: string): EditorState {
-  return EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] });
+  return EditorState.create({
+    doc,
+    extensions: [markdown({ base: markdownLanguage, extensions: [relaxedEmphasis] })],
+  });
 }
 
 function positions(doc: string): number[] {
@@ -250,55 +254,5 @@ describe("semantic replace", () => {
       text: "**X**界",
       caret: 3,
     });
-  });
-});
-
-describe("Chinese punctuation emphasis rescue", () => {
-  it("recognises bold whose content ends with punctuation before text", () => {
-    const state = stateOf("**《标题》**说");
-    const model = lineModel(state, 1);
-    const strong = model.marks.filter((mark) => mark.kind === "strong");
-    expect(strong.length).toBe(1);
-    const first = strong[0];
-    expect(first?.rescued).toBe(true);
-    expect(state.sliceDoc(first?.contentFrom ?? 0, first?.contentTo ?? 0)).toBe("《标题》");
-    expect(model.units.map((unit) => state.sliceDoc(unit.from, unit.to))).toEqual([
-      "《",
-      "标",
-      "题",
-      "》",
-      "说",
-    ]);
-    expect(model.units[0]?.marks.some((mark) => mark.kind === "strong")).toBe(true);
-    expect(model.units[4]?.marks.length).toBe(0);
-    expect(canonicalPos(state, 0)).toBe(2);
-    expect(canonicalPos(state, 7)).toBe(6);
-  });
-
-  it("handles quotes and opening punctuation after text", () => {
-    const quotes = stateOf("**“引号”**说");
-    expect(quotes.doc.toString()).toBe("**“引号”**说");
-    expect(lineModel(quotes, 1).marks.some((mark) => mark.kind === "strong" && mark.rescued)).toBe(
-      true,
-    );
-    const brackets = stateOf("前面**（括号）**后面");
-    expect(
-      lineModel(brackets, 1).marks.some((mark) => mark.kind === "strong" && mark.rescued),
-    ).toBe(true);
-    const strike = stateOf("~~《标题》~~后面");
-    expect(lineModel(strike, 1).marks.some((mark) => mark.kind === "strike" && mark.rescued)).toBe(
-      true,
-    );
-  });
-
-  it("splits rescued bold into two bold lines", () => {
-    const state = stateOf("**《标题》**说");
-    const result = apply(state, splitPlan(state, 4));
-    expect(result.text).toBe("**《标**\n**题》**说");
-  });
-
-  it("leaves spaced markers and intraword underscores alone", () => {
-    expect(lineModel(stateOf("a * b * c"), 1).marks.length).toBe(0);
-    expect(lineModel(stateOf("foo_bar_baz"), 1).marks.length).toBe(0);
   });
 });
