@@ -35,6 +35,8 @@ export function baseOptions(): ExportOptions {
       important: t("callout.important"),
       warning: t("callout.warning"),
       caution: t("callout.caution"),
+      info: t("callout.info"),
+      details: t("callout.details"),
     },
     extraCss: null,
   };

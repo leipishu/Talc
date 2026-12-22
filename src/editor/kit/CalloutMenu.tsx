@@ -17,7 +17,7 @@ type MenuVariant = "github" | "container";
 function CalloutGlyph(props: { kind: CalloutKind }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-      <path d={CALLOUT_ICON_PATHS[props.kind]} />
+      <path fill-rule="evenodd" d={CALLOUT_ICON_PATHS[props.kind]} />
     </svg>
   );
 }

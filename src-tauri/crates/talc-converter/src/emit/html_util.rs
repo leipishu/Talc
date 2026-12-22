@@ -53,3 +53,36 @@ pub fn escape(text: &str) -> String {
     }
     out
 }
+
+/// 脚注列表：编号按定义顺序，正文由收集阶段填好。
+pub(super) fn footnote_section(footnotes: &[(String, String)]) -> String {
+    if footnotes.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("<section class=\"footnotes\">\n<ol>\n");
+    for (index, (_, body)) in footnotes.iter().enumerate() {
+        out.push_str(&format!("<li id=\"fn-{}\">{body}</li>\n", index + 1));
+    }
+    out.push_str("</ol>\n</section>\n");
+    out
+}
+
+/// 目录：取 1–3 级标题，少于两条就不显示。
+pub(super) fn toc(headings: &[(u8, String, String)]) -> String {
+    let items: Vec<&(u8, String, String)> = headings
+        .iter()
+        .filter(|(level, _, _)| *level <= 3)
+        .collect();
+    if items.len() < 2 {
+        return String::new();
+    }
+    let mut out = String::from("<nav class=\"toc\">\n<ol>\n");
+    for (level, id, text) in items {
+        out.push_str(&format!(
+            "<li class=\"toc__l{level}\"><a href=\"#{id}\">{}</a></li>\n",
+            escape(text)
+        ));
+    }
+    out.push_str("</ol>\n</nav>\n");
+    out
+}

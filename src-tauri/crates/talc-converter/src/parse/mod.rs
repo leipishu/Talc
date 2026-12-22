@@ -3,6 +3,7 @@
 //! 事件流来自 `pulldown-cmark`（开 GFM 后 `> [!TIP]` 直接给 `BlockQuoteKind`），
 //! 这里只做两件额外的事：把围栏识别成扩展块、把 `[[note]]` 拆成链接或图片。
 
+mod containers;
 mod emoji;
 mod ext;
 mod github;
@@ -39,10 +40,29 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
         .filter(|value| !value.is_empty());
 
     let body = if front.present { &front.body } else { text };
+    let blocks = parse_body(body, assets);
+
+    Parsed {
+        doc: Document {
+            title,
+            meta,
+            blocks,
+        },
+        // 解析阶段不再产生告警：图表缺失、图片缺失等由各后端在渲染时按格式报。
+        warnings: Vec::new(),
+    }
+}
+
+/// 解析正文（不含 front-matter），递归处理 `:::` 容器。
+fn parse_body(body: &str, assets: &[RenderedAsset]) -> Vec<Block> {
     // `$$` 块交给围栏解析：pulldown 的块级公式遇到 `\end{bmatrix}` 这类行会
     // 退化成标题（`{bmatrix}` 被当成标题属性），整段公式连同后面的正文一起变形。
     // 先统一换成 ```math 围栏，解析结果与块级公式完全一致。
-    let body = normalize_math(body);
+    containers::parse_with_containers(&normalize_math(body), assets)
+}
+
+/// 把一段不含 `:::` 容器的 Markdown 交给 pulldown-cmark 解析。
+pub(super) fn parse_pulldown(body: &str, assets: &[RenderedAsset]) -> Vec<Block> {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
@@ -57,17 +77,7 @@ pub fn parse(text: &str, assets: &[RenderedAsset]) -> Parsed {
         events: &events,
         at: 0,
     };
-    let blocks = blocks(&mut cur, assets, 0);
-
-    Parsed {
-        doc: Document {
-            title,
-            meta,
-            blocks,
-        },
-        // 解析阶段不再产生告警：图表缺失、图片缺失等由各后端在渲染时按格式报。
-        warnings: Vec::new(),
-    }
+    blocks(&mut cur, assets, 0)
 }
 
 /// front-matter 的标量可能带引号，去掉再当标题用。

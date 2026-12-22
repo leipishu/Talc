@@ -10,6 +10,7 @@
 mod blocks;
 mod callout;
 mod code;
+mod container;
 mod inline;
 mod media;
 mod omml;

@@ -142,3 +142,50 @@ fn details_block_keeps_html_and_content() {
     assert!(matches!(blocks[2], Block::Html(_)), "{blocks:?}");
     assert_eq!(blocks.len(), 3, "{blocks:?}");
 }
+
+#[test]
+fn containers_carry_kind_title_and_inner_blocks() {
+    let blocks = blocks_of("前\n\n::: warning 注意安全\n正文 **加粗**\n\n- 条目\n:::\n\n后\n");
+    assert!(matches!(&blocks[0], Block::Para(_)));
+    match &blocks[1] {
+        Block::Container {
+            kind,
+            title,
+            blocks,
+        } => {
+            assert_eq!(*kind, crate::ir::ContainerKind::Warning);
+            assert_eq!(title.as_deref(), Some("注意安全"));
+            assert_eq!(blocks.len(), 2);
+            assert!(matches!(blocks[0], Block::Para(_)));
+            assert!(matches!(blocks[1], Block::List { .. }));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(&blocks[2], Block::Para(_)));
+}
+
+#[test]
+fn container_aliases_and_default_title() {
+    let blocks = blocks_of("::: info\n内容\n:::\n");
+    match &blocks[0] {
+        Block::Container { kind, title, .. } => {
+            assert_eq!(*kind, crate::ir::ContainerKind::Info);
+            assert_eq!(title, &None);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn container_marker_inside_fence_is_not_a_container() {
+    let blocks = blocks_of("```md\n::: tip\n示例\n:::\n```\n");
+    assert!(matches!(blocks[0], Block::Code { .. }), "{blocks:?}");
+    assert_eq!(blocks.len(), 1);
+}
+
+#[test]
+fn unclosed_container_stays_plain_text() {
+    let blocks = blocks_of("::: tip\n未闭合\n");
+    assert!(matches!(blocks[0], Block::Para(_)), "{blocks:?}");
+    assert!(!blocks.iter().any(|b| matches!(b, Block::Container { .. })));
+}
