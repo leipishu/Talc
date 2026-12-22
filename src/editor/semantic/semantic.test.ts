@@ -109,7 +109,9 @@ describe("semantic split", () => {
     expect(result.text).toBe("abc\n**你好**");
     expect(result.caret).toBe(6);
   });
+});
 
+describe("semantic split with inline constructs", () => {
   it("handles nested emphasis", () => {
     const state = stateOf("***你好***");
     const result = apply(state, splitPlan(state, 4));

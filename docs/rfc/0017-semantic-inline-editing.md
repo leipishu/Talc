@@ -2,7 +2,7 @@
 
 - 状态：实施中（内核与表格第一批已落地）
 - 日期：2026-12-22
-- 影响面：`src/editor/semantic/*`（新增）、`src/editor/livePreview.ts`、
+- 影响面：`src/editor/semantic/*`（新增）、`src/editor/kit/modes.ts`、
   `src/editor/table/{keys,clipboard,clipboardIo}.ts`（新增）、`src/editor/table/{input,session,commands,cells}.ts`
 - 前置阅读：ADR-0006（三种视图）、ADR-0008（Rust 边界）、RFC-0014（表格网格）
 
