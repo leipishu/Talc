@@ -252,7 +252,10 @@ export function replaceSelectionPlan(
 ): EditPlan | null {
   const del = deleteSelectionPlan(state, from, to);
   if (!del) return null;
-  const wrap = del.targetMarks.filter((mark) => del.removedMarks.has(mark));
+  // 输入以 Markdown 标记开头时，让用户输入的标记自己定义格式（输入快捷方式仍然可用），
+  // 不再把被删空的旧格式重新包一层，否则会拼出 `****文字****`。
+  const typedSyntax = /^[*_~`[]/.test(text);
+  const wrap = typedSyntax ? [] : del.targetMarks.filter((mark) => del.removedMarks.has(mark));
   const open = wrap.map((mark) => mark.openText).join("");
   const close = wrap
     .slice()

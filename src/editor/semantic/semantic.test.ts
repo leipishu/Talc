@@ -214,6 +214,14 @@ describe("semantic replace", () => {
     });
   });
 
+  it("lets typed markdown syntax define formatting over a selection", () => {
+    const state = stateOf("**你好**");
+    expect(apply(state, replaceSelectionPlan(state, 2, 4, "*"))).toEqual({
+      text: "*",
+      caret: 1,
+    });
+  });
+
   it("re-wraps formatting when a selection crosses out of a span", () => {
     const state = stateOf("**你好**世界");
     expect(apply(state, replaceSelectionPlan(state, 2, 7, "X"))).toEqual({
