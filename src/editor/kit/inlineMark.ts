@@ -95,6 +95,15 @@ function indexAt(plain: Plain, pos: number): number {
   return i;
 }
 
+/** 选区首尾空白不参与格式判定与标记包裹：`*文字 *` 无法被 Markdown 解析。 */
+function trimEdges(plain: Plain, start: number, end: number): [number, number] {
+  let from = start;
+  let to = end;
+  while (from < to && /\s/.test(plain.chars[from] ?? "")) from += 1;
+  while (to > from && /\s/.test(plain.chars[to - 1] ?? "")) to -= 1;
+  return [from, to];
+}
+
 /** 把一行重排成"选区统一为 target"之后的样子。返回新行文本与选区在新行里的起止。
  *  没有可改的字符（选区只盖住了标记符号）时返回 null。 */
 interface LinePlan {
@@ -114,8 +123,12 @@ interface LineArgs {
 function planLine(state: EditorState, args: LineArgs): LinePlan | null {
   const { line, spec, from, to, target } = args;
   const plain = plainOf(state, line, spec.node);
-  const start = indexAt(plain, from);
-  const end = indexAt(plain, to);
+  let [start, end] = trimEdges(plain, indexAt(plain, from), indexAt(plain, to));
+  // 选中文字首尾的空白不包进标记，否则会拼出 `*文字 *` 这种无法解析的写法
+  if (!target) {
+    start = indexAt(plain, from);
+    end = indexAt(plain, to);
+  }
   if (start >= end) return null;
 
   for (let i = start; i < end; i += 1) plain.on[i] = target;
@@ -205,8 +218,11 @@ export function markStats(
   for (let number = first; number <= last; number += 1) {
     const line = state.doc.line(number);
     const plain = plainOf(state, line, spec.node);
-    const start = indexAt(plain, Math.max(from, line.from));
-    const end = indexAt(plain, Math.min(to, line.to));
+    const [start, end] = trimEdges(
+      plain,
+      indexAt(plain, Math.max(from, line.from)),
+      indexAt(plain, Math.min(to, line.to)),
+    );
     for (let i = start; i < end; i += 1) {
       total += 1;
       if (plain.on[i]) marked += 1;

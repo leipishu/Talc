@@ -5,6 +5,8 @@ import type { MarkdownIt } from "markdown-it";
  *  于是 `**《标题》**说` 会原样显示成带星号的文本。这里只放宽"标点相邻"这一条，
  *  空白规则保持不变（`a * b * c` 仍不是强调）；`_` 不在这里放宽，避免词内误判。 */
 
+const PUNCT = /[\p{P}\p{S}]/u;
+
 function isSpace(code: number): boolean {
   if (code >= 8192 && code <= 8202) return true;
   switch (code) {
@@ -39,6 +41,18 @@ interface InlineState {
 
 type InlineStateCtor = new (...args: never[]) => InlineState;
 
+function nonSpaceAfter(src: string, pos: number, max: number): string {
+  let at = pos;
+  while (at < max && isSpace(src.charCodeAt(at))) at += 1;
+  return at < max ? src.charAt(at) : "";
+}
+
+function nonSpaceBefore(src: string, pos: number): string {
+  let at = pos;
+  while (at >= 0 && isSpace(src.charCodeAt(at))) at -= 1;
+  return at >= 0 ? src.charAt(at) : "";
+}
+
 export function installRelaxedEmphasis(md: MarkdownIt): void {
   const Base = md.inline.State as unknown as InlineStateCtor | undefined;
   if (!Base) return;
@@ -50,8 +64,12 @@ export function installRelaxedEmphasis(md: MarkdownIt): void {
       const before = start === 0 ? 32 : this.src.charCodeAt(start - 1);
       const afterPos = start + scanned.length;
       const after = afterPos < this.posMax ? this.src.charCodeAt(afterPos) : 32;
-      if (!isSpace(after)) scanned.can_open = true;
-      if (!isSpace(before)) scanned.can_close = true;
+      if (!isSpace(after) || PUNCT.test(nonSpaceAfter(this.src, afterPos, this.posMax))) {
+        scanned.can_open = true;
+      }
+      if (!isSpace(before) || PUNCT.test(nonSpaceBefore(this.src, start - 1))) {
+        scanned.can_close = true;
+      }
       return scanned;
     }
   } as unknown as typeof md.inline.State;

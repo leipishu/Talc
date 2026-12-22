@@ -45,6 +45,12 @@ describe("relaxed emphasis parser", () => {
     }
   });
 
+  it("tolerates spaces between punctuation and the marker", () => {
+    expect(marks("*《生化危机》 *").map((mark) => mark.name)).toEqual(["Emphasis"]);
+    expect(marks("前* 《生化危机》*").map((mark) => mark.name)).toEqual(["Emphasis"]);
+    expect(marks("**《生化危机》 **").map((mark) => mark.name)).toEqual(["StrongEmphasis"]);
+  });
+
   it("keeps whitespace and intraword underscore rules", () => {
     expect(marks("a * b * c")).toEqual([]);
     expect(marks("foo_bar_baz")).toEqual([]);

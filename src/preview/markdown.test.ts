@@ -290,6 +290,14 @@ describe("中文标点紧贴强调标记", () => {
     );
   });
 
+  it("标点与标记之间多出空格时也能渲染", () => {
+    expect(renderArticle("*《生化危机》 *", NONE).html).toContain("<em>《生化危机》 </em>");
+    expect(renderArticle("前* 《生化危机》*", NONE).html).toContain("前<em> 《生化危机》</em>");
+    expect(renderArticle("**《生化危机》 **", NONE).html).toContain(
+      "<strong>《生化危机》 </strong>",
+    );
+  });
+
   it("删除线同样放宽", () => {
     expect(renderArticle("~~《标题》~~后面", NONE).html).toContain("<s>《标题》</s>后面");
   });

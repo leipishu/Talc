@@ -22,6 +22,8 @@ interface Delimiter {
 interface InlineCtx {
   char(pos: number): number;
   slice(from: number, to: number): string;
+  offset: number;
+  end: number;
   parts: Delimiter[];
   parser: {
     inlineNames: string[];
@@ -40,6 +42,43 @@ function defaultParser(cx: InlineCtx, name: string) {
   return index < 0 ? null : (cx.parser.inlineParsers[index] ?? null);
 }
 
+/** 跳过空白找前一个 / 后一个非空白字符：`*《书名》 *` 这类写法里空格紧贴标记，
+ *  但空格另一侧是标点，按中文标点的习惯仍允许开合。 */
+function nonSpaceBefore(cx: InlineCtx, start: number): string {
+  let pos = start - 1;
+  while (pos >= cx.offset && SPACE.test(cx.slice(pos, pos + 1))) pos -= 1;
+  return pos >= cx.offset ? cx.slice(pos, pos + 1) : "";
+}
+
+function nonSpaceAfter(cx: InlineCtx, end: number): string {
+  let pos = end;
+  while (pos < cx.end && SPACE.test(cx.slice(pos, pos + 1))) pos += 1;
+  return pos < cx.end ? cx.slice(pos, pos + 1) : "";
+}
+
+function starBits(
+  cx: InlineCtx,
+  start: number,
+  end: number,
+  sBefore: boolean,
+  sAfter: boolean,
+): number {
+  const openOk = !sAfter || PUNCT.test(nonSpaceAfter(cx, end));
+  const closeOk = !sBefore || PUNCT.test(nonSpaceBefore(cx, start));
+  return (openOk ? 1 : 0) | (closeOk ? 2 : 0);
+}
+
+function underscoreBits(
+  sBefore: boolean,
+  sAfter: boolean,
+  pBefore: boolean,
+  pAfter: boolean,
+): number {
+  const openOk = pAfter && !sAfter;
+  const closeOk = pBefore && !sBefore;
+  return (openOk ? 1 : 0) | (closeOk ? 2 : 0);
+}
+
 function relax(cx: InlineCtx, next: number, start: number): number {
   const name = next === 126 ? "Strikethrough" : "Emphasis";
   const parse = defaultParser(cx, name);
@@ -49,22 +88,14 @@ function relax(cx: InlineCtx, next: number, start: number): number {
   const after = cx.slice(end, end + 1);
   const sBefore = SPACE.test(before);
   const sAfter = SPACE.test(after);
-  const pBefore = PUNCT.test(before);
-  const pAfter = PUNCT.test(after);
   const result = parse(cx, next, start);
   if (result < 0) return result;
   const part = cx.parts[cx.parts.length - 1];
   if (!part || typeof part.side !== "number") return result;
-  let add = 0;
-  if (next === 42 || next === 126) {
-    // `*` 与 `~~`：只保留"标记两侧不能是空白"，标点不再阻止开合
-    if (!sAfter) add |= 1;
-    if (!sBefore) add |= 2;
-  } else {
-    // `_` 只在标点相邻时放宽，避免 foo_bar_baz 被当成强调
-    if (pAfter && !sAfter) add |= 1;
-    if (pBefore && !sBefore) add |= 2;
-  }
+  const add =
+    next === 42 || next === 126
+      ? starBits(cx, start, end, sBefore, sAfter)
+      : underscoreBits(sBefore, sAfter, PUNCT.test(before), PUNCT.test(after));
   part.side |= add;
   return result;
 }

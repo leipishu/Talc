@@ -99,7 +99,7 @@ describe("activeFormats", () => {
   });
 
   it("只有一部分带格式时不亮（点下去是整体加上）", () => {
-    expect(activeFormats(stateOf("**加粗文字** 普通", 4, 9)).has("bold")).toBe(false);
+    expect(activeFormats(stateOf("**加粗文字** 普通", 4, 10)).has("bold")).toBe(false);
     expect(activeFormats(stateOf("前 **加粗** 后", 0, 9)).has("bold")).toBe(false);
   });
 });
@@ -109,7 +109,8 @@ describe("markStats", () => {
 
   it("全带 / 部分带 / 都不带", () => {
     expect(markStats(stateOf(doc, 2, 6), 2, 6, "bold")).toBe("all");
-    expect(markStats(stateOf(doc, 4, 9), 4, 9, "bold")).toBe("some");
+    expect(markStats(stateOf(doc, 4, 10), 4, 10, "bold")).toBe("some");
+    expect(markStats(stateOf(doc, 4, 9), 4, 9, "bold")).toBe("all");
     expect(markStats(stateOf(doc, 9, 11), 9, 11, "bold")).toBe("none");
   });
 
@@ -146,7 +147,7 @@ describe("planRewrite", () => {
   });
 
   it("部分带格式时整体加上：与已有那段合并成一段", () => {
-    expect(rewritten("**标识动效** 后文", 4, 9, true)).toBe("**标识动效 **后文");
+    expect(rewritten("**标识动效** 后文", 4, 10, true)).toBe("**标识动效 后**文");
   });
 
   it("本来就是目标状态时不产生变更", () => {
@@ -209,6 +210,23 @@ describe("中文标点强调的反复切换", () => {
       from = plan.selection.anchor;
       to = plan.selection.head;
     }
+    expect(cur.doc.toString()).toBe(doc);
+  });
+
+  it("选区首尾空白不包进斜体标记", () => {
+    const doc = "《生化危机》 ";
+    let cur = EditorState.create({
+      doc,
+      selection: { anchor: 0, head: doc.length },
+      extensions: [markdown({ base: markdownLanguage, extensions: [relaxedEmphasis] })],
+    });
+    const plan = planRewrite(cur, 0, doc.length, "italic", true);
+    if (!plan) throw new Error("expected rewrite plan");
+    cur = cur.update({ changes: plan.changes }).state;
+    expect(cur.doc.toString()).toBe("*《生化危机》* ");
+    const back = planRewrite(cur, plan.selection.anchor, plan.selection.head, "italic", false);
+    if (!back) throw new Error("expected rewrite plan");
+    cur = cur.update({ changes: back.changes }).state;
     expect(cur.doc.toString()).toBe(doc);
   });
 });
