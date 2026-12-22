@@ -1,5 +1,6 @@
 import { collectLeaves } from "../../layout/layoutTree";
 import type { LeafNode } from "../../layout/layoutTree";
+import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import { workspace } from "../store/workspace";
 import { keepState, viewOf } from "./cache";
 
@@ -24,6 +25,10 @@ export function applyDiskText(tabId: string, text: string): void {
   const current = view.state.doc.toString();
   if (current === text) return;
 
-  view.dispatch({ changes: { from: 0, to: current.length, insert: text } });
+  // 磁盘上的版本可能改了 front-matter：程序化整篇替换，走保护的白名单
+  view.dispatch({
+    changes: { from: 0, to: current.length, insert: text },
+    userEvent: FRONT_MATTER_WRITE,
+  });
   keepState(tabId, view.state);
 }

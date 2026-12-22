@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import { showToast } from "../../app/store";
 import { viewOf } from "../editor/cache";
 import { writeNote } from "../fs";
@@ -35,7 +36,11 @@ export async function restoreVersion(path: string, content: string): Promise<Res
     const leaf = leafOfTab(tab.id);
     const view = leaf ? viewOf(leaf) : null;
     if (view) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
+      // 旧版本可能带着另一份 front-matter：程序化整篇替换，走保护的白名单
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: content },
+        userEvent: FRONT_MATTER_WRITE,
+      });
       return "loaded";
     }
   }

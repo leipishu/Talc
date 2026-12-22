@@ -15,6 +15,7 @@ import { gitDiffGutter, gitDiffTheme, gitPeekGuard } from "../gitDiff";
 import { imageHover } from "../imageHover";
 import { noteHover } from "../noteHover";
 import { livePreview } from "../livePreview";
+import { clampToBody, protectedPrefix } from "../frontMatterGuard";
 import { previewLevelFacet, calloutEnabledFacet, containerEnabledFacet } from "../marks";
 import { copyExtension } from "../copy/clipboard";
 import { featureOn } from "../../ext/features";
@@ -108,14 +109,19 @@ export function guttersFor(mode: ViewMode): Extension {
   return [gitDiffGutter, lineNumbers(), stableNumberWidth(), gitPeekGuard];
 }
 
-/** 切视图模式只重配插槽，不重建文档，撤销栈不受影响。 */
+/** 切视图模式只重配插槽，不重建文档，撤销栈不受影响。
+ *  切进直观 / 混合时，光标若还停在源码模式的 front-matter 里，一并挪到正文开头：
+ *  重配事务走的是旧状态的过滤器，保护还没来得及生效，得在这里补一次。 */
 export function applyMode(
   view: EditorView,
   mode: ViewMode,
   comps: Comps,
   modeId: FeatureMode,
 ): void {
+  const limit = mode === "source" ? 0 : protectedPrefix(view.state.doc);
+  const selection = clampToBody(view.state.selection, limit);
   view.dispatch({
+    ...(selection ? { selection } : {}),
     effects: [
       comps.font.reconfigure(themeFor(mode)),
       comps.deco.reconfigure(decorationsFor(mode, modeId)),

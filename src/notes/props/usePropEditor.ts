@@ -1,5 +1,6 @@
 import type { FieldValue } from "../../doc/frontmatter";
 import { fieldsOf, removeField, setField, splitFrontMatter } from "../../doc/frontmatter";
+import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import { viewOf } from "../editor/cache";
 import { scheduleSave } from "../io";
 import { activeTab, updateTabText } from "../store/tabs";
@@ -25,7 +26,11 @@ export function usePropEditor() {
     if (!current) return;
     const view = viewOf(workspace.activeLeaf);
     if (view) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+      // 属性面板写的就是 front-matter：走主编辑区保护的白名单
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: next },
+        userEvent: FRONT_MATTER_WRITE,
+      });
       updateTabText(current.id, next);
     } else {
       setWorkspace("tabs", current.id, { text: next, dirty: next !== current.saved });

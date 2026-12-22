@@ -1,5 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import { frontMatterField, frontMatterRange } from "./frontMatterField";
+import { frontMatterGuard } from "./frontMatterGuard";
 import { lineOf, markOf } from "./deco";
 import { TaskWidget } from "./taskWidget";
 import { scanEmbeds } from "./embedScan";
@@ -370,6 +371,8 @@ export function livePreview(level: PreviewLevel, mode: FeatureMode): Extension {
   const blocks = blockField(level, mode);
   return [
     frontMatterField,
+    // front-matter 折起来之后主编辑区碰不到它：改动落进去直接丢弃、光标夹回正文
+    frontMatterGuard(),
     openLineField,
     htmlRevealField,
     // 嵌入的"就地改源码"状态：只有这一段露着源码，其余照常渲染

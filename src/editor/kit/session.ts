@@ -4,6 +4,7 @@ import type { FeatureMode } from "../../app/features";
 import type { ViewMode } from "../../app/modes/types";
 import { applyMode } from "./modes";
 import type { Comps } from "./modes";
+import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import { bumpEditTick } from "./tick";
 
 /** 状态与视图的存取。博客与笔记各有一套 store，接口统一到这里。
@@ -169,7 +170,11 @@ export class EditorSession {
     if (!view) return;
     const current = view.state.doc.toString();
     if (current === text) return;
-    view.dispatch({ changes: { from: 0, to: current.length, insert: text } });
+    view.dispatch({
+      changes: { from: 0, to: current.length, insert: text },
+      // 整篇替换是程序化写入（改名改引用、载入磁盘），front-matter 也可能跟着变
+      userEvent: FRONT_MATTER_WRITE,
+    });
     this.store.saveState(this.key, view.state);
   }
 

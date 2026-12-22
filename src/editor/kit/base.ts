@@ -1,4 +1,4 @@
-import { EditorState } from "@codemirror/state";
+import { EditorState, Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -13,6 +13,7 @@ import type { ViewMode } from "../../app/modes/types";
 import { decorationsFor, guttersFor, highlightFor, themeFor } from "./modes";
 import type { Comps } from "./modes";
 import { fenceClickGuard } from "../fenceClick";
+import { protectedPrefix } from "../frontMatterGuard";
 import { heightAudit } from "../heightAudit";
 import { gitBaselineField, gitMarksField } from "../gitDiffState";
 import { tickOnEdit } from "./tick";
@@ -36,9 +37,13 @@ export interface EditorStateOptions {
  *  差异只允许通过 `extra` 注入，不允许复制整段 extensions。 */
 export function createEditorState(doc: string, options: EditorStateOptions): EditorState {
   const { mode, modeId, editable, comps, onChange, extra } = options;
+  // 直观 / 混合两档把 front-matter 折起来，光标默认落在正文开头——
+  // 落在 0 就是在折叠块里，第一下输入会被保护拦下，看起来像"打不了字"
+  const start = mode === "source" ? 0 : protectedPrefix(Text.of(doc.split(/\r\n?|\n/)));
 
   return EditorState.create({
     doc,
+    selection: { anchor: start },
     extensions: [
       history(),
       // 折叠状态：块级 HTML 的折叠动作靠它（foldEffect）

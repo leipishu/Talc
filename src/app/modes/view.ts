@@ -1,4 +1,5 @@
 import { currentMode, focusPane, patch, sessions, views } from "./state";
+import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import type { EditorView } from "@codemirror/view";
 import type { ModeId, LeafId } from "./types";
 
@@ -80,8 +81,9 @@ export function replaceDocIn(pane: LeafId, next: string): void {
       to: current.length - tail,
       insert: next.slice(head, next.length - tail),
     },
-    // 属性面板的写入也走"输入"语义：既进撤销栈，也能和相邻输入合成一步
-    userEvent: "input.type",
+    // 属性面板的写入也走"输入"语义：既进撤销栈，也能和相邻输入合成一步；
+    // `.frontmatter` 后缀是给主编辑区那道保护的通行证（见 frontMatterWrite.ts）
+    userEvent: FRONT_MATTER_WRITE,
   });
 }
 
