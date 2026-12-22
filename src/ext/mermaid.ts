@@ -1,4 +1,5 @@
 import mermaid from "mermaid";
+import { cssToken } from "./color";
 
 /** Mermaid 整包很大（含布局引擎），只在真的遇到图表块时才 import 这个模块。
  *  渲染必须串行：`render` 会往 body 里插临时节点，并行调用时 id 与临时节点
@@ -13,13 +14,6 @@ const CACHE = new Map<string, { id: string; svg: string }>();
 const CACHE_LIMIT = 24;
 
 const PIE = ["#6f9df0", "#d9a441", "#d9708a", "#4f9d6b", "#8f7bd8"];
-
-/** 从设计令牌取颜色。自定义属性里可能是 `color-mix()`，Mermaid 要的是
- *  能直接画的值，所以只取已经是具体颜色的那几个。 */
-function token(name: string, fallback: string): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
 
 /** 饼图沿用白板的六色预设；超过六块就循环，和图例里的顺序一致。 */
 function pieVariables(
@@ -41,7 +35,7 @@ function pieVariables(
     pieStrokeWidth: "1px",
     pieOpacity: "0.92",
     pieTitleTextColor: body,
-    pieSectionTextColor: token("--text-1", body),
+    pieSectionTextColor: cssToken("--text-1", body),
     pieLegendTextColor: body,
   };
 }
@@ -49,13 +43,13 @@ function pieVariables(
 /** 图表的配色跟应用走：节点用内嵌底色 + 强调色描边，文字用正文色，
  *  连线压低一档。默认的 Mermaid 主题（纯黑方块、亮蓝连线）放在这里太扎眼。 */
 function themeVariables(): Record<string, string> {
-  const accent = token("--accent", "#93b29a");
-  const body = token("--text-body", "#e7e7ec");
-  const muted = token("--text-3", "#6e6e73");
-  const inset = token("--bg-inset", "rgba(120,120,128,0.2)");
-  const elevated = token("--bg-elevated", "#303032");
-  const stroke = token("--stroke", "rgba(255,255,255,0.085)");
-  const strokeStrong = token("--stroke-strong", "rgba(255,255,255,0.14)");
+  const accent = cssToken("--accent", "#93b29a");
+  const body = cssToken("--text-body", "#e7e7ec");
+  const muted = cssToken("--text-3", "#6e6e73");
+  const inset = cssToken("--bg-inset", "rgba(120,120,128,0.2)");
+  const elevated = cssToken("--bg-elevated", "#303032");
+  const stroke = cssToken("--stroke", "rgba(255,255,255,0.085)");
+  const strokeStrong = cssToken("--stroke-strong", "rgba(255,255,255,0.14)");
 
   return {
     background: "transparent",
