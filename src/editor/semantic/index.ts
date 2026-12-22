@@ -24,6 +24,7 @@ import {
   type EditPlan,
 } from "./plan";
 import type { PreviewLevel } from "../marks";
+import { rescueView } from "./rescueView";
 
 const NORMALIZED = Annotation.define<boolean>();
 
@@ -198,6 +199,6 @@ function initialCaret(): Extension {
 /** 语义编辑层：wysiwyg 启用完整的光标规范化与操作；
  *  混合模式保留标记可编辑，只同步"回车拆行不破坏行内格式"。 */
 export function semanticEditing(level: PreviewLevel): Extension {
-  if (level === "hybrid") return [hybridKeys()];
-  return [normalizeFilter(), replaceInput(), wysiwygKeys(), initialCaret()];
+  if (level === "hybrid") return [hybridKeys(), rescueView(level)];
+  return [normalizeFilter(), replaceInput(), wysiwygKeys(), initialCaret(), rescueView(level)];
 }

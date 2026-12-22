@@ -1,6 +1,8 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState, Line } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
+import { frontMatterRange } from "../frontMatterField";
+import { rescueMarks } from "./rescue";
 
 /** 行内格式的种类。`autolink` 只用于收起 `<url>` 的尖括号，不参与回车拆分。 */
 export type MarkKind = "strong" | "em" | "strike" | "code" | "link" | "autolink";
@@ -18,6 +20,8 @@ export interface MarkSpan {
   closeTo: number;
   openText: string;
   closeText: string;
+  /** 语法树没认出来、由中文标点规则救援出来的区间 */
+  rescued?: boolean;
 }
 
 /** 光标不该停留的语法标记。`side` 指明内容在标记的哪一侧：
@@ -55,6 +59,7 @@ const MARK_KIND: Record<string, MarkKind> = {
 };
 
 const PREFIX_MARK = new Set(["HeaderMark", "QuoteMark", "ListMark", "TaskMarker"]);
+const RAW_LINE = new Set(["FencedCode", "CodeBlock", "HTMLBlock", "Table", "TableRow"]);
 
 function isWikiLink(state: EditorState, from: number, to: number): boolean {
   const before = from > 0 ? state.sliceDoc(from - 1, from) : "";
@@ -172,8 +177,29 @@ function collectLine(state: EditorState, line: Line): LineModel {
   if (prefixEnd > line.from) hidden.push({ from: line.from, to: prefixEnd, side: "open" });
 
   hidden.sort((a, b) => a.from - b.from || a.to - b.to);
+  if (!rawLine(state, line, tree)) {
+    for (const mark of rescueMarks(state, line, marks, hidden)) {
+      marks.push(mark);
+      hidden.push({ from: mark.openFrom, to: mark.openTo, side: "open" });
+      hidden.push({ from: mark.closeFrom, to: mark.closeTo, side: "close" });
+    }
+    hidden.sort((a, b) => a.from - b.from || a.to - b.to);
+  }
+  marks.sort((a, b) => a.nodeFrom - b.nodeFrom || b.nodeTo - a.nodeTo);
   const units = collectUnits(state, line, marks, hidden);
   return { line, marks, hidden, units, prefixEnd };
+}
+
+/** 代码块 / 表格 / HTML 块 / front-matter 里的 `*` 是内容，不做强调救援。 */
+function rawLine(state: EditorState, line: Line, tree: ReturnType<typeof syntaxTree>): boolean {
+  const front = frontMatterRange(state);
+  if (front && line.from >= front.from && line.to <= front.to) return true;
+  let node: SyntaxNode | null = tree.resolveInner(line.from, 1);
+  while (node) {
+    if (RAW_LINE.has(node.name)) return true;
+    node = node.parent;
+  }
+  return false;
 }
 
 function hiddenAt(hidden: HiddenRange[], pos: number): HiddenRange | null {
