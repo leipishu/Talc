@@ -1,6 +1,7 @@
 import type { EditorState } from "@codemirror/state";
 import { boundaryOf, isPlainContext } from "./caret";
 import { lineModel, type LineModel, type MarkSpan, type Unit } from "./inline";
+import { exitBlockPlan } from "./split";
 
 export interface TextChange {
   from: number;
@@ -119,6 +120,17 @@ export function deleteBackwardPlan(state: EditorState, pos: number): DeletePlan 
   const model = lineModel(state, line);
   const boundary = boundaryOf(model, pos);
   if (boundary === 0) {
+    // 空块行退格：退出一层块前缀 / 容器，而不是合并到上一行（Word 习惯）。
+    // 第一行没有上一行可合并，但空前缀仍可脱掉。
+    const exit = exitBlockPlan(state, line, model, false);
+    if (exit) {
+      return {
+        ...exit,
+        caret: exit.selection.anchor,
+        removedMarks: new Set(),
+        targetMarks: [],
+      };
+    }
     if (line.number <= 1) return null;
     const range = mergeLineRange(state, line.number);
     if (!range) return null;

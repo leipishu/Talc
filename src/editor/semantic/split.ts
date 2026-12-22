@@ -1,11 +1,49 @@
-import type { EditorState } from "@codemirror/state";
+import type { EditorState, Line } from "@codemirror/state";
+import { scanContainers } from "../../doc/containers";
+import { containerEnabledFacet, previewLevelFacet } from "../marks";
 import { boundaryOf, isPlainContext } from "./caret";
 import { lineModel, type LineModel, type MarkSpan, type Unit } from "./inline";
-import { parsePrefix, type PrefixInfo } from "./prefix";
+import { exitPrefix, parsePrefix, prefixOf, type PrefixInfo } from "./prefix";
 import type { EditPlan, TextChange } from "./plan";
 
-function prefixOf(model: LineModel): string {
-  return model.line.text.slice(0, model.prefixEnd - model.line.from);
+/** 空块行退出一层：先脱列表 / 引用前缀，退无可退时（且允许时）再考虑 `:::` 容器。
+ *  Word 习惯——空列表项或空引用行再按一次回车 / 退格即退出，不留下悬挂标记。
+ *  `allowContainer` 只给 Enter 开：退格时把闭合行前移会让光标前跳，反直觉。 */
+export function exitBlockPlan(
+  state: EditorState,
+  line: Line,
+  model: LineModel,
+  allowContainer: boolean,
+): EditPlan | null {
+  if (model.units.length !== 0) return null;
+  const exit = exitPrefix(prefixOf(model));
+  if (exit !== null) {
+    const caret = line.from + exit.length;
+    return {
+      changes: [{ from: line.from, to: model.prefixEnd, insert: exit }],
+      selection: { anchor: caret, head: caret },
+    };
+  }
+  // `:::` 容器：空行紧邻闭合行时，把闭合行前移到该空行并离开容器
+  if (
+    allowContainer &&
+    state.facet(previewLevelFacet) === "wysiwyg" &&
+    state.facet(containerEnabledFacet) &&
+    line.text.trim() === ""
+  ) {
+    const block = scanContainers(state).find((item) => line.number + 1 === item.closeLine);
+    if (block) {
+      const close = state.doc.line(block.closeLine);
+      const to = close.to < state.doc.length ? close.to + 1 : close.to;
+      const insert = `${state.sliceDoc(close.from, close.to)}\n`;
+      const caret = line.from + insert.length;
+      return {
+        changes: [{ from: line.from, to, insert }],
+        selection: { anchor: caret, head: caret },
+      };
+    }
+  }
+  return null;
 }
 
 interface SplitArgs {
@@ -86,14 +124,8 @@ export function splitPlan(state: EditorState, pos: number): EditPlan | null {
   const boundary = boundaryOf(model, pos);
 
   if (units.length === 0) {
-    if (prefix.isList) {
-      // 空列表项回车：退出列表，回到引用前缀（若有）
-      const from = line.from + prefix.quotePart.length;
-      return {
-        changes: [{ from, to: model.prefixEnd, insert: "" }],
-        selection: { anchor: from, head: from },
-      };
-    }
+    const exit = exitBlockPlan(state, line, model, true);
+    if (exit) return exit;
     const at = line.to;
     const insert = `\n${prefix.newPrefix}`;
     const caret = at + insert.length;
