@@ -54,6 +54,13 @@ function buildRow(
   return tr;
 }
 
+/** 事件目标所在的单元格（点在行内 `<strong>` 上时向上找）。 */
+export function cellFrom(target: EventTarget | null): HTMLTableCellElement | null {
+  return target instanceof Element
+    ? (target.closest("td,th") as HTMLTableCellElement | null)
+    : null;
+}
+
 export function cellsOf(table: HTMLElement): HTMLTableCellElement[] {
   return [...table.querySelectorAll<HTMLTableCellElement>("th,td")];
 }

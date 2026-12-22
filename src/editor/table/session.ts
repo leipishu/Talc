@@ -144,6 +144,30 @@ export function applyCommand(ctx: TableCtx, command: TableCommand): boolean {
   return true;
 }
 
+/** 直接用一份新网格替换整块源码：剪贴板粘贴、填充这类操作走这里。
+ *  与 `applyCommand` 的区别是调用方已经算好了新网格与新选区。 */
+export function applyGrid(
+  ctx: TableCtx,
+  grid: TableGrid,
+  selection: TableSelection,
+  focus: TablePoint,
+): boolean {
+  const source = sourceOf(grid, ctx.syntax);
+  const before = ctx.view.state.sliceDoc(ctx.from, ctx.to);
+  ctx.grid = grid;
+  ctx.selection = selection;
+  ctx.syntax = source.syntax;
+  if (source.text === before) {
+    paint(ctx);
+    return true;
+  }
+  rememberFocus(grid, focus, 0);
+  ctx.view.dispatch({ changes: { from: ctx.from, to: ctx.to, insert: source.text } });
+  ctx.to = ctx.from + source.text.length;
+  ctx.dead = true;
+  return true;
+}
+
 /** 选择态：单格不画底色（光标已经说明了），多格按锚点整格高亮。 */
 export function paint(ctx: TableCtx): void {
   const rect = rectOfSelection(ctx.grid, ctx.selection);
