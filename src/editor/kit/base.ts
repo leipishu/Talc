@@ -2,6 +2,7 @@ import { EditorState, Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { relaxedEmphasis } from "../../doc/markdownEmphasis";
 import { languages } from "@codemirror/language-data";
 import { bracketMatching, codeFolding, indentUnit } from "@codemirror/language";
 import { closeBrackets } from "@codemirror/autocomplete";
@@ -72,7 +73,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
         ...historyKeymap,
         indentWithTab,
       ]),
-      markdown({ base: markdownLanguage, codeLanguages: languages }),
+      markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [relaxedEmphasis] }),
       comps.highlight.of(highlightFor(mode)),
       tickOnEdit,
       EditorView.lineWrapping,

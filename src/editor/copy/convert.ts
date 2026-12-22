@@ -1,10 +1,17 @@
 import { syntaxTree } from "@codemirror/language";
 import { markdownLanguage } from "@codemirror/lang-markdown";
+import { relaxedEmphasis } from "../../doc/markdownEmphasis";
 import type { EditorState } from "@codemirror/state";
 import { scanContainers } from "../../doc/containers";
 import { parseDocument } from "./block";
 import { renderHtmlFragment, type RenderOptions } from "./html";
 import { renderPlain } from "./plain";
+
+const PARSER = (
+  markdownLanguage.parser as unknown as {
+    configure(extensions: unknown[]): typeof markdownLanguage.parser;
+  }
+).configure([relaxedEmphasis]);
 
 export interface SelectionContent {
   plain: string;
@@ -21,7 +28,7 @@ function maskedTree(state: EditorState, containers: ReturnType<typeof scanContai
     lines[block.openLine - 1] = " ".repeat(lines[block.openLine - 1]?.length ?? 0);
     lines[block.closeLine - 1] = " ".repeat(lines[block.closeLine - 1]?.length ?? 0);
   }
-  return markdownLanguage.parser.parse(lines.join("\n"));
+  return PARSER.parse(lines.join("\n"));
 }
 
 export function convertSelection(

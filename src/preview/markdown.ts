@@ -17,6 +17,7 @@ import { installExtensions } from "../ext/markdownRules";
 import { installContainers } from "../ext/containers";
 import { replaceWikilinks } from "./wikilink";
 import { rewriteHtmlImages } from "./htmlImages";
+import { installRelaxedEmphasis } from "./relaxedEmphasis";
 
 function escapeHtml(value: string): string {
   return value
@@ -210,6 +211,7 @@ function htmlBlocks(instance: MarkdownIt): void {
   };
 }
 
+installRelaxedEmphasis(md);
 md.use(callouts).use(installContainers).use(tables).use(images).use(htmlBlocks).use(installEmbeds);
 installExtensions(md);
 

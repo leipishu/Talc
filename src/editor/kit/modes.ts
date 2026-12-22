@@ -24,6 +24,7 @@ import { githubHover } from "../mentions";
 import { externalLinkEditor } from "../linkEdit";
 import { minimap } from "../minimap";
 import { sourceTokens } from "../sourceTokens";
+import { semanticEditing } from "../semantic";
 
 /** 四个可重配插槽：主题、装饰、行号、语法高亮。 */
 export interface Comps {
@@ -66,7 +67,15 @@ export function decorationsFor(mode: ViewMode, modeId: FeatureMode): Extension {
   }
   const github = githubOn ? [githubHover(), githubEditor()] : [];
   const copy = mode === "wysiwyg" ? [previewLevelFacet.of(mode), copyExtension()] : [];
-  return [callout, container, livePreview(mode, modeId), externalLinkEditor(), ...github, ...copy];
+  return [
+    callout,
+    container,
+    livePreview(mode, modeId),
+    semanticEditing(mode),
+    externalLinkEditor(),
+    ...github,
+    ...copy,
+  ];
 }
 
 /** 源码模式：左对齐的代码排版 + 右侧 minimap + diff 配色。 */

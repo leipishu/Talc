@@ -17,6 +17,7 @@ import {
   toggleHeader,
 } from "./gridOps";
 import { rectOfSelection, single } from "./selection";
+import { fillDown, fillRight } from "./clipboard";
 import type { TableSelection } from "./selection";
 import type { TableGrid, TablePoint, TableRect } from "./grid";
 
@@ -33,7 +34,9 @@ export type TableCommand =
   | "header"
   | "rowUp"
   | "rowDown"
-  | "clear";
+  | "clear"
+  | "fillDown"
+  | "fillRight";
 
 export interface CommandResult {
   grid: TableGrid;
@@ -134,6 +137,10 @@ function miscCommand(
     return { grid: setAlign(grid, anchor.col, value), selection };
   }
   if (command === "header") return { grid: toggleHeader(grid), selection };
+  if (command === "fillDown" || command === "fillRight") {
+    const next = command === "fillDown" ? fillDown(grid, rect) : fillRight(grid, rect);
+    return next ? { grid: next, selection } : null;
+  }
   if (command === "rowUp" || command === "rowDown") {
     const to = command === "rowUp" ? rect.r1 - 1 : rect.r1 + 1;
     const next = moveRow(grid, rect.r1, to);

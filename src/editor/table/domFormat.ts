@@ -124,7 +124,13 @@ function collect(node: Node, style: Omit<Run, "text">, out: Run[]): void {
   if (tag === "strong" || tag === "b") next.bold = true;
   else if (tag === "em" || tag === "i") next.italic = true;
   else if (tag === "del" || tag === "s" || tag === "strike") next.strike = true;
-  else if (tag === "code") next.code = true;
+  else if (tag === "code") {
+    // 行内代码独占：旧 DOM 里若嵌着粗体 / 斜体，按代码优先读取
+    next.code = true;
+    next.bold = false;
+    next.italic = false;
+    next.strike = false;
+  }
   // 双链的 href 只是 `#wikilink:` 占位，写回时不能用它
   else if (tag === "a") readLink(node, next);
   for (const child of node.childNodes) collect(child, next, out);
@@ -169,6 +175,7 @@ function allTagged(runs: Run[], start: number, end: number, action: InlineAction
     const to = cursor + run.text.length;
     cursor = to;
     if (to <= start || from >= end) continue;
+    if (action !== "code" && run.code) continue;
     seen = true;
     if (!run[action]) return false;
   }
@@ -177,8 +184,27 @@ function allTagged(runs: Run[], start: number, end: number, action: InlineAction
 
 function withFlag(run: Run, action: InlineAction, value: boolean): Run {
   const next = { ...run };
+  if (action === "code") {
+    next.code = value;
+    if (value) {
+      next.bold = false;
+      next.italic = false;
+      next.strike = false;
+    }
+    return next;
+  }
+  if (run.code) return next;
   next[action] = value;
   return next;
+}
+
+function trimEdges(runs: Run[], start: number, end: number): [number, number] {
+  const text = runs.map((run) => run.text).join("");
+  let from = start;
+  let to = end;
+  while (from < to && /\s/.test(text.charAt(from))) from += 1;
+  while (to > from && /\s/.test(text.charAt(to - 1))) to -= 1;
+  return [from, to];
 }
 
 /** 把 [start, end) 上的 `action` 统一改成 `value`，其余字符保持原样。 */
@@ -295,12 +321,13 @@ export function applyTableInline(view: EditorView, action: string): boolean {
   const found = rangeInCell(host);
   if (!found) return true;
 
-  const start = offsetAt(found.cell, found.range.startContainer, found.range.startOffset);
-  const end = offsetAt(found.cell, found.range.endContainer, found.range.endOffset);
+  const rawStart = offsetAt(found.cell, found.range.startContainer, found.range.startOffset);
+  const rawEnd = offsetAt(found.cell, found.range.endContainer, found.range.endOffset);
   const runs = readRuns(found.cell);
   const id = action as InlineAction;
+  const [start, end] = rawStart === rawEnd ? [rawStart, rawEnd] : trimEdges(runs, rawStart, rawEnd);
 
-  if (start === end) {
+  if (rawStart === rawEnd) {
     const placeholder = MARKS[id as MarkId].placeholder;
     const next = insertRun(runs, start, { ...PLAIN, text: placeholder, [id]: true });
     writeRuns(found.cell, next);

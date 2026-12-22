@@ -279,3 +279,46 @@ describe("VitePress / VuePress 容器", () => {
     expect(html).toContain("::: tip");
   });
 });
+
+describe("中文标点紧贴强调标记", () => {
+  it("书名号、引号、句读紧贴闭标记时仍能渲染", () => {
+    expect(renderArticle("**《标题》**说", NONE).html).toContain("<strong>《标题》</strong>说");
+    expect(renderArticle("**“引号”**说", NONE).html).toContain("<strong>“引号”</strong>说");
+    expect(renderArticle("**你好。**世界", NONE).html).toContain("<strong>你好。</strong>世界");
+    expect(renderArticle("前面**（括号）**后面", NONE).html).toContain(
+      "前面<strong>（括号）</strong>后面",
+    );
+  });
+
+  it("标点与标记之间多出空格时也能渲染", () => {
+    expect(renderArticle("*《生化危机》 *", NONE).html).toContain("<em>《生化危机》 </em>");
+    expect(renderArticle("前* 《生化危机》*", NONE).html).toContain("前<em> 《生化危机》</em>");
+    expect(renderArticle("**《生化危机》 **", NONE).html).toContain(
+      "<strong>《生化危机》 </strong>",
+    );
+  });
+
+  it("删除线同样放宽", () => {
+    expect(renderArticle("~~《标题》~~后面", NONE).html).toContain("<s>《标题》</s>后面");
+  });
+
+  it("空白规则与下划线词内规则不变", () => {
+    expect(renderArticle("a * b * c", NONE).html).toContain("a * b * c");
+    expect(renderArticle("foo_bar_baz", NONE).html).toContain("foo_bar_baz");
+    expect(renderArticle("foo_bar_baz", NONE).html).not.toContain("<em>");
+  });
+});
+
+describe("重叠格式的干净 Markdown 输出", () => {
+  it("粗体与斜体区间重叠时预览渲染与目标一致", () => {
+    expect(renderArticle("***招股***_书自己披_***露***", NONE).html).toContain(
+      "<em><strong>招股</strong></em><em>书自己披</em><em><strong>露</strong></em>",
+    );
+    expect(renderArticle("**招股**__*书自己*__披露", NONE).html).toContain(
+      "<strong>招股</strong><strong><em>书自己</em></strong>披露",
+    );
+    expect(renderArticle("**~~招股书自己披露~~**", NONE).html).toContain(
+      "<strong><s>招股书自己披露</s></strong>",
+    );
+  });
+});
