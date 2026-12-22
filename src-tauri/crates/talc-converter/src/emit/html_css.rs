@@ -94,7 +94,14 @@ blockquote blockquote {
   border-radius: 0 6px 6px 0;
   background: var(--inset);
 }
-.callout__title { font-weight: 650; margin-bottom: 0.4em; }
+.callout__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  margin-bottom: 0.4em;
+}
+.callout__title .octicon { width: 16px; height: 16px; }
 .callout > *:last-child { margin-bottom: 0; }
 .callout--note { --tone: var(--note); }
 .callout--tip { --tone: var(--tip); }
@@ -106,6 +113,30 @@ blockquote blockquote {
   background: color-mix(in srgb, var(--tone) 12%, var(--paper));
 }
 .callout__title { color: var(--tone); }
+
+/* VitePress / VuePress 的 ::: 容器：圆角浅底 + 描边 + 顶部标题块，与直观编辑器一致 */
+.container {
+  margin: 16px 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 10%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--paper));
+  overflow: hidden;
+}
+/* 标题块无下边框，正文紧贴标题：与直观编辑器 containerHeaderStyle 的 border-bottom:none 一致 */
+.container__title {
+  padding: 10px 16px 0;
+  font-weight: 650;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, var(--paper));
+}
+.container__body { padding: 0 16px 12px; }
+.container__body > *:first-child { margin-top: 0; }
+.container__body > *:last-child { margin-bottom: 0; }
+.container--tip { --tone: var(--tip); }
+.container--info { --tone: var(--note); }
+.container--warning { --tone: var(--warning); }
+.container--danger { --tone: var(--caution); }
+.container--details { --tone: var(--muted); }
 
 code {
   font-family: "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Cascadia Mono", "JetBrains Mono",

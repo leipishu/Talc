@@ -44,6 +44,11 @@ pub struct CalloutLabels {
     pub important: String,
     pub warning: String,
     pub caution: String,
+    /// `:::` 容器标题；默认回退到同名提示块文案。
+    #[serde(default)]
+    pub info: Option<String>,
+    #[serde(default)]
+    pub details: Option<String>,
 }
 
 impl Default for CalloutLabels {
@@ -54,6 +59,8 @@ impl Default for CalloutLabels {
             important: "Important".into(),
             warning: "Warning".into(),
             caution: "Caution".into(),
+            info: Some("Info".into()),
+            details: Some("Details".into()),
         }
     }
 }
@@ -67,6 +74,18 @@ impl CalloutLabels {
             CalloutKind::Important => &self.important,
             CalloutKind::Warning => &self.warning,
             CalloutKind::Caution => &self.caution,
+        }
+    }
+
+    /// `:::` 容器的默认标题（自定义标题优先，由调用方覆盖）。
+    pub fn of_container(&self, kind: crate::ir::ContainerKind) -> &str {
+        use crate::ir::ContainerKind;
+        match kind {
+            ContainerKind::Tip => &self.tip,
+            ContainerKind::Info => self.info.as_deref().unwrap_or(&self.note),
+            ContainerKind::Warning => &self.warning,
+            ContainerKind::Danger => &self.caution,
+            ContainerKind::Details => self.details.as_deref().unwrap_or(&self.note),
         }
     }
 }

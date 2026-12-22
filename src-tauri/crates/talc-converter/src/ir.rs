@@ -32,6 +32,12 @@ pub enum Block {
         kind: CalloutKind,
         blocks: Vec<Block>,
     },
+    /// VitePress / VuePress 风格的 `::: kind [标题]` 容器。
+    Container {
+        kind: ContainerKind,
+        title: Option<String>,
+        blocks: Vec<Block>,
+    },
     Code {
         lang: Option<String>,
         text: String,
@@ -154,16 +160,38 @@ impl CalloutKind {
             CalloutKind::Caution => "caution",
         }
     }
+}
 
-    /// 标题前的几何字形。刻意不用 emoji：Word 与 PDF 的字体链不一致，
-    /// emoji 会掉成方框或黑白轮廓，几何字形到处都有。
-    pub fn glyph(self) -> &'static str {
+/// 与 `src/doc/containers.ts` 的五种容器一一对应。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerKind {
+    Tip,
+    Info,
+    Warning,
+    Danger,
+    Details,
+}
+
+impl ContainerKind {
+    /// 存进 IR 的稳定标识，同时是 CSS 类与 i18n 键的后半段。
+    pub fn id(self) -> &'static str {
         match self {
-            CalloutKind::Note => "●",
-            CalloutKind::Tip => "◆",
-            CalloutKind::Important => "■",
-            CalloutKind::Warning => "▲",
-            CalloutKind::Caution => "✕",
+            ContainerKind::Tip => "tip",
+            ContainerKind::Info => "info",
+            ContainerKind::Warning => "warning",
+            ContainerKind::Danger => "danger",
+            ContainerKind::Details => "details",
+        }
+    }
+
+    /// 复用提示块配色与标签的类型；`details` 为中性灰，没有对应的提示块类型。
+    pub fn tone(self) -> Option<CalloutKind> {
+        match self {
+            ContainerKind::Tip => Some(CalloutKind::Tip),
+            ContainerKind::Info => Some(CalloutKind::Note),
+            ContainerKind::Warning => Some(CalloutKind::Warning),
+            ContainerKind::Danger => Some(CalloutKind::Caution),
+            ContainerKind::Details => None,
         }
     }
 }

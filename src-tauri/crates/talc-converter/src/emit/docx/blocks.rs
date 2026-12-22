@@ -13,7 +13,7 @@ use crate::theme::Theme;
 pub(super) use super::inline::{InlineChild, TextStyle};
 
 use super::inline::{self, runs_of, tight_spacing};
-use super::{callout, caption, half_points, line_spacing, media, table, tex};
+use super::{callout, caption, container, half_points, line_spacing, media, table, tex};
 
 pub(super) struct Emit<'a> {
     pub theme: Theme,
@@ -123,6 +123,11 @@ impl<'a> Emit<'a> {
             }
             Block::Quote(inner) => self.quote(inner),
             Block::Callout { kind, blocks } => self.callout(*kind, blocks),
+            Block::Container {
+                kind,
+                title,
+                blocks,
+            } => self.container(*kind, title.as_deref(), blocks),
             Block::Code { lang, text, spans } => self.code(lang.as_deref(), text, spans.as_deref()),
             Block::Table(ir) => {
                 let built = table::build(self, ir);
@@ -179,21 +184,27 @@ impl<'a> Emit<'a> {
 
     fn callout(&mut self, kind: CalloutKind, blocks: &[Block]) {
         let cell = callout::build(self, kind, blocks);
+        self.framed_cell(cell);
+    }
+
+    fn container(&mut self, kind: crate::ir::ContainerKind, title: Option<&str>, blocks: &[Block]) {
+        let cell = container::build(self, kind, title, blocks);
+        self.framed_cell(cell);
+    }
+
+    /// 把单元格包成满版宽的 1×1 表格，后垫空段落防止相邻表格被 Word 合并。
+    fn framed_cell(&mut self, cell: docx_rs::TableCell) {
+        let margins = docx_rs::TableCellMargins::new()
+            .margin_left(220, WidthType::Dxa)
+            .margin_right(200, WidthType::Dxa)
+            .margin_top(140, WidthType::Dxa)
+            .margin_bottom(140, WidthType::Dxa);
         let table = Table::new(vec![TableRow::new(vec![cell])])
             .width(self.content as usize, WidthType::Dxa)
             .set_grid(vec![self.content as usize])
-            // 框线只由单元格的左边框提供，表格本身不能带默认四边
             .set_borders(TableBorders::with_empty())
-            // 左边留得比默认宽：色条是 3pt 的实线，正文贴着它会显得挤
-            .margins(
-                docx_rs::TableCellMargins::new()
-                    .margin_left(220, WidthType::Dxa)
-                    .margin_right(200, WidthType::Dxa)
-                    .margin_top(140, WidthType::Dxa)
-                    .margin_bottom(140, WidthType::Dxa),
-            );
+            .margins(margins);
         self.push(DocumentChild::Table(Box::new(table)));
-        // 两块表格紧贴时 Word 会把它们并成一张，中间垫一个空段落
         self.push(DocumentChild::Paragraph(Box::new(
             Paragraph::new().line_spacing(line_spacing(&self.theme)),
         )));
@@ -349,11 +360,7 @@ impl<'a> Emit<'a> {
 
     fn image_paragraph(&self, image: &media::ImageBox) -> Paragraph {
         let (w, h) = self.fit_image(image.px);
-        let pic =
-            docx_rs::Pic::new_with_dimensions(image.png.clone(), image.px.0, image.px.1).size(w, h);
-        Paragraph::new()
-            .align(AlignmentType::Center)
-            .add_run(Run::new().add_image(pic))
+        media::image_paragraph(image, w, h)
     }
 
     /// 行内序列 → 段落。`decorate` 用来加样式、缩进这类段落级设置。

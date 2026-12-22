@@ -1,6 +1,8 @@
 //! 独立 HTML：单文件、无脚本、可直接双击打开或丢进静态站。
 use super::html_css;
-use super::html_util::{align_attr, escape, file_stem, safe_href, strip_xml_header};
+use super::html_util::{
+    align_attr, escape, file_stem, footnote_section, safe_href, strip_xml_header, toc,
+};
 use crate::api::{CalloutLabels, ExportRequest, ExportWarning};
 use crate::assets::{self, Store};
 use crate::ir::{self, Align, Block, CalloutKind, Document, Inline, Table};
@@ -30,14 +32,14 @@ pub fn render(
     // 边渲染边编号会让前面的引用拿不到号。
     ctx.collect_footnotes(&doc.blocks);
     let body = ctx.blocks(&doc.blocks);
-    let footnotes = ctx.footnote_section();
+    let footnotes = footnote_section(&ctx.footnotes);
     let title = doc
         .title
         .clone()
         .or_else(|| file_stem(&req.path))
         .unwrap_or_else(|| "Talc 导出".into());
     let toc = if req.options.toc {
-        ctx.toc()
+        toc(&ctx.headings)
     } else {
         String::new()
     };
@@ -74,7 +76,9 @@ impl Ctx<'_> {
                 Block::FootnoteDef { label, .. } => {
                     self.footnotes.push((label.clone(), String::new()));
                 }
-                Block::Quote(inner) | Block::Callout { blocks: inner, .. } => {
+                Block::Quote(inner)
+                | Block::Callout { blocks: inner, .. }
+                | Block::Container { blocks: inner, .. } => {
                     self.collect_footnotes(inner);
                 }
                 Block::List { items, .. } => {
@@ -123,6 +127,11 @@ impl Ctx<'_> {
             } => self.list(*ordered, *start, *tight, items),
             Block::Quote(inner) => format!("<blockquote>\n{}</blockquote>\n", self.blocks(inner)),
             Block::Callout { kind, blocks } => self.callout(*kind, blocks),
+            Block::Container {
+                kind,
+                title,
+                blocks,
+            } => self.container(*kind, title.as_deref(), blocks),
             Block::Code { lang, text, spans } => {
                 let label = lang
                     .as_ref()
@@ -208,11 +217,30 @@ impl Ctx<'_> {
 
     fn callout(&mut self, kind: CalloutKind, blocks: &[Block]) -> String {
         let label = kind.id();
-        let glyph = kind.glyph();
+        let icon = crate::icons::svg(kind);
         format!(
             "<div class=\"callout callout--{label}\">\n\
-<div class=\"callout__title\">{glyph} {title}</div>\n{body}</div>\n",
+<div class=\"callout__title\">{icon}<span>{title}</span></div>\n{body}</div>\n",
             title = escape(self.labels.of(kind)),
+            body = self.blocks(blocks)
+        )
+    }
+
+    fn container(
+        &mut self,
+        kind: ir::ContainerKind,
+        title: Option<&str>,
+        blocks: &[Block],
+    ) -> String {
+        let label = kind.id();
+        let title = title
+            .map(str::to_owned)
+            .unwrap_or_else(|| self.labels.of_container(kind).to_owned());
+        format!(
+            "<div class=\"container container--{label}\">\n\
+<div class=\"container__title\">{title}</div>\n\
+<div class=\"container__body\">{body}</div></div>\n",
+            title = escape(&title),
             body = self.blocks(blocks)
         )
     }
@@ -364,37 +392,5 @@ impl Ctx<'_> {
         } else {
             format!("{base}-{}", *counter)
         }
-    }
-
-    fn footnote_section(&mut self) -> String {
-        if self.footnotes.is_empty() {
-            return String::new();
-        }
-        let mut out = String::from("<section class=\"footnotes\">\n<ol>\n");
-        for (index, (_, body)) in self.footnotes.iter().enumerate() {
-            out.push_str(&format!("<li id=\"fn-{}\">{body}</li>\n", index + 1));
-        }
-        out.push_str("</ol>\n</section>\n");
-        out
-    }
-
-    fn toc(&self) -> String {
-        let items: Vec<&(u8, String, String)> = self
-            .headings
-            .iter()
-            .filter(|(level, _, _)| *level <= 3)
-            .collect();
-        if items.len() < 2 {
-            return String::new();
-        }
-        let mut out = String::from("<nav class=\"toc\">\n<ol>\n");
-        for (level, id, text) in items {
-            out.push_str(&format!(
-                "<li class=\"toc__l{level}\"><a href=\"#{id}\">{}</a></li>\n",
-                escape(text)
-            ));
-        }
-        out.push_str("</ol>\n</nav>\n");
-        out
     }
 }

@@ -4,7 +4,7 @@
 //! 放进仓库的，不该跟着用户当前的深色偏好走——深色只对 HTML 生效。
 
 use crate::api::ExportTheme;
-use crate::ir::CalloutKind;
+use crate::ir::{CalloutKind, ContainerKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb {
@@ -136,6 +136,24 @@ impl Theme {
     /// callout 的底色：类型色 12% 兑纸色，与 `panels.css` 的 `--callout-bg` 同浓度。
     pub fn callout_wash(&self, kind: CalloutKind) -> Rgb {
         self.paper.mix(self.callout(kind), 0.12)
+    }
+
+    /// `:::` 容器的主题色：`details` 用中性灰（`--text-2`），其余复用提示块色。
+    pub fn container(&self, kind: ContainerKind) -> Rgb {
+        match kind.tone() {
+            Some(tone) => self.callout(tone),
+            None => self.muted,
+        }
+    }
+
+    /// 容器底色：类型色 10% 兑纸色，对应 `containerPreviewStyle` 的 10% 浅洗。
+    pub fn container_wash(&self, kind: ContainerKind) -> Rgb {
+        self.paper.mix(self.container(kind), 0.10)
+    }
+
+    /// 容器描边：类型色 45% 兑纸色，对应 `containerPreviewStyle` 的 45% 描边。
+    pub fn container_border(&self, kind: ContainerKind) -> Rgb {
+        self.paper.mix(self.container(kind), 0.45)
     }
 
     pub fn heading_pt(&self, level: u8) -> f32 {

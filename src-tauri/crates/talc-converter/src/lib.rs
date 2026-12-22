@@ -9,6 +9,7 @@
 mod api;
 mod assets;
 mod emit;
+mod icons;
 mod ir;
 mod parse;
 mod theme;
@@ -44,6 +45,9 @@ fn kind_of(block: &ir::Block) -> String {
         }
         ir::Block::Quote(inner) => format!("quote({})", inner.len()),
         ir::Block::Callout { kind, blocks } => format!("callout:{:?}({})", kind, blocks.len()),
+        ir::Block::Container { kind, blocks, .. } => {
+            format!("container:{:?}({})", kind, blocks.len())
+        }
         ir::Block::Code { lang, .. } => format!("code:{:?}", lang),
         ir::Block::Table(t) => format!("table({}x{})", t.rows.len() + 1, t.columns()),
         ir::Block::Rule => "rule".into(),
@@ -254,104 +258,5 @@ fn write(target: &Path, bytes: &[u8]) -> Result<(), AppError> {
 }
 
 #[cfg(test)]
-#[allow(clippy::expect_used)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extension_follows_format() {
-        assert_eq!(extension_of(ExportFormat::Html), "html");
-        assert_eq!(extension_of(ExportFormat::Pdf), "pdf");
-    }
-
-    #[test]
-    fn target_replaces_extension() {
-        let path = resolve_target("/tmp/note.md", ExportFormat::Html, None).expect("target");
-        assert_eq!(path.to_string_lossy(), "/tmp/note.html");
-    }
-
-    fn request(text: &str, format: ExportFormat) -> ExportRequest {
-        ExportRequest {
-            path: "/tmp/note.md".into(),
-            root: None,
-            text: text.into(),
-            format,
-            options: ExportOptions::default(),
-            assets: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn preview_reflects_layout_options() {
-        let mut req = request("# 标题\n\n正文", ExportFormat::Html);
-        req.options.line_height = 1.15;
-        req.options.image_width = 60.0;
-        let html = render_preview(&req).expect("preview");
-        assert!(html.contains("--line: 1.93"));
-        assert!(html.contains("--image-width: 60%"));
-    }
-
-    #[test]
-    fn html_diff_falls_back_to_red_green() {
-        let html = render_preview(&request("```diff\n- old\n+ new\n```\n", ExportFormat::Html))
-            .expect("preview");
-        assert!(html.contains("color:#d70015"));
-        assert!(html.contains("color:#3f8f4a"));
-    }
-
-    #[test]
-    fn html_code_lines_are_print_breakable() {
-        let html =
-            render_preview(&request("```ts\na\n\nb\n```\n", ExportFormat::Html)).expect("preview");
-        assert!(html.contains("<pre class=\"code\">"));
-        assert!(html.contains("<span style=\"display:block;break-inside:avoid\">a</span>"));
-        assert!(html.contains("<span style=\"display:block;break-inside:avoid\"><br></span>"));
-    }
-
-    #[test]
-    fn docx_code_block_ignores_proof_and_keeps_app_color() {
-        use std::io::Read;
-        let text = "```toml\n[renderer]\nhtml = true\n```\n";
-        let assets = vec![RenderedAsset {
-            kind: "code:toml".into(),
-            source: "[renderer]\nhtml = true".into(),
-            svg: None,
-            png: None,
-            spans: Some(vec![
-                vec![CodeSpan {
-                    text: "[renderer]".into(),
-                    color: Some("#3a6fd8".into()),
-                }],
-                vec![CodeSpan {
-                    text: "html = true".into(),
-                    color: Some("#b06f00".into()),
-                }],
-            ]),
-            bytes: None,
-        }];
-        let mut req = request(text, ExportFormat::Docx);
-        req.assets = assets;
-        let parsed = parse::parse(&req.text, &req.assets);
-        let mut warnings = Vec::new();
-        let bytes = emit::docx::render(
-            &parsed.doc,
-            &req,
-            &emit::print_theme(&req.options),
-            &mut warnings,
-        )
-        .expect("docx");
-        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("zip");
-        let mut xml = String::new();
-        archive
-            .by_name("word/document.xml")
-            .expect("document")
-            .read_to_string(&mut xml)
-            .expect("read");
-        assert!(xml.contains("<w:noProof/>"));
-        assert!(xml.contains("3A6FD8"));
-        assert!(xml.contains("B06F00"));
-        // 代码块行必须能跨页：既不能锁住整行，也不能把多行塞进一个段落
-        assert!(!xml.contains("<w:cantSplit"));
-        assert!(!xml.contains("<w:br"));
-    }
-}
+#[path = "tests.rs"]
+mod tests;

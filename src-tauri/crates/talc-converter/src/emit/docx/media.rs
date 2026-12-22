@@ -14,6 +14,16 @@ pub struct ImageBox {
     pub px: (u32, u32),
 }
 
+/// 居中图片段落：按给定的 EMU 尺寸嵌入 PNG。
+pub fn image_paragraph(image: &ImageBox, w: u32, h: u32) -> docx_rs::Paragraph {
+    use docx_rs::{AlignmentType, Paragraph, Run};
+    let pic =
+        docx_rs::Pic::new_with_dimensions(image.png.clone(), image.px.0, image.px.1).size(w, h);
+    Paragraph::new()
+        .align(AlignmentType::Center)
+        .add_run(Run::new().add_image(pic))
+}
+
 /// 按 96dpi 的自然尺寸等比缩进 `max_w × max_h`（EMU）。
 ///
 /// 小图保持原样，不放大；宽图按宽度缩，长图按高度缩。Word 里图片撑满
