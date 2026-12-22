@@ -94,6 +94,8 @@ export function splitPlan(state: EditorState, pos: number): EditPlan | null {
   const leftMarks = left.length > 0 ? left[left.length - 1].marks : [];
   const rightMarks = right.length > 0 ? right[0].marks : [];
   const splittable = (mark: MarkSpan) => mark.kind !== "autolink";
+  // 自动链接 `<url>` 从中间拆开没有合法写法，交回默认行为
+  if (leftMarks.some((mark) => mark.kind === "autolink" && rightMarks.includes(mark))) return null;
   const continuing = leftMarks.filter((mark) => splittable(mark) && rightMarks.includes(mark));
   const closers = continuing
     .slice()

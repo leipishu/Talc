@@ -63,6 +63,14 @@ describe("semantic caret", () => {
     expect(moveByCharacter(state, 8, 1)).toBeNull();
   });
 
+  it("keeps link labels canonical and leaves destinations alone", () => {
+    const state = stateOf("[文字](url)");
+    expect(positions("[文字](url)")).toEqual([1, 2, 3]);
+    expect(canonicalPos(state, 0)).toBe(1);
+    expect(canonicalPos(state, 4)).toBe(3);
+    expect(canonicalPos(state, 9)).toBe(3);
+  });
+
   it("maps Home and End inside marks and prefixes", () => {
     const heading = stateOf("## **标题**");
     expect(lineEdge(heading, 7, "start")).toBe(5);
@@ -113,6 +121,18 @@ describe("semantic split", () => {
     const state = stateOf("[文字](url)");
     const result = apply(state, splitPlan(state, 2));
     expect(result.text).toBe("[文](url)\n[字](url)");
+  });
+
+  it("splits inline code and strikethrough", () => {
+    const code = stateOf("`code`");
+    expect(apply(code, splitPlan(code, 3)).text).toBe("`co`\n`de`");
+    const strike = stateOf("~~删除~~");
+    expect(apply(strike, splitPlan(strike, 3)).text).toBe("~~删~~\n~~除~~");
+  });
+
+  it("leaves autolinks alone instead of cutting the URL", () => {
+    const state = stateOf("<https://example.com>");
+    expect(splitPlan(state, 10)).toBeNull();
   });
 
   it("repeats block prefixes", () => {
