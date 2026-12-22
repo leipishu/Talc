@@ -53,6 +53,30 @@ function nonSpaceBefore(src: string, pos: number): string {
   return at >= 0 ? src.charAt(at) : "";
 }
 
+function relaxUnderscore(
+  src: string,
+  start: number,
+  length: number,
+  max: number,
+  scanned: Scan,
+): void {
+  const afterPos = start + length;
+  const afterCode = afterPos < max ? src.charCodeAt(afterPos) : 32;
+  const beforeCode = start === 0 ? 32 : src.charCodeAt(start - 1);
+  const afterChar = afterPos < max ? src.charAt(afterPos) : "";
+  const beforeChar = start > 0 ? src.charAt(start - 1) : "";
+  if (!isSpace(afterCode) && PUNCT.test(afterChar)) scanned.can_open = true;
+  if (!isSpace(beforeCode) && PUNCT.test(beforeChar)) scanned.can_close = true;
+}
+
+function relaxStar(src: string, start: number, length: number, max: number, scanned: Scan): void {
+  const before = start === 0 ? 32 : src.charCodeAt(start - 1);
+  const afterPos = start + length;
+  const after = afterPos < max ? src.charCodeAt(afterPos) : 32;
+  if (!isSpace(after) || PUNCT.test(nonSpaceAfter(src, afterPos, max))) scanned.can_open = true;
+  if (!isSpace(before) || PUNCT.test(nonSpaceBefore(src, start - 1))) scanned.can_close = true;
+}
+
 export function installRelaxedEmphasis(md: MarkdownIt): void {
   const Base = md.inline.State as unknown as InlineStateCtor | undefined;
   if (!Base) return;
@@ -60,15 +84,13 @@ export function installRelaxedEmphasis(md: MarkdownIt): void {
     override scanDelims(start: number, canSplitWord: boolean): Scan {
       const scanned = super.scanDelims(start, canSplitWord);
       const marker = this.src.charCodeAt(start);
-      if (marker !== 42 && marker !== 126) return scanned;
-      const before = start === 0 ? 32 : this.src.charCodeAt(start - 1);
-      const afterPos = start + scanned.length;
-      const after = afterPos < this.posMax ? this.src.charCodeAt(afterPos) : 32;
-      if (!isSpace(after) || PUNCT.test(nonSpaceAfter(this.src, afterPos, this.posMax))) {
-        scanned.can_open = true;
+      if (marker === 95) {
+        // 下划线只在标点紧邻时放宽（与编辑器解析器一致），词内 `foo_bar_baz` 不受影响
+        relaxUnderscore(this.src, start, scanned.length, this.posMax, scanned);
+        return scanned;
       }
-      if (!isSpace(before) || PUNCT.test(nonSpaceBefore(this.src, start - 1))) {
-        scanned.can_close = true;
+      if (marker === 42 || marker === 126) {
+        relaxStar(this.src, start, scanned.length, this.posMax, scanned);
       }
       return scanned;
     }

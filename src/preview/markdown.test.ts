@@ -308,3 +308,17 @@ describe("中文标点紧贴强调标记", () => {
     expect(renderArticle("foo_bar_baz", NONE).html).not.toContain("<em>");
   });
 });
+
+describe("重叠格式的干净 Markdown 输出", () => {
+  it("粗体与斜体区间重叠时预览渲染与目标一致", () => {
+    expect(renderArticle("***招股***_书自己披_***露***", NONE).html).toContain(
+      "<em><strong>招股</strong></em><em>书自己披</em><em><strong>露</strong></em>",
+    );
+    expect(renderArticle("**招股**__*书自己*__披露", NONE).html).toContain(
+      "<strong>招股</strong><strong><em>书自己</em></strong>披露",
+    );
+    expect(renderArticle("**~~招股书自己披露~~**", NONE).html).toContain(
+      "<strong><s>招股书自己披露</s></strong>",
+    );
+  });
+});

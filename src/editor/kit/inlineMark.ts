@@ -1,22 +1,17 @@
-import { syntaxTree } from "@codemirror/language";
-import type { EditorState, Line } from "@codemirror/state";
+/** 行内格式的模型：把一行的标记符号摘掉，只留"可编辑字符 + 每个字符带哪些格式"。
+ *
+ *  支持同一段文字同时带多种格式（粗体 + 斜体 + 删除线任意重叠）；
+ *  行内代码独占，不能与强调格式互相嵌套。选区操作统一变成"把这些字符的
+ *  某个格式设为开 / 关"，再交给 `inlineValidate.ts` 重新序列化成干净 Markdown。 */
 
-/** 行内格式的**模型**：把一行的标记符号摘掉，只留"可编辑的字符 + 每个字符带不带这个格式"。
- *
- *  所有操作都在这个模型上做，最后整行重新输出。只有一条规则：
- *  **选中的字符统一变成"开"或"关"**。
- *
- *  以前是在原文本上"补标记 / 删标记"，于是每多一种选区就多一种分支：
- *  补了不收会落单（`标识动效**`）、补多了会叠层（`****标识动效****`）、
- *  贴住一端要删原来的标记……穷举不完。改成模型之后这些情况不存在了：
- *  输出永远是最小、成对的标记，中间不可能夹着别人的符号。
- */
+import type { EditorState, Line } from "@codemirror/state";
+import { boundaryOf } from "../semantic/caret";
+import { lineModel, type LineModel, type Unit } from "../semantic/inline";
+import { serializeLine } from "./inlineValidate";
 
 export type MarkId = "bold" | "italic" | "strike" | "code";
 
 export interface MarkSpec {
-  /** 语法树里的节点名 */
-  node: string;
   before: string;
   after: string;
   /** 空选区时插进去、并选中的占位文字 */
@@ -24,88 +19,96 @@ export interface MarkSpec {
 }
 
 export const MARKS: Record<MarkId, MarkSpec> = {
-  bold: { node: "StrongEmphasis", before: "**", after: "**", placeholder: "粗体" },
-  italic: { node: "Emphasis", before: "*", after: "*", placeholder: "斜体" },
-  strike: { node: "Strikethrough", before: "~~", after: "~~", placeholder: "删除线" },
-  code: { node: "InlineCode", before: "`", after: "`", placeholder: "代码" },
+  bold: { before: "**", after: "**", placeholder: "粗体" },
+  italic: { before: "*", after: "*", placeholder: "斜体" },
+  strike: { before: "~~", after: "~~", placeholder: "删除线" },
+  code: { before: "`", after: "`", placeholder: "代码" },
 };
 
-/** 一行里的"明文视图"：每个字符是什么、在原文哪个位置、带不带这个格式。 */
-interface Plain {
-  chars: string[];
-  at: number[];
-  on: boolean[];
+export interface Plan {
+  changes: { from: number; to: number; insert: string }[];
+  selection: { anchor: number; head: number };
 }
 
-interface Span {
-  from: number;
-  to: number;
-  contentFrom: number;
-  contentTo: number;
+const EMPHASIS: MarkId[] = ["bold", "italic", "strike"];
+
+function isAuto(unit: Unit): boolean {
+  return unit.marks.some((mark) => mark.kind === "autolink");
 }
 
-/** 这一行里所有该格式的节点。标记符号的长度由节点自己给（`**` / `__` / `` ` `` 都行）。 */
-function spansOf(state: EditorState, line: Line, name: string): Span[] {
-  const out: Span[] = [];
-  syntaxTree(state).iterate({
-    from: line.from,
-    to: line.to,
-    enter: (ref) => {
-      if (ref.name !== name) return;
-      if (ref.from < line.from || ref.to > line.to) return;
-      // 首尾两个子节点就是两侧的标记，去掉它们剩下的才是内容
-      const first = ref.node.firstChild;
-      const last = ref.node.lastChild;
-      if (!first || !last || first.from === last.from) return;
-      out.push({ from: ref.from, to: ref.to, contentFrom: first.to, contentTo: last.from });
-    },
-  });
-  return out;
+function isSpaceUnit(state: EditorState, unit: Unit): boolean {
+  return state.sliceDoc(unit.from, unit.to).trim().length === 0;
 }
 
-function plainOf(state: EditorState, line: Line, name: string): Plain {
-  const chars: string[] = [];
-  const at: number[] = [];
-  const on: boolean[] = [];
-
-  const push = (start: number, end: number, marked: boolean) => {
-    const piece = state.sliceDoc(start, end);
-    for (let i = 0; i < piece.length; i += 1) {
-      chars.push(piece.charAt(i));
-      at.push(start + i);
-      on.push(marked);
-    }
-  };
-
-  let cursor = line.from;
-  for (const span of spansOf(state, line, name)) {
-    if (span.from > cursor) push(cursor, span.from, false);
-    push(span.contentFrom, span.contentTo, true);
-    cursor = span.to;
+/** 一个可见字符当前生效的格式。代码内部的字符只算代码，不继承外层强调。 */
+function effectiveMarks(unit: Unit): Set<MarkId> {
+  const set = new Set<MarkId>();
+  if (unit.marks.some((mark) => mark.kind === "code")) {
+    set.add("code");
+    return set;
   }
-  if (cursor < line.to) push(cursor, line.to, false);
-
-  return { chars, at, on };
+  for (const mark of unit.marks) {
+    if (mark.kind === "strong") set.add("bold");
+    else if (mark.kind === "em") set.add("italic");
+    else if (mark.kind === "strike") set.add("strike");
+  }
+  return set;
 }
 
-/** 原文位置 → 明文下标。落在标记符号里的位置会吸附到相邻的明文字符上。 */
-function indexAt(plain: Plain, pos: number): number {
-  let i = 0;
-  while (i < plain.at.length && plain.at[i] < pos) i += 1;
-  return i;
-}
-
-/** 选区首尾空白不参与格式判定与标记包裹：`*文字 *` 无法被 Markdown 解析。 */
-function trimEdges(plain: Plain, start: number, end: number): [number, number] {
+function trimUnits(
+  state: EditorState,
+  model: LineModel,
+  start: number,
+  end: number,
+): [number, number] {
   let from = start;
   let to = end;
-  while (from < to && /\s/.test(plain.chars[from] ?? "")) from += 1;
-  while (to > from && /\s/.test(plain.chars[to - 1] ?? "")) to -= 1;
+  const units = model.units;
+  while (from < to && units[from] && isSpaceUnit(state, units[from])) from += 1;
+  while (to > from && units[to - 1] && isSpaceUnit(state, units[to - 1])) to -= 1;
   return [from, to];
 }
 
-/** 把一行重排成"选区统一为 target"之后的样子。返回新行文本与选区在新行里的起止。
- *  没有可改的字符（选区只盖住了标记符号）时返回 null。 */
+function trimMarkRun(
+  state: EditorState,
+  model: LineModel,
+  sets: Set<MarkId>[],
+  run: { id: MarkId; start: number; end: number },
+): void {
+  const { id, start, end } = run;
+  let from = start;
+  let to = end;
+  while (from < to) {
+    const unit = model.units[from];
+    if (!unit || !isSpaceUnit(state, unit)) break;
+    sets[from]?.delete(id);
+    from += 1;
+  }
+  while (to > from) {
+    const unit = model.units[to - 1];
+    if (!unit || !isSpaceUnit(state, unit)) break;
+    sets[to - 1]?.delete(id);
+    to -= 1;
+  }
+}
+
+/** 强调标记不能紧贴空白：每个格式区间首尾的空白自动脱掉该格式。 */
+function normalizeWhitespace(state: EditorState, model: LineModel, sets: Set<MarkId>[]): void {
+  for (const id of EMPHASIS) {
+    let index = 0;
+    while (index < sets.length) {
+      if (!sets[index]?.has(id)) {
+        index += 1;
+        continue;
+      }
+      let end = index + 1;
+      while (end < sets.length && sets[end]?.has(id)) end += 1;
+      trimMarkRun(state, model, sets, { id, start: index, end });
+      index = end;
+    }
+  }
+}
+
 interface LinePlan {
   text: string;
   start: number;
@@ -114,50 +117,64 @@ interface LinePlan {
 
 interface LineArgs {
   line: Line;
-  spec: MarkSpec;
   from: number;
   to: number;
+  id: MarkId;
   target: boolean;
 }
 
-function planLine(state: EditorState, args: LineArgs): LinePlan | null {
-  const { line, spec, from, to, target } = args;
-  const plain = plainOf(state, line, spec.node);
-  let [start, end] = trimEdges(plain, indexAt(plain, from), indexAt(plain, to));
-  // 选中文字首尾的空白不包进标记，否则会拼出 `*文字 *` 这种无法解析的写法
-  if (!target) {
-    start = indexAt(plain, from);
-    end = indexAt(plain, to);
-  }
-  if (start >= end) return null;
-
-  for (let i = start; i < end; i += 1) plain.on[i] = target;
-
-  // 相邻同态的字符合成一段，带格式的段两侧各写一个标记
-  let text = "";
-  const begin: number[] = [];
-  const finish: number[] = [];
-  let i = 0;
-  while (i < plain.chars.length) {
-    const marked = plain.on[i];
-    let j = i;
-    while (j < plain.chars.length && plain.on[j] === marked) j += 1;
-    if (marked) text += spec.before;
-    for (let k = i; k < j; k += 1) {
-      begin[k] = text.length;
-      text += plain.chars[k];
-      finish[k] = text.length;
+function applyTarget(
+  model: LineModel,
+  sets: Set<MarkId>[],
+  args: { id: MarkId; target: boolean; start: number; end: number },
+): boolean {
+  const { id, target, start, end } = args;
+  let changed = false;
+  for (let index = start; index < end; index += 1) {
+    const unit = model.units[index];
+    const set = sets[index];
+    if (!unit || !set || isAuto(unit)) continue;
+    if (!target) {
+      if (set.delete(id)) changed = true;
+      continue;
     }
-    if (marked) text += spec.after;
-    i = j;
+    if (id === "code") {
+      if (set.size === 1 && set.has("code")) continue;
+      sets[index] = new Set<MarkId>(["code"]);
+      changed = true;
+    } else if (!set.has("code") && !set.has(id)) {
+      set.add(id);
+      changed = true;
+    }
   }
-
-  return { text, start: begin[start], end: finish[end - 1] };
+  return changed;
 }
 
-export interface Plan {
-  changes: { from: number; to: number; insert: string }[];
-  selection: { anchor: number; head: number };
+function planLine(state: EditorState, args: LineArgs): LinePlan | null {
+  const { line, from, to, id, target } = args;
+  const model = lineModel(state, line);
+  const sets = model.units.map(effectiveMarks);
+  const selStart = boundaryOf(model, Math.max(from, line.from));
+  const selEnd = boundaryOf(model, Math.min(to, line.to));
+  if (selEnd <= selStart) return null;
+
+  const [trimStart, trimEnd] = trimUnits(state, model, selStart, selEnd);
+  const markStart = target ? trimStart : selStart;
+  const markEnd = target ? trimEnd : selEnd;
+  if (markEnd <= markStart) return null;
+  if (!applyTarget(model, sets, { id, target, start: markStart, end: markEnd })) return null;
+
+  normalizeWhitespace(state, model, sets);
+  const serialized = serializeLine(
+    state,
+    line,
+    sets.map((set) => [...set].sort()),
+  );
+  const first = serialized.unitOut[markStart];
+  const last = serialized.unitOut[markEnd - 1];
+  const start = first?.from ?? 0;
+  const end = last?.to ?? start;
+  return { text: serialized.text, start, end };
 }
 
 /** 整段选区（可能跨行）的重排计划。行内格式不跨行，所以逐行算，再拼成一次事务。 */
@@ -168,7 +185,6 @@ export function planRewrite(
   id: MarkId,
   target: boolean,
 ): Plan | null {
-  const spec = MARKS[id];
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(to).number;
   const changes: Plan["changes"] = [];
@@ -180,13 +196,12 @@ export function planRewrite(
     const line = state.doc.line(number);
     const plan = planLine(state, {
       line,
-      spec,
       from: Math.max(from, line.from),
       to: Math.min(to, line.to),
+      id,
       target,
     });
     const base = line.from + delta;
-
     if (number === first) anchor = plan ? base + plan.start : from + delta;
     if (number === last) head = plan ? base + plan.end : to + delta;
     if (!plan) continue;
@@ -200,8 +215,7 @@ export function planRewrite(
   return changes.length === 0 ? null : { changes, selection: { anchor, head } };
 }
 
-/** 选区里这个格式的覆盖情况：全带 / 部分带 / 都不带。
- *  工具栏只在 `all` 时点亮——部分带的时候点下去是"整体加上"，不是"取消"。 */
+/** 选区里这个格式的覆盖情况：全带 / 部分带 / 都不带。 */
 export function markStats(
   state: EditorState,
   from: number,
@@ -209,7 +223,6 @@ export function markStats(
   id: MarkId,
 ): "all" | "some" | "none" {
   if (to <= from) return "none";
-  const spec = MARKS[id];
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(to).number;
   let total = 0;
@@ -217,15 +230,20 @@ export function markStats(
 
   for (let number = first; number <= last; number += 1) {
     const line = state.doc.line(number);
-    const plain = plainOf(state, line, spec.node);
-    const [start, end] = trimEdges(
-      plain,
-      indexAt(plain, Math.max(from, line.from)),
-      indexAt(plain, Math.min(to, line.to)),
+    const model = lineModel(state, line);
+    const [start, end] = trimUnits(
+      state,
+      model,
+      boundaryOf(model, Math.max(from, line.from)),
+      boundaryOf(model, Math.min(to, line.to)),
     );
-    for (let i = start; i < end; i += 1) {
+    for (let index = start; index < end; index += 1) {
+      const unit = model.units[index];
+      if (!unit || isAuto(unit)) continue;
+      const set = effectiveMarks(unit);
+      if (id !== "code" && set.has("code")) continue;
       total += 1;
-      if (plain.on[i]) marked += 1;
+      if (set.has(id)) marked += 1;
     }
   }
 
