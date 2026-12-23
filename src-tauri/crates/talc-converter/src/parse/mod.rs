@@ -72,7 +72,7 @@ pub(super) fn parse_pulldown(body: &str, assets: &[RenderedAsset]) -> Vec<Block>
     options.insert(Options::ENABLE_GFM);
     options.insert(Options::ENABLE_HEADING_ATTRIBUTES);
 
-    let events: Vec<Event> = Parser::new_ext(&body, options).collect();
+    let events: Vec<Event> = Parser::new_ext(body, options).collect();
     let mut cur = Cursor {
         events: &events,
         at: 0,
