@@ -1,6 +1,6 @@
 # RFC-0018 · 博客模式 Git 面板重构：对齐 VS Code 源代码管理
 
-- 状态：草案（待评审，尚未实施）
+- 状态：已实施（M0–M4 主体落地；行级暂存与三方只读冲突对照留作后续）
 - 日期：2026-12-23
 - 影响面：`src-tauri/crates/talc-git/*`、`src-tauri/src/commands/git.rs`、`src-tauri/src/{lib.rs, git_host.rs(新)}`、
   `src/ipc/git.ts` 与 `src/ipc/bindings/*`、`src/ui/GitPanel.tsx`、`src/ui/git/*`、`src/app/gitState.ts`、
@@ -345,3 +345,26 @@ src/ui/git/mock/           // 浏览器模式内存仓库
 - **ADR-0008**：图数据遍历与 lane 计算在 Rust；前端只绘制与处理已加载行的交互，符合"批量扫描留 Rust、每帧路径留 TS"。
 - **新增 ADR（拟 0020）**：Git 操作结果模型与用户可见输出边界——`GitOutcome` / `GitFailure` 与 `AppError.detail` 的分工，git 原始输出作为操作结果的一部分展示。
 - **AGENTS.md**：更新 `talc-git` 模块清单、`git://changed` 事件、git 仓库 store 单一来源与新增错误码流程。
+
+## 10. 实施记录（2026-12-23）
+
+实现与本文的差异与补充：
+
+1. **仓库发现**：读路径统一用 `Repository::discover`，`Workspace` 记录库根相对仓库根的前缀。
+   对外路径一律是库相对路径；status / diff / baseline / stage / discard / resolve / commit_detail /
+   compare / stash diff 都做前缀换算，嵌套库根下未跟踪目录展开到文件级。库外改动不进面板。
+2. **信息架构**：侧栏保留三页签——**变更**（提交框 + 合并/暂存/更改 + Stash）、**分支**（引用树 +
+   新建分支）、**提交图**；提交图除侧栏紧凑列表外，还可通过「在标签页打开」成为布局树里的虚拟标签页
+   （`VirtualKind = "graph"`，`EditorSurface` 分派），标签页形态带右侧提交详情与文件列表。
+3. **提交图**：lane 状态机在 Rust（`graph/lanes.rs`）；贯穿列只画处理前已活跃的列，新分配的合并父列
+   只画连线，避免本行上方凭空出现竖线。前端几何计算在 `ui/git/graphGeometry.ts`（有单测）。
+   引用徽章：HEAD 为强调色药丸，本地/远程/标签带图标与区分底色，对齐 VS Code 的提交图样式。
+4. **块级暂存**：实现 hunk 级暂存 / 取消暂存（`partial.rs`，`git apply --cached [-R]`，补丁由 Rust
+   现算；失效返回 `git.patch_stale` 并刷新差异）。**行级选择未做**。
+5. **冲突与操作**：merge / rebase / cherry-pick / revert 的 continue / abort / skip 已接入；冲突文件
+   支持 ours / theirs / both / mark；**三方只读对照视图未做**。
+6. **错误模型**：落地为 ADR-0020（`GitOutcome` 作为返回值，`AppError` 只留基础设施错误）。
+7. **测试**：`talc-git` 77 个测试（lane、图分页与缓存、嵌套库根、暂存/丢弃/提交/分支/冲突收尾、
+   块级暂存、rebase 冲突中止）；前端 Vitest 60 个文件 539+ 用例（含 `graphGeometry`）。
+8. **样式棘轮**：新增 Git 面板样式集中在 `src/styles/git.css`，清理了 `panels.css` 中失效的旧 Git
+   样式；`tools/style-baseline.json` 按仓库历史做法更新（类名 816 / 声明 5636，圆角等硬指标下降）。

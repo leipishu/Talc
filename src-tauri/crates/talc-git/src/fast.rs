@@ -115,8 +115,14 @@ fn rename_paths(entry: &git2::StatusEntry<'_>, flags: Status) -> Option<(String,
     } else {
         None
     }?;
-    let new = delta.new_file().path().map(|path| path.to_string_lossy().replace('\\', "/"))?;
-    let old = delta.old_file().path().map(|path| path.to_string_lossy().replace('\\', "/"))?;
+    let new = delta
+        .new_file()
+        .path()
+        .map(|path| path.to_string_lossy().replace('\\', "/"))?;
+    let old = delta
+        .old_file()
+        .path()
+        .map(|path| path.to_string_lossy().replace('\\', "/"))?;
     Some((new, old))
 }
 

@@ -31,6 +31,7 @@ mod graph;
 mod history;
 mod model;
 mod outcome;
+mod partial;
 mod refs;
 mod remote;
 mod repo;
@@ -58,10 +59,11 @@ pub use graph::page as graph_page;
 pub use history::{commit_detail, log, log_cached, snapshot};
 pub use ignore::ensure_talc_ignored;
 pub use model::{
-    Change, Commit, CommitDetail, CompareResult, FileStat, GitOutcome, GraphPage, CommitGraphQuery,
+    Change, Commit, CommitDetail, CommitGraphQuery, CompareResult, FileStat, GitOutcome, GraphPage,
     Identity, OperationState, RefInfo, RefLabel, RefSnapshot, RemoteInfo, RepoInfo, RepoStatus,
     Snapshot, StashInfo,
 };
+pub use partial::stage_hunk;
 pub use refs::{compare, compare_diff, refs};
 pub use remote::{fetch, pull, push, remote_add, remote_remove, sync};
 pub use repo::{git_dir, identity, refs_fingerprint, repo_info, set_identity};

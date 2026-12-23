@@ -130,7 +130,10 @@ fn scopes_choose_which_branches_are_walked() {
     let head = graph_page(&dir, &query("head", None, 0, 50)).unwrap();
     let head_subjects = subjects(&head);
     assert!(head_subjects.contains(&"main work".to_string()));
-    assert!(!head_subjects.contains(&"side work".to_string()), "只走 HEAD 看不到旁支");
+    assert!(
+        !head_subjects.contains(&"side work".to_string()),
+        "只走 HEAD 看不到旁支"
+    );
 
     let side = graph_page(&dir, &query("branch", Some("side"), 0, 50)).unwrap();
     let side_subjects = subjects(&side);
@@ -194,7 +197,10 @@ fn pagination_matches_a_single_full_query() {
     assert_eq!(second.next_offset, None);
 
     let hashes = |page: &GraphPage| -> Vec<String> {
-        page.rows.iter().map(|row| row.commit.hash.clone()).collect()
+        page.rows
+            .iter()
+            .map(|row| row.commit.hash.clone())
+            .collect()
     };
     let mut joined = hashes(&first);
     joined.extend(hashes(&second));

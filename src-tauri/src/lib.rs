@@ -128,6 +128,7 @@ pub fn run() {
             commands::git::git_watch,
             commands::git::git_stage,
             commands::git::git_unstage,
+            commands::git::git_stage_hunk,
             commands::git::git_discard,
             commands::git::git_commit,
             commands::git::git_undo_last_commit,

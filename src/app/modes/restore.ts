@@ -92,7 +92,12 @@ export function project(tab: TabState | null) {
 function virtualOf(raw: Partial<TabState>): TabState["virtual"] {
   const value = raw.virtual;
   if (!value) return undefined;
-  if (value.kind !== "console" && value.kind !== "preview" && value.kind !== "covers") {
+  if (
+    value.kind !== "console" &&
+    value.kind !== "preview" &&
+    value.kind !== "covers" &&
+    value.kind !== "graph"
+  ) {
     return undefined;
   }
   if (typeof value.key !== "string") return undefined;

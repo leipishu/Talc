@@ -269,7 +269,9 @@ export function tabName(tab: TabState): string {
         ? "console.title"
         : tab.virtual.kind === "preview"
           ? "preview.title"
-          : "covers.title";
+          : tab.virtual.kind === "covers"
+            ? "covers.title"
+            : "git.graph";
     return t(title);
   }
   if (!tab.path) return "未命名.md";

@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 
 use talc_core::Result;
 
-use crate::model::{GraphPage, CommitGraphQuery, GraphRow};
+use crate::model::{CommitGraphQuery, GraphPage, GraphRow};
 use crate::repo;
 
 use super::{compute, scope_key, MAX_LIMIT, MAX_ROWS};
@@ -46,7 +46,12 @@ pub(super) fn page(root: &Path, query: &CommitGraphQuery) -> Result<GraphPage> {
     let limit = query.limit.clamp(1, MAX_LIMIT) as usize;
     let offset = query.offset as usize;
     let fingerprint = repo::refs_fingerprint(root)?;
-    let key = format!("{}|{}|{}", root.to_string_lossy(), fingerprint, scope_key(query));
+    let key = format!(
+        "{}|{}|{}",
+        root.to_string_lossy(),
+        fingerprint,
+        scope_key(query)
+    );
 
     if let Ok(map) = cache().lock() {
         if let Some(entry) = map.get(&key) {

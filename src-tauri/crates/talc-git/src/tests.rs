@@ -227,9 +227,12 @@ fn refs_report_current_branch_by_name() {
         .refs
         .iter()
         .find(|item| item.is_head)
-        .expect("current branch should be marked");
+        .unwrap();
     assert_eq!(current.kind, "local");
-    assert!(!current.name.starts_with(&current.short), "name 是分支名，不是提交哈希");
+    assert!(
+        !current.name.starts_with(&current.short),
+        "name 是分支名，不是提交哈希"
+    );
     assert_eq!(current.target, rev_parse(&dir, "HEAD").unwrap());
     let _ = fs::remove_dir_all(&dir);
 }

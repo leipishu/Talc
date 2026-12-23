@@ -345,7 +345,10 @@ pub fn refs_fingerprint(root: &Path) -> Result<String> {
             .flatten()
             .filter_map(|reference| {
                 let name = reference.name().ok()?.to_string();
-                let target = reference.target().map(|oid| oid.to_string()).unwrap_or_default();
+                let target = reference
+                    .target()
+                    .map(|oid| oid.to_string())
+                    .unwrap_or_default();
                 Some((name, target))
             })
             .collect();

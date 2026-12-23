@@ -29,7 +29,10 @@ pub(super) fn valid_path(path: &str) -> Result<()> {
             .split('/')
             .any(|part| part.is_empty() || part == ".." || part == ".");
     if bad {
-        return Err(AppError::new(codes::GIT_BAD_PATH, format!("bad path: {path}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_PATH,
+            format!("bad path: {path}"),
+        ));
     }
     Ok(())
 }
@@ -38,11 +41,17 @@ pub(super) fn valid_path(path: &str) -> Result<()> {
 pub(super) fn valid_branch(root: &Path, name: &str) -> Result<()> {
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed.starts_with('-') {
-        return Err(AppError::new(codes::GIT_BAD_NAME, format!("bad branch: {name}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_NAME,
+            format!("bad branch: {name}"),
+        ));
     }
     let output = spawn(root, &["check-ref-format", "--branch", trimmed])?;
     if !output.status.success() {
-        return Err(AppError::new(codes::GIT_BAD_NAME, format!("bad branch: {name}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_NAME,
+            format!("bad branch: {name}"),
+        ));
     }
     Ok(())
 }
@@ -51,12 +60,18 @@ pub(super) fn valid_branch(root: &Path, name: &str) -> Result<()> {
 pub(super) fn valid_tag(root: &Path, name: &str) -> Result<()> {
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed.starts_with('-') {
-        return Err(AppError::new(codes::GIT_BAD_NAME, format!("bad tag: {name}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_NAME,
+            format!("bad tag: {name}"),
+        ));
     }
     let full = format!("refs/tags/{trimmed}");
     let output = spawn(root, &["check-ref-format", &full])?;
     if !output.status.success() {
-        return Err(AppError::new(codes::GIT_BAD_NAME, format!("bad tag: {name}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_NAME,
+            format!("bad tag: {name}"),
+        ));
     }
     Ok(())
 }
@@ -68,7 +83,10 @@ pub(super) fn valid_remote(name: &str) -> Result<()> {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'));
     if !ok {
-        return Err(AppError::new(codes::GIT_BAD_NAME, format!("bad remote: {name}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_NAME,
+            format!("bad remote: {name}"),
+        ));
     }
     Ok(())
 }
@@ -76,7 +94,10 @@ pub(super) fn valid_remote(name: &str) -> Result<()> {
 /// 引用 / 提交标识：拒绝空串与以 `-` 开头的项（会被 git 当成选项）。
 pub(super) fn valid_refspec(spec: &str) -> Result<()> {
     if spec.trim().is_empty() || spec.starts_with('-') || spec.contains('\0') {
-        return Err(AppError::new(codes::GIT_BAD_NAME, format!("bad reference: {spec}")));
+        return Err(AppError::new(
+            codes::GIT_BAD_NAME,
+            format!("bad reference: {spec}"),
+        ));
     }
     Ok(())
 }

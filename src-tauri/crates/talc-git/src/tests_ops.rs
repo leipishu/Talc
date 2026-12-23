@@ -148,7 +148,11 @@ fn stash_round_trip() {
     let popped = stash_apply(&dir, 0, true).unwrap();
     assert_eq!(popped.kind, "done", "{:?}", popped.output);
     assert!(refs(&dir).unwrap().stashes.is_empty());
-    assert!(status(&dir).unwrap().changes.iter().any(|c| c.path == "note.md"));
+    assert!(status(&dir)
+        .unwrap()
+        .changes
+        .iter()
+        .any(|c| c.path == "note.md"));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -160,11 +164,22 @@ fn branch_create_rename_delete() {
         "done"
     );
     assert!(refs(&dir).unwrap().refs.iter().any(|r| r.name == "feat/x"));
-    assert_eq!(rename_branch(&dir, "feat/x", "feat/y").unwrap().kind, "done");
-    let names: Vec<String> = refs(&dir).unwrap().refs.into_iter().map(|r| r.name).collect();
+    assert_eq!(
+        rename_branch(&dir, "feat/x", "feat/y").unwrap().kind,
+        "done"
+    );
+    let names: Vec<String> = refs(&dir)
+        .unwrap()
+        .refs
+        .into_iter()
+        .map(|r| r.name)
+        .collect();
     assert!(names.contains(&"feat/y".to_string()));
     assert!(!names.contains(&"feat/x".to_string()));
-    assert_eq!(delete_branch(&dir, "feat/y", false, false).unwrap().kind, "done");
+    assert_eq!(
+        delete_branch(&dir, "feat/y", false, false).unwrap().kind,
+        "done"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -304,4 +319,60 @@ fn nested_vault_paths_are_relative_to_the_vault_root() {
     assert!(!vault.join("fresh.md").exists());
     assert_eq!(talc_vault::list_trash(&vault).unwrap().len(), 1);
     let _ = fs::remove_dir_all(&outer);
+}
+
+#[test]
+fn stage_hunk_moves_one_hunk_to_the_index_and_back() {
+    let dir = seeded("partial");
+    let mut body = String::new();
+    for index in 1..=20 {
+        body.push_str(&format!("line {index}\n"));
+    }
+    fs::write(dir.join("note.md"), &body).unwrap();
+    commit_all(&dir, "long file");
+
+    // 两处相距足够远，形成两个 hunk
+    let changed = body
+        .replace("line 2\n", "line 2 changed\n")
+        .replace("line 19\n", "line 19 changed\n");
+    fs::write(dir.join("note.md"), &changed).unwrap();
+    assert_eq!(
+        diff_parsed(&dir, Some("note.md"), false, None)
+            .unwrap()
+            .files[0]
+            .hunks
+            .len(),
+        2
+    );
+
+    let staged = stage_hunk(&dir, "note.md", 0, false).unwrap();
+    assert_eq!(staged.kind, "done", "{:?}", staged.output);
+    let staged_diff = diff_parsed(&dir, Some("note.md"), true, None).unwrap();
+    assert_eq!(staged_diff.files[0].hunks.len(), 1);
+    assert!(staged_diff.files[0].hunks[0]
+        .lines
+        .iter()
+        .any(|line| line.text.contains("line 2 changed")));
+    let unstaged_diff = diff_parsed(&dir, Some("note.md"), false, None).unwrap();
+    assert_eq!(unstaged_diff.files[0].hunks.len(), 1);
+    assert!(unstaged_diff.files[0].hunks[0]
+        .lines
+        .iter()
+        .any(|line| line.text.contains("line 19 changed")));
+
+    // 反向：把已暂存的这个 hunk 取消暂存
+    let unstaged = stage_hunk(&dir, "note.md", 0, true).unwrap();
+    assert_eq!(unstaged.kind, "done", "{:?}", unstaged.output);
+    let after = status(&dir).unwrap();
+    let change = after
+        .changes
+        .iter()
+        .find(|item| item.path == "note.md")
+        .unwrap();
+    assert_eq!(change.staged, "");
+    assert_eq!(change.worktree, "M");
+    let stale = stage_hunk(&dir, "note.md", 9, false).unwrap();
+    assert_eq!(stale.kind, "blocked");
+    assert_eq!(stale.code, "git.patch_stale");
+    let _ = fs::remove_dir_all(&dir);
 }

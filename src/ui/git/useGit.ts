@@ -7,12 +7,11 @@ import { createHistoryActions } from "./actions/history";
 import { createRemoteActions, createRemoteManageActions } from "./actions/remote";
 import { createRefActions } from "./actions/refs";
 import { createTagActions } from "./actions/tags";
-import { createSheetActions } from "./actions/sheets";
+import { createHunkActions, createSheetActions } from "./actions/sheets";
 import { createStashActions } from "./actions/stash";
 import {
   branchesOf,
   busy,
-  graphOpen,
   changesOf,
   conflictedOf,
   exhausted,
@@ -23,7 +22,6 @@ import {
   more,
   outputOpen,
   repoOperation,
-  setGraphOpen,
   setIdentityOpen,
   setMessage,
   setOutputOpen,
@@ -59,8 +57,6 @@ export function useGit() {
     setIdentityOpen,
     outputOpen,
     setOutputOpen,
-    graphOpen,
-    setGraphOpen,
     changes: changesOf,
     staged: stagedOf,
     unstaged: unstagedOf,
@@ -79,6 +75,7 @@ export function useGit() {
     ...createCommitActions(root),
     ...createBranchActions(root),
     ...createSheetActions(root),
+    ...createHunkActions(root),
     ...createRemoteActions(root),
     ...createStashActions(root),
     ...createRefActions(root),

@@ -60,7 +60,10 @@ pub fn tag_delete(root: &Path, name: &str, remote: Option<&str>) -> Result<GitOu
     let output = match remote.map(str::trim).filter(|value| !value.is_empty()) {
         Some(remote) => {
             valid_remote(remote)?;
-            spawn(root, &["push", remote, "--delete", &format!("refs/tags/{name}")])?
+            spawn(
+                root,
+                &["push", remote, "--delete", &format!("refs/tags/{name}")],
+            )?
         }
         None => spawn(root, &["tag", "-d", name])?,
     };

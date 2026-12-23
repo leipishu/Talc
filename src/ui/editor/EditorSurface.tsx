@@ -35,6 +35,11 @@ const Covers = Async<{ root: string }>("chunk:covers", chunk.coversWorkbench, ()
   <div class="editor-host" />
 ));
 
+/** 提交图也是虚拟标签：列表 + 详情，占满整栏。 */
+const GitGraph = Async<Record<string, never>>("chunk:git-graph", chunk.gitGraph, () => (
+  <div class="editor-host" />
+));
+
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
 export function EditorSurface(props: { leafId?: LeafId }) {
@@ -60,6 +65,9 @@ export function EditorSurface(props: { leafId?: LeafId }) {
       </Match>
       <Match when={kind() === "covers"}>
         <Covers root={root()} />
+      </Match>
+      <Match when={kind() === "graph"}>
+        <GitGraph />
       </Match>
     </Switch>
   );

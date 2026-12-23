@@ -24,6 +24,12 @@ function localBaseMenu(item: RefInfo, git: Git, ask: Ask): MenuItem[] {
       onSelect: () => git.merge(item.name),
     },
     {
+      id: "rebase",
+      label: t("git.rebaseTo"),
+      disabled: item.is_head,
+      onSelect: () => git.rebaseTo(item.name),
+    },
+    {
       id: "from",
       label: t("git.createBranchFrom", { name: item.name }),
       onSelect: () =>
@@ -91,6 +97,7 @@ function remoteMenu(item: RefInfo, git: Git): MenuItem[] {
   return [
     { id: "checkout", label: t("git.checkout"), onSelect: () => git.checkout(item.name) },
     { id: "merge", label: t("git.mergeInto"), onSelect: () => git.merge(item.name) },
+    { id: "rebase", label: t("git.rebaseTo"), onSelect: () => git.rebaseTo(item.name) },
     {
       id: "compare",
       label: t("git.compareWithCurrent"),

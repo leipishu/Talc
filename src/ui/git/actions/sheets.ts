@@ -1,8 +1,15 @@
 import { showToast } from "../../../app/store";
 import { t } from "../../../i18n";
-import { gitCommitDetail, gitCompareDiff, gitDiffStructured, gitStashDiff } from "../../../ipc";
+import {
+  gitCommitDetail,
+  gitCompareDiff,
+  gitDiffStructured,
+  gitStageHunk,
+  gitStashDiff,
+} from "../../../ipc";
 import { errorText } from "../../../notes/errors";
-import { setSheet, sheet } from "../state";
+import { reportOutcome } from "../outcome";
+import { runGit, setSheet, sheet } from "../state";
 import type { CommitSheetState, DiffSheetState } from "../sheet";
 
 async function loadDiff(target: string, file: string, staged: boolean): Promise<void> {
@@ -12,6 +19,7 @@ async function loadDiff(target: string, file: string, staged: boolean): Promise<
     diff,
     title: file,
     subtitle: staged ? t("git.staged") : t("git.unstaged"),
+    partial: { file, staged },
   };
   setSheet(state);
 }
@@ -159,4 +167,35 @@ export function createSheetActions(root: () => string | null) {
     backToCommit,
     closeSheet: () => setSheet(null),
   };
+}
+
+/** 逐块暂存 / 取消暂存：执行后重新取该文件的差异；没有剩余差异就关掉抽屉。 */
+export function createHunkActions(root: () => string | null) {
+  const stageHunk = (file: string, hunk: number, staged: boolean): void =>
+    runGit(async () => {
+      const target = root();
+      if (!target) return;
+      const outcome = await gitStageHunk(target, file, hunk, staged);
+      reportOutcome(staged ? "unstage hunk" : "stage hunk", outcome, {
+        log: outcome.kind !== "done",
+      });
+      try {
+        const diff = await gitDiffStructured(target, file, staged, null);
+        if (diff.files.length === 0) {
+          setSheet(null);
+          return;
+        }
+        setSheet({
+          kind: "diff",
+          diff,
+          title: file,
+          subtitle: staged ? t("git.staged") : t("git.unstaged"),
+          partial: { file, staged },
+        });
+      } catch {
+        // 刷新差异失败时保留原样，用户可手动重开
+      }
+    });
+
+  return { stageHunk };
 }

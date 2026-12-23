@@ -50,12 +50,7 @@ fn remotes(repo: &Repository) -> Vec<RemoteInfo> {
             out.push(RemoteInfo {
                 name,
                 url: remote.url().unwrap_or("").to_string(),
-                push_url: remote
-                    .pushurl()
-                    .ok()
-                    .flatten()
-                    .unwrap_or("")
-                    .to_string(),
+                push_url: remote.pushurl().ok().flatten().unwrap_or("").to_string(),
             });
         }
     }
@@ -180,8 +175,16 @@ fn status_letter(delta: Delta) -> &'static str {
 }
 
 /// `merge_base`（可为空）到 `head` 之间的文件改动与增删行数。
-fn compare_files(root: &Path, repo: &Repository, base: Option<Oid>, head: Oid) -> Result<Vec<FileStat>> {
-    let head_tree = repo.find_commit(head).and_then(|c| c.tree()).map_err(fail)?;
+fn compare_files(
+    root: &Path,
+    repo: &Repository,
+    base: Option<Oid>,
+    head: Oid,
+) -> Result<Vec<FileStat>> {
+    let head_tree = repo
+        .find_commit(head)
+        .and_then(|c| c.tree())
+        .map_err(fail)?;
     let base_tree = match base {
         Some(id) => Some(repo.find_commit(id).and_then(|c| c.tree()).map_err(fail)?),
         None => None,

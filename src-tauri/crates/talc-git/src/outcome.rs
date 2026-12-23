@@ -190,7 +190,8 @@ pub fn head_changes(root: &Path, before: Option<&str>, after: Option<&str>) -> V
             }
         }
         (None, Some(new)) => {
-            if let Ok(raw) = crate::exec::run_z(root, &["ls-tree", "-r", "--name-only", "-z", new]) {
+            if let Ok(raw) = crate::exec::run_z(root, &["ls-tree", "-r", "--name-only", "-z", new])
+            {
                 collect(raw);
             }
         }

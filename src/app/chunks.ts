@@ -13,6 +13,7 @@ export const chunk = {
   articleSearch: () => import("../ui/blog/ArticleSearch").then((module) => module.ArticleSearch),
   outline: () => import("../ui/Outline").then((module) => module.Outline),
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
+  gitGraph: () => import("../ui/git/GraphPage").then((module) => module.GraphPage),
   sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),
   siteConsole: () => import("../ui/blog/SiteConsole").then((module) => module.SiteConsole),
   coversWorkbench: () =>

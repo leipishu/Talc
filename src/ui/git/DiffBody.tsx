@@ -83,7 +83,12 @@ function DiffFileBar(props: {
 }
 
 /** 一行的渲染：hunk 标题、并排两栏、或者整行统一视图。 */
-function DiffRow(props: { row: SplitRow | UnifiedRow; mode: Mode }) {
+function DiffRow(props: {
+  row: SplitRow | UnifiedRow;
+  mode: Mode;
+  hunkAction?: (hunk: number) => void;
+  hunkLabel?: string;
+}) {
   return (
     <Show
       when={props.row.t === "hunk"}
@@ -99,7 +104,18 @@ function DiffRow(props: { row: SplitRow | UnifiedRow; mode: Mode }) {
         </Show>
       }
     >
-      <div class="dvr dvr--hunk">{props.row.header}</div>
+      <div class="dvr dvr--hunk">
+        <span class="dvr__hunk-text">{props.row.header}</span>
+        <Show when={props.hunkAction && props.row.hunk !== undefined}>
+          <button
+            type="button"
+            class="git-linkbtn dvr__hunk-act"
+            onClick={() => props.hunkAction?.(props.row.hunk ?? 0)}
+          >
+            {props.hunkLabel}
+          </button>
+        </Show>
+      </div>
     </Show>
   );
 }
@@ -134,6 +150,8 @@ function DiffRows(props: {
   view: Window;
   mode: Mode;
   wrap: boolean;
+  hunkAction?: (hunk: number) => void;
+  hunkLabel?: string;
   onScroll: (top: number) => void;
   ref: (el: HTMLDivElement) => void;
 }) {
@@ -148,7 +166,14 @@ function DiffRows(props: {
         <div style={{ height: `${props.view.start() * ROW_H}px` }} />
       </Show>
       <For each={props.view.rows().slice(props.view.start(), props.view.end())}>
-        {(row) => <DiffRow row={row} mode={props.mode} />}
+        {(row) => (
+          <DiffRow
+            row={row}
+            mode={props.mode}
+            hunkAction={props.hunkAction}
+            hunkLabel={props.hunkLabel}
+          />
+        )}
       </For>
       <Show when={props.view.virtual()}>
         <div style={{ height: `${(props.view.total() - props.view.end()) * ROW_H}px` }} />
@@ -157,7 +182,53 @@ function DiffRows(props: {
   );
 }
 
-export function DiffBody(props: { state: DiffSheetState }) {
+function DiffPane(props: {
+  file: DiffFile | undefined;
+  mode: Mode;
+  onMode: (mode: Mode) => void;
+  wrap: boolean;
+  onWrap: () => void;
+  view: Window;
+  hunkAction?: (hunk: number) => void;
+  hunkLabel?: string;
+  onScroll: (top: number) => void;
+  bind: (el: HTMLDivElement) => void;
+}) {
+  return (
+    <div class="dvs__pane">
+      <Show when={props.file} fallback={<p class={EMPTY_PANEL}>{t("git.noDiff")}</p>}>
+        {(target) => (
+          <>
+            <DiffFileBar
+              file={target()}
+              mode={props.mode}
+              onMode={props.onMode}
+              wrap={props.wrap}
+              onWrap={props.onWrap}
+            />
+            <Show when={!target().binary} fallback={<p class={EMPTY_PANEL}>{t("git.binary")}</p>}>
+              <DiffRows
+                view={props.view}
+                mode={props.mode}
+                wrap={props.wrap}
+                hunkAction={props.hunkAction}
+                hunkLabel={props.hunkLabel}
+                onScroll={props.onScroll}
+                ref={props.bind}
+              />
+            </Show>
+          </>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+export function DiffBody(props: {
+  state: DiffSheetState;
+  hunkAction?: (hunk: number) => void;
+  hunkLabel?: string;
+}) {
   const [mode, setMode] = createSignal<Mode>("split");
   const [wrap, setWrap] = createSignal(false);
   const [active, setActive] = createSignal(0);
@@ -191,30 +262,18 @@ export function DiffBody(props: { state: DiffSheetState }) {
   return (
     <>
       <DiffRail files={files()} active={active()} onPick={jump} />
-      <div class="dvs__pane">
-        <Show when={file()} fallback={<p class={EMPTY_PANEL}>{t("git.noDiff")}</p>}>
-          {(target) => (
-            <>
-              <DiffFileBar
-                file={target()}
-                mode={mode()}
-                onMode={setMode}
-                wrap={wrap()}
-                onWrap={() => setWrap((value) => !value)}
-              />
-              <Show when={!target().binary} fallback={<p class={EMPTY_PANEL}>{t("git.binary")}</p>}>
-                <DiffRows
-                  view={view}
-                  mode={mode()}
-                  wrap={wrap()}
-                  onScroll={setScrollTop}
-                  ref={(el) => (body = el)}
-                />
-              </Show>
-            </>
-          )}
-        </Show>
-      </div>
+      <DiffPane
+        file={file()}
+        mode={mode()}
+        onMode={setMode}
+        wrap={wrap()}
+        onWrap={() => setWrap((value) => !value)}
+        view={view}
+        hunkAction={props.hunkAction}
+        hunkLabel={props.hunkLabel}
+        onScroll={setScrollTop}
+        bind={(el) => (body = el)}
+      />
     </>
   );
 }
