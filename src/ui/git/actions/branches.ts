@@ -13,7 +13,7 @@ function mergeToast(text: string): string {
   return t("git.mergeDone");
 }
 
-async function checkoutFlow(target: string, reference: string): Promise<void> {
+export async function checkoutFlow(target: string, reference: string): Promise<void> {
   let outcome = await gitCheckout(target, reference, false);
   if (isBlocked(outcome, "git.local_changes")) {
     logOutcome("checkout", outcome);
@@ -34,12 +34,12 @@ export function createBranchActions(root: () => string | null) {
       if (target) await checkoutFlow(target, reference);
     });
 
-  const createBranch = (name: string): void =>
+  const createBranch = (name: string, startPoint: string | null = null, checkout = true): void =>
     runGit(async () => {
       const target = root();
       const clean = name.trim();
       if (!target || !clean) return;
-      const outcome = await gitCreateBranch(target, clean, null, true);
+      const outcome = await gitCreateBranch(target, clean, startPoint, checkout);
       reportOutcome("branch", outcome, { success: t("git.created", { name: clean }) });
     });
 

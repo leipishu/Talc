@@ -1,6 +1,6 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { t } from "../../../i18n";
-import { gitFetch, gitPull, gitPush, gitSync } from "../../../ipc";
+import { gitFetch, gitPull, gitPush, gitRemoteAdd, gitRemoteRemove, gitSync } from "../../../ipc";
 import { logOutcome } from "../output";
 import { reportOutcome } from "../outcome";
 import { runGit } from "../state";
@@ -35,11 +35,13 @@ export async function pushInternal(
 }
 
 export function createRemoteActions(root: () => string | null) {
-  const fetch = (): void =>
+  const fetch = (remote: string | null = null): void =>
     runGit(async () => {
       const target = root();
       if (!target) return;
-      reportOutcome("fetch", await gitFetch(target, null, true), { success: t("git.fetched") });
+      reportOutcome("fetch", await gitFetch(target, remote, true), {
+        success: t("git.fetched"),
+      });
     });
 
   const pull = (strategy: "merge" | "rebase" | "ff-only" = "merge"): void =>
@@ -65,4 +67,30 @@ export function createRemoteActions(root: () => string | null) {
     });
 
   return { fetch, pull, push, sync };
+}
+
+/** 远程增删：添加时校验非空，移除前二次确认。 */
+export function createRemoteManageActions(root: () => string | null) {
+  const addRemote = (name: string, url: string): void =>
+    runGit(async () => {
+      const target = root();
+      if (!target) return;
+      const outcome = await gitRemoteAdd(target, name.trim(), url.trim());
+      reportOutcome("remote add", outcome, { success: t("git.remoteAdded", { name }) });
+    });
+
+  const removeRemote = (name: string): void =>
+    runGit(async () => {
+      const target = root();
+      if (!target) return;
+      const ok = await confirm(t("git.removeRemoteAsk", { name }), {
+        title: t("git.removeRemote", { name }),
+        kind: "warning",
+      });
+      if (!ok) return;
+      const outcome = await gitRemoteRemove(target, name);
+      reportOutcome("remote remove", outcome, { success: t("git.remoteRemoved", { name }) });
+    });
+
+  return { addRemote, removeRemote };
 }
