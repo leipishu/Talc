@@ -393,3 +393,123 @@
   display: flex;
   flex-direction: column;
 }
+
+/* ── 引用树 ─────────────────────────────────────────────── */
+
+.grefs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.grefs__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.grefs__label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 2px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.grefs__count {
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--bg-inset);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.grefs__remote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 6px;
+}
+.grefs__remote-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+.grefs__remote-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 比较视图 ───────────────────────────────────────────── */
+
+.gcmp {
+  height: min(640px, 100%);
+}
+.gcmp__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 10px;
+  border-bottom: 1px solid var(--stroke);
+}
+.gcmp__kind {
+  font-size: var(--fs-ui-lg);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.gcmp__range {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+.gcmp__counts {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.gcmp__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+.gcmp__col {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 10px 12px 14px;
+}
+.gcmp__col + .gcmp__col {
+  border-left: 1px solid var(--stroke);
+}
+.gcmp__title {
+  padding: 0 2px 6px;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.gcmp__stat {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+.gcmp__stat b {
+  font-weight: 400;
+  color: var(--success);
+}
+.gcmp__stat i {
+  font-style: normal;
+  color: var(--danger);
+}

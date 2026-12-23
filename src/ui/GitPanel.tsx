@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { useMode } from "../app/modes/context";
 import { t } from "../i18n";
-import { BranchTab } from "./git/BranchTab";
+import { CompareView } from "./git/CompareView";
 import { ChangesSection } from "./git/ChangesSection";
 import { CommitBox } from "./git/CommitBox";
 import { DiffSheet } from "./git/DiffView";
@@ -10,6 +10,7 @@ import { IdentityDialog } from "./git/IdentityDialog";
 import { Menu, type MenuItem } from "./git/Menu";
 import { OperationBanner } from "./git/OperationBanner";
 import { OutputDialog } from "./git/OutputDialog";
+import { RefTree } from "./git/RefTree";
 import { Section } from "./git/Section";
 import { StashSection } from "./git/StashSection";
 import { useGit } from "./git/useGit";
@@ -90,6 +91,7 @@ function Overlays(props: { git: Git }) {
         info={props.git.info()}
         onClose={() => props.git.setIdentityOpen(false)}
       />
+      <CompareView git={props.git} />
     </>
   );
 }
@@ -121,7 +123,7 @@ export function GitPanel() {
           </Section>
           <StashSection git={git} />
           <Section id="branches" title={t("git.sectionBranches")} count={localCount()}>
-            <BranchTab git={git} />
+            <RefTree git={git} />
           </Section>
           <Section id="recent" title={t("git.sectionRecent")} count={git.log().length}>
             <HistoryTab git={git} />

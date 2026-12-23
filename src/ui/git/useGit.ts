@@ -3,7 +3,9 @@ import { gitInfoOf, gitRefsOf, gitStatusOf, refreshGitAll } from "../../app/gitS
 import { createBranchActions } from "./actions/branches";
 import { createChangeActions } from "./actions/changes";
 import { createCommitActions } from "./actions/commit";
-import { createRemoteActions } from "./actions/remote";
+import { createRemoteActions, createRemoteManageActions } from "./actions/remote";
+import { createRefActions } from "./actions/refs";
+import { createTagActions } from "./actions/tags";
 import { createSheetActions } from "./actions/sheets";
 import { createStashActions } from "./actions/stash";
 import {
@@ -22,6 +24,8 @@ import {
   setIdentityOpen,
   setMessage,
   setOutputOpen,
+  compare,
+  setCompare,
   sheet,
   stagedOf,
   startLogSync,
@@ -59,6 +63,7 @@ export function useGit() {
     merging: () => gitStatusOf()?.merging === true,
     repoOperation,
     branches: branchesOf,
+    compare,
     log,
     more,
     exhausted,
@@ -71,6 +76,11 @@ export function useGit() {
     ...createSheetActions(root),
     ...createRemoteActions(root),
     ...createStashActions(root),
+    ...createRefActions(root),
+    ...createTagActions(root),
+    ...createRemoteManageActions(root),
+    openCompare: (base: string, head: string) => setCompare({ base, head }),
+    closeCompare: () => setCompare(null),
   };
 }
 

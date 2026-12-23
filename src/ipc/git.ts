@@ -8,6 +8,7 @@ import type { Identity } from "./bindings/Identity";
 import type { CommitDetail } from "./bindings/CommitDetail";
 import type { GitOutcome } from "./bindings/GitOutcome";
 import type { Diff as StructuredDiff } from "./bindings/Diff";
+import type { CompareResult } from "./bindings/CompareResult";
 import { requireDesktop } from "./desktop";
 
 export type { Change as GitChange } from "./bindings/Change";
@@ -47,6 +48,8 @@ export type { Hunk as DiffHunk } from "./bindings/Hunk";
 export type { FileDiff as DiffFile } from "./bindings/FileDiff";
 
 export type { Diff as StructuredDiff } from "./bindings/Diff";
+
+export type { CompareResult } from "./bindings/CompareResult";
 
 // ── queries ───────────────────────────────────────────────────────────────
 
@@ -166,6 +169,49 @@ export async function gitCreateBranch(
   return invoke<GitOutcome>("git_create_branch", { path, name, startPoint, checkout });
 }
 
+export async function gitRenameBranch(
+  path: string,
+  oldName: string,
+  newName: string,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_rename_branch", { path, old: oldName, new: newName });
+}
+
+export async function gitDeleteBranch(
+  path: string,
+  name: string,
+  remote = false,
+  force = false,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_delete_branch", { path, name, remote, force });
+}
+
+export async function gitSetUpstream(
+  path: string,
+  name: string,
+  upstream: string | null,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_set_upstream", { path, name, upstream });
+}
+
+export async function gitCompare(path: string, base: string, head: string): Promise<CompareResult> {
+  requireDesktop();
+  return invoke<CompareResult>("git_compare", { path, base, head });
+}
+
+export async function gitCompareDiff(
+  path: string,
+  base: string,
+  head: string,
+  file: string,
+): Promise<StructuredDiff> {
+  requireDesktop();
+  return invoke<StructuredDiff>("git_compare_diff", { path, base, head, file });
+}
+
 export async function gitMerge(path: string, reference: string): Promise<GitOutcome> {
   requireDesktop();
   return invoke<GitOutcome>("git_merge", { path, reference });
@@ -236,6 +282,44 @@ export async function gitStashDrop(path: string, index: number): Promise<GitOutc
 export async function gitStashDiff(path: string, index: number): Promise<StructuredDiff> {
   requireDesktop();
   return invoke<StructuredDiff>("git_stash_diff", { path, index });
+}
+
+export async function gitRemoteAdd(path: string, name: string, url: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_remote_add", { path, name, url });
+}
+
+export async function gitRemoteRemove(path: string, name: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_remote_remove", { path, name });
+}
+
+export async function gitTagCreate(
+  path: string,
+  name: string,
+  target: string | null = null,
+  message: string | null = null,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_tag_create", { path, name, target, message });
+}
+
+export async function gitTagDelete(
+  path: string,
+  name: string,
+  remote: string | null = null,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_tag_delete", { path, name, remote });
+}
+
+export async function gitTagPush(
+  path: string,
+  name: string,
+  remote: string | null = null,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_tag_push", { path, name, remote });
 }
 
 export async function gitIdentitySet(

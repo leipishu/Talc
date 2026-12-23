@@ -18,6 +18,14 @@ export const [log, setLog] = createSignal<Commit[]>([]);
 export const [more, setMore] = createSignal(false);
 export const [exhausted, setExhausted] = createSignal(false);
 
+/** 比较视图的目标：`base`（通常是当前分支 HEAD）与 `head`（被比较的引用）。 */
+export interface CompareTarget {
+  base: string;
+  head: string;
+}
+
+export const [compare, setCompare] = createSignal<CompareTarget | null>(null);
+
 /** 未跟踪文件两列都是 `?`，它不属于"已暂存"。 */
 export function isStaged(change: GitChange): boolean {
   return change.staged !== "" && change.staged !== "?";

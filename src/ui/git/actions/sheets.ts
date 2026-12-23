@@ -1,6 +1,6 @@
 import { showToast } from "../../../app/store";
 import { t } from "../../../i18n";
-import { gitCommitDetail, gitDiffStructured, gitStashDiff, type Commit } from "../../../ipc";
+import { gitCommitDetail, gitCompareDiff, gitDiffStructured, gitStashDiff } from "../../../ipc";
 import { errorText } from "../../../notes/errors";
 import { setSheet, sheet } from "../state";
 import type { CommitSheetState, DiffSheetState } from "../sheet";
@@ -16,8 +16,24 @@ async function loadDiff(target: string, file: string, staged: boolean): Promise<
   setSheet(state);
 }
 
-async function loadCommit(target: string, commit: Commit): Promise<void> {
-  setSheet({ kind: "commit", detail: await gitCommitDetail(target, commit.hash) });
+async function loadCommit(target: string, hash: string): Promise<void> {
+  setSheet({ kind: "commit", detail: await gitCommitDetail(target, hash) });
+}
+
+async function loadCompareFile(
+  target: string,
+  base: string,
+  head: string,
+  file: string,
+): Promise<void> {
+  const diff = await gitCompareDiff(target, base, head, file);
+  const state: DiffSheetState = {
+    kind: "diff",
+    diff,
+    title: file,
+    subtitle: `${base} → ${head}`,
+  };
+  setSheet(state);
 }
 
 async function loadCommitFile(
@@ -58,9 +74,14 @@ export function createSheetActions(root: () => string | null) {
     if (target) void loadDiff(target, file, staged).catch(reportFailure);
   };
 
-  const openCommit = (commit: Commit): void => {
+  const openCommit = (commit: { hash: string }): void => {
     const target = root();
-    if (target) void loadCommit(target, commit).catch(reportFailure);
+    if (target) void loadCommit(target, commit.hash).catch(reportFailure);
+  };
+
+  const openCommitHash = (hash: string): void => {
+    const target = root();
+    if (target) void loadCommit(target, hash).catch(reportFailure);
   };
 
   const openCommitFile = (path: string): void => {
@@ -84,10 +105,17 @@ export function createSheetActions(root: () => string | null) {
     if (target) void loadStash(target, index).catch(reportFailure);
   };
 
+  const openCompareFile = (base: string, head: string, file: string): void => {
+    const target = root();
+    if (target) void loadCompareFile(target, base, head, file).catch(reportFailure);
+  };
+
   return {
     openDiff,
     openCommit,
+    openCommitHash,
     openCommitFile,
+    openCompareFile,
     openStashDiff,
     backToCommit,
     closeSheet: () => setSheet(null),
