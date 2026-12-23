@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+  <rect width="1280" height="800" fill="#202422" />
+  <circle cx="640" cy="400" r="330" fill="#2b332d" />
+  <g transform="rotate(-9 640 400)">
+    <rect x="390" y="130" width="500" height="560" rx="14" fill="#8ba48f" opacity="0.35" />
+  </g>
+  <g transform="rotate(5 640 400)">
+    <rect x="400" y="120" width="500" height="560" rx="14" fill="#c3d7c2" opacity="0.55" />
+  </g>
+  <rect x="390" y="110" width="500" height="560" rx="14" fill="#f6f3ec" />
+  <rect x="432" y="156" width="250" height="26" rx="5" fill="#2f3a33" />
+  <rect x="432" y="196" width="160" height="12" rx="4" fill="#5e7a66" />
+  <g fill="#cfc9bc">
+    <rect x="432" y="240" width="412" height="12" rx="4" />
+    <rect x="432" y="266" width="380" height="12" rx="4" />
+    <rect x="432" y="292" width="405" height="12" rx="4" />
+    <rect x="432" y="318" width="290" height="12" rx="4" />
+  </g>
+  <rect x="432" y="356" width="412" height="138" rx="8" fill="#ece8dd" />
+  <g fill="#5e7a66">
+    <rect x="452" y="378" width="120" height="10" rx="3" />
+    <rect x="484" y="402" width="210" height="10" rx="3" fill="#8ba48f" />
+    <rect x="484" y="426" width="164" height="10" rx="3" fill="#b08954" />
+    <rect x="452" y="450" width="250" height="10" rx="3" />
+  </g>
+  <g fill="#cfc9bc">
+    <rect x="432" y="526" width="398" height="12" rx="4" />
+    <rect x="432" y="552" width="340" height="12" rx="4" />
+    <rect x="432" y="578" width="370" height="12" rx="4" />
+  </g>
+  <path d="M815 110 H852 V310 L833 288 L815 310 Z" fill="#5e7a66" />
+</svg>

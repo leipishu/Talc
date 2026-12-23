@@ -16,3 +16,8 @@ design/icons/_trace*.json
 
 # ts-rs 生成的 IPC 绑定：格式由 Rust 侧决定，不要手改也不要格式化
 src/ipc/bindings/
+
+# Demo showcase content (raw markdown/svg templates)
+src/demo/content/
+talc-website/
+public/demo-preview/

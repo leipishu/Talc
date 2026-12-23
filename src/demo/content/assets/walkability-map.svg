@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720">
+  <defs>
+    <style>
+      text { font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+    </style>
+  </defs>
+  <rect width="1200" height="720" rx="16" fill="#f5f2eb" />
+  <path d="M0 560 C240 520 360 610 600 580 C840 550 980 610 1200 560 L1200 720 L0 720 Z" fill="#d4e3d5" />
+  <path d="M0 625 C260 590 420 665 660 635 C900 605 1040 655 1200 620 L1200 660 C1000 690 880 645 650 675 C400 705 250 640 0 670 Z" fill="#bfd6e4" opacity="0.85" />
+  <g stroke="#e2ddd1" stroke-width="26" stroke-linecap="round">
+    <path d="M60 180 H1120 M60 360 H1120 M60 510 H1120" />
+    <path d="M200 40 V600 M420 40 V600 M640 40 V600 M860 40 V600 M1060 40 V600" />
+  </g>
+  <g stroke="#f5f2eb" stroke-width="3">
+    <path d="M60 180 H1120 M60 360 H1120 M60 510 H1120" />
+    <path d="M200 40 V600 M420 40 V600 M640 40 V600 M860 40 V600 M1060 40 V600" />
+  </g>
+  <circle cx="600" cy="340" r="445" fill="#5e7a66" fill-opacity="0.06" stroke="#8ba48f" stroke-width="2.5" stroke-dasharray="10 8" />
+  <circle cx="600" cy="340" r="290" fill="#5e7a66" fill-opacity="0.08" stroke="#7d9a86" stroke-width="2.5" />
+  <circle cx="600" cy="340" r="145" fill="#5e7a66" fill-opacity="0.13" stroke="#5e7a66" stroke-width="3" />
+  <path d="M600 340 L420 340 L420 180 L200 180 M600 340 L860 340 L860 180 M600 340 L640 340 L640 510" fill="none" stroke="#5e7a66" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
+  <rect x="560" y="300" width="80" height="80" rx="12" fill="#5e7a66" />
+  <text x="600" y="348" fill="#ffffff" font-size="20" font-weight="700" text-anchor="middle">广场</text>
+  <g font-size="19" font-weight="600" fill="#3f594a">
+    <text x="618" y="232">5 min · 约 350 m</text>
+    <text x="760" y="140">10 min · 约 700 m</text>
+    <text x="948" y="66">15 min · 约 1050 m</text>
+  </g>
+  <rect x="36" y="36" width="286" height="112" rx="12" fill="#ffffff" opacity="0.92" stroke="#d8d2c4" />
+  <circle cx="64" cy="68" r="8" fill="#5e7a66" />
+  <text x="84" y="75" font-size="17" fill="#2f3a33">社区中心与步行起点</text>
+  <path d="M56 102 H76" stroke="#5e7a66" stroke-width="5" stroke-linecap="round" />
+  <text x="84" y="108" font-size="17" fill="#2f3a33">高频步行路径</text>
+  <text x="60" y="692" font-size="15" fill="#5b655e">示意图：按街区路网最短路径等时线绘制，非直线半径。</text>
+</svg>

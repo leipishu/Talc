@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+  <rect width="1280" height="800" fill="#1f2321" />
+  <g stroke-linecap="round" fill="none" stroke-width="16">
+    <path d="M390 250 C540 90 760 90 900 230" stroke="#8ba48f" />
+    <path d="M980 330 C1040 500 930 650 750 665" stroke="#d9a15a" />
+    <path d="M530 650 C360 610 290 450 330 320" stroke="#6ea8f0" />
+  </g>
+  <g fill="#8ba48f">
+    <polygon points="912,206 940,246 890,252" />
+  </g>
+  <g fill="#d9a15a">
+    <polygon points="730,646 742,692 704,668" />
+  </g>
+  <g fill="#6ea8f0">
+    <polygon points="314,298 354,314 318,340" />
+  </g>
+  <g stroke="#e6f0e2" stroke-opacity="0.18" stroke-width="2" stroke-dasharray="6 8">
+    <circle cx="640" cy="400" r="210" fill="none" />
+  </g>
+  <g font-family="system-ui, -apple-system, 'PingFang SC', sans-serif" text-anchor="middle">
+    <circle cx="640" cy="190" r="66" fill="#5e7a66" />
+    <text x="640" y="199" fill="#f5f5f7" font-size="26" font-weight="600">输入</text>
+    <circle cx="885" cy="540" r="66" fill="#b88944" />
+    <text x="885" y="549" fill="#fffaf0" font-size="26" font-weight="600">反馈</text>
+    <circle cx="395" cy="540" r="66" fill="#4b78a8" />
+    <text x="395" y="549" fill="#f2f7ff" font-size="26" font-weight="600">修正</text>
+    <text x="640" y="412" fill="#c3d7c2" font-size="34" font-weight="600">延迟 Delay</text>
+  </g>
+</svg>

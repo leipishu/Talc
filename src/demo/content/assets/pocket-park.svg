@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640">
+  <rect width="960" height="640" fill="#f6f4ee" />
+  <rect x="40" y="70" width="880" height="50" fill="#dcd7cb" />
+  <text x="480" y="102" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#5d635d">街道界面 · 人行道 4.5 m</text>
+  <rect x="40" y="120" width="880" height="420" fill="#ebe6d9" stroke="#cfc8b8" stroke-width="2" />
+  <path d="M40 330 H920 M480 120 V540" stroke="#f6f4ee" stroke-width="34" />
+  <circle cx="480" cy="330" r="72" fill="#d8eceb" stroke="#8ab6b5" stroke-width="6" />
+  <circle cx="480" cy="330" r="20" fill="#f6f4ee" />
+  <g fill="#8ba48f" opacity="0.9">
+    <circle cx="170" cy="200" r="42" /><circle cx="300" cy="210" r="36" />
+    <circle cx="670" cy="200" r="44" /><circle cx="800" cy="205" r="38" />
+    <circle cx="175" cy="455" r="40" /><circle cx="305" cy="465" r="36" />
+    <circle cx="665" cy="455" r="42" /><circle cx="795" cy="460" r="38" />
+  </g>
+  <g fill="#6e8c75" opacity="0.45">
+    <circle cx="170" cy="200" r="26" /><circle cx="670" cy="200" r="28" />
+    <circle cx="175" cy="455" r="26" /><circle cx="795" cy="460" r="25" />
+  </g>
+  <g fill="#a47e56">
+    <rect x="250" y="300" width="56" height="14" rx="3" />
+    <rect x="250" y="346" width="56" height="14" rx="3" />
+    <rect x="660" y="300" width="56" height="14" rx="3" />
+    <rect x="660" y="346" width="56" height="14" rx="3" />
+  </g>
+  <g font-family="system-ui, -apple-system, 'PingFang SC', sans-serif" font-size="18" fill="#3d4b41">
+    <text x="392" y="436">中心水景</text>
+    <text x="72" y="294">林荫步道</text>
+    <text x="646" y="285">坐凳区</text>
+  </g>
+  <rect x="430" y="540" width="100" height="22" fill="#5e7a66" />
+  <text x="480" y="596" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#3d4b41">主入口 6 m</text>
+</svg>
