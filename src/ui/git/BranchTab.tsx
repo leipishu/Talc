@@ -58,7 +58,7 @@ export function BranchTab(props: { git: Git }) {
   };
 
   return (
-    <div class="git-scroll">
+    <div class="gbranch">
       <div class="git-branch__head">
         <span class="git-branch__label">{t("git.currentBranch")}</span>
         <span class="git-branch__now">{current()}</span>

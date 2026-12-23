@@ -1,9 +1,8 @@
 import { showToast } from "../../../app/store";
 import { t } from "../../../i18n";
-import { gitCommitDetail, gitDiffStructured, gitFetch, type Commit } from "../../../ipc";
+import { gitCommitDetail, gitDiffStructured, gitStashDiff, type Commit } from "../../../ipc";
 import { errorText } from "../../../notes/errors";
-import { reportOutcome } from "../outcome";
-import { runGit, setSheet, sheet } from "../state";
+import { setSheet, sheet } from "../state";
 import type { CommitSheetState, DiffSheetState } from "../sheet";
 
 async function loadDiff(target: string, file: string, staged: boolean): Promise<void> {
@@ -37,8 +36,19 @@ async function loadCommitFile(
   setSheet(next);
 }
 
-function reportFailure(error: unknown): void {
+export function reportFailure(error: unknown): void {
   showToast(t("toast.gitFailed", { reason: errorText(error) }));
+}
+
+async function loadStash(target: string, index: number): Promise<void> {
+  const diff = await gitStashDiff(target, index);
+  const state: DiffSheetState = {
+    kind: "diff",
+    diff,
+    title: `stash@{${index}}`,
+    subtitle: t("git.stash"),
+  };
+  setSheet(state);
 }
 
 /** 抽屉：看 diff、看单次提交、从提交里再点进某个文件。 */
@@ -69,19 +79,17 @@ export function createSheetActions(root: () => string | null) {
     }
   };
 
-  return { openDiff, openCommit, openCommitFile, backToCommit, closeSheet: () => setSheet(null) };
-}
+  const openStashDiff = (index: number): void => {
+    const target = root();
+    if (target) void loadStash(target, index).catch(reportFailure);
+  };
 
-/** 远端动作：M0 只有获取，拉取 / 推送 / 同步在 M2 补齐。 */
-export function createRemoteActions(root: () => string | null) {
-  const fetch = (): void =>
-    runGit(async () => {
-      const target = root();
-      if (!target) return;
-      reportOutcome("fetch", await gitFetch(target, null, true), {
-        success: t("git.fetched"),
-      });
-    });
-
-  return { fetch };
+  return {
+    openDiff,
+    openCommit,
+    openCommitFile,
+    openStashDiff,
+    backToCommit,
+    closeSheet: () => setSheet(null),
+  };
 }
