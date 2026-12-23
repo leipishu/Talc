@@ -12,7 +12,6 @@ import { gitGen } from "../../app/gitState";
 import { t } from "../../i18n";
 import { Button } from "../kit/core/Button";
 import { Input } from "../kit/core/Input";
-import { Dialog } from "../kit/overlay/Dialog";
 import { CommitPane } from "./CommitPane";
 import {
   changeScope,
@@ -28,12 +27,16 @@ import { maxLaneOf, ROW_H } from "./graphGeometry";
 import { GraphRowView } from "./GraphRowView";
 import type { Git } from "./useGit";
 
-function GraphHeader(props: { ctx: GraphCtx; onClose: () => void }) {
+export type GraphVariant = "panel" | "page";
+
+function GraphHeader(props: { ctx: GraphCtx; variant: GraphVariant; onOpenTab?: () => void }) {
   const ctx = props.ctx;
   const changes = () => ctx.git.changes().length;
   return (
-    <header class="ggraph__head">
-      <span class="ggraph__title">{t("git.graph")}</span>
+    <header class="ggraph__head" classList={{ "is-panel": props.variant === "panel" }}>
+      <Show when={props.variant === "page"}>
+        <span class="ggraph__title">{t("git.graph")}</span>
+      </Show>
       <select
         class="ggraph__scope"
         aria-label={t("git.graphScope")}
@@ -51,13 +54,23 @@ function GraphHeader(props: { ctx: GraphCtx; onClose: () => void }) {
         value={ctx.search()}
         onInput={ctx.setSearch}
       />
-      <Show when={changes() > 0}>
+      <Show when={changes() > 0 && props.variant === "page"}>
         <button
           type="button"
           class="git-linkbtn ggraph__changes"
           onClick={() => ctx.git.openWorkingDiff()}
         >
           {t("git.uncommitted")} · {changes()}
+        </button>
+      </Show>
+      <Show when={props.onOpenTab}>
+        <button
+          type="button"
+          class="git-mini"
+          title={t("git.openInTab")}
+          onClick={() => props.onOpenTab?.()}
+        >
+          ⤢
         </button>
       </Show>
       <Button
@@ -68,14 +81,15 @@ function GraphHeader(props: { ctx: GraphCtx; onClose: () => void }) {
       >
         {t("git.refresh")}
       </Button>
-      <Button size="sm" appearance="ghost" onClick={props.onClose}>
-        {t("git.close")}
-      </Button>
     </header>
   );
 }
 
-function GraphList(props: { ctx: GraphCtx }) {
+function GraphList(props: {
+  ctx: GraphCtx;
+  onSelect: (hash: string) => void;
+  selectable: boolean;
+}) {
   const ctx = props.ctx;
   let listEl: HTMLDivElement | undefined;
   const [height, setHeight] = createSignal(480);
@@ -119,8 +133,9 @@ function GraphList(props: { ctx: GraphCtx }) {
                 row={row}
                 maxLane={maxLane()}
                 top={(slice().start + index()) * ROW_H}
-                selected={ctx.selected() === row.commit.hash}
-                onSelect={(hash) => selectRow(ctx, hash)}
+                selected={props.selectable && ctx.selected() === row.commit.hash}
+                compact={!props.selectable}
+                onSelect={props.onSelect}
               />
             )}
           </For>
@@ -133,27 +148,33 @@ function GraphList(props: { ctx: GraphCtx }) {
   );
 }
 
-/** 全宽提交图：左侧虚拟滚动列表（SVG 泳道 + 提交信息），右侧选中提交的详情与操作。 */
-export function GraphView(props: { git: Git; open: boolean; onClose: () => void }) {
+/** 提交图主体：侧栏页签（紧凑列表，点击打开详情抽屉）与独立标签页（列表 + 详情）共用。 */
+export function GraphWorkspace(props: { git: Git; variant: GraphVariant; onOpenTab?: () => void }) {
   const ctx = createGraphCtx(props.git);
   createEffect(
     on(
-      () => [props.open, ctx.scope(), gitGen(), props.git.root()] as const,
-      ([open]) => {
-        if (open) void loadFirst(ctx);
-      },
+      () => [ctx.scope(), gitGen(), props.git.root()] as const,
+      () => void loadFirst(ctx),
     ),
   );
 
+  const select = (hash: string) => {
+    if (props.variant === "page") selectRow(ctx, hash);
+    else ctx.git.openCommitHash(hash);
+  };
+
   return (
-    <Show when={props.open}>
-      <Dialog label={t("git.graph")} size="wide" class="ggraph" onClose={props.onClose}>
-        <GraphHeader ctx={ctx} onClose={props.onClose} />
-        <div class="ggraph__body">
-          <GraphList ctx={ctx} />
+    <div
+      class="ggraph"
+      classList={{ "is-panel": props.variant === "panel", "is-page": props.variant === "page" }}
+    >
+      <GraphHeader ctx={ctx} variant={props.variant} onOpenTab={props.onOpenTab} />
+      <div class="ggraph__body">
+        <GraphList ctx={ctx} onSelect={select} selectable={props.variant === "page"} />
+        <Show when={props.variant === "page"}>
           <CommitPane ctx={ctx} />
-        </div>
-      </Dialog>
-    </Show>
+        </Show>
+      </div>
+    </div>
   );
 }

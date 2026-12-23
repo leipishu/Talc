@@ -1,6 +1,13 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { t } from "../../../i18n";
-import { gitCheckout, gitCreateBranch, gitMerge, gitOperation, gitResolve } from "../../../ipc";
+import {
+  gitCheckout,
+  gitCreateBranch,
+  gitMerge,
+  gitOperation,
+  gitRebase,
+  gitResolve,
+} from "../../../ipc";
 import { logOutcome } from "../output";
 import { isBlocked, reportOutcome } from "../outcome";
 import { runGit } from "../state";
@@ -63,6 +70,21 @@ export function createBranchActions(root: () => string | null) {
       });
     });
 
+  const rebaseTo = (onto: string): void =>
+    runGit(async () => {
+      const target = root();
+      if (!target) return;
+      const ok = await confirm(t("git.rebaseAsk", { name: onto }), {
+        title: t("git.rebaseTo"),
+        kind: "warning",
+      });
+      if (!ok) return;
+      const outcome = await gitRebase(target, onto);
+      reportOutcome("rebase", outcome, {
+        success: outcome.kind === "done" ? t("git.rebased", { name: onto }) : undefined,
+      });
+    });
+
   const resolve = (path: string, side: "ours" | "theirs" | "both" | "mark"): void =>
     runGit(async () => {
       const target = root();
@@ -70,5 +92,5 @@ export function createBranchActions(root: () => string | null) {
       reportOutcome("resolve", await gitResolve(target, path, side));
     });
 
-  return { checkout, createBranch, merge, operation, resolve };
+  return { checkout, createBranch, merge, operation, rebaseTo, resolve };
 }

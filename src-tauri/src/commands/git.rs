@@ -151,6 +151,18 @@ pub async fn git_unstage(path: String, files: Vec<String>) -> Result<GitOutcome>
 }
 
 #[tauri::command]
+pub async fn git_stage_hunk(
+    path: String,
+    file: String,
+    hunk: u32,
+    staged: Option<bool>,
+) -> Result<GitOutcome> {
+    let target = normalize(&path)?;
+    let staged = staged.unwrap_or(false);
+    blocking(move || talc_git::stage_hunk(&target, &file, hunk as usize, staged)).await
+}
+
+#[tauri::command]
 pub async fn git_discard(path: String, files: Vec<String>) -> Result<GitOutcome> {
     let target = normalize(&path)?;
     blocking(move || talc_git::discard(&target, &target, &files)).await

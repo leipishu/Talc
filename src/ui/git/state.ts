@@ -14,7 +14,6 @@ export const [busy, setBusy] = createSignal(false);
 export const [message, setMessage] = createSignal("");
 export const [identityOpen, setIdentityOpen] = createSignal(false);
 export const [outputOpen, setOutputOpen] = createSignal(false);
-export const [graphOpen, setGraphOpen] = createSignal(false);
 export const [log, setLog] = createSignal<Commit[]>([]);
 export const [more, setMore] = createSignal(false);
 export const [exhausted, setExhausted] = createSignal(false);

@@ -8,6 +8,8 @@ export interface DiffSheetState {
   subtitle?: string;
   /** 从提交详情点进来时，可以退回详情 */
   back?: CommitDetail;
+  /** 工作区单文件差异：允许逐块暂存 / 取消暂存（记录文件与当前看的是哪一侧）。 */
+  partial?: { file: string; staged: boolean };
 }
 
 export interface CommitSheetState {

@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { t } from "../../i18n";
+import { Button } from "../kit/core/Button";
 import type { RefInfo } from "../../ipc";
 import { Menu, type MenuItem } from "./Menu";
 import { PromptDialog, type PromptSpec } from "./PromptDialog";
@@ -89,6 +90,32 @@ function RemoteGroups(props: { git: Git; ask: Ask }) {
   );
 }
 
+function CreateBranchRow(props: { git: Git }) {
+  const [name, setName] = createSignal("");
+  const create = () => {
+    const clean = name().trim();
+    if (!clean) return;
+    props.git.createBranch(clean, null, true);
+    setName("");
+  };
+  return (
+    <div class="git-newbranch">
+      <input
+        class="git-input git-input--line"
+        placeholder={t("git.newBranch")}
+        value={name()}
+        onInput={(event) => setName(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") create();
+        }}
+      />
+      <Button size="sm" appearance="ghost" disabled={name().trim() === ""} onClick={create}>
+        {t("git.create")}
+      </Button>
+    </div>
+  );
+}
+
 /** 引用树：本地分支、按远程分组的远程分支、标签；每行一个操作菜单。 */
 export function RefTree(props: { git: Git }) {
   const [prompt, setPrompt] = createSignal<{
@@ -111,6 +138,7 @@ export function RefTree(props: { git: Git }) {
 
   return (
     <div class="grefs">
+      <CreateBranchRow git={props.git} />
       <div class="grefs__group">
         <div class="grefs__label">
           <span>{t("git.local")}</span>

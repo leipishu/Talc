@@ -31,6 +31,7 @@ mod graph;
 mod history;
 mod model;
 mod outcome;
+mod partial;
 mod refs;
 mod remote;
 mod repo;
@@ -62,6 +63,7 @@ pub use model::{
     Identity, OperationState, RefInfo, RefLabel, RefSnapshot, RemoteInfo, RepoInfo, RepoStatus,
     Snapshot, StashInfo,
 };
+pub use partial::stage_hunk;
 pub use refs::{compare, compare_diff, refs};
 pub use remote::{fetch, pull, push, remote_add, remote_remove, sync};
 pub use repo::{git_dir, identity, refs_fingerprint, repo_info, set_identity};

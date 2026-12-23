@@ -147,6 +147,17 @@ export async function gitUnstage(path: string, files: string[]): Promise<GitOutc
   return invoke<GitOutcome>("git_unstage", { path, files });
 }
 
+/** 块级暂存：`staged` 表示当前看的是已暂存差异（反向取消该块）。 */
+export async function gitStageHunk(
+  path: string,
+  file: string,
+  hunk: number,
+  staged: boolean,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_stage_hunk", { path, file, hunk, staged });
+}
+
 export async function gitDiscard(path: string, files: string[]): Promise<GitOutcome> {
   requireDesktop();
   return invoke<GitOutcome>("git_discard", { path, files });
@@ -229,6 +240,11 @@ export async function gitCompareDiff(
 export async function gitMerge(path: string, reference: string): Promise<GitOutcome> {
   requireDesktop();
   return invoke<GitOutcome>("git_merge", { path, reference });
+}
+
+export async function gitRebase(path: string, onto: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_rebase", { path, onto });
 }
 
 export async function gitOperation(path: string, action: string): Promise<GitOutcome> {

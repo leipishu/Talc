@@ -1,12 +1,12 @@
-import { Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { useMode } from "../app/modes/context";
+import { openVirtual } from "../app/modes/tabs";
 import { t } from "../i18n";
-import { CompareView } from "./git/CompareView";
 import { ChangesSection } from "./git/ChangesSection";
 import { CommitBox } from "./git/CommitBox";
+import { CompareView } from "./git/CompareView";
 import { DiffSheet } from "./git/DiffView";
-import { GraphView } from "./git/GraphView";
-import { HistoryTab } from "./git/HistoryTab";
+import { GraphWorkspace } from "./git/GraphWorkspace";
 import { IdentityDialog } from "./git/IdentityDialog";
 import { Menu, type MenuItem } from "./git/Menu";
 import { OperationBanner } from "./git/OperationBanner";
@@ -18,6 +18,13 @@ import { useGit } from "./git/useGit";
 import { IconBranch, IconGit, IconGraph, IconList, IconRefresh } from "./icons";
 
 type Git = ReturnType<typeof useGit>;
+type ScmTab = "changes" | "branches" | "graph";
+
+const TABS: { id: ScmTab; label: () => string }[] = [
+  { id: "changes", label: () => t("git.tabChanges") },
+  { id: "branches", label: () => t("git.tabBranches") },
+  { id: "graph", label: () => t("git.tabGraph") },
+];
 
 function headMenu(git: Git): MenuItem[] {
   return [
@@ -31,7 +38,7 @@ function headMenu(git: Git): MenuItem[] {
   ];
 }
 
-function Head(props: { git: Git }) {
+function Head(props: { git: Git; onGraph: () => void }) {
   const status = () => props.git.status();
   return (
     <div class="git-head">
@@ -60,7 +67,7 @@ function Head(props: { git: Git }) {
       >
         <IconRefresh size={12} />
       </button>
-      <button class="git-mini" title={t("git.graph")} onClick={() => props.git.setGraphOpen(true)}>
+      <button class="git-mini" title={t("git.graph")} onClick={() => props.onGraph()}>
         <IconGraph size={13} />
       </button>
       <button
@@ -75,6 +82,32 @@ function Head(props: { git: Git }) {
   );
 }
 
+function PanelBody(props: { tab: ScmTab; git: Git; onOpenTab: () => void }) {
+  const git = props.git;
+  return (
+    <div class="git__pane">
+      <Show when={props.tab === "changes"}>
+        <div class="git-scroll">
+          <OperationBanner git={git} />
+          <CommitBox git={git} />
+          <Section id="changes" title={t("git.sectionChanges")} count={git.changes().length}>
+            <ChangesSection git={git} />
+          </Section>
+          <StashSection git={git} />
+        </div>
+      </Show>
+      <Show when={props.tab === "branches"}>
+        <div class="git-scroll">
+          <RefTree git={git} />
+        </div>
+      </Show>
+      <Show when={props.tab === "graph"}>
+        <GraphWorkspace git={git} variant="panel" onOpenTab={props.onOpenTab} />
+      </Show>
+    </div>
+  );
+}
+
 function Overlays(props: { git: Git }) {
   return (
     <>
@@ -85,6 +118,7 @@ function Overlays(props: { git: Git }) {
             onClose={props.git.closeSheet}
             onFile={props.git.openCommitFile}
             onBack={props.git.backToCommit}
+            onHunk={props.git.stageHunk}
           />
         )}
       </Show>
@@ -96,26 +130,20 @@ function Overlays(props: { git: Git }) {
         onClose={() => props.git.setIdentityOpen(false)}
       />
       <CompareView git={props.git} />
-      <GraphView
-        git={props.git}
-        open={props.git.graphOpen()}
-        onClose={() => props.git.setGraphOpen(false)}
-      />
     </>
   );
 }
 
-/** 侧栏「源代码管理」视图：HEAD 条 + 提交框 + 变更 / 暂存 / 分支 / 最近提交。 */
+/** 侧栏 Git 视图：变更 / 分支 / 提交图三个页签。提交图还能另开为独立标签页。 */
 export function GitPanel() {
   const ctx = useMode();
   const git = useGit();
-
-  const onScroll = (event: { currentTarget: HTMLDivElement }) => {
-    const el = event.currentTarget;
-    // 提前两屏预取下一页提交
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) void git.loadMore();
+  const [tab, setTab] = createSignal<ScmTab>("changes");
+  const conflicts = () => git.conflicted().length;
+  const openGraphTab = () => {
+    const root = git.root();
+    if (root) openVirtual("graph", root);
   };
-  const localCount = () => git.branches().filter((branch) => branch.kind === "local").length;
 
   return (
     <Show
@@ -123,21 +151,20 @@ export function GitPanel() {
       fallback={<p class="empty-state">打开博客仓库后才能查看变更。</p>}
     >
       <div class="git">
-        <Head git={git} />
-        <div class="git-scroll" onScroll={onScroll}>
-          <OperationBanner git={git} />
-          <CommitBox git={git} />
-          <Section id="changes" title={t("git.sectionChanges")} count={git.changes().length}>
-            <ChangesSection git={git} />
-          </Section>
-          <StashSection git={git} />
-          <Section id="branches" title={t("git.sectionBranches")} count={localCount()}>
-            <RefTree git={git} />
-          </Section>
-          <Section id="recent" title={t("git.sectionRecent")} count={git.log().length}>
-            <HistoryTab git={git} />
-          </Section>
+        <Head git={git} onGraph={() => setTab("graph")} />
+        <div class="git-tabs">
+          <For each={TABS}>
+            {(item) => (
+              <button classList={{ "is-on": tab() === item.id }} onClick={() => setTab(item.id)}>
+                {item.label()}
+                <Show when={item.id === "changes" && conflicts() > 0}>
+                  <span class="git-tabs__badge">{conflicts()}</span>
+                </Show>
+              </button>
+            )}
+          </For>
         </div>
+        <PanelBody tab={tab()} git={git} onOpenTab={openGraphTab} />
       </div>
       <Overlays git={git} />
     </Show>

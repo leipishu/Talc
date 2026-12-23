@@ -49,7 +49,15 @@ export function DiffSheet(props: {
   onClose: () => void;
   onFile: (path: string) => void;
   onBack: () => void;
+  onHunk?: (file: string, hunk: number, staged: boolean) => void;
 }) {
+  const partial = () => (props.state.kind === "diff" ? props.state.partial : undefined);
+  const hunkAction = () => {
+    const target = partial();
+    const handler = props.onHunk;
+    if (!target || !handler) return undefined;
+    return (hunk: number) => handler(target.file, hunk, target.staged);
+  };
   onMount(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -75,7 +83,11 @@ export function DiffSheet(props: {
             <CommitBody detail={(props.state as CommitSheetState).detail} onFile={props.onFile} />
           }
         >
-          <DiffBody state={props.state as DiffSheetState} />
+          <DiffBody
+            state={props.state as DiffSheetState}
+            hunkAction={hunkAction()}
+            hunkLabel={partial()?.staged ? t("git.unstageHunk") : t("git.stageHunk")}
+          />
         </Show>
       </div>
     </Dialog>

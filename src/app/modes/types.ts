@@ -41,7 +41,7 @@ export interface PreviewState {
  *  - console 站点控制台（一个仓库一个）
  *  - preview 开发服务器预览（一个仓库 + 端口一个）
  *  - covers 封面工作台（一个仓库一个，定位参数走 `app/covers`） */
-export type VirtualKind = "console" | "preview" | "covers";
+export type VirtualKind = "console" | "preview" | "covers" | "graph";
 
 /** 一个打开着的文件。切换标签只是换一份投影，编辑器状态按 id 单独存。
  *  group 决定它挂在哪个叶子：每个叶子是独立的一组标签，各有自己的标签条。 */

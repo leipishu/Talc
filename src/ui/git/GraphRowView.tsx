@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import type { GraphRow } from "../../ipc";
 import { IconBranch, IconCheck, IconTag } from "../icons";
 import { laneColor, ROW_H, rowGeometry } from "./graphGeometry";
@@ -57,6 +57,7 @@ export function GraphRowView(props: {
   maxLane: number;
   top: number;
   selected: boolean;
+  compact?: boolean;
   onSelect: (hash: string) => void;
 }) {
   const row = () => props.row;
@@ -64,7 +65,7 @@ export function GraphRowView(props: {
     <button
       type="button"
       class="ggraph__row"
-      classList={{ "is-on": props.selected }}
+      classList={{ "is-on": props.selected, "is-compact": props.compact === true }}
       style={{ transform: `translateY(${props.top}px)` }}
       title={row().commit.hash}
       onClick={() => props.onSelect(row().commit.hash)}
@@ -78,13 +79,15 @@ export function GraphRowView(props: {
           {(label) => <LabelBadge name={label.name} kind={label.kind} head={label.is_head} />}
         </For>
       </span>
-      <span class="ggraph__author">
-        {row().commit.labels.some((label) => label.kind === "local" && !label.is_head) && (
-          <IconBranch size={10} />
-        )}
-        {row().commit.author}
-      </span>
-      <span class="ggraph__date">{row().commit.date}</span>
+      <Show when={!props.compact}>
+        <span class="ggraph__author">
+          {row().commit.labels.some((label) => label.kind === "local" && !label.is_head) && (
+            <IconBranch size={10} />
+          )}
+          {row().commit.author}
+        </span>
+        <span class="ggraph__date">{row().commit.date}</span>
+      </Show>
     </button>
   );
 }

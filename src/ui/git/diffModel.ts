@@ -10,6 +10,8 @@ export interface UnifiedRow {
   t: "hunk" | "line";
   /** hunk 行的原文（含 `@@`） */
   header?: string;
+  /** hunk 行在文件里的序号（从 0 起），逐块暂存时用 */
+  hunk?: number;
   kind?: DiffLine["kind"];
   old?: number | null;
   new?: number | null;
@@ -27,6 +29,8 @@ export interface SplitCell {
 export interface SplitRow {
   t: "hunk" | "pair";
   header?: string;
+  /** hunk 行在文件里的序号（从 0 起），逐块暂存时用 */
+  hunk?: number;
   left?: SplitCell;
   right?: SplitCell;
 }
@@ -146,8 +150,8 @@ function hunkHeader(hunk: DiffHunk): string {
 
 export function buildUnified(file: DiffFile): UnifiedRow[] {
   const out: UnifiedRow[] = [];
-  for (const hunk of file.hunks) {
-    out.push({ t: "hunk", header: hunkHeader(hunk) });
+  for (const [hunkIndex, hunk] of file.hunks.entries()) {
+    out.push({ t: "hunk", header: hunkHeader(hunk), hunk: hunkIndex });
     const marks = annotations(hunk);
     for (const [index, line] of hunk.lines.entries()) {
       out.push({
@@ -165,8 +169,8 @@ export function buildUnified(file: DiffFile): UnifiedRow[] {
 
 export function buildSplit(file: DiffFile): SplitRow[] {
   const out: SplitRow[] = [];
-  for (const hunk of file.hunks) {
-    out.push({ t: "hunk", header: hunkHeader(hunk) });
+  for (const [hunkIndex, hunk] of file.hunks.entries()) {
+    out.push({ t: "hunk", header: hunkHeader(hunk), hunk: hunkIndex });
     const marks = annotations(hunk);
     const byIndex = new Map<number, Seg[]>(marks);
     let index = 0;
