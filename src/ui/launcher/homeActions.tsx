@@ -33,49 +33,77 @@ function QuickGroup(props: { label: string; items: QuickItem[] }) {
   );
 }
 
+function createGroup(actions: LauncherActions): { label: string; items: QuickItem[] } {
+  return {
+    label: t("launcher.newProject"),
+    items: [
+      {
+        label: t("launcher.home.newNote"),
+        icon: <IconNote size={15} />,
+        run: () => actions.create("notes"),
+      },
+      {
+        label: t("launcher.home.newBlog"),
+        icon: <IconGlobe size={15} />,
+        run: () => actions.create("blog"),
+      },
+      {
+        label: t("launcher.home.newBlank"),
+        icon: <IconPen size={15} />,
+        run: () => actions.newBlank(),
+      },
+    ],
+  };
+}
+
+function openGroup(actions: LauncherActions): { label: string; items: QuickItem[] } {
+  return {
+    label: t("launcher.open"),
+    items: [
+      {
+        label: t("launcher.home.openNote"),
+        icon: <IconFolder size={15} />,
+        run: () => actions.pick("notes"),
+      },
+      {
+        label: t("launcher.home.openBlog"),
+        icon: <IconFolder size={15} />,
+        run: () => actions.pick("blog"),
+      },
+      {
+        label: t("launcher.home.openFile"),
+        icon: <IconFolder size={15} />,
+        run: () => actions.pick("simple"),
+      },
+    ],
+  };
+}
+
+function demoGroup(actions: LauncherActions): { label: string; items: QuickItem[] } {
+  return {
+    label: t("launcher.home.demoGroup"),
+    items: [
+      {
+        label: t("launcher.home.demoBlog"),
+        icon: <IconGlobe size={15} />,
+        run: () => actions.openDemo("blog"),
+      },
+      {
+        label: t("launcher.home.demoNotes"),
+        icon: <IconNote size={15} />,
+        run: () => actions.openDemo("notes"),
+      },
+      {
+        label: t("launcher.home.demoSimple"),
+        icon: <IconPen size={15} />,
+        run: () => actions.openDemo("simple"),
+      },
+    ],
+  };
+}
+
 function quickGroups(actions: LauncherActions): Array<{ label: string; items: QuickItem[] }> {
-  return [
-    {
-      label: t("launcher.newProject"),
-      items: [
-        {
-          label: t("launcher.home.newNote"),
-          icon: <IconNote size={15} />,
-          run: () => actions.create("notes"),
-        },
-        {
-          label: t("launcher.home.newBlog"),
-          icon: <IconGlobe size={15} />,
-          run: () => actions.create("blog"),
-        },
-        {
-          label: t("launcher.home.newBlank"),
-          icon: <IconPen size={15} />,
-          run: () => actions.newBlank(),
-        },
-      ],
-    },
-    {
-      label: t("launcher.open"),
-      items: [
-        {
-          label: t("launcher.home.openNote"),
-          icon: <IconFolder size={15} />,
-          run: () => actions.pick("notes"),
-        },
-        {
-          label: t("launcher.home.openBlog"),
-          icon: <IconFolder size={15} />,
-          run: () => actions.pick("blog"),
-        },
-        {
-          label: t("launcher.home.openFile"),
-          icon: <IconFolder size={15} />,
-          run: () => actions.pick("simple"),
-        },
-      ],
-    },
-  ];
+  return [createGroup(actions), openGroup(actions), demoGroup(actions)];
 }
 
 /** 主页顶部的快捷入口：新建笔记/博客/空白文档，打开笔记/博客/文件。 */
