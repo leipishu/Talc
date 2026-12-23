@@ -48,10 +48,7 @@ pub fn checkout(root: &Path, reference: &str, allow_stash: bool) -> Result<GitOu
         .map(|(_, rest)| rest.to_string())
         .unwrap_or_else(|| reference.to_string());
     let output = if remote_exists {
-        spawn(
-            root,
-            &["checkout", "-b", &local_name, "--track", reference],
-        )?
+        spawn(root, &["checkout", "-b", &local_name, "--track", reference])?
     } else {
         spawn(root, &["checkout", reference])?
     };
@@ -74,7 +71,13 @@ pub fn checkout(root: &Path, reference: &str, allow_stash: bool) -> Result<GitOu
         || text.contains("Please commit your changes or stash them");
     if blocked_by_changes && !allow_stash {
         let files = crate::status::status(root)
-            .map(|status| status.changes.into_iter().map(|change| change.path).collect())
+            .map(|status| {
+                status
+                    .changes
+                    .into_iter()
+                    .map(|change| change.path)
+                    .collect()
+            })
             .unwrap_or_default();
         return Ok(blocked(
             codes::GIT_LOCAL_CHANGES,
@@ -279,9 +282,7 @@ pub fn operation(root: &Path, action: &str) -> Result<GitOutcome> {
     // 合并与拣选/还原的 continue 本质是完成一次提交：`commit --no-edit` 直接用现成的提交信息，
     // 不拉起编辑器，也不依赖 shell（无控制台的 GUI 进程里拉起编辑器最容易出意外）。
     let output = match (state.kind.as_str(), action) {
-        ("merge" | "cherry-pick" | "revert", "continue") => {
-            spawn(root, &["commit", "--no-edit"])?
-        }
+        ("merge" | "cherry-pick" | "revert", "continue") => spawn(root, &["commit", "--no-edit"])?,
         _ => spawn(root, &["-c", "core.editor=true", command, flag])?,
     };
     Ok(finish(

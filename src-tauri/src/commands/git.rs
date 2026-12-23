@@ -4,12 +4,12 @@
 //! 一次网络操作就会把窗口卡住。写命令统一返回 `GitOutcome`——冲突、前置条件不满足、
 //! git 执行失败都是正常返回值，只有基础设施错误（找不到 git、路径非法）才走 `AppError`。
 
-use tauri::{AppHandle, State};
 use talc_core::{codes, normalize, AppError, Result};
 use talc_git::{
-    Commit, CommitDetail, CompareResult, Diff, GitOutcome, GraphPage, CommitGraphQuery, Identity,
+    Commit, CommitDetail, CommitGraphQuery, CompareResult, Diff, GitOutcome, GraphPage, Identity,
     RefSnapshot, RepoInfo, RepoStatus, Snapshot,
 };
+use tauri::{AppHandle, State};
 
 use crate::git_host::GitHost;
 
@@ -52,7 +52,11 @@ pub async fn git_snapshot(path: String, limit: Option<usize>) -> Result<Snapshot
 }
 
 #[tauri::command]
-pub async fn git_log(path: String, limit: Option<usize>, skip: Option<usize>) -> Result<Vec<Commit>> {
+pub async fn git_log(
+    path: String,
+    limit: Option<usize>,
+    skip: Option<usize>,
+) -> Result<Vec<Commit>> {
     let target = normalize(&path)?;
     let limit = limit.unwrap_or(60);
     let skip = skip.unwrap_or(0);
@@ -196,7 +200,11 @@ pub async fn git_reset(path: String, reference: String, mode: String) -> Result<
 // ── branches & history operations ─────────────────────────────────────────
 
 #[tauri::command]
-pub async fn git_checkout(path: String, reference: String, allow_stash: Option<bool>) -> Result<GitOutcome> {
+pub async fn git_checkout(
+    path: String,
+    reference: String,
+    allow_stash: Option<bool>,
+) -> Result<GitOutcome> {
     let target = normalize(&path)?;
     let allow_stash = allow_stash.unwrap_or(false);
     blocking(move || talc_git::checkout(&target, &reference, allow_stash)).await
@@ -211,7 +219,8 @@ pub async fn git_create_branch(
 ) -> Result<GitOutcome> {
     let target = normalize(&path)?;
     let checkout = checkout.unwrap_or(true);
-    blocking(move || talc_git::create_branch(&target, &name, start_point.as_deref(), checkout)).await
+    blocking(move || talc_git::create_branch(&target, &name, start_point.as_deref(), checkout))
+        .await
 }
 
 #[tauri::command]
@@ -359,13 +368,21 @@ pub async fn git_tag_create(
 }
 
 #[tauri::command]
-pub async fn git_tag_delete(path: String, name: String, remote: Option<String>) -> Result<GitOutcome> {
+pub async fn git_tag_delete(
+    path: String,
+    name: String,
+    remote: Option<String>,
+) -> Result<GitOutcome> {
     let target = normalize(&path)?;
     blocking(move || talc_git::tag_delete(&target, &name, remote.as_deref())).await
 }
 
 #[tauri::command]
-pub async fn git_tag_push(path: String, name: String, remote: Option<String>) -> Result<GitOutcome> {
+pub async fn git_tag_push(
+    path: String,
+    name: String,
+    remote: Option<String>,
+) -> Result<GitOutcome> {
     let target = normalize(&path)?;
     blocking(move || talc_git::tag_push(&target, &name, remote.as_deref())).await
 }

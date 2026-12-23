@@ -1,6 +1,4 @@
 {
   "limit": 400,
-  "allow": {
-    "crates/talc-git/src/fast.rs": 443
-  }
+  "allow": {}
 }

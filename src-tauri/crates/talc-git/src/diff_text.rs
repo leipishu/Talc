@@ -58,7 +58,12 @@ pub(super) fn diff_cli(
     };
     // 干净文件、已全部暂存的文件 diff 也是空的：只有真正未跟踪的文件才补全新增，
     // 否则整个文件会被画成一片绿。
-    if run(root, &["ls-files", "--error-unmatch", "--", &ws.cli_path(target)]).is_ok() {
+    if run(
+        root,
+        &["ls-files", "--error-unmatch", "--", &ws.cli_path(target)],
+    )
+    .is_ok()
+    {
         return Ok(raw);
     }
     Ok(synth_untracked(root, target))

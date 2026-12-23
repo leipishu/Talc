@@ -59,7 +59,7 @@ pub use graph::page as graph_page;
 pub use history::{commit_detail, log, log_cached, snapshot};
 pub use ignore::ensure_talc_ignored;
 pub use model::{
-    Change, Commit, CommitDetail, CompareResult, FileStat, GitOutcome, GraphPage, CommitGraphQuery,
+    Change, Commit, CommitDetail, CommitGraphQuery, CompareResult, FileStat, GitOutcome, GraphPage,
     Identity, OperationState, RefInfo, RefLabel, RefSnapshot, RemoteInfo, RepoInfo, RepoStatus,
     Snapshot, StashInfo,
 };

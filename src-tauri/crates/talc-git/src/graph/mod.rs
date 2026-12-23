@@ -85,10 +85,7 @@ fn seed(repo: &Repository, walk: &mut git2::Revwalk<'_>, query: &CommitGraphQuer
     let name = query.name.clone().unwrap_or_default();
     match query.scope.as_str() {
         "head" => {
-            let head = repo
-                .head()
-                .ok()
-                .and_then(|head| head.peel_to_commit().ok());
+            let head = repo.head().ok().and_then(|head| head.peel_to_commit().ok());
             Ok(match head {
                 Some(commit) => {
                     walk.push(commit.id()).map_err(fail)?;
@@ -102,14 +99,18 @@ fn seed(repo: &Repository, walk: &mut git2::Revwalk<'_>, query: &CommitGraphQuer
                 walk.push(oid).map_err(fail)?;
                 Ok(true)
             }
-            None => Err(AppError::new(codes::GIT_FAILED, format!("unknown ref: {name}"))),
+            None => Err(AppError::new(
+                codes::GIT_FAILED,
+                format!("unknown ref: {name}"),
+            )),
         },
         "range" => {
             let head = resolve_ref(repo, &name)
                 .ok_or_else(|| AppError::new(codes::GIT_FAILED, format!("unknown ref: {name}")))?;
             let base_spec = query.base.clone().unwrap_or_else(|| "HEAD~1".to_string());
-            let base = resolve_ref(repo, &base_spec)
-                .ok_or_else(|| AppError::new(codes::GIT_FAILED, format!("unknown ref: {base_spec}")))?;
+            let base = resolve_ref(repo, &base_spec).ok_or_else(|| {
+                AppError::new(codes::GIT_FAILED, format!("unknown ref: {base_spec}"))
+            })?;
             walk.push(head).map_err(fail)?;
             walk.hide(base).map_err(fail)?;
             Ok(true)
@@ -125,11 +126,16 @@ fn seed(repo: &Repository, walk: &mut git2::Revwalk<'_>, query: &CommitGraphQuer
 }
 
 /// 计算到 `want` 行为止的图。返回 `(rows, exhausted, truncated)`。
-pub(super) fn compute(root: &Path, query: &CommitGraphQuery, want: usize) -> Result<(Vec<GraphRow>, bool, bool)> {
+pub(super) fn compute(
+    root: &Path,
+    query: &CommitGraphQuery,
+    want: usize,
+) -> Result<(Vec<GraphRow>, bool, bool)> {
     let repo = repo::open(root)?;
     let labels = ref_map(&repo);
     let mut walk = repo.revwalk().map_err(fail)?;
-    walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME).map_err(fail)?;
+    walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
+        .map_err(fail)?;
     if !seed(&repo, &mut walk, query)? {
         return Ok((Vec::new(), true, false));
     }
@@ -143,7 +149,9 @@ pub(super) fn compute(root: &Path, query: &CommitGraphQuery, want: usize) -> Res
             break;
         }
         let Ok(oid) = oid else { continue };
-        let Ok(commit) = repo.find_commit(oid) else { continue };
+        let Ok(commit) = repo.find_commit(oid) else {
+            continue;
+        };
         let parents: Vec<String> = commit.parent_ids().map(|id| id.to_string()).collect();
         let step = lanes.step(&oid.to_string(), &parents);
         rows.push(GraphRow {

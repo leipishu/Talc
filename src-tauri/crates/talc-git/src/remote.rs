@@ -48,12 +48,7 @@ fn push_locked(root: &Path, force: bool, before: Option<&str>) -> Result<GitOutc
     }
     let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
     let output = spawn(root, &borrowed)?;
-    Ok(finish(
-        root,
-        before,
-        &output,
-        &outcome::combined(&output),
-    ))
+    Ok(finish(root, before, &output, &outcome::combined(&output)))
 }
 
 fn pull_locked(root: &Path, strategy: Option<&str>, before: Option<&str>) -> Result<GitOutcome> {
@@ -63,12 +58,7 @@ fn pull_locked(root: &Path, strategy: Option<&str>, before: Option<&str>) -> Res
         _ => "--no-rebase",
     };
     let output = spawn(root, &["-c", "core.editor=true", "pull", flag])?;
-    Ok(finish(
-        root,
-        before,
-        &output,
-        &outcome::combined(&output),
-    ))
+    Ok(finish(root, before, &output, &outcome::combined(&output)))
 }
 
 /// 推送。没有上游时自动发布到 `origin`（或第一个远程）并设置上游；

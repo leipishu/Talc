@@ -834,13 +834,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.git-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  /* 左右留出和列表一致的内边距：之前输入框一直顶到侧栏两侧 */
-  margin: 8px 8px 10px;
-}
 .git-input {
   resize: none;
   padding: 6px 8px;
@@ -855,17 +848,7 @@
 .git-input:focus {
   border-color: var(--accent);
 }
-.git-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 /* 侧栏只有 240 多像素，三个按钮挤一行必然折字：让它们自动换行、各自等分 */
-.git-actions .ui-btn {
-  flex: 1 1 auto;
-  padding: 0 var(--ctl-pad-sm);
-  white-space: nowrap;
-}
 
 /* 按钮本体已迁到 kit.css 的 .ui-btn，组件在 ui/kit/core/Button.tsx */
 
@@ -1509,16 +1492,6 @@
   font-size: var(--fs-meta);
   line-height: 14px;
 }
-.git-day {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 8px 8px 4px;
-  font-size: var(--fs-meta);
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-  background: linear-gradient(var(--bg-sidebar) 72%, transparent);
-}
 .git-history {
   list-style: none;
   margin: 0;
@@ -1573,26 +1546,6 @@
 
 /* ── 分支与冲突 ─────────────────────────────────────────── */
 
-.git-branch__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 4px 4px;
-  font-size: var(--fs-meta);
-  color: var(--text-3);
-}
-.git-branch__label {
-  flex: none;
-}
-.git-branch__now {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-1);
-  font-weight: 500;
-}
 .git-newbranch {
   display: flex;
   gap: 6px;
@@ -1604,10 +1557,6 @@
   height: 24px;
   padding: 0 8px;
   resize: none;
-}
-.git-branches li {
-  height: auto;
-  min-height: 26px;
 }
 .git-branch {
   display: flex;
@@ -1653,32 +1602,8 @@
 .git-conflict:hover .git-mini.is-wide {
   opacity: 1;
 }
-.git-merge {
-  margin: 6px 2px 10px;
-  padding: 8px 9px 9px;
-  border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-}
-.git-merge__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.git-merge__title {
-  flex: 1;
-  font-size: var(--fs-ui);
-  font-weight: 550;
-  color: var(--danger);
-}
 .git-merge__head .git-mini.is-wide {
   opacity: 1;
-}
-.git-merge__hint {
-  margin: 4px 0 6px;
-  font-size: var(--fs-meta);
-  line-height: 1.5;
-  color: var(--text-3);
 }
 .git-conflict {
   display: flex;

@@ -388,12 +388,6 @@
   color: var(--text-3);
 }
 
-.gbranch,
-.ghistory {
-  display: flex;
-  flex-direction: column;
-}
-
 /* ── 引用树 ─────────────────────────────────────────────── */
 
 .grefs {

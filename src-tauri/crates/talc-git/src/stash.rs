@@ -12,10 +12,18 @@ fn stash_ref(index: u32) -> String {
     format!("stash@{{{index}}}")
 }
 
-pub fn stash_push(root: &Path, message: Option<&str>, include_untracked: bool) -> Result<GitOutcome> {
+pub fn stash_push(
+    root: &Path,
+    message: Option<&str>,
+    include_untracked: bool,
+) -> Result<GitOutcome> {
     let _guard = exclusive();
     let status = crate::status::status(root)?;
-    let paths: Vec<String> = status.changes.iter().map(|change| change.path.clone()).collect();
+    let paths: Vec<String> = status
+        .changes
+        .iter()
+        .map(|change| change.path.clone())
+        .collect();
     if paths.is_empty() {
         return Ok(blocked(codes::GIT_NOTHING_TO_COMMIT, "", Vec::new()));
     }
@@ -37,7 +45,12 @@ pub fn stash_push(root: &Path, message: Option<&str>, include_untracked: bool) -
             crate::repo::operation_of(root),
         ));
     }
-    Ok(finish(root, rev_parse(root, "HEAD").as_deref(), &output, ""))
+    Ok(finish(
+        root,
+        rev_parse(root, "HEAD").as_deref(),
+        &output,
+        "",
+    ))
 }
 
 pub fn stash_apply(root: &Path, index: u32, pop: bool) -> Result<GitOutcome> {
@@ -46,12 +59,7 @@ pub fn stash_apply(root: &Path, index: u32, pop: bool) -> Result<GitOutcome> {
     let reference = stash_ref(index);
     let verb = if pop { "pop" } else { "apply" };
     let output = spawn(root, &["stash", verb, &reference])?;
-    Ok(finish(
-        root,
-        before.as_deref(),
-        &output,
-        &combined(&output),
-    ))
+    Ok(finish(root, before.as_deref(), &output, &combined(&output)))
 }
 
 pub fn stash_drop(root: &Path, index: u32) -> Result<GitOutcome> {
@@ -59,12 +67,7 @@ pub fn stash_drop(root: &Path, index: u32) -> Result<GitOutcome> {
     let before = rev_parse(root, "HEAD");
     let reference = stash_ref(index);
     let output = spawn(root, &["stash", "drop", &reference])?;
-    Ok(finish(
-        root,
-        before.as_deref(),
-        &output,
-        &combined(&output),
-    ))
+    Ok(finish(root, before.as_deref(), &output, &combined(&output)))
 }
 
 /// 某条暂存的补丁，解析成与普通 diff 相同的结构。

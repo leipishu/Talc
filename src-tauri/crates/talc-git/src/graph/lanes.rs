@@ -108,8 +108,7 @@ impl Lanes {
             .filter_map(|(index, slot)| {
                 let active = slot.is_some();
                 let carried = was_active.get(index).copied().unwrap_or(false);
-                (active && (index == lane || carried))
-                    .then(|| (index as u16, self.colors[index]))
+                (active && (index == lane || carried)).then(|| (index as u16, self.colors[index]))
             })
             .collect();
         LaneStep {
