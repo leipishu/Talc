@@ -36,12 +36,18 @@ function panelStyle(point: Point, align: "left" | "right" | undefined): JSX.CSSP
     : { top: `${point.top}px`, left: `${Math.max(8, point.left)}px` };
 }
 
-function MenuPanel(props: { items: MenuItem[]; style: JSX.CSSProperties; onClose: () => void }) {
+function MenuPanel(props: {
+  items: MenuItem[];
+  style: JSX.CSSProperties;
+  onClose: () => void;
+  setPanel: (el: HTMLDivElement) => void;
+}) {
   return (
     <Portal>
       <div
         class="gitmenu"
         role="menu"
+        ref={(el) => props.setPanel(el)}
         style={props.style}
         onClick={(event) => event.stopPropagation()}
       >
@@ -72,8 +78,12 @@ export function Menu(props: MenuProps) {
   const [open, setOpen] = createSignal(false);
   const [point, setPoint] = createSignal<Point>({ top: 0, left: 8, right: 8 });
   let trigger: HTMLButtonElement | undefined;
+  let panel: HTMLDivElement | undefined;
 
-  const close = () => setOpen(false);
+  const close = () => {
+    setOpen(false);
+    panel = undefined;
+  };
 
   const toggle = (event: MouseEvent) => {
     event.stopPropagation();
@@ -85,10 +95,13 @@ export function Menu(props: MenuProps) {
     setOpen(true);
   };
 
+  // 菜单项在 Portal 里，不在触发器内：按下时若把它当成"外部"提前关掉，
+  // 后续的 click 落在已卸载的节点上，动作就丢了
   const onPointer = (event: MouseEvent) => {
     if (!open()) return;
     const target = event.target as Node | null;
-    if (!target || !trigger?.contains(target)) close();
+    if (!target || trigger?.contains(target) || panel?.contains(target)) return;
+    close();
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") close();
@@ -117,7 +130,12 @@ export function Menu(props: MenuProps) {
         {props.label ?? "…"}
       </button>
       <Show when={open()}>
-        <MenuPanel items={props.items} style={panelStyle(point(), props.align)} onClose={close} />
+        <MenuPanel
+          items={props.items}
+          style={panelStyle(point(), props.align)}
+          onClose={close}
+          setPanel={(el) => (panel = el)}
+        />
       </Show>
     </>
   );
