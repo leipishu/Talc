@@ -2055,9 +2055,10 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 20px;
+  /* 与源码模式同一套字体：字号、行高、字体族都跟编辑器源码视图对齐 */
+  font-family: var(--font-source);
+  font-size: var(--fs-source);
+  line-height: 26px;
   tab-size: 4;
   overscroll-behavior: contain;
 }
@@ -2080,8 +2081,8 @@
 .dvr {
   display: grid;
   grid-template-columns: 46px 46px 16px minmax(0, 1fr);
-  height: 20px;
-  line-height: 20px;
+  height: 26px;
+  line-height: 26px;
   white-space: pre;
 }
 .dvr__no {
@@ -2134,13 +2135,13 @@
 .dvs__pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  height: 20px;
+  height: 26px;
 }
 .dvs__half {
   display: grid;
   grid-template-columns: 42px 14px minmax(0, 1fr);
-  height: 20px;
-  line-height: 20px;
+  height: 26px;
+  line-height: 26px;
   white-space: pre;
   overflow: hidden;
 }
@@ -2166,7 +2167,7 @@
 .dvs__rows.is-wrapped .dvs__pair,
 .dvs__rows.is-wrapped .dvs__half {
   height: auto;
-  min-height: 20px;
+  min-height: 26px;
 }
 .dvs__rows.is-wrapped .dvr__text {
   white-space: pre-wrap;

@@ -88,16 +88,16 @@ export function createSheetActions(root: () => string | null) {
     if (target) void loadCommit(target, hash).catch(reportFailure);
   };
 
-  const openDiffTab = (hash: string, path: string): void => {
+  const openDiffTab = (hash: string, path: string, parentShort = ""): void => {
     if (!hash || !path) return;
-    openVirtual("diff", `${hash}|${path}`);
+    openVirtual("diff", `${hash}|${parentShort}|${path}`);
   };
 
   // 提交详情里的文件：打开差异标签页，并把详情抽屉收起来
   const openCommitFile = (path: string): void => {
     const state = sheet();
     if (state?.kind !== "commit") return;
-    openDiffTab(state.detail.hash, path);
+    openDiffTab(state.detail.hash, path, state.detail.parents[0]?.slice(0, 7) ?? "");
     setSheet(null);
   };
 

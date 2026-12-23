@@ -5,10 +5,15 @@ import { t } from "../../i18n";
 import { gitDiffStructured, type StructuredDiff } from "../../ipc";
 import { DiffBody } from "./DiffBody";
 
+/** key 形如 `新哈希|旧哈希|路径`（旧哈希可为空；兼容早期的 `哈希|路径`）。 */
 function parseKey(key: string): { hash: string; path: string } | null {
-  const index = key.indexOf("|");
-  if (index <= 0 || index === key.length - 1) return null;
-  return { hash: key.slice(0, index), path: key.slice(index + 1) };
+  const parts = key.split("|");
+  if (parts.length >= 3) {
+    const path = parts.slice(2).join("|");
+    return parts[0] && path ? { hash: parts[0], path } : null;
+  }
+  if (parts.length === 2 && parts[0] && parts[1]) return { hash: parts[0], path: parts[1] };
+  return null;
 }
 
 /** 提交文件差异的标签页形态：占满整栏，直接复用差异面板的双栏 / 统一视图。 */

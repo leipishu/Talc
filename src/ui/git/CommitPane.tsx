@@ -107,7 +107,9 @@ export function CommitPane(props: { ctx: GraphCtx }) {
             <div class="gcmp__title">{t("git.files", { n: value().files.length })}</div>
             <FileTree
               files={value().files}
-              onPick={(path) => ctx.git.openDiffTab(value().hash, path)}
+              onPick={(path) =>
+                ctx.git.openDiffTab(value().hash, path, value().parents[0]?.slice(0, 7) ?? "")
+              }
             />
           </>
         )}

@@ -62,7 +62,7 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
   return (
     <div
       class="tab"
-      classList={{ "is-on": active() }}
+      classList={{ "is-on": active(), "is-diff": props.tab.virtual?.kind === "diff" }}
       role="tab"
       aria-selected={active()}
       title={props.tab.virtual ? tabName(props.tab) : (props.tab.path ?? t("app.untitled"))}
