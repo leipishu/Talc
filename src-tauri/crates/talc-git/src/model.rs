@@ -183,13 +183,25 @@ pub struct CommitGraphQuery {
     pub limit: u32,
 }
 
+/// 贯穿本行的一条泳道：`from` 是进入本行的列，`to` 是离开本行的列。
+/// 两者不同表示该列在本行向左收拢（前面的列被移除）。
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct LaneSpan {
+    pub from: u16,
+    pub to: u16,
+    pub color: u8,
+}
+
+/// 同一提交被多列等待时，其余列从上方弯入节点所在列。
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct LaneJoin {
     pub lane: u16,
     pub color: u8,
 }
 
+/// 从本行节点连向除首父之外某个父提交所在列的连线。
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct LaneEdge {
@@ -197,14 +209,18 @@ pub struct LaneEdge {
     pub color: u8,
 }
 
-/// 提交图的一行：节点所在列、贯穿到下一行的竖线、节点到父提交的连线。
+/// 提交图的一行：节点所在列、贯穿本行的泳道、汇入节点的列、连向合并父提交的连线。
 #[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../../../src/ipc/bindings/")]
 pub struct GraphRow {
     pub commit: Commit,
     pub lane: u16,
     pub color: u8,
+    /// 节点上方是否有来自上一行的竖线。
+    pub from_above: bool,
     pub through: Vec<LaneSpan>,
+    pub joins: Vec<LaneJoin>,
     pub edges: Vec<LaneEdge>,
 }
 

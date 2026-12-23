@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import type { GraphRow } from "../../ipc";
 import { IconBranch, IconCheck, IconTag } from "../icons";
-import { laneColor, ROW_H, rowGeometry } from "./graphGeometry";
+import { laneColor, ROW_H, rowGeometry, type GraphNode } from "./graphGeometry";
 
 function LabelBadge(props: { name: string; kind: string; head: boolean }) {
   return (
@@ -15,6 +15,32 @@ function LabelBadge(props: { name: string; kind: string; head: boolean }) {
       )}
       {props.name}
     </span>
+  );
+}
+
+/** 节点：普通提交是实心圆，合并提交是圆环套圆点，HEAD 是空心圆环。 */
+function NodeShape(props: { node: GraphNode }) {
+  const cx = () => props.node.x;
+  const cy = () => props.node.y;
+  const color = () => laneColor(props.node.color);
+  return (
+    <g>
+      <circle cx={cx()} cy={cy()} r={6.5} fill="var(--ggraph-node-bg)" />
+      <Show
+        when={props.node.kind === "head"}
+        fallback={
+          <Show
+            when={props.node.kind === "merge"}
+            fallback={<circle cx={cx()} cy={cy()} r={4.2} fill={color()} />}
+          >
+            <circle cx={cx()} cy={cy()} r={4.5} fill="none" stroke={color()} stroke-width={1.8} />
+            <circle cx={cx()} cy={cy()} r={2} fill={color()} />
+          </Show>
+        }
+      >
+        <circle cx={cx()} cy={cy()} r={4.8} fill="none" stroke={color()} stroke-width={1.8} />
+      </Show>
+    </g>
   );
 }
 
@@ -34,19 +60,13 @@ function GraphCanvas(props: { row: GraphRow; maxLane: number }) {
             d={path.d}
             fill="none"
             stroke={laneColor(path.color)}
-            stroke-width={path.kind === "through" ? 1.5 : 1.6}
+            stroke-width={1.5}
             stroke-linecap="round"
+            stroke-linejoin="round"
           />
         )}
       </For>
-      <circle
-        cx={geo().node.x}
-        cy={geo().node.y}
-        r={3.4}
-        fill={laneColor(geo().node.color)}
-        stroke="var(--bg-elevated)"
-        stroke-width={1.2}
-      />
+      <NodeShape node={geo().node} />
     </svg>
   );
 }
@@ -70,9 +90,7 @@ export function GraphRowView(props: {
       title={row().commit.hash}
       onClick={() => props.onSelect(row().commit.hash)}
     >
-      <span class="ggraph__cell">
-        <GraphCanvas row={row()} maxLane={props.maxLane} />
-      </span>
+      <GraphCanvas row={row()} maxLane={props.maxLane} />
       <span class="ggraph__subject">{row().commit.subject}</span>
       <span class="ggraph__labels">
         <For each={row().commit.labels.slice(0, 3)}>

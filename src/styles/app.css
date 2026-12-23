@@ -358,6 +358,10 @@ html[data-transparent="on"] .toolbar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 差异标签标题是「文件 (旧哈希) ↔ 文件 (新哈希)」，给足宽度让两边都看清 */
+.tab.is-diff {
+  max-width: 420px;
+}
 /* 落点轮廓：标签会插在这里，所以只画框，不画实体——实体还在光标上 */
 .tab--ghost {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);

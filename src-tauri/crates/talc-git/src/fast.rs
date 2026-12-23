@@ -353,7 +353,12 @@ pub(super) fn render_diff(mut diff: git2::Diff<'_>) -> Result<String> {
 pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>) -> Result<String> {
     let ws = crate::repo::workspace(root)?;
     let repo = &ws.repo;
-    let mapped = path.map(|target| ws.to_repo(target));
+    // 工作区差异的路径是库相对的；指定提交的差异按仓库相对路径（提交详情列出的是仓库文件）
+    let mapped = if commit.is_some() {
+        path.map(str::to_string)
+    } else {
+        path.map(|target| ws.to_repo(target))
+    };
     let mut opts = options(mapped.as_deref());
 
     let raw = match commit {

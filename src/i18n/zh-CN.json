@@ -1089,6 +1089,7 @@
   "git.unstageHunk": "取消暂存此块",
   "git.openInTab": "在标签页打开",
   "git.tabGraph": "提交图",
+  "git.openGraphTab": "在标签页打开提交图",
   "notes.vault.open": "打开笔记库",
   "notes.vault.none": "未打开笔记库",
   "notes.help.title": "帮助与快捷键",

@@ -223,11 +223,7 @@ fn commit_detail_lists_files() {
 fn refs_report_current_branch_by_name() {
     let dir = seeded("branches");
     let snapshot = refs(&dir).unwrap();
-    let current = snapshot
-        .refs
-        .iter()
-        .find(|item| item.is_head)
-        .unwrap();
+    let current = snapshot.refs.iter().find(|item| item.is_head).unwrap();
     assert_eq!(current.kind, "local");
     assert!(
         !current.name.starts_with(&current.short),

@@ -14,6 +14,7 @@ export const chunk = {
   outline: () => import("../ui/Outline").then((module) => module.Outline),
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
   gitGraph: () => import("../ui/git/GraphPage").then((module) => module.GraphPage),
+  gitDiff: () => import("../ui/git/GitDiffPage").then((module) => module.GitDiffPage),
   sitePanel: () => import("../ui/blog/SitePanel").then((module) => module.SitePanel),
   siteConsole: () => import("../ui/blog/SiteConsole").then((module) => module.SiteConsole),
   coversWorkbench: () =>

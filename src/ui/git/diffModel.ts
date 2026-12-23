@@ -35,7 +35,8 @@ export interface SplitRow {
   right?: SplitCell;
 }
 
-export const ROW_H = 20;
+/** 差异行高：与源码模式一致（13.5px × 1.9 行高 ≈ 26px）。 */
+export const ROW_H = 26;
 
 const MAX_TOKENS = 160;
 

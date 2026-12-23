@@ -96,7 +96,8 @@ function virtualOf(raw: Partial<TabState>): TabState["virtual"] {
     value.kind !== "console" &&
     value.kind !== "preview" &&
     value.kind !== "covers" &&
-    value.kind !== "graph"
+    value.kind !== "graph" &&
+    value.kind !== "diff"
   ) {
     return undefined;
   }

@@ -260,10 +260,23 @@ function rememberRoot(id: ModeId): void {
   recordWorkspace(id, target, { lastDoc: doc, tabs: session.tabs.length });
 }
 
+/** 差异标签的标题，与 VS Code 一致：`文件 (旧哈希) ↔ 文件 (新哈希)`。
+ *  key 形如 `新哈希|旧哈希|路径`；早期只有 `哈希|路径` 时只显示一侧哈希。 */
+function diffTabName(key: string): string {
+  const parts = key.split("|");
+  const next = (parts[0] ?? "").slice(0, 7);
+  const prev = parts.length >= 3 ? (parts[1] ?? "").slice(0, 7) : "";
+  const path = (parts.length >= 3 ? parts.slice(2).join("|") : (parts[1] ?? "")) || "";
+  const name = path.split("/").pop() || t("git.diff");
+  if (!prev) return next ? `${name} (${next})` : name;
+  return `${name} (${prev}) ↔ ${name} (${next})`;
+}
+
 /** 标签条上的文件名：只看路径最后一段，没有路径就当未命名。 */
 export function tabName(tab: TabState): string {
   // 虚拟标签没有文件名，标题按种类走文案
   if (tab.virtual) {
+    if (tab.virtual.kind === "diff") return diffTabName(tab.virtual.key);
     const title =
       tab.virtual.kind === "console"
         ? "console.title"
