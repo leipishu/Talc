@@ -21,7 +21,7 @@ export function useNotesLifecycle(): void {
     // 浏览器预览：`?demo=1` 直接挂内存示例库，并顺手打开第一篇
     if (!isDesktop && !workspace.vault && isDemo()) {
       openVault(DEMO_ROOT);
-      void loadInto(joinPath(DEMO_ROOT, "开始这里.md"));
+      void loadInto(joinPath(DEMO_ROOT, "首页.md"));
     }
 
     const flush = (): void => {

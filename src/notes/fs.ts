@@ -19,8 +19,10 @@ import {
 import type { TrashEntry, VaultNode } from "../ipc";
 import { notesReadEncoded, notesSave, notesSnapshotRead, notesSnapshots } from "../ipc/notes";
 import type { Snapshot } from "../ipc/notes";
+import { recordDemoSnapshot } from "../demo/snapshots";
 import {
   DEMO_ROOT,
+  demoAssets,
   demoDirs,
   demoFiles,
   demoPurge,
@@ -89,7 +91,9 @@ export async function readNoteEncoded(
 
 export async function readNote(root: string, path: string): Promise<string> {
   if (isDemoVault(root)) {
-    const file = demoFiles.find((item) => item.path === path);
+    const file = [...demoFiles, ...demoAssets].find(
+      (item) => item.path === path || path.endsWith(`/${item.path}`),
+    );
     if (!file) throw Object.assign(new Error("demo file missing"), { code: "file.not_found" });
     return file.text;
   }
@@ -103,8 +107,11 @@ export async function writeNote(
   encoding = "utf-8",
 ): Promise<void> {
   if (isDemoVault(root)) {
-    const file = demoFiles.find((item) => item.path === path);
-    if (file) file.text = text;
+    const file = demoFiles.find((item) => item.path === path || path.endsWith(`/${item.path}`));
+    if (file) {
+      recordDemoSnapshot(file.path, file.text);
+      file.text = text;
+    }
     return;
   }
   // 桌面端走带快照的保存：覆盖之前先在 `.talc/snapshots/` 留一份，
@@ -112,15 +119,14 @@ export async function writeNote(
   await notesSave(root, notePath(root, path), text, encoding);
 }
 
-/** 历史版本。示例库没有磁盘，也就没有快照。 */
+/** 历史版本。示例库由浏览器桥接层的内存快照仓库提供，保存前自动留一版。 */
 export async function listSnapshots(root: string, path: string): Promise<Snapshot[]> {
-  if (isDemoVault(root)) return [];
+  if (isDemoVault(root)) return notesSnapshots(DEMO_ROOT, path);
   return notesSnapshots(root, notePath(root, path));
 }
 
 export async function readSnapshot(root: string, path: string, id: number): Promise<string> {
-  if (isDemoVault(root))
-    throw Object.assign(new Error("no snapshots"), { code: "snapshot.missing" });
+  if (isDemoVault(root)) return notesSnapshotRead(DEMO_ROOT, path, id);
   return notesSnapshotRead(root, notePath(root, path), id);
 }
 

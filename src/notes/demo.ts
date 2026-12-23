@@ -2,8 +2,9 @@ import type { TrashEntry, VaultNode } from "../ipc";
 
 /** 内存示例库：浏览器里没有文件系统，靠它把界面完整跑起来。
  *
- *  单独成模块是因为它既是数据（四篇示例笔记）也是行为（目录树、回收站、改名、
- *  改引用）——混在 IO 门面里会让那个文件同时承担"真实磁盘"和"假装磁盘"两件事。 */
+ *  正文由浏览器演示引导层（`src/demo/seedEnv.ts`）在启动时动态注入，
+ *  这里保持数据与行为、不静态引入几十篇 Markdown——否则 NotesApp 首屏闭包会背上全部示例正文。
+ *  图片附件单独放 `demoAssets`，不进示例索引与图谱。 */
 
 export const DEMO_ROOT = "demo://vault";
 
@@ -12,35 +13,19 @@ export interface DemoFile {
   text: string;
 }
 
-export const demoFiles: DemoFile[] = [
-  {
-    path: "开始这里.md",
-    text: "# 开始这里\n\n- [ ] 写下第一条笔记\n- [ ] 用 [[索引]] 建立一个双链\n- [ ] 打开今日日记\n\n#示例\n\n> 这份示例库只存在于浏览器预览里，不会写进磁盘。\n",
-  },
-  {
-    path: "索引.md",
-    text: "# 索引\n\n- [[开始这里]]\n- [[项目/设计]]\n- [[日记/2026-12-04]]\n",
-  },
-  {
-    path: "项目/设计.md",
-    text: "# 设计\n\n布局树把编辑器拆成叶子与分屏两种节点，每个叶子一组标签。 ^rule1\n\n#项目/设计\n\n## 约束\n\n1. 最多四个叶子。\n2. 切标签只换状态，不重建编辑器。\n",
-  },
-  {
-    path: "嵌入.md",
-    text:
-      "# 嵌入\n\n" +
-      "整篇笔记：\n\n![[项目/设计]]\n\n" +
-      "只要一节：\n\n![[项目/设计#约束]]\n\n" +
-      "只要一块：\n\n![[项目/设计#^rule1]]\n\n" +
-      "同一篇的另一个小节：\n\n![[#这一篇]]\n\n" +
-      "找不到的：\n\n![[不存在的笔记]]\n\n" +
-      "## 这一篇\n\n被同一篇笔记的另一个小节嵌进来，不是循环。\n",
-  },
-  {
-    path: "日记/2026-12-04.md",
-    text: "# 2026-12-04\n\n今天把笔记模式的外壳拆出来了。\n",
-  },
-];
+export const demoFiles: DemoFile[] = [];
+
+export const demoAssets: DemoFile[] = [];
+
+/** 由演示引导层填充初始示例库；不清空已有条目（幂等调用用）。 */
+export function seedDemoFiles(notes: DemoFile[], assets: DemoFile[]): void {
+  if (demoFiles.length === 0) {
+    for (const file of notes) demoFiles.push({ ...file });
+  }
+  if (demoAssets.length === 0) {
+    for (const file of assets) demoAssets.push({ ...file });
+  }
+}
 
 /** 示例库里的空目录。文件表里没有条目，得单独记着，否则新建的空文件夹不会出现在树上。 */
 export const demoDirs = new Set<string>();
@@ -78,7 +63,7 @@ function ensureDir(root: Dir, path: string): void {
 export function demoTree(): VaultNode[] {
   const root: Dir = { dirs: new Map(), files: [] };
 
-  for (const file of demoFiles) {
+  for (const file of [...demoFiles, ...demoAssets]) {
     const parts = file.path.split("/");
     ensureDir(root, parts.slice(0, -1).join("/"));
     let dir = root;
@@ -104,8 +89,10 @@ export function demoTree(): VaultNode[] {
 }
 
 export function demoRename(from: string, to: string): void {
-  const moved = demoFiles.filter((file) => file.path === from || file.path.startsWith(`${from}/`));
-  for (const file of moved) file.path = to + file.path.slice(from.length);
+  for (const list of [demoFiles, demoAssets]) {
+    const moved = list.filter((file) => file.path === from || file.path.startsWith(`${from}/`));
+    for (const file of moved) file.path = to + file.path.slice(from.length);
+  }
 
   for (const dir of [...demoDirs]) {
     if (dir !== from && !dir.startsWith(`${from}/`)) continue;
@@ -119,22 +106,41 @@ interface DemoTrash extends TrashEntry {
   dirs: string[];
 }
 
-/** 示例库的回收站：删掉的文件连正文一起存着，恢复时原样放回去。 */
-const demoTrashEntries: DemoTrash[] = [];
+function takeMatching(list: DemoFile[], path: string): DemoFile[] {
+  const taken: DemoFile[] = [];
+  for (let index = list.length - 1; index >= 0; index--) {
+    const file = list[index];
+    if (file && (file.path === path || file.path.startsWith(`${path}/`))) {
+      taken.push(file);
+      list.splice(index, 1);
+    }
+  }
+  return taken;
+}
+
+/** 示例库的回收站：预置一条已删除的旧选题草稿，删掉的内容也连正文一起存着。 */
+const demoTrashEntries: DemoTrash[] = [
+  (() => {
+    const at = Math.floor(Date.now() / 1000) - 3 * 86400;
+    const text =
+      "# 选题备忘（旧）\n\n想过写一篇《共享单车停放点与城市转角》，后来发现调研面太大，拆进了 [[项目/城市系列专栏]]。\n\n- 旧数据口径需要重新核对\n- 保留这份草稿只为备查，正式用 [[城市/潮汐式通勤]] 里的版本\n";
+    return {
+      path: `${at}-旧选题备忘.md`,
+      name: "旧选题备忘.md",
+      original: "项目/旧选题备忘.md",
+      deletedAt: at,
+      size: text.length,
+      files: [{ path: "项目/旧选题备忘.md", text }],
+      dirs: [],
+    };
+  })(),
+];
 
 export function demoTrash(path: string): void {
   const dirs = [...demoDirs].filter((dir) => dir === path || dir.startsWith(`${path}/`));
   for (const dir of dirs) demoDirs.delete(dir);
 
-  const files: DemoFile[] = [];
-  for (let index = demoFiles.length - 1; index >= 0; index--) {
-    const file = demoFiles[index];
-    if (file && (file.path === path || file.path.startsWith(`${path}/`))) {
-      files.push(file);
-      demoFiles.splice(index, 1);
-    }
-  }
-
+  const files = [...takeMatching(demoFiles, path), ...takeMatching(demoAssets, path)];
   const at = Math.floor(Date.now() / 1000);
   const name = path.slice(path.lastIndexOf("/") + 1);
   demoTrashEntries.unshift({
@@ -164,7 +170,10 @@ export function demoRestore(entryPath: string): void {
   if (!entry) return;
   demoTrashEntries.splice(index, 1);
   for (const dir of entry.dirs) demoDirs.add(dir);
-  for (const file of entry.files) demoFiles.push(file);
+  for (const file of entry.files) {
+    if (/\.(?:md|markdown|mdx)$/i.test(file.path)) demoFiles.push(file);
+    else demoAssets.push(file);
+  }
 }
 
 /** 回收站里那一项的正文（示例库：把当时删掉的文件拼起来）。 */

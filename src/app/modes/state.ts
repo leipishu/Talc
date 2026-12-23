@@ -24,7 +24,10 @@ const params = new URLSearchParams(window.location.search);
 
 function startRoute(): Route {
   const asked = params.get("route");
-  return asked === "blog" || asked === "notes" || asked === "simple" ? asked : "home";
+  if (asked === "blog" || asked === "notes" || asked === "simple") return asked;
+  const demo = params.get("demo");
+  if (demo === "blog" || demo === "notes" || demo === "simple") return demo;
+  return demo === "1" ? "notes" : "home";
 }
 
 export const [route, setRoute] = createSignal<Route>(startRoute());
