@@ -20,6 +20,33 @@ async function loadCommit(target: string, hash: string): Promise<void> {
   setSheet({ kind: "commit", detail: await gitCommitDetail(target, hash) });
 }
 
+async function loadWorking(target: string): Promise<void> {
+  const diff = await gitDiffStructured(target, null, false, null);
+  const state: DiffSheetState = {
+    kind: "diff",
+    diff,
+    title: t("git.uncommitted"),
+    subtitle: t("git.changes"),
+  };
+  setSheet(state);
+}
+
+async function loadCommitFileFromDetail(
+  target: string,
+  detail: CommitSheetState["detail"],
+  path: string,
+): Promise<void> {
+  const diff = await gitDiffStructured(target, path, false, detail.hash);
+  const next: DiffSheetState = {
+    kind: "diff",
+    diff,
+    title: path,
+    subtitle: detail.hash.slice(0, 7),
+    back: detail,
+  };
+  setSheet(next);
+}
+
 async function loadCompareFile(
   target: string,
   base: string,
@@ -110,12 +137,24 @@ export function createSheetActions(root: () => string | null) {
     if (target) void loadCompareFile(target, base, head, file).catch(reportFailure);
   };
 
+  const openWorkingDiff = (): void => {
+    const target = root();
+    if (target) void loadWorking(target).catch(reportFailure);
+  };
+
+  const openCommitDiff = (file: string, detail: CommitSheetState["detail"]): void => {
+    const target = root();
+    if (target) void loadCommitFileFromDetail(target, detail, file).catch(reportFailure);
+  };
+
   return {
     openDiff,
     openCommit,
     openCommitHash,
     openCommitFile,
     openCompareFile,
+    openWorkingDiff,
+    openCommitDiff,
     openStashDiff,
     backToCommit,
     closeSheet: () => setSheet(null),

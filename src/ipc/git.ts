@@ -9,6 +9,8 @@ import type { CommitDetail } from "./bindings/CommitDetail";
 import type { GitOutcome } from "./bindings/GitOutcome";
 import type { Diff as StructuredDiff } from "./bindings/Diff";
 import type { CompareResult } from "./bindings/CompareResult";
+import type { CommitGraphQuery } from "./bindings/CommitGraphQuery";
+import type { GraphPage } from "./bindings/GraphPage";
 import { requireDesktop } from "./desktop";
 
 export type { Change as GitChange } from "./bindings/Change";
@@ -51,6 +53,12 @@ export type { Diff as StructuredDiff } from "./bindings/Diff";
 
 export type { CompareResult } from "./bindings/CompareResult";
 
+export type { CommitGraphQuery as GraphQuery } from "./bindings/CommitGraphQuery";
+
+export type { GraphPage } from "./bindings/GraphPage";
+
+export type { GraphRow } from "./bindings/GraphRow";
+
 // ── queries ───────────────────────────────────────────────────────────────
 
 export async function gitRepoInfo(path: string): Promise<RepoInfo> {
@@ -85,6 +93,12 @@ export async function gitLog(path: string, limit = 60, skip = 0): Promise<Commit
 export async function gitRefs(path: string): Promise<RefSnapshot> {
   requireDesktop();
   return invoke<RefSnapshot>("git_refs", { path });
+}
+
+/** 提交图：Rust 侧遍历全部引用并算好 lane，前端只绘制。 */
+export async function gitGraph(path: string, query: CommitGraphQuery): Promise<GraphPage> {
+  requireDesktop();
+  return invoke<GraphPage>("git_graph", { path, query });
 }
 
 /** 结构化 diff：行号与 hunk 边界由 Rust 解析，前端只负责排版。 */
@@ -229,6 +243,25 @@ export async function gitResolve(
 ): Promise<GitOutcome> {
   requireDesktop();
   return invoke<GitOutcome>("git_resolve", { path, file, side });
+}
+
+export async function gitReset(
+  path: string,
+  reference: string,
+  mode: "soft" | "mixed" | "hard",
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_reset", { path, reference, mode });
+}
+
+export async function gitCherryPick(path: string, hash: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_cherry_pick", { path, hash });
+}
+
+export async function gitRevert(path: string, hash: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_revert", { path, hash });
 }
 
 export async function gitPush(path: string, force = false): Promise<GitOutcome> {
