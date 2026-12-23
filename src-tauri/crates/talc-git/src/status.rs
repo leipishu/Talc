@@ -16,7 +16,12 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
 
 /// Porcelain-parsing status, kept as the fallback path.
 pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
-    let parts = run_z(root, &["status", "--porcelain=v1", "-b", "-z"])?;
+    let ws = crate::repo::workspace(root)?;
+    let mut args = vec!["status", "--porcelain=v1", "-b", "-z"];
+    if !ws.prefix.is_empty() {
+        args.push("-uall");
+    }
+    let parts = run_z(root, &args)?;
 
     let mut branch = String::from("—");
     let mut upstream = String::new();
@@ -42,7 +47,7 @@ pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
         }
 
         let code = &entry[..2];
-        let path = unquote_path(&entry[3..]);
+        let repo_path = unquote_path(&entry[3..]);
 
         // Renames and copies carry the original path as the next record.
         let renamed = code.starts_with('R') || code.starts_with('C');
@@ -53,6 +58,10 @@ pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
         } else {
             None
         };
+        let Some(path) = ws.to_vault(&repo_path).filter(|path| !path.is_empty()) else {
+            continue;
+        };
+        let origin = origin.and_then(|old| ws.to_vault(&old));
 
         let column = |value: Option<char>| match value {
             Some(' ') | None => String::new(),
@@ -77,7 +86,7 @@ pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
     }
 
     let conflicted = changes.iter().filter(|change| change.conflicted).count() as u32;
-    let operation = crate::repo::operation_of(root);
+    let operation = crate::repo::operation(&ws.repo);
     let merging = operation
         .as_ref()
         .is_some_and(|state| state.kind == "merge");

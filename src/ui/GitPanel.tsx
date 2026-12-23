@@ -5,6 +5,7 @@ import { CompareView } from "./git/CompareView";
 import { ChangesSection } from "./git/ChangesSection";
 import { CommitBox } from "./git/CommitBox";
 import { DiffSheet } from "./git/DiffView";
+import { GraphView } from "./git/GraphView";
 import { HistoryTab } from "./git/HistoryTab";
 import { IdentityDialog } from "./git/IdentityDialog";
 import { Menu, type MenuItem } from "./git/Menu";
@@ -14,7 +15,7 @@ import { RefTree } from "./git/RefTree";
 import { Section } from "./git/Section";
 import { StashSection } from "./git/StashSection";
 import { useGit } from "./git/useGit";
-import { IconBranch, IconGit, IconList, IconRefresh } from "./icons";
+import { IconBranch, IconGit, IconGraph, IconList, IconRefresh } from "./icons";
 
 type Git = ReturnType<typeof useGit>;
 
@@ -59,6 +60,9 @@ function Head(props: { git: Git }) {
       >
         <IconRefresh size={12} />
       </button>
+      <button class="git-mini" title={t("git.graph")} onClick={() => props.git.setGraphOpen(true)}>
+        <IconGraph size={13} />
+      </button>
       <button
         class="git-mini"
         title={t("git.output")}
@@ -92,6 +96,11 @@ function Overlays(props: { git: Git }) {
         onClose={() => props.git.setIdentityOpen(false)}
       />
       <CompareView git={props.git} />
+      <GraphView
+        git={props.git}
+        open={props.git.graphOpen()}
+        onClose={() => props.git.setGraphOpen(false)}
+      />
     </>
   );
 }

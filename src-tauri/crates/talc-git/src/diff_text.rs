@@ -39,7 +39,9 @@ pub(super) fn diff_cli(
             reference,
         ];
     }
-    if let Some(target) = path {
+    let ws = crate::repo::workspace(root)?;
+    let mapped = path.map(|target| ws.cli_path(target));
+    if let Some(target) = mapped.as_deref() {
         args.push("--");
         args.push(target);
     }
@@ -56,7 +58,7 @@ pub(super) fn diff_cli(
     };
     // 干净文件、已全部暂存的文件 diff 也是空的：只有真正未跟踪的文件才补全新增，
     // 否则整个文件会被画成一片绿。
-    if run(root, &["ls-files", "--error-unmatch", "--", target]).is_ok() {
+    if run(root, &["ls-files", "--error-unmatch", "--", &ws.cli_path(target)]).is_ok() {
         return Ok(raw);
     }
     Ok(synth_untracked(root, target))
@@ -88,7 +90,32 @@ pub fn diff_parsed(
     staged: bool,
     commit: Option<&str>,
 ) -> Result<Diff> {
-    Ok(diff_parser::parse(&diff(root, path, staged, commit)?))
+    let raw = diff(root, path, staged, commit)?;
+    let mut parsed = diff_parser::parse(&raw);
+    localize(root, &mut parsed);
+    Ok(parsed)
+}
+
+/// 嵌套库根时，git 输出里的路径带库前缀（`blog/a.md`）：去掉前缀并丢掉库外的文件，
+/// 让界面上的路径与编辑器标签一致。
+pub(super) fn localize(root: &Path, parsed: &mut Diff) {
+    let Ok(ws) = crate::repo::workspace(root) else {
+        return;
+    };
+    if ws.prefix.is_empty() {
+        return;
+    }
+    parsed.files.retain_mut(|file| {
+        let keep = ws.in_scope(&file.new_path) || ws.in_scope(&file.old_path);
+        if !keep {
+            return false;
+        }
+        file.new_path = ws.to_vault(&file.new_path).unwrap_or_default();
+        file.old_path = ws.to_vault(&file.old_path).unwrap_or_default();
+        true
+    });
+    parsed.add = parsed.files.iter().map(|file| file.add).sum();
+    parsed.del = parsed.files.iter().map(|file| file.del).sum();
 }
 
 // ── commit detail ─────────────────────────────────────────────────────────

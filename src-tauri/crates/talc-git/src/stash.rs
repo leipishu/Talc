@@ -74,5 +74,7 @@ pub fn stash_diff(root: &Path, index: u32) -> Result<crate::diff::Diff> {
         root,
         &["stash", "show", "-p", "--no-color", "-M", &reference],
     )?;
-    Ok(crate::diff::parse(&raw))
+    let mut parsed = crate::diff::parse(&raw);
+    crate::diff_text::localize(root, &mut parsed);
+    Ok(parsed)
 }

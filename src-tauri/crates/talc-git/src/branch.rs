@@ -298,18 +298,22 @@ pub fn resolve(root: &Path, path: &str, side: &str) -> Result<GitOutcome> {
     let _guard = exclusive();
     crate::exec::valid_path(path)?;
     let before = rev_parse(root, "HEAD");
+    let ws = crate::repo::workspace(root)?;
+    let repo_path = ws.to_repo(path);
+    let cli_path = ws.cli_path(path);
     match side {
         "ours" | "theirs" => {
             let flag = if side == "ours" { "--ours" } else { "--theirs" };
-            run(root, &["checkout", flag, "--", path])?;
-            let output = spawn(root, &["add", "--", path])?;
+            run(root, &["checkout", flag, "--", &cli_path])?;
+            let output = spawn(root, &["add", "--", &cli_path])?;
             Ok(finish(root, before.as_deref(), &output, ""))
         }
         "both" => {
-            let workdir = crate::repo::workdir(&crate::repo::open(root)?)?;
-            let full = workdir.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
-            let ours = spawn(root, &["show", &format!(":2:{path}")])?;
-            let theirs = spawn(root, &["show", &format!(":3:{path}")])?;
+            let full = ws
+                .workdir
+                .join(repo_path.replace('/', std::path::MAIN_SEPARATOR_STR));
+            let ours = spawn(root, &["show", &format!(":2:{repo_path}")])?;
+            let theirs = spawn(root, &["show", &format!(":3:{repo_path}")])?;
             let mut merged = Vec::new();
             if ours.status.success() {
                 merged.extend_from_slice(&ours.stdout);
@@ -332,11 +336,11 @@ pub fn resolve(root: &Path, path: &str, side: &str) -> Result<GitOutcome> {
             }
             std::fs::write(&full, merged)
                 .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
-            let output = spawn(root, &["add", "--", path])?;
+            let output = spawn(root, &["add", "--", &cli_path])?;
             Ok(finish(root, before.as_deref(), &output, ""))
         }
         "mark" => {
-            let output = spawn(root, &["add", "--", path])?;
+            let output = spawn(root, &["add", "--", &cli_path])?;
             Ok(finish(root, before.as_deref(), &output, ""))
         }
         other => Err(AppError::new(

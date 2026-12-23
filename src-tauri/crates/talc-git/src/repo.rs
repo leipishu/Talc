@@ -1,7 +1,8 @@
 //! 仓库发现、HEAD 跟踪关系、操作状态、身份与引用指纹。
 //!
-//! 仓库以库根为工作区根（`Repository::open`）：路径、路径过滤与编辑器标签都以库根为基准，
-//! 不做「库根是仓库子目录」的换算——那种布局下两边路径对不上，宁可明确报不是仓库。
+//! 库根可以是仓库根，也可以是仓库里的子目录（例如把博客放在大仓库的 `blog/` 下）：
+//! `Workspace` 用 `Repository::discover` 找到仓库，并记住库根相对仓库根的路径前缀。
+//! 对外的路径一律是**库相对**路径；调用 git 时再补上前缀，两边不会错位。
 
 use std::path::{Path, PathBuf};
 
@@ -13,12 +14,68 @@ use crate::model::{Identity, OperationState, RepoInfo};
 
 /// 仓库打不开时统一报 `git.not_a_repo`，界面据此提示"这个文件夹不是 Git 仓库"。
 pub(super) fn open(root: &Path) -> Result<Repository> {
-    Repository::open_ext(
-        root,
-        git2::RepositoryOpenFlags::NO_SEARCH,
-        std::iter::empty::<&std::ffi::OsStr>(),
-    )
-    .map_err(|err| AppError::new(codes::GIT_NOT_A_REPO, err.message().to_string()))
+    Repository::discover(root)
+        .map_err(|err| AppError::new(codes::GIT_NOT_A_REPO, err.message().to_string()))
+}
+
+/// 库根与它所在仓库的关系。`prefix` 是库根相对仓库工作区根的路径（带尾斜杠），
+/// 库根就是仓库根时为空串。
+pub(super) struct Workspace {
+    pub repo: Repository,
+    pub workdir: PathBuf,
+    pub prefix: String,
+}
+
+impl Workspace {
+    /// 仓库相对路径 → 库相对路径；不在库根范围内返回 `None`。
+    pub fn to_vault(&self, path: &str) -> Option<String> {
+        let clean = path.replace('\\', "/");
+        if self.prefix.is_empty() {
+            return Some(clean);
+        }
+        clean.strip_prefix(&self.prefix).map(str::to_string)
+    }
+
+    /// 库相对路径 → 仓库相对路径（git 与 libgit2 的 pathspec 用）。
+    pub fn to_repo(&self, path: &str) -> String {
+        format!("{}{}", self.prefix, path.trim_start_matches("./"))
+    }
+
+    /// 给 git 子进程用的路径参数。`-C <库根>` 时相对路径按当前目录解释，
+    /// 嵌套库根下要加 `:(top)` 让它相对仓库根。
+    pub fn cli_path(&self, path: &str) -> String {
+        let repo_path = self.to_repo(path);
+        if self.prefix.is_empty() {
+            repo_path
+        } else {
+            format!(":(top){repo_path}")
+        }
+    }
+
+    pub fn in_scope(&self, path: &str) -> bool {
+        self.prefix.is_empty() || path.starts_with(&self.prefix)
+    }
+}
+
+pub(super) fn workspace(root: &Path) -> Result<Workspace> {
+    let repo = open(root)?;
+    let workdir = workdir(&repo)?;
+    let root_canon = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let work_canon = std::fs::canonicalize(&workdir).unwrap_or_else(|_| workdir.clone());
+    let rel = root_canon
+        .strip_prefix(&work_canon)
+        .map(|path| path.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_default();
+    let prefix = if rel.is_empty() || rel == "." {
+        String::new()
+    } else {
+        format!("{}/", rel.trim_end_matches('/'))
+    };
+    Ok(Workspace {
+        repo,
+        workdir,
+        prefix,
+    })
 }
 
 pub(super) fn workdir(repo: &Repository) -> Result<PathBuf> {
@@ -228,10 +285,11 @@ pub fn set_identity(root: &Path, name: &str, email: &str, global: bool) -> Resul
 }
 
 pub fn repo_info(root: &Path) -> Result<RepoInfo> {
-    let repo = open(root)?;
-    let toplevel = workdir(&repo)?;
+    let ws = workspace(root)?;
+    let repo = &ws.repo;
+    let toplevel = ws.workdir.clone();
     let git_dir = repo.path().to_path_buf();
-    let tracking = tracking(&repo);
+    let tracking = tracking(repo);
     let has_head = repo
         .head()
         .ok()
@@ -247,8 +305,8 @@ pub fn repo_info(root: &Path) -> Result<RepoInfo> {
         behind: tracking.behind,
         detached: tracking.detached,
         has_head,
-        operation: operation(&repo),
-        identity: read_identity(&repo),
+        operation: operation(repo),
+        identity: read_identity(repo),
     })
 }
 

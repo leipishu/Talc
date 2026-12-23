@@ -64,6 +64,9 @@ impl Lanes {
     }
 
     pub fn step(&mut self, oid: &str, parents: &[String]) -> LaneStep {
+        // 记录处理前哪些列已经活跃：新分配的列（合并父提交第一次出现）只画连线，
+        // 不能在本行上方凭空冒出一段竖线。
+        let was_active: Vec<bool> = self.lanes.iter().map(Option::is_some).collect();
         let lane = match self.find(oid) {
             Some(index) => index,
             None => self.allocate(oid.to_string()),
@@ -103,8 +106,10 @@ impl Lanes {
             .iter()
             .enumerate()
             .filter_map(|(index, slot)| {
-                slot.as_ref()
-                    .map(|_| (index as u16, self.colors[index]))
+                let active = slot.is_some();
+                let carried = was_active.get(index).copied().unwrap_or(false);
+                (active && (index == lane || carried))
+                    .then(|| (index as u16, self.colors[index]))
             })
             .collect();
         LaneStep {
