@@ -170,15 +170,28 @@ pub fn finish(root: &Path, before: Option<&str>, output: &Output, message: &str)
 /// HEAD 移动前后的差异文件，加上工作区里仍未提交的改动。
 pub fn head_changes(root: &Path, before: Option<&str>, after: Option<&str>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
+    let ws = crate::repo::workspace(root).ok();
+    let mut collect = |raw: Vec<String>| {
+        for path in raw {
+            match &ws {
+                Some(ws) => {
+                    if let Some(local) = ws.to_vault(&path) {
+                        out.push(local);
+                    }
+                }
+                None => out.push(path),
+            }
+        }
+    };
     match (before, after) {
         (Some(old), Some(new)) if old != new => {
             if let Ok(raw) = crate::exec::run_z(root, &["diff", "--name-only", "-z", old, new]) {
-                out.extend(raw);
+                collect(raw);
             }
         }
         (None, Some(new)) => {
             if let Ok(raw) = crate::exec::run_z(root, &["ls-tree", "-r", "--name-only", "-z", new]) {
-                out.extend(raw);
+                collect(raw);
             }
         }
         _ => {}

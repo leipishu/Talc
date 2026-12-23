@@ -31,7 +31,7 @@ fn fail(err: git2::Error) -> AppError {
 }
 
 fn open(root: &Path) -> Result<Repository> {
-    Repository::open(root).map_err(fail)
+    crate::repo::open(root)
 }
 
 /// `YYYY-MM-DD` in the commit's own timezone, matching `--date=short`.
@@ -121,10 +121,13 @@ fn rename_paths(entry: &git2::StatusEntry<'_>, flags: Status) -> Option<(String,
 }
 
 pub fn status(root: &Path) -> Result<RepoStatus> {
-    let repo = open(root)?;
+    let ws = crate::repo::workspace(root)?;
+    let repo = &ws.repo;
     let mut opts = StatusOptions::new();
     opts.include_untracked(true)
-        .recurse_untracked_dirs(false)
+        // 嵌套库根：整个库目录在父仓库里可能都是未跟踪的，必须展开到文件级，
+        // 否则只会看到一条 `blog/`（换算成库相对路径就是空串，被丢掉后什么都不显示）。
+        .recurse_untracked_dirs(!ws.prefix.is_empty())
         .include_ignored(false)
         .include_unmodified(false)
         .exclude_submodules(true)
@@ -142,12 +145,17 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
             continue;
         }
         let (code, staged, worktree, conflicted) = classify(flags);
-        let (path, origin) = match rename_paths(&entry, flags) {
+        let (repo_path, origin) = match rename_paths(&entry, flags) {
             Some((new, old)) => (new, Some(old)),
             None => (path.replace('\\', "/"), None),
         };
+        // 库根是仓库子目录时只保留库内的改动，路径换回库相对路径
+        let Some(local_path) = ws.to_vault(&repo_path).filter(|path| !path.is_empty()) else {
+            continue;
+        };
+        let origin = origin.and_then(|old| ws.to_vault(&old));
         changes.push(Change {
-            path,
+            path: local_path,
             code,
             staged,
             worktree,
@@ -156,8 +164,8 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
         });
     }
 
-    let track = tracking(&repo);
-    let operation = operation(&repo);
+    let track = tracking(repo);
+    let operation = operation(repo);
     let conflicted = changes.iter().filter(|change| change.conflicted).count() as u32;
     let merging = operation
         .as_ref()
@@ -337,8 +345,10 @@ pub(super) fn render_diff(mut diff: git2::Diff<'_>) -> Result<String> {
 }
 
 pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>) -> Result<String> {
-    let repo = open(root)?;
-    let mut opts = options(path);
+    let ws = crate::repo::workspace(root)?;
+    let repo = &ws.repo;
+    let mapped = path.map(|target| ws.to_repo(target));
+    let mut opts = options(mapped.as_deref());
 
     let raw = match commit {
         Some(reference) => {
@@ -365,8 +375,9 @@ pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>)
         if let (None, Some(target)) = (commit, path) {
             // 干净文件、已全部暂存的文件 diff 也是空的：只有真正未跟踪的文件
             // 才补一份全新增，否则整个文件会被画成一片绿。
+            let repo_path = ws.to_repo(target);
             let untracked = repo
-                .status_file(Path::new(target))
+                .status_file(Path::new(&repo_path))
                 .map(|status| status.contains(Status::WT_NEW))
                 .unwrap_or(false);
             if untracked {

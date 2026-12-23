@@ -180,7 +180,7 @@ fn status_letter(delta: Delta) -> &'static str {
 }
 
 /// `merge_base`（可为空）到 `head` 之间的文件改动与增删行数。
-fn compare_files(repo: &Repository, base: Option<Oid>, head: Oid) -> Result<Vec<FileStat>> {
+fn compare_files(root: &Path, repo: &Repository, base: Option<Oid>, head: Oid) -> Result<Vec<FileStat>> {
     let head_tree = repo.find_commit(head).and_then(|c| c.tree()).map_err(fail)?;
     let base_tree = match base {
         Some(id) => Some(repo.find_commit(id).and_then(|c| c.tree()).map_err(fail)?),
@@ -197,14 +197,18 @@ fn compare_files(repo: &Repository, base: Option<Oid>, head: Oid) -> Result<Vec<
     find.renames(true);
     let _ = diff.find_similar(Some(&mut find));
 
+    let ws = repo::workspace(root)?;
     let mut out = Vec::new();
     for (index, delta) in diff.deltas().enumerate() {
-        let path = delta
+        let raw = delta
             .new_file()
             .path()
             .or_else(|| delta.old_file().path())
             .map(|path| path.to_string_lossy().replace('\\', "/"))
             .unwrap_or_default();
+        let Some(path) = ws.to_vault(&raw) else {
+            continue;
+        };
         let binary = delta.flags().is_binary();
         let (add, del) = if binary {
             (0, 0)
@@ -252,7 +256,7 @@ pub fn compare(root: &Path, base: &str, head: &str) -> Result<CompareResult> {
         }
     }
 
-    let files = compare_files(&repo, merge_base, head_commit.id())?;
+    let files = compare_files(root, &repo, merge_base, head_commit.id())?;
     Ok(CompareResult {
         ahead: ahead as u32,
         behind: behind as u32,
@@ -264,24 +268,28 @@ pub fn compare(root: &Path, base: &str, head: &str) -> Result<CompareResult> {
 
 /// 两个提交之间的单文件差异（比较视图里点开某个文件时用）。
 pub fn compare_diff(root: &Path, base: &str, head: &str, file: &str) -> Result<crate::diff::Diff> {
-    let repo = repo::open(root)?;
-    let base_commit = resolve_commit(&repo, base)?;
-    let head_commit = resolve_commit(&repo, head)?;
+    let ws = repo::workspace(root)?;
+    let repo = &ws.repo;
+    let base_commit = resolve_commit(repo, base)?;
+    let head_commit = resolve_commit(repo, head)?;
     let merge_base = repo.merge_base(base_commit.id(), head_commit.id()).ok();
     let base_tree = match merge_base {
         Some(id) => Some(repo.find_commit(id).and_then(|c| c.tree()).map_err(fail)?),
         None => None,
     };
     let head_tree = head_commit.tree().map_err(fail)?;
+    let mapped = ws.to_repo(file);
     let mut opts = git2::DiffOptions::new();
     opts.context_lines(3)
         .ignore_submodules(true)
         .include_typechange(true)
         .show_binary(false)
-        .pathspec(file);
+        .pathspec(&mapped);
     let diff = repo
         .diff_tree_to_tree(base_tree.as_ref(), Some(&head_tree), Some(&mut opts))
         .map_err(fail)?;
     let text = crate::fast::render_diff(diff)?;
-    Ok(crate::diff::parse(&text))
+    let mut parsed = crate::diff::parse(&text);
+    crate::diff_text::localize(root, &mut parsed);
+    Ok(parsed)
 }

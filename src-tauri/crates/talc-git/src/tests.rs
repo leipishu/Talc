@@ -33,10 +33,17 @@ fn seeded(tag: &str) -> std::path::PathBuf {
 
 #[test]
 fn reports_failure_outside_repository() {
-    let dir = sandbox("plain");
+    // 本地测试环境把 TEMP 放在工作区里（受限令牌只能写工作区），那里本身就在仓库内；
+    // 用系统目录作为"仓库外"的样本，非 Windows 仍用临时目录。
+    let (dir, owned) = match std::env::var_os("SystemRoot") {
+        Some(root) => (std::path::PathBuf::from(root), false),
+        None => (sandbox("plain"), true),
+    };
     let error = status(&dir).unwrap_err();
     assert_eq!(error.code, "git.not_a_repo");
-    let _ = fs::remove_dir_all(&dir);
+    if owned {
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
 
 #[test]

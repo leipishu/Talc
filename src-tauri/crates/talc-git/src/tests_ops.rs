@@ -260,3 +260,48 @@ fn undo_last_commit_keeps_changes_staged() {
         .any(|change| change.path == "note.md" && change.staged == "M"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn nested_vault_paths_are_relative_to_the_vault_root() {
+    let outer = sandbox("nested-outer");
+    run(&outer, &["init", "-q", "-b", "main"]).unwrap();
+    run(&outer, &["config", "user.email", "t@example.com"]).unwrap();
+    run(&outer, &["config", "user.name", "Talc"]).unwrap();
+    run(&outer, &["config", "commit.gpgsign", "false"]).unwrap();
+    fs::write(outer.join("root.md"), "root\n").unwrap();
+    run(&outer, &["add", "-A"]).unwrap();
+    run(&outer, &["commit", "-q", "-m", "root"]).unwrap();
+
+    let vault = outer.join("blog");
+    fs::create_dir_all(&vault).unwrap();
+    fs::write(vault.join("note.md"), "# nested\n").unwrap();
+
+    // 库外的改动不算在博客仓库里，库内路径是相对库根的
+    fs::write(outer.join("root.md"), "root changed\n").unwrap();
+    let changes = status(&vault).unwrap().changes;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].path, "note.md");
+
+    let staged = stage(&vault, &["note.md".to_string()]).unwrap();
+    assert_eq!(staged.kind, "done", "{:?}", staged.output);
+    let diff = diff_parsed(&vault, Some("note.md"), true, None).unwrap();
+    assert_eq!(diff.files.len(), 1);
+    assert_eq!(diff.files[0].new_path, "note.md");
+    assert_eq!(
+        file_baseline(&vault, "note.md").unwrap().as_deref(),
+        Some("# nested\n")
+    );
+
+    let committed = commit(&vault, "add note", false, false).unwrap();
+    assert_eq!(committed.kind, "done", "{:?}", committed.output);
+    assert!(status(&vault).unwrap().changes.is_empty());
+    assert!(refs(&vault).unwrap().refs.iter().any(|item| item.is_head));
+
+    // 未跟踪文件丢弃进库的回收站
+    fs::write(vault.join("fresh.md"), "x\n").unwrap();
+    let discarded = discard(&vault, &vault, &["fresh.md".to_string()]).unwrap();
+    assert_eq!(discarded.kind, "done", "{:?}", discarded.output);
+    assert!(!vault.join("fresh.md").exists());
+    assert_eq!(talc_vault::list_trash(&vault).unwrap().len(), 1);
+    let _ = fs::remove_dir_all(&outer);
+}

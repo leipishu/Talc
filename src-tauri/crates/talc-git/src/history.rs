@@ -168,14 +168,22 @@ pub fn commit_detail(root: &Path, hash: &str) -> Result<CommitDetail> {
         }
     }
 
+    let ws = crate::repo::workspace(root).ok();
     let files = split_numstat(&numstat)
         .into_iter()
-        .map(|(path, add, del, binary)| FileStat {
-            status: statuses.get(&path).cloned().unwrap_or_else(|| "M".into()),
-            path,
-            add,
-            del,
-            binary,
+        .filter_map(|(path, add, del, binary)| {
+            let status = statuses.get(&path).cloned().unwrap_or_else(|| "M".into());
+            let local = match &ws {
+                Some(ws) => ws.to_vault(&path)?,
+                None => path,
+            };
+            Some(FileStat {
+                status,
+                path: local,
+                add,
+                del,
+                binary,
+            })
         })
         .collect();
 

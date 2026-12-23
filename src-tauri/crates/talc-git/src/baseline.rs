@@ -21,17 +21,19 @@ const MAX_BYTES: usize = 4 * 1024 * 1024;
 /// * `None` —— 不画：不在仓库里、被忽略、二进制、太大。色条是装饰，取不到就不画，
 ///   不该弹窗，也不该把一整篇非仓库文件涂成绿的。
 pub fn file_baseline(root: &Path, path: &str) -> Result<Option<String>> {
-    let Ok(repo) = git2::Repository::open(root) else {
+    let Ok(ws) = crate::repo::workspace(root) else {
         return Ok(None);
     };
+    let repo = &ws.repo;
     let Ok(index) = repo.index() else {
         return Ok(None);
     };
+    let repo_path = ws.to_repo(path);
 
     // stage 0 是合并结果；冲突中的文件没有 stage 0，行标先不画。
-    let Some(entry) = index.get_path(Path::new(path), 0) else {
+    let Some(entry) = index.get_path(Path::new(&repo_path), 0) else {
         // 没有 index 记录 = 未跟踪。被 .gitignore 排除的不算，涂绿只是噪声。
-        let ignored = repo.is_path_ignored(Path::new(path)).unwrap_or(false);
+        let ignored = repo.is_path_ignored(Path::new(&repo_path)).unwrap_or(false);
         return Ok(if ignored { None } else { Some(String::new()) });
     };
 

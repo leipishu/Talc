@@ -34,11 +34,12 @@ fn merge_opens_and_closes_a_second_lane() {
     let m = lanes.step("m", &parents(&["a", "b"]));
     assert_eq!(m.lane, 0);
     assert_eq!(m.edges.len(), 2);
-    assert_eq!(m.through.len(), 2);
-    assert_ne!(m.through[0].1, m.through[1].1, "两条并行线颜色不同");
+    assert_ne!(m.edges[0].1, m.edges[1].1, "两条并行线颜色不同");
+    assert_eq!(m.through.len(), 1, "新分配的合并父列不在本行上方画竖线");
 
     let a = lanes.step("a", &parents(&["c"]));
     assert_eq!(a.lane, 0);
+    assert_eq!(a.through.len(), 2, "两列都已活跃，贯穿本行");
     let b = lanes.step("b", &parents(&["c"]));
     assert_eq!(b.lane, 1);
     assert_eq!(b.edges.len(), 1);
@@ -55,7 +56,7 @@ fn octopus_merge_allocates_a_lane_per_parent() {
     let m = lanes.step("m", &parents(&["a", "b", "c"]));
     assert_eq!(m.lane, 0);
     assert_eq!(m.edges.len(), 3);
-    assert_eq!(m.through.len(), 3);
+    assert_eq!(m.through.len(), 1, "只有节点所在的第 0 列贯穿本行");
 }
 
 #[test]

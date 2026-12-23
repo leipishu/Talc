@@ -388,6 +388,8 @@
   "panel.collapsed": "Sidebar hidden — Ctrl B to bring it back",
   "panel.expand": "Show sidebar Ctrl+B",
   "panel.collapse": "Collapse panel Ctrl+B",
+  "panel.error": "This panel failed to render; the rest of the sidebar is unaffected.",
+  "panel.retry": "Retry",
   "preview.title": "Preview",
   "preview.builtin": "Built-in",
   "callout.note": "Note",

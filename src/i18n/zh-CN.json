@@ -388,6 +388,8 @@
   "panel.collapsed": "侧栏已收起，Ctrl B 可再打开",
   "panel.expand": "显示侧栏 Ctrl+B",
   "panel.collapse": "收起侧栏 Ctrl+B",
+  "panel.error": "这个面板加载出错，其余侧栏不受影响。",
+  "panel.retry": "重试",
   "preview.title": "预览",
   "preview.builtin": "内置排版",
   "callout.note": "备注",

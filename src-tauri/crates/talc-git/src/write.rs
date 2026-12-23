@@ -17,8 +17,10 @@ pub fn stage(root: &Path, paths: &[String]) -> Result<GitOutcome> {
         return Ok(done("", Vec::new(), crate::repo::operation_of(root)));
     }
     let before = rev_parse(root, "HEAD");
+    let ws = crate::repo::workspace(root)?;
+    let mapped: Vec<String> = paths.iter().map(|path| ws.cli_path(path)).collect();
     let mut args: Vec<&str> = vec!["add", "--"];
-    args.extend(paths.iter().map(String::as_str));
+    args.extend(mapped.iter().map(String::as_str));
     let output = spawn(root, &args)?;
     Ok(finish(root, before.as_deref(), &output, ""))
 }
@@ -33,12 +35,14 @@ pub fn unstage(root: &Path, paths: &[String]) -> Result<GitOutcome> {
         return Ok(done("", Vec::new(), crate::repo::operation_of(root)));
     }
     let before = rev_parse(root, "HEAD");
+    let ws = crate::repo::workspace(root)?;
+    let mapped: Vec<String> = paths.iter().map(|path| ws.cli_path(path)).collect();
     let mut args: Vec<&str> = if before.is_some() {
         vec!["restore", "--staged", "--"]
     } else {
         vec!["rm", "--cached", "-r", "-q", "--"]
     };
-    args.extend(paths.iter().map(String::as_str));
+    args.extend(mapped.iter().map(String::as_str));
     let output = spawn(root, &args)?;
     Ok(finish(root, before.as_deref(), &output, ""))
 }
@@ -50,20 +54,22 @@ pub fn discard(root: &Path, vault_root: &Path, paths: &[String]) -> Result<GitOu
     for path in paths {
         valid_path(path)?;
     }
-    let repo = crate::repo::open(root)?;
-    let workdir = crate::repo::workdir(&repo)?;
+    let ws = crate::repo::workspace(root)?;
     let before = rev_parse(root, "HEAD");
     for path in paths {
-        let tracked = run(root, &["ls-files", "--error-unmatch", "--", path]).is_ok();
+        let repo_path = ws.cli_path(path);
+        let tracked = run(root, &["ls-files", "--error-unmatch", "--", &repo_path]).is_ok();
         if tracked {
             if before.is_some() {
-                run(root, &["checkout", "HEAD", "--", path])?;
+                run(root, &["checkout", "HEAD", "--", &repo_path])?;
             } else {
-                run(root, &["rm", "--cached", "-q", "--", path])?;
+                run(root, &["rm", "--cached", "-q", "--", &repo_path])?;
             }
             continue;
         }
-        let full = workdir.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
+        let full = ws
+            .workdir
+            .join(ws.to_repo(path).replace('/', std::path::MAIN_SEPARATOR_STR));
         if full.exists() {
             talc_vault::trash_path(vault_root, &full)?;
         }
