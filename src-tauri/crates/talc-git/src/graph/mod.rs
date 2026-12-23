@@ -12,7 +12,7 @@ use git2::{Oid, Repository, Sort};
 use talc_core::{codes, AppError, Result};
 
 use crate::fast::{commit_row, ref_map};
-use crate::model::{CommitGraphQuery, GraphRow, LaneEdge, LaneSpan};
+use crate::model::{CommitGraphQuery, GraphRow, LaneEdge, LaneJoin, LaneSpan};
 use crate::repo;
 
 /// 单次会话里最多展开的提交数；超过就让用户按分支筛选。
@@ -158,10 +158,20 @@ pub(super) fn compute(
             commit: commit_row(&repo, &commit, &labels),
             lane: step.lane,
             color: step.color,
+            from_above: step.from_above,
             through: step
                 .through
                 .iter()
-                .map(|(lane, color)| LaneSpan {
+                .map(|(from, to, color)| LaneSpan {
+                    from: *from,
+                    to: *to,
+                    color: *color,
+                })
+                .collect(),
+            joins: step
+                .joins
+                .iter()
+                .map(|(lane, color)| LaneJoin {
                     lane: *lane,
                     color: *color,
                 })

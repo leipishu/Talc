@@ -17,10 +17,15 @@ fn parents(items: &[&str]) -> Vec<String> {
 fn linear_history_stays_in_lane_zero() {
     let mut lanes = Lanes::new();
     let a = lanes.step("a", &parents(&["b"]));
-    assert_eq!((a.lane, a.edges.len(), a.through.len()), (0, 1, 1));
+    assert_eq!(
+        (a.lane, a.from_above, a.through.len(), a.edges.len()),
+        (0, false, 0, 0)
+    );
     let b = lanes.step("b", &parents(&["c"]));
     assert_eq!(b.lane, 0);
-    assert_eq!(b.color, a.color, "首父复用列时颜色不变");
+    assert!(b.from_above, "上一行已经在等 b");
+    assert_eq!(b.color, a.color, "首父接替当前列时颜色不变");
+    assert!(b.through.is_empty(), "只有一列且就在节点列上");
     let c = lanes.step("c", &[]);
     assert_eq!(c.lane, 0);
     assert!(c.through.is_empty(), "根提交之后没有活跃列");
@@ -28,26 +33,28 @@ fn linear_history_stays_in_lane_zero() {
 }
 
 #[test]
-fn merge_opens_and_closes_a_second_lane() {
+fn merge_opens_a_second_lane_and_duplicates_converge_at_the_base() {
     let mut lanes = Lanes::new();
     // m 合并 a、b；a、b 同父 c
     let m = lanes.step("m", &parents(&["a", "b"]));
     assert_eq!(m.lane, 0);
-    assert_eq!(m.edges.len(), 2);
-    assert_ne!(m.edges[0].1, m.edges[1].1, "两条并行线颜色不同");
-    assert_eq!(m.through.len(), 1, "新分配的合并父列不在本行上方画竖线");
+    assert_eq!(m.edges.len(), 1, "首父走节点列竖线，只有第二父画连线");
+    assert_eq!(m.edges[0].0, 1);
+    assert_ne!(m.color, m.edges[0].1, "两条并行线颜色不同");
+    assert!(m.through.is_empty(), "新分配的合并父列不在本行上方画竖线");
 
     let a = lanes.step("a", &parents(&["c"]));
     assert_eq!(a.lane, 0);
-    assert_eq!(a.through.len(), 2, "两列都已活跃，贯穿本行");
+    assert_eq!(a.through, vec![(1, 1, m.edges[0].1)], "另一列原样贯穿本行");
     let b = lanes.step("b", &parents(&["c"]));
     assert_eq!(b.lane, 1);
-    assert_eq!(b.edges.len(), 1);
-    assert_eq!(b.edges[0].0, 0, "第二个分支汇入已等待 c 的第 0 列");
-    assert_eq!(b.through.len(), 1, "第 1 列释放后只剩第 0 列");
+    assert_eq!(b.through, vec![(0, 0, a.color)]);
 
+    // c 同时被第 0、1 列等待：节点落在第 0 列，第 1 列弯入节点
     let c = lanes.step("c", &[]);
     assert_eq!(c.lane, 0);
+    assert_eq!(c.joins, vec![(1, b.color)], "重复列在汇合行弯入节点");
+    assert!(c.through.is_empty());
 }
 
 #[test]
@@ -55,8 +62,9 @@ fn octopus_merge_allocates_a_lane_per_parent() {
     let mut lanes = Lanes::new();
     let m = lanes.step("m", &parents(&["a", "b", "c"]));
     assert_eq!(m.lane, 0);
-    assert_eq!(m.edges.len(), 3);
-    assert_eq!(m.through.len(), 1, "只有节点所在的第 0 列贯穿本行");
+    assert_eq!(m.edges.len(), 2, "首父之外的每个父提交各占一列");
+    assert_eq!((m.edges[0].0, m.edges[1].0), (1, 2));
+    assert!(m.through.is_empty(), "只有节点所在的第 0 列贯穿本行");
 }
 
 #[test]
@@ -66,7 +74,37 @@ fn orphan_root_frees_its_lane_for_later_branches() {
     assert_eq!(x.lane, 0);
     let y = lanes.step("y", &parents(&["z"]));
     assert_eq!(y.lane, 0, "空闲列会被后续分支复用");
-    assert_eq!(y.through.len(), 1);
+    assert!(!y.from_above, "新出现的 tip 上方没有竖线");
+}
+
+#[test]
+fn lanes_compact_left_after_a_root_in_the_middle() {
+    let mut lanes = Lanes::new();
+    // m 合并 a、b：输出列 [a(0), b(1)]
+    let m = lanes.step("m", &parents(&["a", "b"]));
+    let b_color = m.edges[0].1;
+    // a 是根：第 0 列消失，第 1 列左移到第 0 列
+    let a = lanes.step("a", &[]);
+    assert_eq!(a.lane, 0);
+    assert_eq!(a.through, vec![(1, 0, b_color)], "右侧列整体左移");
+    let b = lanes.step("b", &[]);
+    assert_eq!(b.lane, 0, "左移后的列继续接替");
+    assert!(b.from_above);
+}
+
+#[test]
+fn first_parent_already_waiting_creates_a_duplicate_lane() {
+    let mut lanes = Lanes::new();
+    let m = lanes.step("m", &parents(&["a", "b"]));
+    let b_color = m.edges[0].1;
+    // a 的首父也是 b：b 已经在第 1 列等待，第 0 列接替后出现两条等待 b 的列
+    let a = lanes.step("a", &parents(&["b"]));
+    assert_eq!(a.lane, 0);
+    assert_eq!(a.through, vec![(1, 1, b_color)]);
+    let b = lanes.step("b", &parents(&["c"]));
+    assert_eq!(b.lane, 0, "节点落在第一条等待 b 的列");
+    assert_eq!(b.joins, vec![(1, b_color)], "第二条等待列弯入节点");
+    assert_eq!(b.color, a.color);
 }
 
 fn sandbox(tag: &str) -> PathBuf {
@@ -162,7 +200,12 @@ fn merge_commit_shows_two_edges_and_head_label() {
 
     let page = graph_page(&dir, &query("all", None, 0, 50)).unwrap();
     let merge_row = &page.rows[0];
-    assert_eq!(merge_row.edges.len(), 2, "合并提交连向两个父提交");
+    assert_eq!(
+        merge_row.edges.len(),
+        1,
+        "合并提交的第二个父提交连向第 1 列"
+    );
+    assert_eq!(merge_row.edges[0].to, 1);
     assert!(merge_row.commit.labels.iter().any(|label| label.is_head));
     let side_row = page
         .rows

@@ -524,9 +524,13 @@
 }
 
 .ggraph {
+  --ggraph-node-bg: var(--bg-canvas);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+.ggraph.is-panel {
+  --ggraph-node-bg: var(--bg-sidebar);
 }
 .ggraph__head {
   display: flex;
@@ -579,7 +583,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 24px;
+  height: 22px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -589,21 +593,17 @@
   color: var(--text-2);
 }
 .ggraph__row:hover {
+  --ggraph-node-bg: var(--bg-hover);
   background: var(--bg-hover);
 }
 .ggraph__row.is-on {
+  --ggraph-node-bg: var(--bg-active);
   background: var(--bg-active);
   color: var(--text-1);
 }
-.ggraph__cell {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-}
 .ggraph__svg {
   display: block;
-  overflow: visible;
+  flex: none;
 }
 .ggraph__subject {
   flex: 0 1 auto;
