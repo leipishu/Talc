@@ -19,6 +19,7 @@ import { mark, measure, measureFromOrigin } from "./perf/marks";
 import "./styles/tokens.css";
 import "./styles/kit.css";
 import "./styles/panels.css";
+import "./styles/git.css";
 import "./ui/ext/ext.css";
 import "./styles/graph.css";
 import "./styles/app.css";

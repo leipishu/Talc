@@ -9,6 +9,8 @@ use crate::fast;
 use crate::model::{Change, RepoStatus};
 
 pub fn status(root: &Path) -> Result<RepoStatus> {
+    // 库根本身必须是仓库根：先卡一道，避免 CLI 回落时 git 自己往父目录找到别的仓库。
+    let _repo = crate::repo::open(root)?;
     fast::status(root).or_else(|_| status_cli(root))
 }
 
@@ -75,7 +77,11 @@ pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
     }
 
     let conflicted = changes.iter().filter(|change| change.conflicted).count() as u32;
-    let merging = root.join(".git").join("MERGE_HEAD").exists();
+    let operation = crate::repo::operation_of(root);
+    let merging = operation
+        .as_ref()
+        .is_some_and(|state| state.kind == "merge");
+    let detached = branch == "HEAD";
 
     Ok(RepoStatus {
         branch,
@@ -85,5 +91,7 @@ pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
         upstream,
         merging,
         conflicted,
+        detached,
+        operation,
     })
 }

@@ -6,9 +6,9 @@ use std::fs;
 
 use super::*;
 
-use crate::branch::{conflicted_paths, rev_parse};
+use crate::branch::conflicted_paths;
 use crate::diff_text::diff_cli;
-use crate::exec::run;
+use crate::exec::{rev_parse, run};
 use crate::history::log_cli;
 use crate::status::status_cli;
 
@@ -35,7 +35,7 @@ fn seeded(tag: &str) -> std::path::PathBuf {
 fn reports_failure_outside_repository() {
     let dir = sandbox("plain");
     let error = status(&dir).unwrap_err();
-    assert_eq!(error.code, "git.failed");
+    assert_eq!(error.code, "git.not_a_repo");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -168,7 +168,7 @@ fn unstage_and_discard_restore_state() {
     fs::write(dir.join("note.md"), "# hi\nedit\n").unwrap();
     stage(&dir, &["note.md".to_string()]).unwrap();
     unstage(&dir, &["note.md".to_string()]).unwrap();
-    discard(&dir, &["note.md".to_string()]).unwrap();
+    discard(&dir, &dir, &["note.md".to_string()]).unwrap();
     // checkout 会按 core.autocrlf 还原换行，只比较内容
     let restored = fs::read_to_string(dir.join("note.md")).unwrap();
     assert!(restored.contains("# hi") && !restored.contains("edit"));
@@ -180,7 +180,7 @@ fn rejects_empty_commit_message() {
     let dir = sandbox("empty");
     run(&dir, &["init", "-q"]).unwrap();
     assert_eq!(
-        commit(&dir, "  ", &[]).unwrap_err().code,
+        commit(&dir, "  ", false, false).unwrap_err().code,
         "git.empty_message"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -202,7 +202,7 @@ fn log_cache_matches_uncached() {
 fn commit_detail_lists_files() {
     let dir = seeded("detail");
     fs::write(dir.join("note.md"), "# hi\nmore\n").unwrap();
-    commit(&dir, "second", &[]).unwrap();
+    commit(&dir, "second", false, true).unwrap();
     let head = rev_parse(&dir, "HEAD").unwrap();
     let detail = commit_detail(&dir, &head).unwrap();
     assert_eq!(detail.subject, "second");
@@ -213,10 +213,17 @@ fn commit_detail_lists_files() {
 }
 
 #[test]
-fn branches_report_current() {
+fn refs_report_current_branch_by_name() {
     let dir = seeded("branches");
-    let list = branches(&dir).unwrap();
-    assert!(list.iter().any(|branch| branch.current));
+    let snapshot = refs(&dir).unwrap();
+    let current = snapshot
+        .refs
+        .iter()
+        .find(|item| item.is_head)
+        .expect("current branch should be marked");
+    assert_eq!(current.kind, "local");
+    assert!(!current.name.starts_with(&current.short), "name 是分支名，不是提交哈希");
+    assert_eq!(current.target, rev_parse(&dir, "HEAD").unwrap());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -225,17 +232,22 @@ fn merge_conflict_is_reported_not_thrown() {
     let dir = seeded("merge");
     run(&dir, &["checkout", "-q", "-b", "side"]).unwrap();
     fs::write(dir.join("note.md"), "# side\n").unwrap();
-    commit(&dir, "side", &[]).unwrap();
+    commit(&dir, "side", false, true).unwrap();
     run(&dir, &["checkout", "-q", "-"]).unwrap();
     fs::write(dir.join("note.md"), "# main\n").unwrap();
-    commit(&dir, "main", &[]).unwrap();
+    commit(&dir, "main", false, true).unwrap();
 
     let outcome = merge(&dir, "side").unwrap();
     assert_eq!(outcome.kind, "conflict");
     assert_eq!(outcome.conflicts, vec!["note.md".to_string()]);
 
-    resolve(&dir, "note.md", "ours").unwrap();
+    let resolved = resolve(&dir, "note.md", "ours").unwrap();
+    assert_eq!(resolved.kind, "done");
     assert!(conflicted_paths(&dir).is_empty());
+    // 冲突解决并暂存后，普通提交即可收尾合并（界面曾经在这里卡死）
+    let finished = commit(&dir, "merge side", false, false).unwrap();
+    assert_eq!(finished.kind, "done");
+    assert!(status(&dir).unwrap().operation.is_none());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -244,7 +256,7 @@ fn merge_conflict_is_reported_not_thrown() {
 fn messy(tag: &str) -> std::path::PathBuf {
     let dir = seeded(tag);
     fs::write(dir.join("old.md"), "# old\n").unwrap();
-    commit(&dir, "old", &[]).unwrap();
+    commit(&dir, "old", false, true).unwrap();
 
     fs::write(dir.join("note.md"), "# hi\nedited\n").unwrap();
     fs::write(dir.join("staged.md"), "a\n").unwrap();

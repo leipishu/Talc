@@ -1,10 +1,12 @@
 mod commands;
+mod git_host;
 mod index_host;
 mod open_files;
 
 use std::time::Duration;
 use tauri::Manager;
 
+use git_host::GitHost;
 use index_host::IndexHost;
 use open_files::OpenQueue;
 
@@ -48,6 +50,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .manage(IndexHost::new())
+        .manage(GitHost::new())
         .manage(OpenQueue::default())
         .setup(|app| {
             // 冷启动时命令行里带的文件：只排队不推事件，等前端画完第一帧来取
@@ -109,24 +112,50 @@ pub fn run() {
             commands::vault::notes_snapshot_read,
             commands::vault::detect_site,
             commands::git::git_ignore_talc,
+            commands::git::git_repo_info,
             commands::git::git_status,
             commands::git::git_snapshot,
             commands::git::git_log,
+            commands::git::git_refs,
+            commands::git::git_graph,
+            commands::git::git_compare,
+            commands::git::git_compare_diff,
             commands::git::git_diff_structured,
             commands::git::git_file_baseline,
             commands::git::git_commit_detail,
-            commands::git::git_branches,
-            commands::git::git_checkout,
-            commands::git::git_create_branch,
-            commands::git::git_fetch,
-            commands::git::git_merge,
-            commands::git::git_merge_abort,
-            commands::git::git_resolve,
+            commands::git::git_stash_diff,
+            commands::git::git_identity,
+            commands::git::git_watch,
             commands::git::git_stage,
             commands::git::git_unstage,
             commands::git::git_discard,
             commands::git::git_commit,
+            commands::git::git_undo_last_commit,
+            commands::git::git_reset,
+            commands::git::git_checkout,
+            commands::git::git_create_branch,
+            commands::git::git_rename_branch,
+            commands::git::git_delete_branch,
+            commands::git::git_set_upstream,
+            commands::git::git_merge,
+            commands::git::git_rebase,
+            commands::git::git_cherry_pick,
+            commands::git::git_revert,
+            commands::git::git_operation,
+            commands::git::git_resolve,
             commands::git::git_push,
+            commands::git::git_pull,
+            commands::git::git_sync,
+            commands::git::git_fetch,
+            commands::git::git_remote_add,
+            commands::git::git_remote_remove,
+            commands::git::git_stash_push,
+            commands::git::git_stash_apply,
+            commands::git::git_stash_drop,
+            commands::git::git_tag_create,
+            commands::git::git_tag_delete,
+            commands::git::git_tag_push,
+            commands::git::git_identity_set,
             commands::site::list_articles,
             commands::site::site_asset_dirs,
             commands::site::site_sections,

@@ -1,9 +1,8 @@
-//! 历史：log（带 HEAD 缓存）、快照、提交详情。
+//! 历史：log（带引用指纹缓存）、快照、提交详情。
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::SystemTime;
 
 use talc_core::{codes, AppError, Result};
 
@@ -60,6 +59,7 @@ pub(super) fn log_cli(root: &Path, limit: usize, skip: usize) -> Result<Vec<Comm
                 subject,
                 refs,
                 parents,
+                labels: Vec::new(),
             })
         })
         .collect())
@@ -67,7 +67,7 @@ pub(super) fn log_cli(root: &Path, limit: usize, skip: usize) -> Result<Vec<Comm
 
 // ── log cache ─────────────────────────────────────────────────────────────
 
-type LogKey = (PathBuf, u128, usize, usize);
+type LogKey = (PathBuf, String, usize, usize);
 type LogCache = Mutex<HashMap<LogKey, Vec<Commit>>>;
 
 fn log_cache() -> &'static LogCache {
@@ -75,21 +75,15 @@ fn log_cache() -> &'static LogCache {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn head_stamp(root: &Path) -> u128 {
-    // `.git/HEAD` changes on commit, checkout, merge and rebase — exactly the
-    // operations that invalidate a log listing. Missing files yield 0.
-    let head = root.join(".git").join("HEAD");
-    std::fs::metadata(head)
-        .and_then(|meta| meta.modified())
-        .ok()
-        .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
-        .map(|delta| delta.as_nanos())
-        .unwrap_or(0)
+/// 引用指纹：HEAD 与全部引用变了才失效。只看 `.git/HEAD` 的 mtime 会漏掉
+/// 建分支、fetch、打标签——这些不改变 HEAD，却会改变提交上的引用徽章。
+fn refs_stamp(root: &Path) -> String {
+    crate::repo::refs_fingerprint(root).unwrap_or_default()
 }
 
 /// Cached `log`. Falls back to an uncached run if the lock is poisoned.
 pub fn log_cached(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
-    let key: LogKey = (root.to_path_buf(), head_stamp(root), limit, skip);
+    let key: LogKey = (root.to_path_buf(), refs_stamp(root), limit, skip);
     if let Ok(cache) = log_cache().lock() {
         if let Some(hit) = cache.get(&key) {
             return Ok(hit.clone());

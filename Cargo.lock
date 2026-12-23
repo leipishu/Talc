@@ -3668,8 +3668,10 @@ name = "talc-git"
 version = "0.1.0"
 dependencies = [
  "git2",
+ "notify",
  "serde",
  "talc-core",
+ "talc-vault",
  "ts-rs",
 ]
 

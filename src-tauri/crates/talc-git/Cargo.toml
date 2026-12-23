@@ -11,6 +11,9 @@ workspace = true
 [dependencies]
 ts-rs.workspace = true
 talc-core = { path = "../talc-core" }
+talc-vault = { path = "../talc-vault" }
+# `.git` 目录监听复用 workspace 已锁定的 notify（与 talc-watch 同一版本）
+notify = "9"
 serde.workspace = true
 # 只读路径走 libgit2：读状态、读历史、算 diff 都不需要起进程。
 # 关掉默认特性，不引入 TLS/SSH —— 网络与写入操作仍然交给系统 git，
