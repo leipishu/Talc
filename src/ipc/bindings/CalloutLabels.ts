@@ -3,4 +3,8 @@
 /**
  * callout 标题文案由前端给：Rust 不持有面向用户的字符串。
  */
-export type CalloutLabels = { note: string, tip: string, important: string, warning: string, caution: string, info: string | null, details: string | null, };
+export type CalloutLabels = { note: string, tip: string, important: string, warning: string, caution: string, 
+/**
+ * `:::` 容器标题；默认回退到同名提示块文案。
+ */
+info: string | null, details: string | null, };
