@@ -199,6 +199,45 @@ export async function gitFetch(
   return invoke<GitOutcome>("git_fetch", { path, remote, prune });
 }
 
+export async function gitPull(path: string, strategy: string | null = null): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_pull", { path, strategy });
+}
+
+export async function gitSync(path: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_sync", { path });
+}
+
+export async function gitUndoLastCommit(path: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_undo_last_commit", { path });
+}
+
+export async function gitStashPush(
+  path: string,
+  message: string | null = null,
+  includeUntracked = false,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_stash_push", { path, message, includeUntracked });
+}
+
+export async function gitStashApply(path: string, index: number, pop = false): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_stash_apply", { path, index, pop });
+}
+
+export async function gitStashDrop(path: string, index: number): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_stash_drop", { path, index });
+}
+
+export async function gitStashDiff(path: string, index: number): Promise<StructuredDiff> {
+  requireDesktop();
+  return invoke<StructuredDiff>("git_stash_diff", { path, index });
+}
+
 export async function gitIdentitySet(
   path: string,
   name: string,

@@ -69,7 +69,7 @@
   border-bottom: 1px solid var(--stroke);
 }
 .gitout__title {
-  font-size: var(--fs-title);
+  font-size: var(--fs-ui-lg);
   font-weight: 500;
   color: var(--text-1);
 }
@@ -138,7 +138,7 @@
 }
 .gitdlg__title {
   margin: 0;
-  font-size: var(--fs-title);
+  font-size: var(--fs-ui-lg);
   font-weight: 500;
   color: var(--text-1);
 }
@@ -160,4 +160,236 @@
   gap: 6px;
   font-size: var(--fs-ui);
   color: var(--text-2);
+}
+
+/* ── 下拉菜单 ───────────────────────────────────────────── */
+
+.gitmenu {
+  position: fixed;
+  z-index: var(--z-pop);
+  min-width: 168px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-2);
+}
+.gitmenu__item {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: var(--fs-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+.gitmenu__item:hover {
+  background: var(--bg-hover);
+}
+.gitmenu__item:active {
+  background: var(--bg-inset);
+}
+.gitmenu__item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.gitmenu__item.is-danger {
+  color: var(--danger);
+}
+
+/* ── 折叠分组 ───────────────────────────────────────────── */
+
+.gsec {
+  border-top: 1px solid var(--stroke);
+}
+.gsec:first-of-type {
+  border-top: none;
+}
+.gsec__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+}
+.gsec__toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  text-align: left;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.gsec__toggle:hover {
+  color: var(--text-1);
+}
+.gsec__chevron {
+  display: inline-flex;
+  transition: transform var(--t-fast) var(--ease);
+}
+.gsec__chevron.is-closed {
+  transform: rotate(-90deg);
+}
+.gsec__title {
+  flex: none;
+}
+.gsec__count {
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--bg-inset);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.gsec__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.gsec__body {
+  padding-bottom: 8px;
+}
+
+/* ── 变更分组 ───────────────────────────────────────────── */
+
+.gchanges {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gchanges__conflicts {
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.gchange__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+}
+.gchange__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+}
+.gchange__count {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.gchange__actions {
+  display: flex;
+  gap: 2px;
+}
+.git-linkbtn {
+  height: 20px;
+  padding: 0 4px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.git-linkbtn:hover {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+.git-linkbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.gempty {
+  margin: 0;
+  padding: 4px 2px;
+  font-size: var(--fs-ui);
+  color: var(--text-3);
+}
+
+/* ── 提交框 ─────────────────────────────────────────────── */
+
+.gcommit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 8px;
+}
+.gcommit__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gcommit__amend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.gcommit__btns {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gcommit__more {
+  width: 22px;
+  height: 22px;
+  font-size: var(--fs-meta);
+}
+
+/* ── 暂存（stash）列表 ──────────────────────────────────── */
+
+.gstash {
+  height: 26px;
+}
+.gstash__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+}
+.gstash__main:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.gstash__ref {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.gstash__msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gstash__date {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.gbranch,
+.ghistory {
+  display: flex;
+  flex-direction: column;
 }

@@ -101,15 +101,9 @@ export function HistoryTab(props: { git: Git }) {
     return out;
   });
 
-  const onScroll = (event: { currentTarget: HTMLDivElement }) => {
-    const el = event.currentTarget;
-    // 提前两屏预取，滚动到底时下一页已经在路上了
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) void props.git.loadMore();
-  };
-
   return (
     <Show when={days().length > 0} fallback={<p class="empty-state">{t("git.historyEmpty")}</p>}>
-      <div class="git-scroll" onScroll={onScroll}>
+      <div class="ghistory">
         <For each={days()}>{(day) => <DayGroup day={day} onOpen={props.git.openCommit} />}</For>
         <LogFoot git={props.git} />
       </div>

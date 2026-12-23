@@ -3,39 +3,78 @@ import { t } from "../../../i18n";
 import { gitDiscard, gitStage, gitUnstage, type GitChange } from "../../../ipc";
 import { logOutcome } from "../output";
 import { reportOutcome } from "../outcome";
-import { runGit } from "../state";
+import { runGit, stagedOf, unstagedOf } from "../state";
 
-/** 暂存 / 取消暂存 / 丢弃单个文件。 */
+async function apply(
+  target: string,
+  label: string,
+  files: string[],
+  stagedRow: boolean,
+): Promise<void> {
+  if (files.length === 0) return;
+  const outcome = stagedRow ? await gitUnstage(target, files) : await gitStage(target, files);
+  if (outcome.kind !== "done") {
+    logOutcome(label, outcome);
+    reportOutcome(label, outcome, { log: false });
+  }
+}
+
+/** 暂存 / 取消暂存 / 丢弃：单文件与整组。 */
 export function createChangeActions(root: () => string | null) {
   const toggle = (change: GitChange, stagedRow: boolean): void =>
     runGit(async () => {
       const target = root();
-      if (!target) return;
-      const label = stagedRow ? "unstage" : "stage";
-      const outcome = stagedRow
-        ? await gitUnstage(target, [change.path])
-        : await gitStage(target, [change.path]);
-      if (outcome.kind !== "done") {
-        logOutcome(label, outcome);
-        reportOutcome(label, outcome, { log: false });
-      }
+      if (target) await apply(target, stagedRow ? "unstage" : "stage", [change.path], stagedRow);
+    });
+
+  const stageAll = (): void =>
+    runGit(async () => {
+      const target = root();
+      if (target)
+        await apply(
+          target,
+          "stage --all",
+          unstagedOf().map((c) => c.path),
+          false,
+        );
+    });
+
+  const unstageAll = (): void =>
+    runGit(async () => {
+      const target = root();
+      if (target)
+        await apply(
+          target,
+          "unstage --all",
+          stagedOf().map((c) => c.path),
+          true,
+        );
     });
 
   const discard = (change: GitChange): void =>
     runGit(async () => {
       const target = root();
       if (!target) return;
-      const ok = await confirm(t("git.discardAsk"), {
-        title: t("git.discard"),
+      const ok = await confirm(t("git.discardAsk"), { title: t("git.discard"), kind: "warning" });
+      if (!ok) return;
+      const outcome = await gitDiscard(target, [change.path]);
+      if (outcome.kind !== "done") reportOutcome("discard", outcome, { silent: true });
+    });
+
+  const discardAll = (): void =>
+    runGit(async () => {
+      const target = root();
+      if (!target) return;
+      const files = unstagedOf().map((c) => c.path);
+      if (files.length === 0) return;
+      const ok = await confirm(t("git.discardAllAsk"), {
+        title: t("git.discardAll"),
         kind: "warning",
       });
       if (!ok) return;
-      const outcome = await gitDiscard(target, [change.path]);
-      if (outcome.kind !== "done") {
-        logOutcome("discard", outcome);
-        reportOutcome("discard", outcome, { log: false });
-      }
+      const outcome = await gitDiscard(target, files);
+      if (outcome.kind !== "done") reportOutcome("discard --all", outcome, { silent: true });
     });
 
-  return { toggle, discard };
+  return { toggle, stageAll, unstageAll, discard, discardAll };
 }

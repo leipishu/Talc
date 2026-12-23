@@ -3,7 +3,9 @@ import { gitInfoOf, gitRefsOf, gitStatusOf, refreshGitAll } from "../../app/gitS
 import { createBranchActions } from "./actions/branches";
 import { createChangeActions } from "./actions/changes";
 import { createCommitActions } from "./actions/commit";
-import { createRemoteActions, createSheetActions } from "./actions/sheets";
+import { createRemoteActions } from "./actions/remote";
+import { createSheetActions } from "./actions/sheets";
+import { createStashActions } from "./actions/stash";
 import {
   branchesOf,
   busy,
@@ -68,6 +70,7 @@ export function useGit() {
     ...createBranchActions(root),
     ...createSheetActions(root),
     ...createRemoteActions(root),
+    ...createStashActions(root),
   };
 }
 
