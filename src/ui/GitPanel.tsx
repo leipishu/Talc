@@ -26,8 +26,9 @@ const TABS: { id: ScmTab; label: () => string }[] = [
   { id: "graph", label: () => t("git.tabGraph") },
 ];
 
-function headMenu(git: Git): MenuItem[] {
+function headMenu(git: Git, openGraphTab: () => void): MenuItem[] {
   return [
+    { id: "graph-tab", label: t("git.openGraphTab"), onSelect: openGraphTab },
     { id: "pull", label: t("git.pull"), onSelect: () => git.pull("merge") },
     { id: "pull-rebase", label: t("git.pullRebase"), onSelect: () => git.pull("rebase") },
     { id: "push", label: t("git.push"), onSelect: () => git.push() },
@@ -38,7 +39,7 @@ function headMenu(git: Git): MenuItem[] {
   ];
 }
 
-function Head(props: { git: Git; onGraph: () => void }) {
+function Head(props: { git: Git; onGraph: () => void; onOpenGraphTab: () => void }) {
   const status = () => props.git.status();
   return (
     <div class="git-head">
@@ -77,7 +78,12 @@ function Head(props: { git: Git; onGraph: () => void }) {
       >
         <IconList size={12} />
       </button>
-      <Menu class="git-mini" title={t("git.more")} align="right" items={headMenu(props.git)} />
+      <Menu
+        class="git-mini"
+        title={t("git.more")}
+        align="right"
+        items={headMenu(props.git, props.onOpenGraphTab)}
+      />
     </div>
   );
 }
@@ -151,7 +157,7 @@ export function GitPanel() {
       fallback={<p class="empty-state">打开博客仓库后才能查看变更。</p>}
     >
       <div class="git">
-        <Head git={git} onGraph={() => setTab("graph")} />
+        <Head git={git} onGraph={() => setTab("graph")} onOpenGraphTab={openGraphTab} />
         <div class="git-tabs">
           <For each={TABS}>
             {(item) => (

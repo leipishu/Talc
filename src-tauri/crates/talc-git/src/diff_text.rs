@@ -40,7 +40,11 @@ pub(super) fn diff_cli(
         ];
     }
     let ws = crate::repo::workspace(root)?;
-    let mapped = path.map(|target| ws.cli_path(target));
+    let mapped = if commit.is_some() {
+        path.map(str::to_string)
+    } else {
+        path.map(|target| ws.cli_path(target))
+    };
     if let Some(target) = mapped.as_deref() {
         args.push("--");
         args.push(target);
@@ -97,7 +101,10 @@ pub fn diff_parsed(
 ) -> Result<Diff> {
     let raw = diff(root, path, staged, commit)?;
     let mut parsed = diff_parser::parse(&raw);
-    localize(root, &mut parsed);
+    // 提交差异本来就是仓库相对路径，不做库前缀裁剪
+    if commit.is_none() {
+        localize(root, &mut parsed);
+    }
     Ok(parsed)
 }
 

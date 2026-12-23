@@ -264,6 +264,11 @@ function rememberRoot(id: ModeId): void {
 export function tabName(tab: TabState): string {
   // 虚拟标签没有文件名，标题按种类走文案
   if (tab.virtual) {
+    if (tab.virtual.kind === "diff") {
+      const path = tab.virtual.key.split("|")[1] ?? "";
+      const name = path.split("/").pop();
+      return name || t("git.diff");
+    }
     const title =
       tab.virtual.kind === "console"
         ? "console.title"

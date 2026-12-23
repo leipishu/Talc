@@ -312,6 +312,18 @@ fn nested_vault_paths_are_relative_to_the_vault_root() {
     assert!(status(&vault).unwrap().changes.is_empty());
     assert!(refs(&vault).unwrap().refs.iter().any(|item| item.is_head));
 
+    // 提交详情按仓库范围展示：库外文件也能看到，并且能打开它的提交差异
+    let first = crate::exec::rev_parse(&vault, "HEAD~1").unwrap();
+    let detail = commit_detail(&vault, &first).unwrap();
+    let paths: Vec<String> = detail.files.iter().map(|file| file.path.clone()).collect();
+    assert!(paths.contains(&"root.md".to_string()), "{paths:?}");
+    let shown = diff_parsed(&vault, Some("root.md"), false, Some(&first)).unwrap();
+    assert_eq!(shown.files.len(), 1);
+    assert_eq!(shown.files[0].new_path, "root.md");
+    let latest = crate::exec::rev_parse(&vault, "HEAD").unwrap();
+    let latest_detail = commit_detail(&vault, &latest).unwrap();
+    assert_eq!(latest_detail.files[0].path, "blog/note.md");
+
     // 未跟踪文件丢弃进库的回收站
     fs::write(vault.join("fresh.md"), "x\n").unwrap();
     let discarded = discard(&vault, &vault, &["fresh.md".to_string()]).unwrap();

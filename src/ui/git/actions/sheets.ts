@@ -1,3 +1,4 @@
+import { openVirtual } from "../../../app/modes/tabs";
 import { showToast } from "../../../app/store";
 import { t } from "../../../i18n";
 import {
@@ -39,22 +40,6 @@ async function loadWorking(target: string): Promise<void> {
   setSheet(state);
 }
 
-async function loadCommitFileFromDetail(
-  target: string,
-  detail: CommitSheetState["detail"],
-  path: string,
-): Promise<void> {
-  const diff = await gitDiffStructured(target, path, false, detail.hash);
-  const next: DiffSheetState = {
-    kind: "diff",
-    diff,
-    title: path,
-    subtitle: detail.hash.slice(0, 7),
-    back: detail,
-  };
-  setSheet(next);
-}
-
 async function loadCompareFile(
   target: string,
   base: string,
@@ -69,22 +54,6 @@ async function loadCompareFile(
     subtitle: `${base} → ${head}`,
   };
   setSheet(state);
-}
-
-async function loadCommitFile(
-  target: string,
-  detail: CommitSheetState["detail"],
-  path: string,
-): Promise<void> {
-  const diff = await gitDiffStructured(target, path, false, detail.hash);
-  const next: DiffSheetState = {
-    kind: "diff",
-    diff,
-    title: path,
-    subtitle: detail.hash.slice(0, 7),
-    back: detail,
-  };
-  setSheet(next);
 }
 
 export function reportFailure(error: unknown): void {
@@ -119,12 +88,17 @@ export function createSheetActions(root: () => string | null) {
     if (target) void loadCommit(target, hash).catch(reportFailure);
   };
 
+  const openDiffTab = (hash: string, path: string): void => {
+    if (!hash || !path) return;
+    openVirtual("diff", `${hash}|${path}`);
+  };
+
+  // 提交详情里的文件：打开差异标签页，并把详情抽屉收起来
   const openCommitFile = (path: string): void => {
     const state = sheet();
-    const target = root();
-    if (state?.kind === "commit" && target) {
-      void loadCommitFile(target, state.detail, path).catch(reportFailure);
-    }
+    if (state?.kind !== "commit") return;
+    openDiffTab(state.detail.hash, path);
+    setSheet(null);
   };
 
   const backToCommit = (): void => {
@@ -150,19 +124,14 @@ export function createSheetActions(root: () => string | null) {
     if (target) void loadWorking(target).catch(reportFailure);
   };
 
-  const openCommitDiff = (file: string, detail: CommitSheetState["detail"]): void => {
-    const target = root();
-    if (target) void loadCommitFileFromDetail(target, detail, file).catch(reportFailure);
-  };
-
   return {
     openDiff,
     openCommit,
     openCommitHash,
     openCommitFile,
+    openDiffTab,
     openCompareFile,
     openWorkingDiff,
-    openCommitDiff,
     openStashDiff,
     backToCommit,
     closeSheet: () => setSheet(null),

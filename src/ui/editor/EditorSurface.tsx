@@ -40,6 +40,11 @@ const GitGraph = Async<Record<string, never>>("chunk:git-graph", chunk.gitGraph,
   <div class="editor-host" />
 ));
 
+/** 提交文件差异也是虚拟标签：整栏展示双栏 / 统一差异。 */
+const GitDiff = Async<Record<string, never>>("chunk:git-diff", chunk.gitDiff, () => (
+  <div class="editor-host" />
+));
+
 /** 一栏的完整编辑面：属性条 → 格式栏（所见即所得）→ 冲突提示 → 编辑器。
  *  两栏各挂一份，各自编辑自己那一篇。 */
 export function EditorSurface(props: { leafId?: LeafId }) {
@@ -68,6 +73,9 @@ export function EditorSurface(props: { leafId?: LeafId }) {
       </Match>
       <Match when={kind() === "graph"}>
         <GitGraph />
+      </Match>
+      <Match when={kind() === "diff"}>
+        <GitDiff />
       </Match>
     </Switch>
   );

@@ -168,22 +168,16 @@ pub fn commit_detail(root: &Path, hash: &str) -> Result<CommitDetail> {
         }
     }
 
-    let ws = crate::repo::workspace(root).ok();
+    // 提交详情按仓库范围展示（与提交图一致）：库根是仓库子目录时也列出库外的文件，
+    // 路径保持仓库相对，点开差异时按仓库路径直接传给 git。
     let files = split_numstat(&numstat)
         .into_iter()
-        .filter_map(|(path, add, del, binary)| {
-            let status = statuses.get(&path).cloned().unwrap_or_else(|| "M".into());
-            let local = match &ws {
-                Some(ws) => ws.to_vault(&path)?,
-                None => path,
-            };
-            Some(FileStat {
-                status,
-                path: local,
-                add,
-                del,
-                binary,
-            })
+        .map(|(path, add, del, binary)| FileStat {
+            status: statuses.get(&path).cloned().unwrap_or_else(|| "M".into()),
+            path,
+            add,
+            del,
+            binary,
         })
         .collect();
 

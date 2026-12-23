@@ -524,7 +524,9 @@
 }
 
 .ggraph {
-  height: min(820px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .ggraph__head {
   display: flex;
@@ -539,16 +541,11 @@
   font-weight: 500;
   color: var(--text-1);
 }
-.ggraph__scope {
+.ggraph .ggraph__scope {
   flex: none;
-  height: var(--ctl-h-sm);
+  min-width: 110px;
   max-width: 190px;
-  padding: 0 6px;
-  border: 1px solid var(--stroke);
-  border-radius: var(--r-sm);
-  background: var(--bg-inset);
-  color: var(--text-1);
-  font: inherit;
+  height: var(--ctl-h-sm);
   font-size: var(--fs-ui);
 }
 .ggraph__search {
@@ -564,11 +561,14 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
+  overflow: hidden;
 }
 .ggraph__list {
   position: relative;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 0;
 }
 .ggraph__spacer {
@@ -750,7 +750,8 @@
 .ggraph.is-page {
   flex: 1;
   min-height: 0;
-  height: 100%;
+  height: auto;
+  overflow: hidden;
 }
 .ggraph.is-panel .ggraph__head {
   flex-wrap: wrap;
@@ -763,6 +764,12 @@
   max-width: none;
   height: 24px;
   font-size: var(--fs-meta);
+}
+.git {
+  overflow: hidden;
+}
+.git__pane {
+  overflow: hidden;
 }
 .ggraph.is-panel .ggraph__search {
   flex: 1 1 100%;
@@ -788,4 +795,60 @@
 }
 .ggraph__row.is-compact .ggraph__badge {
   padding: 0 5px;
+}
+
+/* ── 提交改动的文件树 ───────────────────────────────────── */
+
+.gft {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gft__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding-right: 6px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+}
+.gft__row:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.gft__chev {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+.gft__chev.is-closed {
+  transform: rotate(-90deg);
+}
+.gft__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gft__flag {
+  flex: none;
+}
+
+/* ── 差异标签页 ─────────────────────────────────────────── */
+
+.gdiff {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
 }

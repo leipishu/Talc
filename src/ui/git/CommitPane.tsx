@@ -1,7 +1,8 @@
-import { For, Show, createSignal } from "solid-js";
+import { Show, createSignal } from "solid-js";
 import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import type { CommitDetail } from "../../ipc";
+import { FileTree } from "./FileTree";
 import { Menu, type MenuItem } from "./Menu";
 import { PromptDialog, type PromptSpec } from "./PromptDialog";
 import type { GraphCtx } from "./graphController";
@@ -104,26 +105,10 @@ export function CommitPane(props: { ctx: GraphCtx }) {
             <DetailHead detail={value()} ctx={ctx} />
             <pre class="ggraph__message">{value().body || value().subject}</pre>
             <div class="gcmp__title">{t("git.files", { n: value().files.length })}</div>
-            <ul class="git-list">
-              <For each={value().files}>
-                {(file) => (
-                  <li>
-                    <button
-                      type="button"
-                      class="git-row"
-                      title={file.path}
-                      onClick={() => ctx.git.openCommitDiff(file.path, value())}
-                    >
-                      <span class="git-flag">{file.status}</span>
-                      <span class="git-path">{file.path}</span>
-                      <span class="gcmp__stat">
-                        <b>+{file.add}</b> <i>−{file.del}</i>
-                      </span>
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <FileTree
+              files={value().files}
+              onPick={(path) => ctx.git.openDiffTab(value().hash, path)}
+            />
           </>
         )}
       </Show>

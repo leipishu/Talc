@@ -1089,6 +1089,7 @@
   "git.unstageHunk": "Unstage hunk",
   "git.openInTab": "Open in tab",
   "git.tabGraph": "Graph",
+  "git.openGraphTab": "Open commit graph in a tab",
   "notes.vault.open": "Open vault",
   "notes.vault.none": "No vault open",
   "notes.help.title": "Help & shortcuts",

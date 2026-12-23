@@ -12,6 +12,8 @@ import { gitGen } from "../../app/gitState";
 import { t } from "../../i18n";
 import { Button } from "../kit/core/Button";
 import { Input } from "../kit/core/Input";
+import { Select } from "../Select";
+import { IconFocus } from "../icons";
 import { CommitPane } from "./CommitPane";
 import {
   changeScope,
@@ -37,16 +39,13 @@ function GraphHeader(props: { ctx: GraphCtx; variant: GraphVariant; onOpenTab?: 
       <Show when={props.variant === "page"}>
         <span class="ggraph__title">{t("git.graph")}</span>
       </Show>
-      <select
+      <Select
         class="ggraph__scope"
-        aria-label={t("git.graphScope")}
+        label={t("git.graphScope")}
         value={ctx.scope()}
-        onChange={(event) => changeScope(ctx, event.currentTarget.value)}
-      >
-        <For each={scopeOptions(ctx.git)}>
-          {(option) => <option value={option.value}>{option.label}</option>}
-        </For>
-      </select>
+        options={scopeOptions(ctx.git).map((option) => ({ id: option.value, label: option.label }))}
+        onChange={(value) => changeScope(ctx, value)}
+      />
       <Input
         class="ggraph__search"
         size="sm"
@@ -70,7 +69,7 @@ function GraphHeader(props: { ctx: GraphCtx; variant: GraphVariant; onOpenTab?: 
           title={t("git.openInTab")}
           onClick={() => props.onOpenTab?.()}
         >
-          ⤢
+          <IconFocus size={12} />
         </button>
       </Show>
       <Button
