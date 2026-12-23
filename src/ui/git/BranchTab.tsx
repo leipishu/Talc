@@ -1,33 +1,41 @@
 import { For, Show, createSignal } from "solid-js";
 import { t } from "../../i18n";
-import type { Branch } from "../../ipc";
+import type { RefInfo } from "../../ipc";
 import { IconBranch, IconCheck, IconRefresh } from "../icons";
-import type { Git } from "./useGit";
 import { Button } from "../kit/core/Button";
+import type { Git } from "./useGit";
 
-function Row(props: { branch: Branch; git: Git; current: string }) {
-  const mergeable = () => !props.branch.current && props.branch.short !== props.current;
+function Row(props: { branch: RefInfo; git: Git }) {
+  const mergeable = () => props.branch.kind === "local" && !props.branch.is_head;
+  const title = () =>
+    props.branch.subject ? `${props.branch.name} — ${props.branch.subject}` : props.branch.name;
 
   return (
     <li class="git-branch">
       <button
         class="git-branch__main"
-        title={props.branch.subject || props.branch.short}
+        title={title()}
         onClick={() => {
-          if (!props.branch.current && !props.branch.remote) props.git.checkout(props.branch.short);
+          if (!props.branch.is_head) props.git.checkout(props.branch.name);
         }}
       >
-        <Show when={props.branch.current} fallback={<IconBranch size={12} />}>
+        <Show when={props.branch.is_head} fallback={<IconBranch size={12} />}>
           <IconCheck size={12} />
         </Show>
-        <span class="git-branch__name">{props.branch.short}</span>
+        <span class="git-branch__name">{props.branch.name}</span>
+        <Show when={props.branch.ahead > 0 || props.branch.behind > 0}>
+          <span class="git-branch__track">
+            {props.branch.ahead > 0 ? `↑${props.branch.ahead}` : ""}
+            {props.branch.behind > 0 ? ` ↓${props.branch.behind}` : ""}
+          </span>
+        </Show>
         <span class="git-branch__date">{props.branch.date}</span>
       </button>
       <Show when={mergeable()}>
         <button
           class="git-mini is-wide"
           title={t("git.mergeInto")}
-          onClick={() => props.git.merge(props.branch.short)}
+          onClick={() => props.git.merge(props.branch.name)}
         >
           {t("git.merge")}
         </button>
@@ -39,8 +47,8 @@ function Row(props: { branch: Branch; git: Git; current: string }) {
 export function BranchTab(props: { git: Git }) {
   const [name, setName] = createSignal("");
   const current = () => props.git.status()?.branch ?? "";
-  const local = () => props.git.branches().filter((branch) => !branch.remote);
-  const remote = () => props.git.branches().filter((branch) => branch.remote);
+  const local = () => props.git.branches().filter((branch) => branch.kind === "local");
+  const remote = () => props.git.branches().filter((branch) => branch.kind === "remote");
 
   const create = () => {
     const value = name().trim();
@@ -77,18 +85,14 @@ export function BranchTab(props: { git: Git }) {
       <Show when={local().length > 0} fallback={<p class="empty-state">{t("git.noBranches")}</p>}>
         <div class="git-group">{t("git.local")}</div>
         <ul class="git-list git-branches">
-          <For each={local()}>
-            {(branch) => <Row branch={branch} git={props.git} current={current()} />}
-          </For>
+          <For each={local()}>{(branch) => <Row branch={branch} git={props.git} />}</For>
         </ul>
       </Show>
 
       <Show when={remote().length > 0}>
         <div class="git-group">{t("git.remote")}</div>
         <ul class="git-list git-branches">
-          <For each={remote()}>
-            {(branch) => <Row branch={branch} git={props.git} current={current()} />}
-          </For>
+          <For each={remote()}>{(branch) => <Row branch={branch} git={props.git} />}</For>
         </ul>
       </Show>
     </div>

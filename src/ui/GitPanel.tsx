@@ -5,8 +5,10 @@ import { BranchTab } from "./git/BranchTab";
 import { ChangesTab } from "./git/ChangesTab";
 import { DiffSheet } from "./git/DiffView";
 import { HistoryTab } from "./git/HistoryTab";
+import { IdentityDialog } from "./git/IdentityDialog";
+import { OutputDialog } from "./git/OutputDialog";
 import { useGit, type Tab } from "./git/useGit";
-import { IconBranch, IconGit, IconRefresh } from "./icons";
+import { IconBranch, IconGit, IconList, IconRefresh } from "./icons";
 
 const TABS: { id: Tab; label: () => string }[] = [
   { id: "changes", label: () => t("git.tabChanges") },
@@ -20,19 +22,30 @@ function Head(props: { git: ReturnType<typeof useGit> }) {
   return (
     <div class="git-head">
       <IconGit size={13} />
-      <span class="git-branch" title={status()?.upstream || status()?.branch}>
+      <span
+        class="git-branch"
+        title={status()?.upstream || status()?.branch}
+        classList={{ "is-detached": status()?.detached === true }}
+      >
         {status()?.branch ?? "—"}
       </span>
       <span class="git-ahead">
         <Show when={(status()?.ahead ?? 0) > 0}>↑{status()?.ahead}</Show>
         <Show when={(status()?.behind ?? 0) > 0}> ↓{status()?.behind}</Show>
-        <Show when={status()?.merging}>
+        <Show when={props.git.repoOperation()}>
           <span class="git-merging" title={t("git.merging")}>
             <IconBranch size={11} />
           </span>
         </Show>
       </span>
-      <button class="git-mini" title={t("git.refresh")} onClick={() => void props.git.refresh()}>
+      <button
+        class="git-mini"
+        title={t("git.output")}
+        onClick={() => props.git.setOutputOpen(true)}
+      >
+        <IconList size={12} />
+      </button>
+      <button class="git-mini" title={t("git.refresh")} onClick={() => props.git.refresh()}>
         <IconRefresh size={12} />
       </button>
     </div>
@@ -42,7 +55,7 @@ function Head(props: { git: ReturnType<typeof useGit> }) {
 export function GitPanel() {
   const ctx = useMode();
   const [tab, setTab] = createSignal<Tab>("changes");
-  const git = useGit(tab);
+  const git = useGit();
 
   const conflicts = () => git.conflicted().length;
 
@@ -90,6 +103,14 @@ export function GitPanel() {
           />
         )}
       </Show>
+
+      <OutputDialog open={git.outputOpen()} onClose={() => git.setOutputOpen(false)} />
+      <IdentityDialog
+        open={git.identityOpen()}
+        root={git.root()}
+        info={git.info()}
+        onClose={() => git.setIdentityOpen(false)}
+      />
     </Show>
   );
 }

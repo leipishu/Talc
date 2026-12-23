@@ -1,24 +1,34 @@
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../../i18n";
 import type { Commit } from "../../ipc";
-import type { Git } from "./useGit";
 import { Button } from "../kit/core/Button";
+import type { Git } from "./useGit";
 
 interface Day {
   date: string;
   commits: Commit[];
 }
 
-/** `%D` 是逗号分隔的装饰串：`HEAD -> main, origin/main, tag: v1`。 */
-function badges(refs: string): string[] {
-  if (!refs) return [];
-  return refs
+/** 提交上的引用徽章：优先后端给的结构化标签，旧数据回落解析 `refs` 串。 */
+function badges(commit: Commit): { text: string; head: boolean }[] {
+  if (commit.labels.length > 0) {
+    return commit.labels.slice(0, 4).map((label) => ({
+      text: label.name,
+      head: label.is_head,
+    }));
+  }
+  if (!commit.refs) return [];
+  return commit.refs
     .split(", ")
     .map((item) => item.trim())
     .filter(Boolean)
-    .map((item) => (item.startsWith("HEAD -> ") ? item.slice(8) : item))
-    .filter((item, index, all) => all.indexOf(item) === index)
-    .slice(0, 3);
+    .map((item) =>
+      item.startsWith("HEAD -> ")
+        ? { text: item.slice(8), head: true }
+        : { text: item, head: false },
+    )
+    .filter((item, index, all) => all.findIndex((other) => other.text === item.text) === index)
+    .slice(0, 4);
 }
 
 function CommitRow(props: { commit: Commit; onOpen: (commit: Commit) => void }) {
@@ -33,8 +43,12 @@ function CommitRow(props: { commit: Commit; onOpen: (commit: Commit) => void }) 
         <span class="git-history__meta">
           <span class="git-history__hash">{props.commit.short}</span>
           <span class="git-history__author">{props.commit.author}</span>
-          <For each={badges(props.commit.refs)}>
-            {(badge) => <span class="git-badge">{badge}</span>}
+          <For each={badges(props.commit)}>
+            {(badge) => (
+              <span class="git-badge" classList={{ "is-head": badge.head }}>
+                {badge.text}
+              </span>
+            )}
           </For>
         </span>
       </button>

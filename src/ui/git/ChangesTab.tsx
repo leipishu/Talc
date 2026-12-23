@@ -2,8 +2,9 @@ import { For, Show } from "solid-js";
 import { readInto } from "../../app/document";
 import { t } from "../../i18n";
 import type { GitChange } from "../../ipc";
-import type { Git } from "./useGit";
 import { Button } from "../kit/core/Button";
+import { OperationBanner } from "./OperationBanner";
+import type { Git } from "./useGit";
 
 function letter(code: string): string {
   if (code.includes("?")) return "U";
@@ -56,44 +57,64 @@ function Row(props: { change: GitChange; staged: boolean; git: Git }) {
   );
 }
 
-function MergeBar(props: { git: Git }) {
+function ConflictList(props: { git: Git }) {
   const files = () => props.git.conflicted();
 
   return (
-    <div class="git-merge">
-      <div class="git-merge__head">
-        <span class="git-merge__title">{t("git.conflicts", { n: files().length })}</span>
-        <button class="git-mini is-wide" onClick={() => props.git.abortMerge()}>
-          {t("git.abortMerge")}
-        </button>
+    <Show when={files().length > 0}>
+      <div class="git-merge">
+        <div class="git-merge__head">
+          <span class="git-merge__title">{t("git.conflicts", { n: files().length })}</span>
+        </div>
+        <p class="git-merge__hint">{t("git.conflictHint")}</p>
+        <For each={files()}>
+          {(file) => (
+            <div class="git-conflict">
+              <button
+                class="git-conflict__path"
+                title={file.path}
+                onClick={() => void readInto(file.path)}
+              >
+                {file.path}
+              </button>
+              <button class="git-mini is-wide" onClick={() => props.git.resolve(file.path, "ours")}>
+                {t("git.takeOurs")}
+              </button>
+              <button
+                class="git-mini is-wide"
+                onClick={() => props.git.resolve(file.path, "theirs")}
+              >
+                {t("git.takeTheirs")}
+              </button>
+              <button
+                class="git-mini is-wide"
+                title={t("git.takeBoth")}
+                onClick={() => props.git.resolve(file.path, "both")}
+              >
+                {t("git.takeBoth")}
+              </button>
+              <button
+                class="git-mini is-wide"
+                title={t("git.markResolved")}
+                onClick={() => props.git.resolve(file.path, "mark")}
+              >
+                ✓
+              </button>
+            </div>
+          )}
+        </For>
       </div>
-      <p class="git-merge__hint">{t("git.conflictHint")}</p>
-      <For each={files()}>
-        {(file) => (
-          <div class="git-conflict">
-            <button
-              class="git-conflict__path"
-              title={file.path}
-              onClick={() => void readInto(file.path)}
-            >
-              {file.path}
-            </button>
-            <button class="git-mini is-wide" onClick={() => props.git.resolve(file.path, "ours")}>
-              {t("git.takeOurs")}
-            </button>
-            <button class="git-mini is-wide" onClick={() => props.git.resolve(file.path, "theirs")}>
-              {t("git.takeTheirs")}
-            </button>
-          </div>
-        )}
-      </For>
-    </div>
+    </Show>
   );
 }
 
 function CommitForm(props: { git: Git }) {
   const count = () => props.git.changes().length;
-  const ready = () => !props.git.busy() && props.git.message().trim().length > 0 && count() > 0;
+  const ready = () => {
+    if (props.git.busy() || props.git.message().trim().length === 0) return false;
+    // 合并进行中即使工作区已干净（冲突全部暂存）也要能提交收尾
+    return count() > 0 || props.git.merging();
+  };
 
   return (
     <div class="git-form">
@@ -128,9 +149,8 @@ export function ChangesTab(props: { git: Git }) {
   return (
     <>
       <div class="git-scroll">
-        <Show when={props.git.merging() || props.git.conflicted().length > 0}>
-          <MergeBar git={props.git} />
-        </Show>
+        <OperationBanner git={props.git} />
+        <ConflictList git={props.git} />
 
         <Show when={props.git.staged().length > 0}>
           <div class="git-group">{t("git.staged")}</div>

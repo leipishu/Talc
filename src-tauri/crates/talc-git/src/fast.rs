@@ -14,15 +14,17 @@
 //!   splits on, and libgit2 reports flags rather than columns.
 //! * `diff.print` hands content lines *without* their `+`/`-`/space prefix.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use git2::{
-    BranchType, DiffFindOptions, DiffFormat, DiffOptions, Repository, Sort, Status, StatusOptions,
+    DiffFindOptions, DiffFormat, DiffOptions, Oid, Repository, Sort, Status, StatusOptions,
 };
 use talc_core::{codes, AppError, Result};
 
 use crate::diff_text::synth_untracked;
-use crate::{Branch, Change, Commit, RepoStatus};
+use crate::model::{Change, Commit, RefLabel, RepoStatus};
+use crate::repo::{operation, tracking};
 
 fn fail(err: git2::Error) -> AppError {
     AppError::new(codes::GIT_FAILED, err.message().to_string())
@@ -32,12 +34,8 @@ fn open(root: &Path) -> Result<Repository> {
     Repository::open(root).map_err(fail)
 }
 
-fn slash(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
-}
-
 /// `YYYY-MM-DD` in the commit's own timezone, matching `--date=short`.
-fn short_date(seconds: i64, offset_minutes: i32) -> String {
+pub(super) fn short_date(seconds: i64, offset_minutes: i32) -> String {
     let shifted = seconds + i64::from(offset_minutes) * 60;
     let days = shifted.div_euclid(86_400);
     // Howard Hinnant's civil_from_days, no chrono dependency for one format.
@@ -117,51 +115,9 @@ fn rename_paths(entry: &git2::StatusEntry<'_>, flags: Status) -> Option<(String,
     } else {
         None
     }?;
-    let new = delta.new_file().path().map(slash)?;
-    let old = delta.old_file().path().map(slash)?;
+    let new = delta.new_file().path().map(|path| path.to_string_lossy().replace('\\', "/"))?;
+    let old = delta.old_file().path().map(|path| path.to_string_lossy().replace('\\', "/"))?;
     Some((new, old))
-}
-
-/// Branch, upstream and divergence. Detached HEAD reports `HEAD`; a repository
-/// without commits reports the branch its HEAD points at.
-fn tracking(repo: &Repository) -> (String, String, u32, u32) {
-    let Ok(head) = repo.head() else {
-        let name = repo
-            .find_reference("HEAD")
-            .ok()
-            .and_then(|reference| {
-                reference
-                    .symbolic_target()
-                    .ok()
-                    .flatten()
-                    .map(str::to_string)
-            })
-            .and_then(|target| target.strip_prefix("refs/heads/").map(str::to_string))
-            .unwrap_or_else(|| "—".to_string());
-        return (name, String::new(), 0, 0);
-    };
-
-    if !head.is_branch() {
-        return ("HEAD".to_string(), String::new(), 0, 0);
-    }
-    let branch = head.shorthand().unwrap_or("HEAD").to_string();
-    let Ok(local) = repo.find_branch(&branch, BranchType::Local) else {
-        return (branch, String::new(), 0, 0);
-    };
-    let Ok(upstream) = local.upstream() else {
-        return (branch, String::new(), 0, 0);
-    };
-    let name = upstream.name().ok().flatten().unwrap_or("").to_string();
-
-    let mut ahead = 0;
-    let mut behind = 0;
-    if let (Some(local_id), Some(remote_id)) = (local.get().target(), upstream.get().target()) {
-        if let Ok((a, b)) = repo.graph_ahead_behind(local_id, remote_id) {
-            ahead = a as u32;
-            behind = b as u32;
-        }
-    }
-    (branch, name, ahead, behind)
 }
 
 pub fn status(root: &Path) -> Result<RepoStatus> {
@@ -200,85 +156,125 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
         });
     }
 
-    let (branch, upstream, ahead, behind) = tracking(&repo);
+    let track = tracking(&repo);
+    let operation = operation(&repo);
     let conflicted = changes.iter().filter(|change| change.conflicted).count() as u32;
+    let merging = operation
+        .as_ref()
+        .is_some_and(|state| state.kind == "merge");
     Ok(RepoStatus {
-        branch,
-        ahead,
-        behind,
+        branch: track.branch,
+        ahead: track.ahead,
+        behind: track.behind,
         changes,
-        upstream,
-        merging: repo.state() == git2::RepositoryState::Merge,
+        upstream: track.upstream,
+        merging,
         conflicted,
+        detached: track.detached,
+        operation,
     })
 }
 
-/// Short names for every ref that points at a commit, keyed by commit id.
-/// This is what `%D` prints in `git log`.
-fn ref_map(repo: &Repository) -> std::collections::HashMap<git2::Oid, Vec<String>> {
-    let mut out: std::collections::HashMap<git2::Oid, Vec<String>> =
-        std::collections::HashMap::new();
+fn label_rank(label: &RefLabel) -> u8 {
+    match label.kind.as_str() {
+        "head" => 0,
+        "local" => 1,
+        "remote" => 2,
+        _ => 3,
+    }
+}
 
-    if let Ok(head) = repo.head() {
-        if head.is_branch() {
-            if let (Some(target), Ok(name)) = (head.target(), head.shorthand()) {
-                out.entry(target)
-                    .or_default()
-                    .push(format!("HEAD -> {name}"));
-            }
+/// 每个提交上挂着的引用徽章（相当于 `%D`，但带类型与 HEAD 标记）。
+pub(super) fn ref_map(repo: &Repository) -> HashMap<Oid, Vec<RefLabel>> {
+    let mut out: HashMap<Oid, Vec<RefLabel>> = HashMap::new();
+    let head = repo.head().ok();
+    let head_branch = head
+        .as_ref()
+        .filter(|head| head.is_branch())
+        .and_then(|head| head.shorthand().ok().map(str::to_string));
+    let detached = head
+        .as_ref()
+        .filter(|head| !head.is_branch())
+        .and_then(|head| head.target());
+
+    if let Ok(references) = repo.references() {
+        for reference in references.flatten() {
+            let Ok(full) = reference.name() else { continue };
+            let (kind, name) = if let Some(rest) = full.strip_prefix("refs/heads/") {
+                ("local", rest.to_string())
+            } else if let Some(rest) = full.strip_prefix("refs/remotes/") {
+                if rest.ends_with("/HEAD") {
+                    continue;
+                }
+                ("remote", rest.to_string())
+            } else if let Some(rest) = full.strip_prefix("refs/tags/") {
+                ("tag", rest.to_string())
+            } else {
+                continue;
+            };
+            let Some(id) = reference.peel_to_commit().ok().map(|commit| commit.id()) else {
+                continue;
+            };
+            let is_head = kind == "local" && head_branch.as_deref() == Some(name.as_str());
+            out.entry(id).or_default().push(RefLabel {
+                name,
+                kind: kind.to_string(),
+                is_head,
+            });
         }
     }
-
-    let Ok(references) = repo.references() else {
-        return out;
-    };
-    for reference in references.flatten() {
-        let Ok(full) = reference.name() else {
-            continue;
-        };
-        let Some(id) = reference.peel_to_commit().ok().map(|commit| commit.id()) else {
-            continue;
-        };
-        let label = if let Some(rest) = full.strip_prefix("refs/heads/") {
-            rest.to_string()
-        } else if let Some(rest) = full.strip_prefix("refs/remotes/") {
-            rest.to_string()
-        } else if let Some(rest) = full.strip_prefix("refs/tags/") {
-            format!("tag: {rest}")
-        } else {
-            continue;
-        };
-        out.entry(id).or_default().push(label);
+    if let Some(id) = detached {
+        out.entry(id).or_default().push(RefLabel {
+            name: "HEAD".to_string(),
+            kind: "head".to_string(),
+            is_head: true,
+        });
+    }
+    for labels in out.values_mut() {
+        labels.sort_by(|a, b| {
+            label_rank(a)
+                .cmp(&label_rank(b))
+                .then_with(|| a.name.cmp(&b.name))
+        });
     }
     out
 }
 
-fn commit_row(
+/// `labels` → `%D` 风格的展示串：`HEAD -> main, origin/main, tag: v1`。
+fn labels_text(labels: &[RefLabel]) -> String {
+    labels
+        .iter()
+        .map(|label| {
+            if label.kind == "tag" {
+                format!("tag: {}", label.name)
+            } else if label.is_head && label.kind == "local" {
+                format!("HEAD -> {}", label.name)
+            } else {
+                label.name.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(super) fn commit_row(
     repo: &Repository,
     commit: &git2::Commit<'_>,
-    refs: &std::collections::HashMap<git2::Oid, Vec<String>>,
+    refs: &HashMap<Oid, Vec<RefLabel>>,
 ) -> Commit {
     let id = commit.id();
-    let short = repo
-        .find_object(id, None)
-        .and_then(|object| object.short_id())
-        .ok()
-        .and_then(|buf| buf.as_str().ok().map(str::to_string))
-        .unwrap_or_else(|| id.to_string()[..7].to_string());
-
+    let labels = refs.get(&id).cloned().unwrap_or_default();
     let time = commit.time();
     Commit {
         hash: id.to_string(),
-        short,
+        short: crate::repo::short_oid(repo, id),
         author: commit.author().name().unwrap_or("").to_string(),
         date: short_date(time.seconds(), time.offset_minutes()),
         time: time.seconds(),
         subject: commit.summary().ok().flatten().unwrap_or("").to_string(),
-        refs: refs
-            .get(&id)
-            .map(|list| list.join(", "))
-            .unwrap_or_default(),
+        refs: labels_text(&labels),
         parents: commit.parent_ids().map(|id| id.to_string()).collect(),
+        labels,
     }
 }
 
@@ -309,63 +305,6 @@ pub fn log(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
     Ok(out)
 }
 
-pub fn branches(root: &Path) -> Result<Vec<Branch>> {
-    let repo = open(root)?;
-    let current = repo
-        .head()
-        .ok()
-        .filter(|head| head.is_branch())
-        .and_then(|head| head.shorthand().ok().map(str::to_string));
-
-    let mut out: Vec<(i64, Branch)> = Vec::new();
-    let Ok(references) = repo.references() else {
-        return Ok(Vec::new());
-    };
-    for reference in references.flatten() {
-        let Ok(full) = reference.name() else {
-            continue;
-        };
-        let remote = full.starts_with("refs/remotes/");
-        if !remote && !full.starts_with("refs/heads/") {
-            continue;
-        }
-        let short = full
-            .strip_prefix("refs/heads/")
-            .or_else(|| full.strip_prefix("refs/remotes/"))
-            .unwrap_or(full);
-        if short.ends_with("/HEAD") || short == "HEAD" {
-            continue;
-        }
-        let Ok(commit) = reference.peel_to_commit() else {
-            continue;
-        };
-        let time = commit.time();
-        let upstream = if remote {
-            String::new()
-        } else {
-            repo.find_branch(short, BranchType::Local)
-                .and_then(|branch| branch.upstream())
-                .ok()
-                .and_then(|branch| branch.name().ok().flatten().map(str::to_string))
-                .unwrap_or_default()
-        };
-        out.push((
-            time.seconds(),
-            Branch {
-                name: short.to_string(),
-                short: commit.id().to_string()[..7].to_string(),
-                date: short_date(time.seconds(), time.offset_minutes()),
-                subject: commit.summary().ok().flatten().unwrap_or("").to_string(),
-                current: !remote && current.as_deref() == Some(short),
-                remote,
-                upstream,
-            },
-        ));
-    }
-    out.sort_by_key(|a| std::cmp::Reverse(a.0));
-    Ok(out.into_iter().map(|(_, branch)| branch).collect())
-}
-
 fn options(path: Option<&str>) -> DiffOptions {
     let mut opts = DiffOptions::new();
     opts.context_lines(3)
@@ -378,7 +317,7 @@ fn options(path: Option<&str>) -> DiffOptions {
     opts
 }
 
-fn render(mut diff: git2::Diff<'_>) -> Result<String> {
+pub(super) fn render_diff(mut diff: git2::Diff<'_>) -> Result<String> {
     let mut find = DiffFindOptions::new();
     find.renames(true);
     let _ = diff.find_similar(Some(&mut find));
@@ -421,7 +360,7 @@ pub fn diff(root: &Path, path: Option<&str>, staged: bool, commit: Option<&str>)
     }
     .map_err(fail)?;
 
-    let text = render(raw)?;
+    let text = render_diff(raw)?;
     if text.trim().is_empty() {
         if let (None, Some(target)) = (commit, path) {
             // 干净文件、已全部暂存的文件 diff 也是空的：只有真正未跟踪的文件

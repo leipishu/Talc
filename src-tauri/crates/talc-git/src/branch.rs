@@ -1,130 +1,347 @@
-//! 分支、检出、合并与冲突处理。
+//! 分支、检出、合并、变基、拣选、还原、进行中操作与冲突处理。
 
 use std::path::Path;
 
+use git2::BranchType;
 use talc_core::{codes, AppError, Result};
 
-use crate::exec::{failure, run, run_z, spawn};
-use crate::fast;
-use crate::model::{Branch, MergeOutcome};
-
-pub fn branches(root: &Path) -> Result<Vec<Branch>> {
-    fast::branches(root).or_else(|_| branches_cli(root))
-}
-
-// ── branches, checkout, merge ─────────────────────────────────────────────
-
-fn branches_cli(root: &Path) -> Result<Vec<Branch>> {
-    let raw = run(
-        root,
-        &[
-            "for-each-ref",
-            "--sort=-committerdate",
-            "--format=%(refname)%1f%(refname:short)%1f%(objectname:short)%1f%(committerdate:short)%1f%(contents:subject)%1f%(HEAD)%1f%(upstream:short)",
-            "refs/heads",
-            "refs/remotes",
-        ],
-    )?;
-
-    let mut out = Vec::new();
-    for line in raw.lines() {
-        let mut fields = line.split('\u{1f}');
-        let full_ref = fields.next().unwrap_or("");
-        let name = fields.next().unwrap_or("").to_string();
-        if name.is_empty() || name.ends_with("/HEAD") {
-            continue;
-        }
-        let short = fields.next().unwrap_or("").to_string();
-        let date = fields.next().unwrap_or("").to_string();
-        let subject = fields.next().unwrap_or("").to_string();
-        let current = fields.next().unwrap_or("") == "*";
-        let upstream = fields.next().unwrap_or("").to_string();
-        out.push(Branch {
-            remote: full_ref.starts_with("refs/remotes/"),
-            name,
-            short,
-            date,
-            subject,
-            current,
-            upstream,
-        });
-    }
-    Ok(out)
-}
-
-pub fn checkout(root: &Path, reference: &str) -> Result<()> {
-    run(root, &["checkout", reference]).map(|_| ())
-}
-
-pub fn create_branch(root: &Path, name: &str) -> Result<()> {
-    run(root, &["checkout", "-b", name]).map(|_| ())
-}
-
-pub fn fetch(root: &Path) -> Result<()> {
-    run(root, &["fetch", "--all", "--prune"]).map(|_| ())
-}
+use crate::exec::{exclusive, rev_parse, run, run_z, spawn, valid_branch, valid_refspec};
+use crate::model::GitOutcome;
+use crate::outcome::{self, blocked, finish};
 
 pub(super) fn conflicted_paths(root: &Path) -> Vec<String> {
     run_z(root, &["diff", "--name-only", "--diff-filter=U", "-z"]).unwrap_or_default()
 }
 
-/// `git merge`, classified. A conflict is not an error: the panel has to show
-/// the affected files, so it comes back as a normal outcome.
-pub fn merge(root: &Path, reference: &str) -> Result<MergeOutcome> {
-    let before = rev_parse(root, "HEAD").unwrap_or_default();
-    let output = spawn(root, &["merge", "--no-edit", reference])?;
-    let message = String::from_utf8_lossy(&output.stdout).trim().to_string();
+fn combined_text(output: &std::process::Output) -> String {
+    outcome::combined(output)
+}
+
+/// 切到某个引用。`allow_stash` 为真时先自动暂存再切换（界面在用户确认后传 true）。
+///
+/// 远程分支（`origin/feat`）在没有同名本地分支时创建追踪分支；
+/// 工作区改动会挡路且未允许暂存时返回 `blocked(git.local_changes)`。
+pub fn checkout(root: &Path, reference: &str, allow_stash: bool) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(reference)?;
+    let repo = crate::repo::open(root)?;
+    let before = rev_parse(root, "HEAD");
+    let local_exists = repo.find_branch(reference, BranchType::Local).is_ok();
+    let remote_exists = !local_exists && repo.find_branch(reference, BranchType::Remote).is_ok();
+
+    let mut stashed = false;
+    if allow_stash {
+        let dirty = crate::status::status(root)
+            .map(|status| !status.changes.is_empty())
+            .unwrap_or(false);
+        if dirty {
+            let stash = spawn(root, &["stash", "push", "-m", "talc: 切换前自动暂存"])?;
+            if !stash.status.success() {
+                return Ok(outcome::from_output(&stash));
+            }
+            stashed = true;
+        }
+    }
+
+    let local_name = reference
+        .split_once('/')
+        .map(|(_, rest)| rest.to_string())
+        .unwrap_or_else(|| reference.to_string());
+    let output = if remote_exists {
+        spawn(
+            root,
+            &["checkout", "-b", &local_name, "--track", reference],
+        )?
+    } else {
+        spawn(root, &["checkout", reference])?
+    };
 
     if output.status.success() {
-        let after = rev_parse(root, "HEAD").unwrap_or_default();
-        let kind = if message.contains("Already up to date") {
-            "up-to-date"
-        } else if message.contains("Fast-forward") {
-            "fast-forward"
-        } else if before == after {
-            "up-to-date"
-        } else {
-            "merged"
+        return Ok(finish(
+            root,
+            before.as_deref(),
+            &output,
+            &combined_text(&output),
+        ));
+    }
+
+    if stashed {
+        let _ = spawn(root, &["stash", "pop"]);
+    }
+    let text = combined_text(&output);
+    let blocked_by_changes = text.contains("would be overwritten")
+        || text.contains("local changes to the following files")
+        || text.contains("Please commit your changes or stash them");
+    if blocked_by_changes && !allow_stash {
+        let files = crate::status::status(root)
+            .map(|status| status.changes.into_iter().map(|change| change.path).collect())
+            .unwrap_or_default();
+        return Ok(blocked(
+            codes::GIT_LOCAL_CHANGES,
+            "git.hintLocalChanges",
+            files,
+        ));
+    }
+    Ok(finish(root, before.as_deref(), &output, ""))
+}
+
+pub fn create_branch(
+    root: &Path,
+    name: &str,
+    start_point: Option<&str>,
+    checkout: bool,
+) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    let name = name.trim();
+    valid_branch(root, name)?;
+    if let Some(start) = start_point {
+        if !start.trim().is_empty() {
+            valid_refspec(start)?;
+        }
+    }
+    let start = start_point.map(str::trim).filter(|value| !value.is_empty());
+    let before = rev_parse(root, "HEAD");
+    let mut args: Vec<&str> = if checkout {
+        vec!["checkout", "-b", name]
+    } else {
+        vec!["branch", name]
+    };
+    if let Some(start) = start {
+        args.push(start);
+    }
+    let output = spawn(root, &args)?;
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
+}
+
+pub fn rename_branch(root: &Path, old: &str, new: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(old)?;
+    valid_branch(root, new)?;
+    let before = rev_parse(root, "HEAD");
+    let output = spawn(root, &["branch", "-m", old, new.trim()])?;
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
+}
+
+/// 删除分支。本地未合并时先返回 `blocked(git.branch_unmerged)`，界面确认后传 `force = true`。
+pub fn delete_branch(root: &Path, name: &str, remote: bool, force: bool) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(name)?;
+    let before = rev_parse(root, "HEAD");
+    let output = if remote {
+        let Some((remote_name, branch)) = name.split_once('/') else {
+            return Err(AppError::new(
+                codes::GIT_BAD_NAME,
+                format!("bad remote branch: {name}"),
+            ));
         };
-        return Ok(MergeOutcome {
-            kind: kind.to_string(),
-            conflicts: Vec::new(),
-            message,
-        });
+        crate::exec::valid_remote(remote_name)?;
+        spawn(root, &["push", remote_name, "--delete", branch])?
+    } else if force {
+        spawn(root, &["branch", "-D", name])?
+    } else {
+        spawn(root, &["branch", "-d", name])?
+    };
+    if !output.status.success() && !remote && !force {
+        let text = combined_text(&output);
+        if text.contains("not fully merged") {
+            return Ok(blocked(
+                codes::GIT_BRANCH_UNMERGED,
+                "git.hintBranchUnmerged",
+                Vec::new(),
+            ));
+        }
     }
-
-    let conflicts = conflicted_paths(root);
-    if !conflicts.is_empty() {
-        return Ok(MergeOutcome {
-            kind: "conflict".to_string(),
-            conflicts,
-            message,
-        });
-    }
-
-    Err(failure(&output))
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
 }
 
-pub fn merge_abort(root: &Path) -> Result<()> {
-    run(root, &["merge", "--abort"]).map(|_| ())
+pub fn set_upstream(root: &Path, name: &str, upstream: Option<&str>) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(name)?;
+    let before = rev_parse(root, "HEAD");
+    let output = match upstream {
+        Some(upstream) if !upstream.trim().is_empty() => {
+            valid_refspec(upstream)?;
+            let flag = format!("--set-upstream-to={}", upstream.trim());
+            spawn(root, &["branch", &flag, name])?
+        }
+        _ => spawn(root, &["branch", "--unset-upstream", name])?,
+    };
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
 }
 
-/// Take one side of a conflicted file and stage it.
-pub fn resolve(root: &Path, path: &str, side: &str) -> Result<()> {
-    let flag = match side {
-        "ours" => "--ours",
-        "theirs" => "--theirs",
+pub fn merge(root: &Path, reference: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(reference)?;
+    let before = rev_parse(root, "HEAD");
+    let output = spawn(root, &["merge", "--no-edit", reference])?;
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
+}
+
+pub fn rebase(root: &Path, onto: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(onto)?;
+    let before = rev_parse(root, "HEAD");
+    let output = spawn(root, &["rebase", onto])?;
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
+}
+
+pub fn cherry_pick(root: &Path, hash: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(hash)?;
+    let before = rev_parse(root, "HEAD");
+    let output = spawn(root, &["cherry-pick", hash])?;
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
+}
+
+pub fn revert(root: &Path, hash: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    valid_refspec(hash)?;
+    let before = rev_parse(root, "HEAD");
+    let output = spawn(root, &["revert", "--no-edit", hash])?;
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
+}
+
+/// 继续 / 跳过 / 中止进行中的操作。没有进行中的操作时返回 `failed`。
+pub fn operation(root: &Path, action: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    let repo = crate::repo::open(root)?;
+    let Some(state) = crate::repo::operation(&repo) else {
+        return Ok(outcome::failed(
+            codes::GIT_FAILED,
+            "",
+            "no operation in progress",
+        ));
+    };
+    let command = match state.kind.as_str() {
+        "merge" => "merge",
+        "rebase" => "rebase",
+        "cherry-pick" => "cherry-pick",
+        "revert" => "revert",
         other => {
             return Err(AppError::new(
-                codes::GIT_BAD_SIDE,
-                format!("unknown resolution side: {other}"),
+                codes::GIT_FAILED,
+                format!("unknown operation: {other}"),
             ))
         }
     };
-    run(root, &["checkout", flag, "--", path])?;
-    run(root, &["add", "--", path]).map(|_| ())
+    let flag = match action {
+        "continue" => "--continue",
+        "abort" => "--abort",
+        "skip" if state.kind != "merge" => "--skip",
+        other => {
+            return Err(AppError::new(
+                codes::GIT_BAD_SIDE,
+                format!("unknown action: {other}"),
+            ))
+        }
+    };
+    let before = rev_parse(root, "HEAD");
+    // 合并与拣选/还原的 continue 本质是完成一次提交：`commit --no-edit` 直接用现成的提交信息，
+    // 不拉起编辑器，也不依赖 shell（无控制台的 GUI 进程里拉起编辑器最容易出意外）。
+    let output = match (state.kind.as_str(), action) {
+        ("merge" | "cherry-pick" | "revert", "continue") => {
+            spawn(root, &["commit", "--no-edit"])?
+        }
+        _ => spawn(root, &["-c", "core.editor=true", command, flag])?,
+    };
+    Ok(finish(
+        root,
+        before.as_deref(),
+        &output,
+        &combined_text(&output),
+    ))
 }
 
-pub(super) fn rev_parse(root: &Path, reference: &str) -> Result<String> {
-    Ok(run(root, &["rev-parse", reference])?.trim().to_string())
+/// 冲突处理：`ours` / `theirs` 取一边，`both` 两侧内容按当前→传入顺序拼接，
+/// `mark` 只把已手动改好的文件标记为已解决（暂存）。
+pub fn resolve(root: &Path, path: &str, side: &str) -> Result<GitOutcome> {
+    let _guard = exclusive();
+    crate::exec::valid_path(path)?;
+    let before = rev_parse(root, "HEAD");
+    match side {
+        "ours" | "theirs" => {
+            let flag = if side == "ours" { "--ours" } else { "--theirs" };
+            run(root, &["checkout", flag, "--", path])?;
+            let output = spawn(root, &["add", "--", path])?;
+            Ok(finish(root, before.as_deref(), &output, ""))
+        }
+        "both" => {
+            let workdir = crate::repo::workdir(&crate::repo::open(root)?)?;
+            let full = workdir.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
+            let ours = spawn(root, &["show", &format!(":2:{path}")])?;
+            let theirs = spawn(root, &["show", &format!(":3:{path}")])?;
+            let mut merged = Vec::new();
+            if ours.status.success() {
+                merged.extend_from_slice(&ours.stdout);
+                if !merged.ends_with(b"\n") {
+                    merged.push(b'\n');
+                }
+            }
+            if theirs.status.success() {
+                merged.extend_from_slice(&theirs.stdout);
+            }
+            if merged.is_empty() {
+                return Ok(outcome::failed(
+                    codes::GIT_FAILED,
+                    "",
+                    "no conflict stages found",
+                ));
+            }
+            if let Some(parent) = full.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            std::fs::write(&full, merged)
+                .map_err(|err| AppError::io(codes::FILE_UNWRITABLE, &err))?;
+            let output = spawn(root, &["add", "--", path])?;
+            Ok(finish(root, before.as_deref(), &output, ""))
+        }
+        "mark" => {
+            let output = spawn(root, &["add", "--", path])?;
+            Ok(finish(root, before.as_deref(), &output, ""))
+        }
+        other => Err(AppError::new(
+            codes::GIT_BAD_SIDE,
+            format!("unknown resolution side: {other}"),
+        )),
+    }
 }

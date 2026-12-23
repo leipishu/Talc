@@ -1,160 +1,73 @@
-import { createEffect, createSignal, on } from "solid-js";
 import { useMode } from "../../app/modes/context";
-import { gitRev } from "../../app/store";
+import { gitInfoOf, gitRefsOf, gitStatusOf, refreshGitAll } from "../../app/gitState";
+import { createBranchActions } from "./actions/branches";
+import { createChangeActions } from "./actions/changes";
+import { createCommitActions } from "./actions/commit";
+import { createRemoteActions, createSheetActions } from "./actions/sheets";
 import {
-  gitBranches,
-  gitLog,
-  gitSnapshot,
-  isDesktop,
-  type Branch,
-  type Commit,
-  type RepoStatus,
-} from "../../ipc";
-import { createSheetActions } from "./gitActions";
-import { createRunner } from "./gitRun";
-import { createTasks } from "./gitTasks";
-import type { SheetState } from "./DiffView";
+  branchesOf,
+  busy,
+  changesOf,
+  conflictedOf,
+  exhausted,
+  identityOpen,
+  loadMoreLog,
+  log,
+  message,
+  more,
+  outputOpen,
+  repoOperation,
+  setIdentityOpen,
+  setMessage,
+  setOutputOpen,
+  sheet,
+  stagedOf,
+  startLogSync,
+  unstagedOf,
+} from "./state";
 
 export type Tab = "changes" | "history" | "branches";
 
-/** 一页历史。滚动到底部时按同样的条数往后取。 */
-export const PAGE = 60;
+export { PAGE } from "./state";
 
-/** 未跟踪文件两列都是 `?`，它不属于"已暂存"。 */
-function isStaged(staged: string): boolean {
-  return staged !== "" && staged !== "?";
-}
-
-/** 状态 + 首页历史。刷新请求会合并：进行中再来一次，只补跑一次。 */
-function createFeed(root: () => string | null) {
-  const [status, setStatus] = createSignal<RepoStatus | null>(null);
-  const [log, setLog] = createSignal<Commit[]>([]);
-  const [more, setMore] = createSignal(false);
-  const [exhausted, setExhausted] = createSignal(false);
-  let inFlight = false;
-  let queued = false;
-
-  const refresh = async (): Promise<void> => {
-    const target = root();
-    if (!isDesktop || !target) {
-      setStatus(null);
-      setLog([]);
-      return;
-    }
-    if (inFlight) {
-      queued = true;
-      return;
-    }
-    inFlight = true;
-    try {
-      const snapshot = await gitSnapshot(target, PAGE);
-      setStatus(snapshot.status);
-      setLog(snapshot.log);
-      setExhausted(snapshot.log.length < PAGE);
-    } catch {
-      setStatus(null);
-    } finally {
-      inFlight = false;
-      if (queued) {
-        queued = false;
-        void refresh();
-      }
-    }
-  };
-
-  const loadMore = async (): Promise<void> => {
-    const target = root();
-    if (!target || more() || exhausted()) return;
-    setMore(true);
-    try {
-      const next = await gitLog(target, PAGE, log().length);
-      if (next.length < PAGE) setExhausted(true);
-      setLog((previous) => [...previous, ...next]);
-    } catch {
-      setExhausted(true);
-    } finally {
-      setMore(false);
-    }
-  };
-
-  return { status, log, more, exhausted, refresh, loadMore };
-}
-
-/** 分支列表：只在切到分支页时取一次。 */
-function createBranches(root: () => string | null, tab: () => Tab) {
-  const [branches, setBranches] = createSignal<Branch[]>([]);
-
-  const loadBranches = async (): Promise<void> => {
-    const target = root();
-    if (!target) return;
-    try {
-      setBranches(await gitBranches(target));
-    } catch {
-      setBranches([]);
-    }
-  };
-
-  createEffect(
-    on(tab, (current) => {
-      if (current === "branches") void loadBranches();
-    }),
-  );
-
-  return { branches, loadBranches };
-}
-
-export function useGit(tab: () => Tab) {
+/** Git 面板的门面：把仓库状态、历史分页与各动作工厂拼成一个对象。
+ *  组件只认它，不直接碰 IPC，也不各自维护状态。 */
+export function useGit() {
   const ctx = useMode();
   const root = () => ctx.session.root;
-
-  const feed = createFeed(root);
-  const { branches, loadBranches } = createBranches(root, tab);
-  const [sheet, setSheet] = createSignal<SheetState | null>(null);
-  const [busy, setBusy] = createSignal(false);
-  const [message, setMessage] = createSignal("");
-
-  // 仓库变化、存盘、提交、切分支都会 bump 全局计数，这里只认这一个来源
-  createEffect(
-    on(
-      () => [root(), gitRev()] as const,
-      () => void feed.refresh(),
-      { defer: false },
-    ),
-  );
-
-  const changes = () => feed.status()?.changes ?? [];
-  const staged = () => changes().filter((change) => isStaged(change.staged));
-
-  const deps = {
-    root,
-    busy,
-    setBusy,
-    sheet,
-    setSheet,
-    changes,
-    staged,
-    message,
-    setMessage,
-    loadBranches,
-  };
-  const runner = createRunner(deps);
+  startLogSync(root);
 
   return {
     root,
+    info: gitInfoOf,
+    status: gitStatusOf,
+    refs: gitRefsOf,
     sheet,
     busy,
     message,
     setMessage,
-    changes,
-    staged,
-    ...feed,
-    branches,
-    loadBranches,
-    unstaged: () => changes().filter((change) => change.worktree !== "" || change.code === "??"),
-    conflicted: () => changes().filter((change) => change.conflicted),
-    merging: () => feed.status()?.merging === true,
-    ...createSheetActions(deps, runner),
-    ...createTasks(deps, runner),
+    identityOpen,
+    setIdentityOpen,
+    outputOpen,
+    setOutputOpen,
+    changes: changesOf,
+    staged: stagedOf,
+    unstaged: unstagedOf,
+    conflicted: conflictedOf,
+    merging: () => gitStatusOf()?.merging === true,
+    repoOperation,
+    branches: branchesOf,
+    log,
+    more,
+    exhausted,
+    loadMore: () => loadMoreLog(root()),
+    refresh: () => void refreshGitAll(),
+    loadBranches: () => refreshGitAll(),
+    ...createChangeActions(root),
+    ...createCommitActions(root),
+    ...createBranchActions(root),
+    ...createSheetActions(root),
+    ...createRemoteActions(root),
   };
 }
 

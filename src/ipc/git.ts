@@ -2,9 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import type { RepoStatus } from "./bindings/RepoStatus";
 import type { Commit } from "./bindings/Commit";
 import type { GitSnapshot as Snapshot } from "./bindings/GitSnapshot";
-import type { Branch } from "./bindings/Branch";
+import type { RefSnapshot } from "./bindings/RefSnapshot";
+import type { RepoInfo } from "./bindings/RepoInfo";
+import type { Identity } from "./bindings/Identity";
 import type { CommitDetail } from "./bindings/CommitDetail";
-import type { MergeOutcome } from "./bindings/MergeOutcome";
+import type { GitOutcome } from "./bindings/GitOutcome";
 import type { Diff as StructuredDiff } from "./bindings/Diff";
 import { requireDesktop } from "./desktop";
 
@@ -16,13 +18,27 @@ export type { Commit } from "./bindings/Commit";
 
 export type { GitSnapshot as Snapshot } from "./bindings/GitSnapshot";
 
-export type { Branch } from "./bindings/Branch";
+export type { RefInfo } from "./bindings/RefInfo";
+
+export type { RefSnapshot } from "./bindings/RefSnapshot";
+
+export type { RemoteInfo } from "./bindings/RemoteInfo";
+
+export type { StashInfo } from "./bindings/StashInfo";
+
+export type { RepoInfo } from "./bindings/RepoInfo";
+
+export type { Identity } from "./bindings/Identity";
+
+export type { OperationState } from "./bindings/OperationState";
+
+export type { RefLabel } from "./bindings/RefLabel";
+
+export type { GitOutcome } from "./bindings/GitOutcome";
 
 export type { FileStat } from "./bindings/FileStat";
 
 export type { CommitDetail } from "./bindings/CommitDetail";
-
-export type { MergeOutcome } from "./bindings/MergeOutcome";
 
 export type { DiffLine } from "./bindings/DiffLine";
 
@@ -31,6 +47,13 @@ export type { Hunk as DiffHunk } from "./bindings/Hunk";
 export type { FileDiff as DiffFile } from "./bindings/FileDiff";
 
 export type { Diff as StructuredDiff } from "./bindings/Diff";
+
+// ── queries ───────────────────────────────────────────────────────────────
+
+export async function gitRepoInfo(path: string): Promise<RepoInfo> {
+  requireDesktop();
+  return invoke<RepoInfo>("git_repo_info", { path });
+}
 
 export async function gitStatus(path: string): Promise<RepoStatus> {
   requireDesktop();
@@ -44,7 +67,7 @@ export async function ignoreTalc(root: string): Promise<boolean> {
   return invoke<boolean>("git_ignore_talc", { root });
 }
 
-/** 面板首屏：状态 + 第一页历史，一次 IPC。 */
+/** 启动台首屏：状态 + 第一页历史，一次 IPC。 */
 export async function gitSnapshot(path: string, limit = 60): Promise<Snapshot> {
   requireDesktop();
   return invoke<Snapshot>("git_snapshot", { path, limit });
@@ -53,6 +76,12 @@ export async function gitSnapshot(path: string, limit = 60): Promise<Snapshot> {
 export async function gitLog(path: string, limit = 60, skip = 0): Promise<Commit[]> {
   requireDesktop();
   return invoke<Commit[]>("git_log", { path, limit, skip });
+}
+
+/** 分支 / 远程 / 标签 / 暂存的完整快照。 */
+export async function gitRefs(path: string): Promise<RefSnapshot> {
+  requireDesktop();
+  return invoke<RefSnapshot>("git_refs", { path });
 }
 
 /** 结构化 diff：行号与 hunk 边界由 Rust 解析，前端只负责排版。 */
@@ -78,70 +107,104 @@ export async function gitCommitDetail(path: string, hash: string): Promise<Commi
   return invoke<CommitDetail>("git_commit_detail", { path, hash });
 }
 
-export async function gitBranches(path: string): Promise<Branch[]> {
+export async function gitIdentity(path: string): Promise<Identity | null> {
   requireDesktop();
-  return invoke<Branch[]>("git_branches", { path });
+  return invoke<Identity | null>("git_identity", { path });
 }
 
-export async function gitCheckout(path: string, reference: string): Promise<void> {
+/** 开始监听仓库的 `.git` 目录：终端里的 checkout / commit / fetch 也会让面板刷新。 */
+export async function gitWatch(path: string): Promise<boolean> {
   requireDesktop();
-  await invoke("git_checkout", { path, reference });
+  return invoke<boolean>("git_watch", { path });
 }
 
-export async function gitCreateBranch(path: string, name: string): Promise<void> {
+// ── staging & commits ─────────────────────────────────────────────────────
+
+export async function gitStage(path: string, files: string[]): Promise<GitOutcome> {
   requireDesktop();
-  await invoke("git_create_branch", { path, name });
+  return invoke<GitOutcome>("git_stage", { path, files });
 }
 
-export async function gitFetch(path: string): Promise<void> {
+export async function gitUnstage(path: string, files: string[]): Promise<GitOutcome> {
   requireDesktop();
-  await invoke("git_fetch", { path });
+  return invoke<GitOutcome>("git_unstage", { path, files });
 }
 
-export async function gitMerge(path: string, reference: string): Promise<MergeOutcome> {
+export async function gitDiscard(path: string, files: string[]): Promise<GitOutcome> {
   requireDesktop();
-  return invoke<MergeOutcome>("git_merge", { path, reference });
-}
-
-export async function gitMergeAbort(path: string): Promise<void> {
-  requireDesktop();
-  await invoke("git_merge_abort", { path });
-}
-
-export async function gitResolve(
-  path: string,
-  file: string,
-  side: "ours" | "theirs",
-): Promise<void> {
-  requireDesktop();
-  await invoke("git_resolve", { path, file, side });
-}
-
-export async function gitStage(path: string, files: string[]): Promise<void> {
-  requireDesktop();
-  await invoke("git_stage", { path, files });
-}
-
-export async function gitUnstage(path: string, files: string[]): Promise<void> {
-  requireDesktop();
-  await invoke("git_unstage", { path, files });
-}
-
-export async function gitDiscard(path: string, files: string[]): Promise<void> {
-  requireDesktop();
-  await invoke("git_discard", { path, files });
+  return invoke<GitOutcome>("git_discard", { path, files });
 }
 
 export async function gitCommit(
   path: string,
   message: string,
-  files: string[] = [],
-): Promise<void> {
+  amend = false,
+  stageAll = false,
+): Promise<GitOutcome> {
   requireDesktop();
-  await invoke("git_commit", { path, message, files });
+  return invoke<GitOutcome>("git_commit", { path, message, amend, stageAll });
 }
 
-export async function gitPush(path: string): Promise<void> {
+// ── branches & history operations ─────────────────────────────────────────
+
+export async function gitCheckout(
+  path: string,
+  reference: string,
+  allowStash = false,
+): Promise<GitOutcome> {
   requireDesktop();
-  await invoke("git_push", { path });
+  return invoke<GitOutcome>("git_checkout", { path, reference, allowStash });
+}
+
+export async function gitCreateBranch(
+  path: string,
+  name: string,
+  startPoint: string | null = null,
+  checkout = true,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_create_branch", { path, name, startPoint, checkout });
+}
+
+export async function gitMerge(path: string, reference: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_merge", { path, reference });
+}
+
+export async function gitOperation(path: string, action: string): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_operation", { path, action });
+}
+
+export async function gitResolve(
+  path: string,
+  file: string,
+  side: "ours" | "theirs" | "both" | "mark",
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_resolve", { path, file, side });
+}
+
+export async function gitPush(path: string, force = false): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_push", { path, force });
+}
+
+export async function gitFetch(
+  path: string,
+  remote: string | null = null,
+  prune = false,
+): Promise<GitOutcome> {
+  requireDesktop();
+  return invoke<GitOutcome>("git_fetch", { path, remote, prune });
+}
+
+export async function gitIdentitySet(
+  path: string,
+  name: string,
+  email: string,
+  global: boolean,
+): Promise<void> {
+  requireDesktop();
+  await invoke("git_identity_set", { path, name, email, global });
 }

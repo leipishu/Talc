@@ -1,44 +1,72 @@
 //! Git integration.
 //!
-//! Reads (status, history, diffs, commit detail) go through libgit2 in-process:
-//! spawning `git` costs 45–55 ms on Windows before it does any work, and the
-//! panel asks for a snapshot after every save. Writes and network operations
-//! still go through the system binary, which keeps credential helpers, hooks,
-//! SSH agents, LFS and `insteadOf` working exactly as the user configured them.
-//! See docs/adr/0003-git-strategy.md and docs/adr/0009-git-read-path.md.
+//! Reads (status, refs, graph, compare, diffs, commit detail) go through libgit2
+//! in-process: spawning `git` costs 45–55 ms on Windows before it does any work,
+//! and the panel asks for a snapshot after every save. Writes and network
+//! operations still go through the system binary, which keeps credential helpers,
+//! hooks, SSH agents, LFS and `insteadOf` working exactly as the user configured
+//! them. See docs/adr/0003-git-strategy.md and docs/adr/0009-git-read-path.md.
 //!
-//! `git log` output only changes when HEAD moves, so it is cached against the
-//! mtime of `.git/HEAD` — opening the history tab a second time does no work.
+//! `git log` output and the commit graph only change when refs move, so they are
+//! cached against a fingerprint of HEAD plus every ref — not the mtime of
+//! `.git/HEAD`, which misses branch creation, fetches and tags.
 //!
-//! 文件按职责拆开：`model` 数据类型、`exec` 进程封装、`status` / `history` /
-//! `branch` / `write` 四组命令、`diff_text` 文本 diff 与提交详情、`baseline`
-//! 编辑器行标要的那份 index 文本。
-//! 读路径一律「先 libgit2，失败再回落到 porcelain 解析」。
+//! 模块划分（每个文件都在 400 行以内）：
+//! * `model` 跨 IPC 数据类型；`outcome` 写操作结果与失败分类；
+//! * `repo` 仓库发现、跟踪关系、操作状态、身份、引用指纹；
+//! * `refs` 引用快照与比较；`graph` 提交图（lane 状态机 + 快照缓存）；
+//! * `status` / `history` / `diff_text` / `diff` / `baseline` 读路径；
+//! * `write` / `branch` / `remote` / `stash` / `tag` 写路径（系统 git）；
+//! * `watch` `.git` 目录监听；`ignore` 忽略 `.talc/`。
 
-pub mod diff;
 mod fast;
 mod ignore;
 
 mod baseline;
 mod branch;
+mod diff;
 mod diff_text;
 mod exec;
+mod graph;
 mod history;
 mod model;
+mod outcome;
+mod refs;
+mod remote;
+mod repo;
+mod stash;
 mod status;
+mod tag;
+mod watch;
 mod write;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_graph;
+#[cfg(test)]
+mod tests_ops;
 
 pub use baseline::file_baseline;
-pub use branch::{branches, checkout, create_branch, fetch, merge, merge_abort, resolve};
+pub use branch::{
+    checkout, cherry_pick, create_branch, delete_branch, merge, operation, rebase, rename_branch,
+    resolve, revert, set_upstream,
+};
 pub use diff::Diff;
 pub use diff_text::{diff, diff_parsed};
+pub use graph::page as graph_page;
 pub use history::{commit_detail, log, log_cached, snapshot};
 pub use ignore::ensure_talc_ignored;
 pub use model::{
-    Branch, Change, Commit, CommitDetail, FileStat, MergeOutcome, RepoStatus, Snapshot,
+    Change, Commit, CommitDetail, CompareResult, FileStat, GitOutcome, GraphPage, CommitGraphQuery,
+    Identity, OperationState, RefInfo, RefLabel, RefSnapshot, RemoteInfo, RepoInfo, RepoStatus,
+    Snapshot, StashInfo,
 };
+pub use refs::{compare, compare_diff, refs};
+pub use remote::{fetch, pull, push, remote_add, remote_remove, sync};
+pub use repo::{git_dir, identity, refs_fingerprint, repo_info, set_identity};
+pub use stash::{stash_apply, stash_diff, stash_drop, stash_push};
 pub use status::status;
-pub use write::{commit, discard, push, stage, unstage};
+pub use tag::{tag_create, tag_delete, tag_push};
+pub use watch::{start_git_watch, GitWatch};
+pub use write::{commit, discard, reset, stage, undo_last_commit, unstage};

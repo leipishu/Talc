@@ -1,0 +1,163 @@
+/* Git 面板新增结构：进行中操作横幅、Git 输出、身份引导。
+   旧的面板样式仍在 panels.css；重构结束后由本文件接管整个 Git 面板。 */
+
+.git-branch.is-detached {
+  color: var(--modified);
+}
+
+.git-branch__track {
+  flex: none;
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.git-badge.is-head {
+  background: var(--accent);
+  color: var(--bg-elevated);
+}
+
+/* ── 进行中操作横幅 ─────────────────────────────────────── */
+
+.git-op {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 2px 10px;
+  padding: 8px 9px 9px;
+  border: 1px solid color-mix(in srgb, var(--modified) 40%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--modified) 9%, transparent);
+}
+.git-op__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.git-op__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-ui);
+  font-weight: 550;
+  color: var(--text-1);
+}
+.git-op__hash {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.git-op__actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ── Git 输出对话框 ─────────────────────────────────────── */
+
+.gitout {
+  max-height: min(640px, 100%);
+}
+.gitout__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--stroke);
+}
+.gitout__title {
+  font-size: var(--fs-title);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.gitout__hint {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+.gitout__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gitout__item {
+  padding: 8px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+}
+.gitout__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fs-meta);
+}
+.gitout__label {
+  font-family: var(--font-mono);
+  color: var(--text-1);
+}
+.gitout__kind {
+  color: var(--text-3);
+}
+.gitout__item[data-kind="failed"] .gitout__kind {
+  color: var(--danger);
+}
+.gitout__item[data-kind="conflict"] .gitout__kind,
+.gitout__item[data-kind="blocked"] .gitout__kind {
+  color: var(--modified);
+}
+.gitout__time {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.gitout__text {
+  margin: 6px 0 0;
+  max-height: 180px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── 提交身份引导 ───────────────────────────────────────── */
+
+.gitdlg {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 14px;
+}
+.gitdlg__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.gitdlg__hint {
+  margin: 0;
+  font-size: var(--fs-ui);
+  color: var(--text-3);
+}
+.gitdlg__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+.gitdlg__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+}
