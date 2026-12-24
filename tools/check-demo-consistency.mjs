@@ -431,9 +431,6 @@ function checkWebsiteBridgeAndTokens() {
   if (homeVue.includes("写博客，记笔记")) {
     fail("文案", "首页仍包含旧版标题「写博客，记笔记」，请使用花体字大标题 + 标语结构");
   }
-  if (!homeVue.includes("DECLAUDE") || !homeVue.includes("Talc vs")) {
-    fail("文案", "首页需保留「Talc vs 其他编辑器」对比区与底部 DECLAUDE 声明");
-  }
   if (homeVue.includes("talc-localnav") || homeVue.includes("talc-metrics")) {
     fail("布局", "首页只保留原有单层全局导航，不要添加第二层分区导航或大数字指标带");
   }
@@ -444,6 +441,41 @@ function checkWebsiteBridgeAndTokens() {
     !heroBtnRule.includes("border-radius: 9px")
   ) {
     fail("样式", "首页按钮需保持应用风格（9px 圆角），不要使用苹果式胶囊按钮");
+  }
+  // 对比区：必须是独立的互动对比组件（左侧 Talc、右侧选择对手、下方展示结果），且双方都带应用图标。
+  const comparePath = join(siteThemeDir, "components/CompareWidget.vue");
+  if (!existsSync(comparePath)) {
+    fail("对比", "缺少互动对比组件 CompareWidget.vue");
+  } else {
+    const compareVue = readFileSync(comparePath, "utf8");
+    if (!homeVue.includes("CompareWidget")) {
+      fail("对比", "首页需挂载互动对比组件 CompareWidget");
+    }
+    for (const token of ["selectedId", "EditorIcon", "BrandMark", "VS"]) {
+      if (!compareVue.includes(token)) {
+        fail(
+          "对比",
+          `CompareWidget.vue 缺少互动对比要素 ${token}（左侧 Talc、右侧选择、下方结果与图标）`,
+        );
+      }
+    }
+    if (homeVue.includes("talc-compare__table") || compareVue.includes("talc-compare__table")) {
+      fail("对比", "对比区只保留一套互动对比，不要同时保留旧矩阵表格");
+    }
+  }
+  // DECLAUDE 与页脚宣传标语：由全站自定义页脚 SiteFooter 承担。
+  const footerPath = join(siteThemeDir, "components/SiteFooter.vue");
+  if (!existsSync(footerPath)) {
+    fail("页脚", "缺少自定义页脚组件 SiteFooter.vue");
+  } else {
+    const footerVue = readFileSync(footerPath, "utf8");
+    for (const token of ["DECLAUDE", "一个全能的Markdown编辑器", "An all-in-one Markdown editor"]) {
+      if (!footerVue.includes(token)) fail("页脚", `SiteFooter.vue 缺少 ${token}`);
+    }
+    const layoutVuePath = join(siteThemeDir, "Layout.vue");
+    if (!existsSync(layoutVuePath) || !readFileSync(layoutVuePath, "utf8").includes("SiteFooter")) {
+      fail("页脚", "Layout.vue 需挂载 SiteFooter（DECLAUDE 与页脚标语在全站生效）");
+    }
   }
   if (/文件永远属于你|Your files stay yours/.test(configTs)) {
     fail("文案", "页脚需使用宣传标语，不能保留旧文案「文件永远属于你 / Your files stay yours」");
