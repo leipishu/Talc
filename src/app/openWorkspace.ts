@@ -43,7 +43,7 @@ export async function openWorkspaceAt(mode: ModeId, target: string): Promise<voi
     return;
   }
   if (mode === "simple") {
-    // 换根、切模式、开标签都在这里，历史按文件记
+    // 按文件打开、切模式、记历史都在这里；不动已有标签
     await openSimpleFile(target);
     return;
   }

@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { createStore } from "solid-js/store";
 import { recordWorkspace, historyOf } from "../workspaces";
+import { parentOf } from "../paths";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
@@ -71,7 +72,10 @@ export function paneTab(id: ModeId, leafId: LeafId): string {
 }
 
 /** 把某一叶的选中项写进会话投影：activeTab 与"当前标签"那几个字段一起换。
- *  面板、保存、状态栏只读投影，所以焦点一变就得走这一趟。 */
+ *  面板、保存、状态栏只读投影，所以焦点一变就得走这一趟。
+ *
+ *  简单模式的根是"当前文件所在的目录"：切标签、换焦点时跟着活动标签走，
+ *  相对图片回退、附件落点才不会落到上一篇的目录。没有路径的新文档不挪根。 */
 export function projectLeaf(id: ModeId, leafId: LeafId): void {
   const tabId = paneTab(id, leafId);
   const tab = sessions[id].tabs.find((item) => item.id === tabId) ?? null;
@@ -84,6 +88,19 @@ export function projectLeaf(id: ModeId, leafId: LeafId): void {
     external: tab?.external ?? false,
     scroll: tab?.scroll ?? 0,
   });
+  syncSimpleRoot(id, tab);
+}
+
+/** 简单模式的根跟着活动标签走；没有路径的新文档不挪根。 */
+function syncSimpleRoot(id: ModeId, tab: TabState | null): void {
+  if (id !== "simple" || !tab?.path) return;
+  const root = parentOf(tab.path);
+  if (!root || sameDir(sessions[id].root, root)) return;
+  setSessions(id, "root", root);
+}
+
+function sameDir(a: string | null, b: string): boolean {
+  return (a ?? "").replace(/\\/g, "/") === b.replace(/\\/g, "/");
 }
 
 /** 某一叶的正文：只认这一叶自己的标签。

@@ -50,11 +50,14 @@ export const MARKDOWN_FILTER = { name: "Markdown", extensions: ["md", "markdown"
 /** 读一篇文档：单次 Rust 往返拿到归一化正文 + 指纹 + 图片落点 + 扩展块清单。
  *
  *  换行归一、指纹、图片探测原本是「一次 IPC + 主线程全量扫描 + 又一次 IPC」，
- *  现在都在 Rust 里一次算完。前端只把结果记进各自的缓存，不做解析。 */
-export async function loadDocument(path: string): Promise<string> {
+ *  现在都在 Rust 里一次算完。前端只把结果记进各自的缓存，不做解析。
+ *
+ *  `rootOverride` 给简单模式用：它按文件打开，每篇的相对资源基准是文件自己的
+ *  父目录，不能等会话上的派生 root 先切换——多选跨目录时更是各算各的。 */
+export async function loadDocument(path: string, rootOverride?: string): Promise<string> {
   // 根从会话同步取：换库后 Editor 的 createEffect 可能还没跑，assetRootOf() 仍是旧值。
   const id = currentMode();
-  const root = (id ? sessions[id].root : "") || assetRootOf();
+  const root = rootOverride ?? ((id ? sessions[id].root : "") || assetRootOf());
   const prepared = await prepareDocument(path, root, assetPrefixesOf());
   const text = prepared.text;
   rememberEol(path, prepared.eol);
@@ -189,11 +192,19 @@ export async function saveFile(options: SaveOptions = {}): Promise<void> {
  *  返回 false 表示用户取消，调用方应保持原样（连模式都不切）。
  *  同一个文件夹再点一次不算"换"：不清标签，只刷新历史。
  *
- *  简单模式只借它换"文件所在的目录"：那里的根不是工作区，历史按文件记，
- *  所以两种情况下都不写历史（见 `openSimpleFile`）。 */
+ *  简单模式不通过这里换根：它按文件打开，`root` 是活动标签父目录的派生值
+ *  （见 `modes/state.projectLeaf` 与 `openFiles.openSimpleFile`）。这里只保留
+ *  兼容分支——万一从旧入口调进来，也只同步解析基准，绝不清标签。 */
 export async function switchRoot(mode: ModeId, root: string): Promise<boolean> {
   if (samePath(sessions[mode].root, root)) {
     if (mode !== "simple") recordWorkspace(mode, root, { tabs: sessions[mode].tabs.length });
+    return true;
+  }
+
+  if (mode === "simple") {
+    patch(mode, { root });
+    // 删除文件同样会把回收站写进 `<根>/.talc/`
+    ignoreTalcDir(root);
     return true;
   }
 
@@ -205,7 +216,7 @@ export async function switchRoot(mode: ModeId, root: string): Promise<boolean> {
   }
 
   resetRoot(mode, root);
-  if (mode !== "simple") recordWorkspace(mode, root, { tabs: 0 });
+  recordWorkspace(mode, root, { tabs: 0 });
   // 删除文件同样会把回收站写进 `<根>/.talc/`
   ignoreTalcDir(root);
   return true;
