@@ -37,6 +37,12 @@ function afterReveal(run: () => void): void {
  *
  *  失败无所谓：预取只是提前量，真正用到时 `Async` 会自己再请求一次。 */
 export function prefetchChunks(): void {
+  // 官网内嵌演示通过公网加载：首屏之后再并发预取全部模式与面板（上百个 chunk），
+  // 会和正文渲染抢带宽，把「应用已经出来但内容还要等很久」放大成体感卡顿。
+  // 演示里改为按需加载：切模式时真正用到哪块再取哪块，且取过之后命中缓存。
+  if ((window as unknown as { __TALC_BROWSER_DEMO__?: boolean }).__TALC_BROWSER_DEMO__) {
+    return;
+  }
   const run = (): void => {
     const queue = [...PRELOAD];
     const lane = async (): Promise<void> => {

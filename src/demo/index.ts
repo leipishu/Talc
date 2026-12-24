@@ -37,6 +37,8 @@ function seedInitialTheme(themeParam: string | null): void {
  *  - 准备虚拟文件库、快照、书签、配置；
  *  - 带 `?demo=blog|notes|simple` 时用精心排好的初始会话直接落地。 */
 export function installBrowserDemo(): void {
+  // 给启动路径留一个标记：官网内嵌演示走公网，首屏阶段不做后台预取（见 app/preload.ts）。
+  (window as unknown as { __TALC_BROWSER_DEMO__?: boolean }).__TALC_BROWSER_DEMO__ = true;
   installMockTauriInternals();
   seedDemoEnvironment();
   const params = new URLSearchParams(window.location.search);

@@ -20,6 +20,10 @@ function whenIdle(run: () => void): void {
 /** 一批待渲染的公式 / 图表，按 kind 去重后交给各自的渲染器。 */
 export function prewarmBlocks(blocks: readonly PreparedBlock[]): void {
   if (blocks.length === 0) return;
+  // 官网内嵌演示走公网：预取只对本地桌面版有意义。演示里后台标签页的图表预取
+  // 会把 Mermaid（约 2MB 原始体积）在首屏阶段一起拉下来，拖慢冷启动；
+  // 改为真正切到那篇文档 / 渲染到该块时再按需加载。
+  if ((window as unknown as { __TALC_BROWSER_DEMO__?: boolean }).__TALC_BROWSER_DEMO__) return;
   const math = blocks.filter((block) => block.kind === "math");
   const mermaid = blocks.filter((block) => block.kind === "mermaid");
   if (math.length === 0 && mermaid.length === 0) return;
