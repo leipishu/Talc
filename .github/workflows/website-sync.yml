@@ -1,0 +1,46 @@
+name: website-sync
+
+# 主仓应用更新 → 触发 Vercel 官网重建（仅当官网项目直接导入 talc-website 时需要）。
+# Vercel 侧在 Project Settings → Git → Deploy Hooks 创建 Hook，把 URL 存为主仓
+# Secret `VERCEL_DEPLOY_HOOK`；未配置时本工作流只输出 notice 并成功退出。
+# 若官网项目改为直接监听主仓（导入 Talc 并指定 Root Directory），请勿配置该 Secret。
+# 操作步骤见 talc-website/docs/vercel.md 第 4 节。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "vite.config.*"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tools/**"
+      - ".github/workflows/website-sync.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-sync
+  cancel-in-progress: false
+
+jobs:
+  trigger-vercel:
+    name: trigger-vercel-redeploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: trigger Vercel deploy hook
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "::notice::未配置 Secret VERCEL_DEPLOY_HOOK，跳过官网自动重建（见 talc-website/docs/vercel.md）。"
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null
+          echo "已触发 Vercel 官网重新部署（项目将从 talc-website main 与 Talc main 最新源码构建）。"
