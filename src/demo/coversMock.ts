@@ -7,7 +7,7 @@ import type {
   GroupInfo,
 } from "../ipc";
 import type { CommandHandler } from "./types";
-import { str } from "./types";
+import { num, str } from "./types";
 import { BLOG_ROOT, joinPath } from "./paths";
 import { listVfsKeys, readVfs, writeVfs } from "./vfs";
 import { parseFront, replaceFrontField } from "./markdown";
@@ -180,6 +180,19 @@ export const coversHandlers: Record<string, CommandHandler> = {
       width: 1200,
       height: 630,
       used_by: [],
+    };
+  },
+  covers_resize: (args) => {
+    const path = str(args.path);
+    const width = num(args.width, 1200);
+    const height = num(args.height, 630);
+    return {
+      path,
+      url: findImage(path)?.url ?? "",
+      width,
+      height,
+      bytes: 0,
+      backup: `${path}.orig`,
     };
   },
   covers_delete: (args) => ({ path: str(args.path), deleted: false, cleared: [], blocked: [] }),

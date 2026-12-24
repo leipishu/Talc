@@ -35,7 +35,8 @@ const HANDLERS: Record<string, CommandHandler> = {
     return null;
   },
   save_attachment_raw: () => "assets/pasted-image.png",
-  site_probe_obsidian: () => null,
+  file_assoc_apply: () => null,
+  file_assoc_open_settings: () => null,
   notes_index_open: () => ({
     state: "ready",
     rev: 1,
@@ -53,7 +54,6 @@ const HANDLERS: Record<string, CommandHandler> = {
     builtAt: Math.floor(Date.now() / 1000),
   }),
   notes_index_close: () => null,
-  export_remote_image: () => "",
   notes_snapshots: (args) => listDemoSnapshots(str(args.path)),
   notes_snapshot_read: (args) => {
     const text = readDemoSnapshot(str(args.path), num(args.id));

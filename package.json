@@ -11,6 +11,9 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:demo": "node tools/demo-dev.mjs",
+    "check:demo": "node tools/check-demo-consistency.mjs",
+    "test:demo": "node tools/demo-smoke.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

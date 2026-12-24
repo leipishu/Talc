@@ -57,7 +57,7 @@ export function curatedBlogSession(): ModeSession {
   const primary = makeTab(
     "t-blog-1",
     joinPath(BLOG_ROOT, "content/posts/fifteen-minute-city.md"),
-    "hybrid",
+    "source",
   );
   const t2 = makeTab("t-blog-2", joinPath(BLOG_ROOT, "content/posts/street-frontage.md"), "source");
   const t3 = makeTab("t-blog-3", joinPath(BLOG_ROOT, "content/posts/notes-to-essay.md"), "wysiwyg");

@@ -24,6 +24,8 @@ function katexWoff2Only(): Plugin {
 }
 
 export default defineConfig({
+  // 默认保持根路径（桌面版 / 常规开发）；官网内嵌构建通过 TALC_DEMO_BASE=/demo-app/ 或 --base 注入。
+  base: process.env.TALC_DEMO_BASE || "/",
   plugins: [solid(), katexWoff2Only()],
   clearScreen: false,
   server: {
