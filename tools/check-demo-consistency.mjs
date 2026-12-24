@@ -431,6 +431,18 @@ function checkWebsiteBridgeAndTokens() {
   if (homeVue.includes("写博客，记笔记")) {
     fail("文案", "首页仍包含旧版标题「写博客，记笔记」，请使用花体字大标题 + 标语结构");
   }
+  if (!homeVue.includes("DECLAUDE") || !homeVue.includes("Talc vs")) {
+    fail("文案", "首页需保留「Talc vs 其他编辑器」对比区与底部 DECLAUDE 声明");
+  }
+  if (/文件永远属于你|Your files stay yours/.test(configTs)) {
+    fail("文案", "页脚需使用宣传标语，不能保留旧文案「文件永远属于你 / Your files stay yours」");
+  }
+  for (const demoPage of ["demo.md", "en/demo.md"]) {
+    const text = readFileSync(join(siteRoot, demoPage), "utf8");
+    if (!text.includes("layout: talc-wide")) {
+      fail("布局", `${demoPage} 需使用 talc-wide 布局，保持与主页相同的 1240px 版心宽度`);
+    }
+  }
   const requiredEnglish = [
     "en/index.md",
     "en/demo.md",
