@@ -1,5 +1,5 @@
 import MarkdownIt from "markdown-it";
-import hljs from "highlight.js";
+import hljs from "../preview/hljs";
 import type { CommandHandler } from "./types";
 import { str } from "./types";
 import { parseFront } from "./markdown";

@@ -125,6 +125,9 @@ function ensureConfig(): void {
     securityLevel: "strict",
     suppressErrorRendering: true,
     theme: "base",
+    // mermaid 12 默认用 elk 布局：flowchart 渲染时会动态加载约 1.5MB 的 elkjs，
+    // 对官网内嵌演示这类冷启动场景太重。dagre 是内置布局，体积小一个数量级。
+    layout: "dagre",
     themeVariables: themeVariables(),
     themeCSS: THEME_CSS,
     fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
@@ -339,6 +342,7 @@ function ensureExportConfig(dark: boolean): void {
     securityLevel: "strict",
     suppressErrorRendering: true,
     theme: "base",
+    layout: "dagre",
     themeVariables: exportVariables(dark),
     themeCSS: THEME_CSS,
     fontFamily: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif',

@@ -1,5 +1,4 @@
 import { extKindOf } from "../../ext/blockSource";
-import { renderMermaidStatic } from "../../ext/mermaid";
 import { parseScene } from "../../ext/scene";
 import { sceneSvg } from "../../ext/sceneSvg";
 import { codeSpans } from "./codeSpans";
@@ -202,6 +201,9 @@ async function renderDiagram(
     }
   } else {
     try {
+      // 动态取：静态 import 会把 Mermaid 整包（约 2MB）挂进导出模块的静态依赖图，
+      // 再经共享模块被编辑器首屏连带加载；导出时才真正需要它。
+      const { renderMermaidStatic } = await import("../../ext/mermaid");
       const svg = await renderMermaidStatic(body, options.dark);
       value = { svg, png: options.needPng ? await svgToPng(svg) : null };
     } catch {
