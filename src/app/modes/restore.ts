@@ -1,6 +1,7 @@
 import { settings } from "../settings";
 import { collectLeaves, mapLeaves } from "../../layout/layoutTree";
 import type { LayoutNode } from "../../layout/layoutTree";
+import { parentOf } from "../paths";
 import { layoutFromLegacy, pruneEmptyLeaves, readLayout } from "./migrate";
 import type { LegacySplit } from "./migrate";
 import type { LeafId, ModeId, ModeSession, PreviewState, TabState, ViewMode } from "./types";
@@ -236,6 +237,15 @@ export function restoreMode(item: LegacySession): ModeSession {
   };
 }
 
+/** 简单模式的根不是工作区，而是活动标签父目录的派生值；恢复时按活动标签校正，
+ *  避免旧会话里存的 root 与当前文件对不上。 */
+function withSimpleRoot(session: ModeSession): ModeSession {
+  const active = session.tabs.find((tab) => tab.id === session.activeTab);
+  if (!active?.path) return session;
+  const root = parentOf(active.path);
+  return root ? { ...session, root } : session;
+}
+
 /** 从 localStorage 恢复三个模式；一段载荷坏了只丢这个模式。 */
 export function restore(): Record<ModeId, ModeSession> {
   const out = { blog: blank(), notes: blank(), simple: blank() } as Record<ModeId, ModeSession>;
@@ -248,7 +258,8 @@ export function restore(): Record<ModeId, ModeSession> {
       const item = saved[id];
       if (!item) continue;
       try {
-        out[id] = restoreMode(item);
+        const restored = restoreMode(item);
+        out[id] = id === "simple" ? withSimpleRoot(restored) : restored;
       } catch {
         out[id] = blank();
       }
