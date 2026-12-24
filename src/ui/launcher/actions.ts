@@ -88,10 +88,6 @@ export function createLauncherActions(state: LauncherState) {
     openDocument,
     openGraph,
     openGit,
-    openDemo: (mode: ModeId) =>
-      void import("../../demo/openDemo")
-        .then((mod) => mod.openDemoWorkspace(mode))
-        .catch(() => showToast(t("launcher.pickFailed"))),
     pick,
     pin,
     remove,

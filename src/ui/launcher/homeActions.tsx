@@ -79,31 +79,8 @@ function openGroup(actions: LauncherActions): { label: string; items: QuickItem[
   };
 }
 
-function demoGroup(actions: LauncherActions): { label: string; items: QuickItem[] } {
-  return {
-    label: t("launcher.home.demoGroup"),
-    items: [
-      {
-        label: t("launcher.home.demoBlog"),
-        icon: <IconGlobe size={15} />,
-        run: () => actions.openDemo("blog"),
-      },
-      {
-        label: t("launcher.home.demoNotes"),
-        icon: <IconNote size={15} />,
-        run: () => actions.openDemo("notes"),
-      },
-      {
-        label: t("launcher.home.demoSimple"),
-        icon: <IconPen size={15} />,
-        run: () => actions.openDemo("simple"),
-      },
-    ],
-  };
-}
-
 function quickGroups(actions: LauncherActions): Array<{ label: string; items: QuickItem[] }> {
-  return [createGroup(actions), openGroup(actions), demoGroup(actions)];
+  return [createGroup(actions), openGroup(actions)];
 }
 
 /** 主页顶部的快捷入口：新建笔记/博客/空白文档，打开笔记/博客/文件。 */
