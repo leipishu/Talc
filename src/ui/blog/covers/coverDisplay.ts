@@ -20,7 +20,8 @@ export function bumpCoverRevision(): void {
 }
 
 function withRevision(url: string): string {
-  if (!revision) return url;
+  // data: / blob: 自带内容且无缓存概念，追加 `?v=` 会把查询串算进数据正文导致加载失败。
+  if (!revision || url.startsWith("data:") || url.startsWith("blob:")) return url;
   return `${url}${url.includes("?") ? "&" : "?"}v=${revision}`;
 }
 

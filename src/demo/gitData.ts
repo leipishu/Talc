@@ -15,6 +15,8 @@ interface RawCommitSpec {
   body?: string;
   hoursAgo: number;
   branch?: "main" | "feature";
+  /** 父提交在 RAW_SPECS 中的行号（按时间倒序，父提交行号必须大于当前行号）；缺省为下一行。 */
+  parents?: number[];
   files: [string, string, number, number][];
 }
 
@@ -44,16 +46,36 @@ const RAW_SPECS: RawCommitSpec[] = [
     ],
   },
   {
-    subject: "merge: 合入 essays 栏目的排期与封面样式分支",
+    // 合并提交：第一父提交接主分支第 4 行，第二父提交接特性分支尖端第 6 行。
+    subject: "merge: 合入「此刻」页与封面样式分支",
     hoursAgo: 72,
+    parents: [4, 6],
     files: [
       ["hugo.toml", "M", 8, 0],
       ["data/friends.yml", "M", 6, 2],
     ],
   },
   {
+    subject: "feat(site): 新增 tags.yml 分类表与文章归档说明",
+    hoursAgo: 96,
+    files: [
+      ["data/tags.yml", "A", 18, 0],
+      ["content/about.md", "M", 12, 5],
+    ],
+  },
+  {
+    // 主分支在第 9 行与特性分支汇合。
+    subject: "docs(posts): 发布《从卡片到长文：三次改写完成一篇文章》",
+    hoursAgo: 120,
+    parents: [9],
+    files: [
+      ["content/posts/notes-to-essay.md", "A", 74, 0],
+      ["content/posts/_index.md", "M", 2, 1],
+    ],
+  },
+  {
     subject: "feat(menu): 增加「此刻」独立页与主导航入口",
-    hoursAgo: 80,
+    hoursAgo: 132,
     branch: "feature",
     files: [
       ["content/now.md", "A", 28, 0],
@@ -62,38 +84,74 @@ const RAW_SPECS: RawCommitSpec[] = [
   },
   {
     subject: "style(data): 整理友链描述与标签别名表",
-    hoursAgo: 92,
+    hoursAgo: 144,
     branch: "feature",
     files: [["data/friends.yml", "M", 6, 4]],
   },
   {
-    subject: "docs(posts): 发布《从卡片到长文：三次改写完成一篇文章》",
-    hoursAgo: 120,
+    subject: "docs(pages): 完善「此刻」页与关于页的站点导航",
+    hoursAgo: 156,
+    branch: "feature",
+    parents: [9],
     files: [
-      ["content/posts/notes-to-essay.md", "A", 74, 0],
-      ["content/posts/_index.md", "M", 2, 1],
+      ["content/now.md", "M", 9, 3],
+      ["hugo.toml", "M", 2, 1],
     ],
   },
   {
     subject: "content(posts): 发布《街道界面：被忽略的五十米》",
-    hoursAgo: 170,
+    hoursAgo: 180,
     files: [["content/posts/street-frontage.md", "A", 66, 0]],
   },
   {
-    subject: "feat(site): 新增 tags.yml 分类表与文章归档说明",
-    hoursAgo: 240,
-    files: [
-      ["data/tags.yml", "A", 18, 0],
-      ["content/about.md", "M", 12, 5],
-    ],
-  },
-  {
     subject: "docs(posts): 发布《把文章写进纯文本》并启用 YAML 属性规范",
-    hoursAgo: 360,
+    hoursAgo: 220,
     files: [
       ["content/posts/plain-text-decade.md", "A", 88, 0],
       ["archetypes/default.md", "M", 5, 2],
     ],
+  },
+  {
+    subject: "feat(cover): 接入封面工作台与默认封面目录约定",
+    hoursAgo: 280,
+    files: [
+      ["data/authors.yml", "A", 14, 0],
+      ["static/images/cover-walk.svg", "A", 1, 0],
+    ],
+  },
+  {
+    subject: "style(theme): 统一引用块水洗底与代码高亮配色",
+    hoursAgo: 340,
+    files: [
+      ["themes/paper/theme.toml", "M", 14, 6],
+      ["themes/paper/assets/app.css", "M", 22, 9],
+    ],
+  },
+  {
+    subject: "docs(essays): 新建随笔栏目并补充栏目说明",
+    hoursAgo: 420,
+    files: [
+      ["content/essays/_index.md", "A", 12, 0],
+      ["hugo.toml", "M", 4, 0],
+    ],
+  },
+  {
+    subject: "chore(data): 初始化友链与站点参数数据表",
+    hoursAgo: 500,
+    files: [
+      ["data/friends.yml", "A", 12, 0],
+      ["data/authors.yml", "A", 9, 0],
+    ],
+  },
+  {
+    subject: "docs(pages): 新增「关于拾光集」页面",
+    hoursAgo: 580,
+    files: [["content/about.md", "A", 24, 0]],
+  },
+  {
+    subject: "style(css): 引入纸面字体与正文宽度令牌",
+    hoursAgo: 650,
+    files: [["themes/paper/assets/tokens.css", "A", 64, 0]],
   },
   {
     subject: "chore: 初始化 Hugo 站点骨架并配置 markdown 渲染参数",
@@ -118,13 +176,9 @@ export interface BuiltRepoData {
   hashes: string[];
 }
 
-function parentsFor(idx: number, hashes: string[]): string[] {
-  const total = hashes.length;
-  if (idx >= total - 1) return [];
-  if (idx === 3) return [hashes[2] ?? "", hashes[6] ?? ""].filter(Boolean);
-  if (idx === 4) return [hashes[5] ?? ""].filter(Boolean);
-  if (idx === 5 || idx === 6) return [hashes[7] ?? ""].filter(Boolean);
-  return [hashes[idx + 1] ?? ""].filter(Boolean);
+function parentsFor(idx: number, spec: RawCommitSpec, hashes: string[]): string[] {
+  const explicit = spec.parents ?? (idx < hashes.length - 1 ? [idx + 1] : []);
+  return explicit.map((p) => hashes[p]).filter((h): h is string => Boolean(h));
 }
 
 function labelsFor(idx: number): Commit["labels"] {
@@ -133,8 +187,8 @@ function labelsFor(idx: number): Commit["labels"] {
       { name: "main", kind: "local", is_head: true },
       { name: "origin/main", kind: "remote", is_head: false },
     ];
-  if (idx === 5) return [{ name: "feat/now-page", kind: "local", is_head: false }];
-  if (idx === 4) return [{ name: "v0.4.0", kind: "tag", is_head: false }];
+  if (idx === 6) return [{ name: "feat/now-page", kind: "local", is_head: false }];
+  if (idx === 5) return [{ name: "v0.4.0", kind: "tag", is_head: false }];
   return [];
 }
 
@@ -161,7 +215,7 @@ export function buildCommits(): BuiltRepoData {
       subject: spec.subject,
       body: spec.body ?? "",
       refs: labels.map((l) => l.name).join(", "),
-      parents: parentsFor(idx, hashes),
+      parents: parentsFor(idx, spec, hashes),
       labels,
       files: spec.files.map(([path, status, add, del]) => ({
         path,
@@ -206,6 +260,7 @@ export function buildRefs(headBranch: string, commits: DemoCommit[]): RefInfo[] 
   const head = commits[0];
   if (!head) return [];
   const branchItem = commits.find((c) => c.branchLane === 1) ?? head;
+  const tagItem = commits.find((c) => c.labels.some((l) => l.kind === "tag")) ?? commits[5] ?? head;
   return [
     refInfoOf("refs/heads/main", "main", "local", head, {
       upstream: "origin/main",
@@ -223,7 +278,7 @@ export function buildRefs(headBranch: string, commits: DemoCommit[]): RefInfo[] 
     refInfoOf("refs/remotes/origin/feat/now-page", "origin/feat/now-page", "remote", branchItem, {
       remote_name: "origin",
     }),
-    refInfoOf("refs/tags/v0.4.0", "v0.4.0", "tag", commits[4] ?? head, { tag_kind: "annotated" }),
+    refInfoOf("refs/tags/v0.4.0", "v0.4.0", "tag", tagItem, { tag_kind: "annotated" }),
   ];
 }
 

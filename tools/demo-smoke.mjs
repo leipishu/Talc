@@ -296,6 +296,60 @@ async function runSuite(pageUrl) {
       ]);
       checks.push(["博客标签会话非空", blogStyle.tabs >= 2, `tabs=${blogStyle.tabs}`]);
 
+      // Git 提交图：父提交必须全部能在当前页历史里找到（无悬空泳道），根提交无父。
+      const gitCheck = await cdp.evaluate(`(async () => {
+        const res = await window.__TAURI_INTERNALS__.invoke("git_graph", { query: { scope: "all", offset: 0, limit: 150 } });
+        const rows = res.rows || [];
+        const hashes = new Set(rows.map((r) => r.commit.hash));
+        const dangling = rows.filter((r) => r.commit.parents.some((p) => !hashes.has(p))).length;
+        const last = rows[rows.length - 1];
+        return { count: rows.length, dangling, lastParents: last?.commit.parents?.length ?? -1 };
+      })()`);
+      checks.push([
+        "Git 提交图历史完整且无悬空泳道",
+        gitCheck.count >= 18 && gitCheck.dangling === 0 && gitCheck.lastParents === 0,
+        JSON.stringify(gitCheck),
+      ]);
+
+      // 封面工作台：站点地址为 /images/... 相对 URL，缩略图真实加载不出现「无法预览」。
+      const coverMeta = await cdp.evaluate(`(async () => {
+        const idx = await window.__TAURI_INTERNALS__.invoke("covers_scan", { root: "demo://blog" });
+        const art = idx.articles.find((a) => a.effective);
+        return { url: art?.effective?.url || "", resolved: art?.effective?.resolved || "" };
+      })()`);
+      checks.push([
+        "封面站点地址为站点相对 URL（非 data URL）",
+        coverMeta.url.startsWith("/images/") && !coverMeta.url.startsWith("data:"),
+        JSON.stringify(coverMeta),
+      ]);
+      const openedCovers = await cdp.evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === '查看封面');
+        if (btn) btn.click();
+        return !!btn;
+      })()`);
+      if (openedCovers) {
+        await waitFor(
+          cdp,
+          "封面工作台缩略图真实加载",
+          `(() => {
+            const imgs = [...document.querySelectorAll('img')].filter((i) => (i.getAttribute('src') || '').startsWith('data:image/svg+xml'));
+            return imgs.length > 0 && imgs.some((i) => i.complete && i.naturalWidth > 0);
+          })()`,
+        );
+        await sleep(600);
+        const coverInfo = await cdp.evaluate(`(() => {
+          const loaded = [...document.querySelectorAll('img')].filter((i) => (i.getAttribute('src') || '').startsWith('data:image/svg+xml') && i.naturalWidth > 0).length;
+          return { loaded, failedText: document.body.innerText.includes('无法预览') };
+        })()`);
+        checks.push([
+          "封面工作台缩略图真实预览（无「无法预览」）",
+          coverInfo.loaded >= 2 && !coverInfo.failedText,
+          JSON.stringify(coverInfo),
+        ]);
+      } else {
+        checks.push(["打开封面工作台入口", false, "未找到「查看封面」按钮"]);
+      }
+
       // 免刷新切笔记模式
       await cdp.evaluate(
         `window.postMessage({ type: 'talc-demo-mode', mode: 'notes' }, location.origin); true`,

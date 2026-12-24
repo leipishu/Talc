@@ -24,6 +24,14 @@ const GROUP: GroupInfo = {
   include_pages: true,
 };
 
+/** 仓库相对路径 → 站点 URL（与桌面端 `url_for_path` 同口径：写入 front-matter 的封面值）。
+ *  图片预览不走这个字段，由 `coverSrc` / `repoSrc` 经 `resolved` 转本地可加载地址。 */
+function siteUrlOf(rel: string): string {
+  return rel.startsWith("static/images/")
+    ? `/images/${rel.slice("static/images/".length)}`
+    : `/${rel}`;
+}
+
 function toCoverRef(raw: string, field: string): CoverRef {
   const found = findImage(raw) ?? IMAGE_ASSETS.find((item) => raw.endsWith(item.name));
   return {
@@ -31,7 +39,7 @@ function toCoverRef(raw: string, field: string): CoverRef {
     raw,
     field,
     resolved: found?.rel ?? raw.replace(/^\//, ""),
-    url: found?.url ?? null,
+    url: found ? siteUrlOf(found.rel) : null,
     exists: Boolean(found),
     verified: Boolean(found),
     bytes: found ? found.svg.length : null,
@@ -45,7 +53,7 @@ function candidateImages(limit: number) {
     .slice(0, limit)
     .map((img, index) => ({
       path: img.rel,
-      url: img.url,
+      url: siteUrlOf(img.rel),
       score: 90 - index * 12,
       used_by: index % 3,
       width: img.width,
@@ -96,7 +104,7 @@ export function buildCoverIndex(): CoverIndex {
     (img) => ({
       name: img.name,
       path: img.rel,
-      url: img.url,
+      url: siteUrlOf(img.rel),
       bytes: img.svg.length,
       width: img.width,
       height: img.height,
@@ -105,7 +113,9 @@ export function buildCoverIndex(): CoverIndex {
   );
   return {
     groups: [GROUP],
-    folders: [{ path: "static/images", url: "", exists: true, keywords: ["封面", "插图"], images }],
+    folders: [
+      { path: "static/images", url: "/images", exists: true, keywords: ["封面", "插图"], images },
+    ],
     articles,
     remotes: [],
     standard_size: { width: 1200, height: 630 },
@@ -175,7 +185,7 @@ export const coversHandlers: Record<string, CommandHandler> = {
     return {
       name,
       path,
-      url: findImage(path)?.url ?? "",
+      url: siteUrlOf(path),
       bytes: 0,
       width: 1200,
       height: 630,
@@ -188,7 +198,7 @@ export const coversHandlers: Record<string, CommandHandler> = {
     const height = num(args.height, 630);
     return {
       path,
-      url: findImage(path)?.url ?? "",
+      url: siteUrlOf(path),
       width,
       height,
       bytes: 0,
@@ -199,7 +209,7 @@ export const coversHandlers: Record<string, CommandHandler> = {
   covers_rename: (args) => ({
     path: str(args.path),
     new_path: str(args.path),
-    new_url: str(args.path),
+    new_url: siteUrlOf(str(args.path)),
     renamed: false,
     updated: [],
     blocked: [],
