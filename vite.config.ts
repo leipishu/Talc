@@ -23,9 +23,13 @@ function katexWoff2Only(): Plugin {
   };
 }
 
+const demoBase = process.env.TALC_DEMO_BASE || "/";
+/** 官网内嵌演示构建（base 不是根路径）：需要针对公网冷启动优化分包。 */
+const isEmbeddedDemoBuild = demoBase !== "/";
+
 export default defineConfig({
   // 默认保持根路径（桌面版 / 常规开发）；官网内嵌构建通过 TALC_DEMO_BASE=/demo-app/ 或 --base 注入。
-  base: process.env.TALC_DEMO_BASE || "/",
+  base: demoBase,
   plugins: [solid(), katexWoff2Only()],
   clearScreen: false,
   server: {
@@ -46,6 +50,10 @@ export default defineConfig({
     // preload.ts）。这里只把框架层单独拆出来，让它们跨版本命中缓存。
     rollupOptions: {
       output: {
+        // 应用大量使用动态 import，会切出数百个几 KB 的碎片 chunk。桌面版从本地磁盘读取
+        // 无感；官网演示走公网（跨境链路 RTT 高、丢包敏感），上百个请求会把冷启动拖到数分钟。
+        // 内嵌演示构建把小于 50KB 的碎片合并进引用方，首屏请求数从 140+ 降到 70 上下。
+        experimentalMinChunkSize: isEmbeddedDemoBuild ? 50_000 : undefined,
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (id.includes("solid-js")) return "solid";
