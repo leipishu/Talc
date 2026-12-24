@@ -361,6 +361,118 @@ function checkWebsiteBridgeAndTokens() {
     }
   }
   notes.push(`令牌：已核对 ${expectedPairs.length} 项核心基色与应用 tokens.css 同步`);
+
+  // ── 官网视觉与文案约定（CI 固化，防回退） ──
+  const SKIP_DIRS = new Set([
+    "node_modules",
+    "dist",
+    "cache",
+    ".cache",
+    ".talc-src",
+    "docs",
+    "public",
+    ".github",
+  ]);
+  function walkSite(dir, out = []) {
+    if (!existsSync(dir)) return out;
+    for (const name of readdirSync(dir)) {
+      if (SKIP_DIRS.has(name)) continue;
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walkSite(full, out);
+      else out.push(full);
+    }
+    return out;
+  }
+  const siteFiles = walkSite(siteRoot).filter(
+    (file) => /\.(?:md|vue|ts|css)$/.test(file) && !file.endsWith("README.md"),
+  );
+
+  // 1) 移除「本地优先 / local-first」类宣传表达。
+  for (const file of siteFiles) {
+    const text = readFileSync(file, "utf8");
+    if (/本地优先|local[\s-]first/i.test(text)) {
+      fail(
+        "文案",
+        `${file} 仍含「本地优先 / local-first」表达，宣传标语请统一为「一个全能的Markdown编辑器」`,
+      );
+    }
+  }
+
+  // 2) 全站只允许一处光晕：首屏晶体背后的 .talc-hero__halo（明暗两套规则共用同一元素），
+  //    其余任何组件 / 样式文件不得出现 radial-gradient，也不得有绿色 box-shadow 光晕。
+  const themeFiles = walkSite(siteThemeDir).filter((file) => /\.(?:vue|css)$/.test(file));
+  for (const file of themeFiles) {
+    const text = readFileSync(file, "utf8");
+    if (/box-shadow:[^;]*(?:94,\s*122,\s*102|147,\s*178,\s*154)/.test(text)) {
+      fail("样式", `${file} 存在绿色 box-shadow 光晕，请改为中性阴影`);
+    }
+    if (!text.includes("radial-gradient(")) continue;
+    if (basename(file) !== "HomePage.vue") {
+      fail("样式", `${file} 出现 radial-gradient 光晕；全站仅允许首屏晶体背后的 .talc-hero__halo`);
+      continue;
+    }
+    // 逐个 CSS 规则块核对：带 radial-gradient 的块必须属于 .talc-hero__halo。
+    for (const block of text.split("}")) {
+      if (!block.includes("radial-gradient(")) continue;
+      if (!block.includes(".talc-hero__halo")) {
+        fail("样式", "HomePage.vue 中的 radial-gradient 只允许写在 .talc-hero__halo 规则里");
+      }
+    }
+  }
+
+  // 3) 中英文标语与英文站页面齐全。
+  const homeVue = readFileSync(join(siteThemeDir, "components/HomePage.vue"), "utf8");
+  const configTs = readFileSync(join(siteRoot, ".vitepress/config.ts"), "utf8");
+  for (const slogan of ["一个全能的Markdown编辑器", "An all-in-one Markdown editor"]) {
+    if (!homeVue.includes(slogan) || !configTs.includes(slogan)) {
+      fail("文案", `首页或站点配置缺少宣传标语「${slogan}」`);
+    }
+  }
+  if (homeVue.includes("写博客，记笔记")) {
+    fail("文案", "首页仍包含旧版标题「写博客，记笔记」，请使用花体字大标题 + 标语结构");
+  }
+  const requiredEnglish = [
+    "en/index.md",
+    "en/demo.md",
+    "en/download.md",
+    "en/guide/index.md",
+    "en/guide/workspace.md",
+    "en/guide/keyboard.md",
+    "en/guide/faq.md",
+    "en/modes/blog.md",
+    "en/modes/notes.md",
+    "en/modes/simple.md",
+    "en/modes/views.md",
+    "en/features/editing.md",
+    "en/features/blocks.md",
+    "en/features/site.md",
+    "en/features/git.md",
+    "en/features/export.md",
+    "en/features/settings.md",
+  ];
+  for (const rel of requiredEnglish) {
+    if (!existsSync(join(siteRoot, rel))) fail("英文站", `缺少英文页面 ${rel}`);
+  }
+  const embedVue = existsSync(componentPath) ? readFileSync(componentPath, "utf8") : "";
+  if (!embedVue.includes("en-US") || !embedVue.includes("lang=")) {
+    fail("英文站", "DemoEmbed.vue 需把语言参数 lang 传给内嵌应用（en-US / zh-CN）");
+  }
+
+  // 4) 官方花体字标与无背景晶体图标。
+  if (!existsSync(join(siteRoot, "public/brand/wordmark.svg"))) {
+    fail("品牌", "缺少官方花体字资源 public/brand/wordmark.svg");
+  }
+  const layoutVue = join(siteThemeDir, "Layout.vue");
+  if (!existsSync(layoutVue) || !readFileSync(layoutVue, "utf8").includes("BrandWordmark")) {
+    fail("品牌", "标题栏 Layout.vue 需使用花体字 BrandWordmark");
+  }
+  const markVue = readFileSync(join(siteThemeDir, "components/BrandMark.vue"), "utf8");
+  if (!markVue.includes('viewBox="0 0 24 24"')) {
+    fail("品牌", "BrandMark.vue 应使用无背景晶体 SVG（viewBox 0 0 24 24）");
+  }
+  notes.push(
+    `官网：标语 / 唯一光晕 / 花体字标 / ${requiredEnglish.length} 个英文页面与内嵌语言参数校验完成`,
+  );
 }
 
 function parseFrontAliases(text) {
