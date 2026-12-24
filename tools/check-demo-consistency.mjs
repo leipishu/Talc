@@ -434,6 +434,17 @@ function checkWebsiteBridgeAndTokens() {
   if (!homeVue.includes("DECLAUDE") || !homeVue.includes("Talc vs")) {
     fail("文案", "首页需保留「Talc vs 其他编辑器」对比区与底部 DECLAUDE 声明");
   }
+  if (homeVue.includes("talc-localnav") || homeVue.includes("talc-metrics")) {
+    fail("布局", "首页只保留原有单层全局导航，不要添加第二层分区导航或大数字指标带");
+  }
+  const heroBtnRule = /\.talc-hero__btn\s*\{([^}]*)\}/.exec(homeVue)?.[1] ?? "";
+  if (
+    !heroBtnRule ||
+    heroBtnRule.includes("border-radius: 999px") ||
+    !heroBtnRule.includes("border-radius: 9px")
+  ) {
+    fail("样式", "首页按钮需保持应用风格（9px 圆角），不要使用苹果式胶囊按钮");
+  }
   if (/文件永远属于你|Your files stay yours/.test(configTs)) {
     fail("文案", "页脚需使用宣传标语，不能保留旧文案「文件永远属于你 / Your files stay yours」");
   }
