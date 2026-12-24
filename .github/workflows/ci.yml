@@ -30,6 +30,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       web: ${{ steps.diff.outputs.web }}
       rust: ${{ steps.diff.outputs.rust }}
+      site: ${{ steps.diff.outputs.site }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,22 +45,26 @@ jobs:
           set -euo pipefail
           # 新分支 / force push 后 before 可能不存在：按全量处理，别把检查静默跳过。
           if [ -z "${BASE:-}" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            printf 'code=true\nweb=true\nrust=true\n' >> "$GITHUB_OUTPUT"
+            printf 'code=true\nweb=true\nrust=true\nsite=false\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           COMMON="$(git merge-base "$BASE" HEAD 2>/dev/null || printf '%s' "$BASE")"
           files="$(git diff --name-only "$COMMON" HEAD)"
           web=false
           rust=false
+          site_change=false
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             case "$file" in
+              talc-website/*|.github/workflows/website.yml)
+                site_change=true
+                ;;
               docs/*|*.md|README*|AGENTS.md) ;;
               .github/workflows/*|.github/dependabot.yml|.github/scripts/*)
                 web=true
                 rust=true
                 ;;
-              src/*|package.json|pnpm-lock.yaml|vite.config.*|tsconfig*|index.html|tools/bundle-*|tools/boot-*)
+              src/*|package.json|pnpm-lock.yaml|vite.config.*|tsconfig*|index.html|tools/*)
                 web=true
                 ;;
               src-tauri/*|Cargo.toml|Cargo.lock|.cargo/*)
@@ -72,11 +77,15 @@ jobs:
             esac
           done <<< "$files"
           code=false
+          site=false
           if [ "$web" = true ] || [ "$rust" = true ]; then code=true; fi
-          printf 'code=%s\nweb=%s\nrust=%s\n' "$code" "$web" "$rust" >> "$GITHUB_OUTPUT"
+          if [ "$site_change" = true ] && [ "$web" = false ] && [ "$rust" = false ]; then site=true; fi
+          printf 'code=%s\nweb=%s\nrust=%s\nsite=%s\n' "$code" "$web" "$rust" "$site" >> "$GITHUB_OUTPUT"
 
   fast:
     name: fast
+    needs: changes
+    if: needs.changes.outputs.site != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -142,6 +151,35 @@ jobs:
           path: coverage/
           retention-days: 3
           if-no-files-found: ignore
+
+  demo-consistency:
+    name: demo-consistency
+    needs: [changes, fast]
+    if: needs.changes.outputs.web == 'true' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: static demo contract
+        run: node tools/check-demo-consistency.mjs
+
+      - name: headless browser demo smoke
+        env:
+          TALC_DEMO_BASE: /demo-app/
+        run: node tools/demo-smoke.mjs
 
   rust-test:
     name: rust-test
@@ -310,16 +348,30 @@ jobs:
 
   ci-pass:
     name: ci-pass
-    needs: [changes, fast, web-test, rust-test, rust-coverage, web-build, budgets, app-matrix]
+    needs:
+      [
+        changes,
+        fast,
+        web-test,
+        demo-consistency,
+        rust-test,
+        rust-coverage,
+        web-build,
+        budgets,
+        app-matrix,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       CODE: ${{ needs.changes.outputs.code }}
+      WEB: ${{ needs.changes.outputs.web }}
+      SITE: ${{ needs.changes.outputs.site }}
       DRAFT: ${{ github.event.pull_request.draft }}
       CHANGES: ${{ needs.changes.result }}
       FAST: ${{ needs.fast.result }}
       WEB_TEST: ${{ needs.web-test.result }}
+      DEMO_CONSISTENCY: ${{ needs.demo-consistency.result }}
       RUST_TEST: ${{ needs.rust-test.result }}
       RUST_COVERAGE: ${{ needs.rust-coverage.result }}
       WEB_BUILD: ${{ needs.web-build.result }}
@@ -337,7 +389,12 @@ jobs:
             fi
           }
           check changes "$CHANGES"
-          check fast "$FAST"
+          if [ "$SITE" != "true" ]; then
+            check fast "$FAST"
+          fi
+          if [ "$WEB" = "true" ] && [ "$DRAFT" != "true" ]; then
+            check demo-consistency "$DEMO_CONSISTENCY"
+          fi
           if [ "$CODE" = "true" ] && [ "$DRAFT" != "true" ]; then
             check web-test "$WEB_TEST"
             check rust-test "$RUST_TEST"
