@@ -1,0 +1,121 @@
+name: website
+
+# 官网子模块独立 CI（与应用本体 ci.yml 互不触发重测试）：
+#  - 子模块指针 talc-website 或本工作流变更时，从子模块源码构建完整官网（含内嵌 Talc Demo）并跑 Demo 一致性检查。
+#  - 子模块仓库 leipishu/talc-website 内部另有独立 ci.yml / deploy.yml 负责自身 PR 检查与部署。
+#  - Vercel 正式部署默认由 Vercel Git 集成完成；需要 GitHub Actions 代部署时配置 Secrets/Variables 后手动触发 deploy 任务。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "talc-website"
+      - ".github/workflows/website.yml"
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "talc-website"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "同时执行 Vercel 部署（需已配置 VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: website-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install app deps
+        run: pnpm install --frozen-lockfile
+
+      - name: install website deps
+        working-directory: talc-website
+        run: pnpm install --frozen-lockfile
+
+      - name: demo consistency contracts
+        run: node tools/check-demo-consistency.mjs
+
+      - name: build website with embedded demo
+        working-directory: talc-website
+        run: node scripts/build-site.mjs
+
+      - name: verify embedded demo and pages in output
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIST=talc-website/.vitepress/dist
+          test -f "$DIST/index.html"
+          test -f "$DIST/demo.html" || test -f "$DIST/demo/index.html"
+          test -f "$DIST/demo-app/index.html"
+          test -f "$DIST/demo-preview/index.html"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: talc-website-dist
+          path: talc-website/.vitepress/dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: website-deploy-vercel
+    needs: [build]
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: website-production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: install website deps
+        working-directory: talc-website
+        run: pnpm install --frozen-lockfile
+
+      - name: deploy to Vercel (prebuilt)
+        working-directory: talc-website
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          TALC_DEMO_REF: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$VERCEL_TOKEN" || { echo "::error::缺少 Secret VERCEL_TOKEN（见 talc-website/docs/deploy.md）"; exit 1; }
+          pnpm dlx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          # vercel build 走 vercel.json 的 buildCommand，会自动构建当前检出的 Talc 内嵌 Demo
+          pnpm dlx vercel@latest build --prod --token="$VERCEL_TOKEN"
+          pnpm dlx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
