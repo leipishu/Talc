@@ -700,6 +700,60 @@ checkIpcContract();
 checkWebsiteBridgeAndTokens();
 checkDemoContent();
 
+/** 官网内嵌演示走公网冷启动：这几条静态约束防止把重依赖重新挂回首屏。 */
+function checkDemoBootBudget() {
+  const section = "性能";
+  const exportMock = read("src/demo/exportMock.ts");
+  if (/from\s+"highlight\.js"/.test(exportMock)) {
+    fail(
+      section,
+      "src/demo/exportMock.ts 不得整包引入 highlight.js（194 种语言约 1.4MB），应改用 ../preview/hljs",
+    );
+  }
+  if (!/from\s+"\.\.\/preview\/hljs"/.test(exportMock)) {
+    fail(section, "src/demo/exportMock.ts 应复用 ../preview/hljs 的常用语言注册表");
+  }
+  const exportAssets = read("src/app/export/assets.ts");
+  if (
+    /^import\s+\{[^}]*renderMermaidStatic[^}]*\}\s+from\s+"\.\.\/\.\.\/ext\/mermaid"/m.test(
+      exportAssets,
+    )
+  ) {
+    fail(
+      section,
+      "src/app/export/assets.ts 不得静态引入 ext/mermaid：会把 Mermaid 整包经共享模块拉进编辑器首屏，应改为导出时动态 import",
+    );
+  }
+  const mermaidSource = read("src/ext/mermaid.ts");
+  const dagreCount = (mermaidSource.match(/layout:\s*"dagre"/g) ?? []).length;
+  if (dagreCount < 2) {
+    fail(
+      section,
+      'src/ext/mermaid.ts 的预览与导出配置都要显式 layout: "dagre"（Mermaid 12 默认 elk 会动态加载约 1.5MB elkjs）',
+    );
+  }
+  const preload = read("src/app/preload.ts");
+  const prewarm = read("src/ext/prewarm.ts");
+  if (!preload.includes("__TALC_BROWSER_DEMO__") || !prewarm.includes("__TALC_BROWSER_DEMO__")) {
+    fail(
+      section,
+      "浏览器演示应跳过首屏后的全量预取与扩展块预热（preload.ts / prewarm.ts 需检查 __TALC_BROWSER_DEMO__）",
+    );
+  }
+  if (!read("src/demo/index.ts").includes("__TALC_BROWSER_DEMO__")) {
+    fail(section, "src/demo/index.ts 需在 installBrowserDemo 中设置 window.__TALC_BROWSER_DEMO__");
+  }
+  const viteConfig = read("vite.config.ts");
+  if (!viteConfig.includes("experimentalMinChunkSize") || !viteConfig.includes("TALC_DEMO_BASE")) {
+    fail(section, "vite.config.ts 的内嵌演示构建应启用 experimentalMinChunkSize 合并碎片 chunk");
+  }
+  notes.push(
+    "性能：演示首屏静态约束（按需 Mermaid / 常用语言 highlight.js / 演示模式跳过预取预热 / 碎片 chunk 合并）校验完成",
+  );
+}
+
+checkDemoBootBudget();
+
 if (problems.length > 0) {
   console.error(`Demo 一致性检查失败（${problems.length} 项）：`);
   for (const item of problems) console.error(`  ✗ ${item}`);
