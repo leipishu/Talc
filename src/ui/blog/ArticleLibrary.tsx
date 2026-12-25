@@ -2,7 +2,7 @@ import { Show, createSignal } from "solid-js";
 import { openFolder, readInto } from "../../app/document";
 import { openCovers } from "../../app/covers";
 import { useMode } from "../../app/modes/context";
-import { focusPane, paneTab, sessions } from "../../app/modes/store";
+import { activateTab, focusPane, paneTab, samePath, sessions } from "../../app/modes/store";
 import { t } from "../../i18n";
 import type { ModeContextValue } from "../../app/modes/context";
 import { bumpFs, showToast } from "../../app/store";
@@ -27,6 +27,18 @@ function makeActions(ctx: ModeContextValue, lib: ReturnType<typeof useLibrary>) 
     if (root) void readInto(join(root, article.path));
   };
 
+  /** 语言组头：把这一篇的全部语言版本依次打开，最后把默认语言版本切到前面。 */
+  const openAll = (articles: Article[]) => {
+    const root = ctx.session.root;
+    if (!root || articles.length === 0) return;
+    void (async () => {
+      for (const article of articles) await readInto(join(root, article.path));
+      const primary = join(root, articles[0].path);
+      const tab = sessions[ctx.id].tabs.find((item) => samePath(item.path, primary));
+      if (tab) activateTab(ctx.id, tab.id);
+    })();
+  };
+
   const create = async (title: string) => {
     const root = ctx.session.root;
     if (!root) return;
@@ -49,7 +61,7 @@ function makeActions(ctx: ModeContextValue, lib: ReturnType<typeof useLibrary>) 
     }
   };
 
-  return { open, create };
+  return { open, openAll, create };
 }
 
 function NewArticleRow(props: { onCreate: (title: string) => void }) {
@@ -108,7 +120,7 @@ function LibraryTools(props: { view: string; onToggle: () => void; onCovers: () 
 export function ArticleLibrary() {
   const ctx = useMode();
   const lib = useLibrary(() => ctx.session.root);
-  const { open, create } = makeActions(ctx, lib);
+  const { open, openAll, create } = makeActions(ctx, lib);
   // 视图是仓库级偏好：同一个人的两个站点，习惯通常一致
   const view = () => blogConfig().view;
   const toggleView = () => updateBlogConfig({ view: view() === "dir" ? "status" : "dir" });
@@ -155,9 +167,11 @@ export function ArticleLibrary() {
       />
       <Show
         when={view() === "dir"}
-        fallback={<LibraryList lib={lib} current={current()} onOpen={open} />}
+        fallback={
+          <LibraryList lib={lib} current={relativeCurrent()} onOpen={open} onOpenAll={openAll} />
+        }
       >
-        <SectionList lib={lib} current={current()} onOpen={open} onSource={openSource} />
+        <SectionList lib={lib} current={relativeCurrent()} onOpen={open} onSource={openSource} />
       </Show>
     </Show>
   );

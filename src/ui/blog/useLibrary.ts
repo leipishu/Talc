@@ -2,6 +2,7 @@ import { createMemo, createResource } from "solid-js";
 import { gitStatusOf, refreshGitStatus } from "../../app/gitState";
 import { fsRev } from "../../app/store";
 import { isDesktop, listArticles, listSections } from "../../ipc";
+import { orderLocalePairs } from "../../app/locale";
 
 /** 文章库的数据源：文章列表 + Git 变更，两者都跟着仓库根目录走。
  *
@@ -40,14 +41,17 @@ export function useLibrary(root: () => string | null) {
 
   const changed = createMemo(() => new Set((status()?.changes ?? []).map((change) => change.path)));
 
+  // 同一篇的中英文版本排在一起，列表里不会隔着十几条标题各看各的
+  const ordered = createMemo(() => orderLocalePairs(articles() ?? []));
+
   // 旧数据可能没有 kind 字段，按文章处理，避免整库消失
   const posts = createMemo(() =>
-    (articles() ?? []).filter((article) => (article.kind ?? "post") === "post"),
+    ordered().filter((article) => (article.kind ?? "post") === "post"),
   );
   const drafts = createMemo(() => posts().filter((article) => article.draft));
   const published = createMemo(() => posts().filter((article) => !article.draft));
-  const pages = createMemo(() => (articles() ?? []).filter((article) => article.kind === "page"));
-  const meta = createMemo(() => (articles() ?? []).filter((article) => article.kind === "meta"));
+  const pages = createMemo(() => ordered().filter((article) => article.kind === "page"));
+  const meta = createMemo(() => ordered().filter((article) => article.kind === "meta"));
 
   return {
     articles,

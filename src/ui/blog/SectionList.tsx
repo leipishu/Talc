@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import type { Article } from "../../ipc";
 import { useTreeKeys } from "../../ui/tree/keys";
 import { useVirtual } from "../../ui/tree/virtual";
-import { ArticleRow } from "./LibraryList";
+import { ArticleRow } from "./ArticleRow";
 import { DIR_ROW, flattenBySection, groupBySection } from "./sectionRows";
 import type { DirRow } from "./sectionRows";
 import type { useLibrary } from "./useLibrary";
@@ -70,7 +70,7 @@ function RowItem(props: {
     <ArticleRow
       article={row.article}
       changed={props.changed.has(row.article.path)}
-      active={!!props.current?.endsWith(row.article.path)}
+      active={props.current === row.article.path}
       cursor={props.index === props.cursor()}
       indent={row.depth}
       onOpen={() => props.onOpen(row.article)}
@@ -159,7 +159,13 @@ export function SectionList(props: {
         onScroll={(event) => virtual.setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={keys.onKeyDown}
       >
-        <div style={{ "padding-top": `${virtual.start() * DIR_ROW}px` }}>
+        {/* 底部补足未渲染的行高，滚动高度保持等于总行数 */}
+        <div
+          style={{
+            "padding-top": `${virtual.start() * DIR_ROW}px`,
+            "padding-bottom": `${Math.max(0, rows().length - virtual.end()) * DIR_ROW}px`,
+          }}
+        >
           <For each={rows().slice(virtual.start(), virtual.end())}>
             {(row, index) => (
               <RowItem

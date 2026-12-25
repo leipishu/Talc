@@ -4,6 +4,7 @@ import { openFolder, readInto } from "../../app/document";
 import { currentMode } from "../../app/modes";
 import { useMode } from "../../app/modes/context";
 import { activeView, focusPane, paneTab, sessions } from "../../app/modes/store";
+import { relativeTo } from "../../app/paths";
 import { searchFocus } from "../../app/searchFocus";
 import { silentJump } from "../../editor/silent";
 import { t } from "../../i18n";
@@ -15,10 +16,10 @@ import { Button } from "../kit/core/Button";
 
 type Search = ReturnType<typeof useArticleSearch>;
 
-/** 路径比较只认后缀：命中给的是仓库内相对路径，标签记的是绝对路径。 */
-function isTarget(path: string | null | undefined, relative: string): boolean {
-  if (!path) return false;
-  return path.replace(/\\/g, "/").endsWith(relative.replace(/\\/g, "/"));
+/** 路径比较只认完整的仓库内相对路径：`index.md` 不能误命中 `en/index.md`。 */
+function isTarget(root: string | null, path: string | null | undefined, relative: string): boolean {
+  if (!root || !path) return false;
+  return relativeTo(root, path) === relative.replace(/\\/g, "/");
 }
 
 /** 焦点栏里那一篇。跳转前要靠它确认"编辑器装的确实是这篇"。 */
@@ -42,10 +43,12 @@ function openHit(hit: ArticleHit): void {
   const tick = (): void => {
     const view = activeView();
     const tab = focusedTab();
+    const id = currentMode();
+    const root = id ? sessions[id].root : null;
     if (
       view &&
       tab &&
-      isTarget(tab.path, hit.path) &&
+      isTarget(root, tab.path, hit.path) &&
       tab.text.length === view.state.doc.length &&
       hit.line <= view.state.doc.lines
     ) {
