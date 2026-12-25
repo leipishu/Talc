@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import versionConfig from "../../version.json";
 import { APP_VERSION_INFO, computeVersionInfo, resolveChannel } from "./version";
 
 describe("version source of truth", () => {
@@ -52,7 +53,8 @@ describe("version source of truth", () => {
   });
 
   it("exposes the root version.json as the current build version", () => {
-    expect(APP_VERSION_INFO.version).toBe("0.1.0-alpha-1");
-    expect(APP_VERSION_INFO.tag).toBe("v0.1.0-alpha-1");
+    const expected = computeVersionInfo(versionConfig);
+    expect(APP_VERSION_INFO.version).toBe(expected.version);
+    expect(APP_VERSION_INFO.tag).toBe(expected.tag);
   });
 });
