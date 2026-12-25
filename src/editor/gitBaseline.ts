@@ -1,7 +1,8 @@
 import { createEffect, on } from "solid-js";
 import type { EditorView } from "@codemirror/view";
 import type { ModeContextValue } from "../app/modes/context";
-import { fsRev } from "../app/store";
+import { gitGen } from "../app/gitState";
+import { fsRev, gitRev } from "../app/store";
 import { paneTab, paneView, sessions } from "../app/modes/store";
 import type { LeafId } from "../app/modes/types";
 import { relativeTo } from "../app/paths";
@@ -12,12 +13,13 @@ import type { EditorSession } from "./kit/session";
 /** 源码模式行标的基线：index 里那一份文本，取一次就够。
  *
  *  行标本身由编辑器按这份基线实时算（见 `gitDiff.ts`），所以这里只需要在
- *  「换文件、磁盘变化」时把基线换掉。取一次整份 diff 交给 git 去算的话，
+ *  「换文件、磁盘变化、Git 操作」时把基线换掉。取一次整份 diff 交给 git 去算的话，
  *  色条只能等保存之后、git 跑完才出现——那是秒级，用户要的是毫秒级。 */
 
 /** 基线缓存：切标签、切模式、重开同一篇都命中同一份，不用再问一次 IPC。
- *  `fsRev` 一变整代作废——index 可能刚被暂存、合并或外部提交改过。 */
-let cacheRev = -1;
+ *  文件变化、暂存 / 提交 / 撤销 / 外部 Git 操作都会让 index 变，
+ *  任何一路变化都要整代作废，否则工作区干净了色条还挂在旧基线上。 */
+let cacheRev = "";
 const baselines = new Map<string, readonly string[] | null>();
 
 function cacheKey(root: string, relative: string): string {
@@ -25,7 +27,7 @@ function cacheKey(root: string, relative: string): string {
 }
 
 function cachedBaseline(
-  rev: number,
+  rev: string,
   root: string,
   relative: string,
 ): readonly string[] | null | undefined {
@@ -45,7 +47,7 @@ function splitLines(text: string): readonly string[] {
 
 /** 取一份文件的基线，顺手进缓存。`null` = 不画（不在仓库 / 被忽略 / 二进制）。 */
 async function loadBaseline(
-  rev: number,
+  rev: string,
   root: string,
   relative: string,
 ): Promise<readonly string[] | null> {
@@ -87,7 +89,7 @@ export function useGitDiff(
         const tabId = paneTab(ctx.id, pane());
         const tab = sessions[ctx.id].tabs.find((item) => item.id === tabId);
         return {
-          rev: fsRev(),
+          rev: `${fsRev()}:${gitRev()}:${gitGen()}`,
           path: tab?.path ?? "",
           stale: tab?.stale ?? false,
           mode: paneView(ctx.id, pane()),

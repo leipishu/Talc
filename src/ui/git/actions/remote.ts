@@ -34,6 +34,14 @@ export async function pushInternal(
   reportOutcome(usedForce ? "push --force-with-lease" : "push", outcome, { success });
 }
 
+/** 侧栏脚注等外部入口用的同步：与面板里的同步共用同一套结果提示与刷新。 */
+export function syncRepo(root: string | null): void {
+  if (!root) return;
+  runGit(async () => {
+    reportOutcome("sync", await gitSync(root), { success: t("git.synced") });
+  });
+}
+
 export function createRemoteActions(root: () => string | null) {
   const fetch = (remote: string | null = null): void =>
     runGit(async () => {

@@ -52,6 +52,7 @@ function headMenu(git: Git, openGraphTab: () => void): MenuItem[] {
 
 function Head(props: { git: Git; onGraph: () => void; onOpenGraphTab: () => void }) {
   const status = () => props.git.status();
+  const pending = () => (status()?.ahead ?? 0) + (status()?.behind ?? 0);
   return (
     <div class="git-head">
       <IconGit size={13} />
@@ -73,11 +74,20 @@ function Head(props: { git: Git; onGraph: () => void; onOpenGraphTab: () => void
       </span>
       <button
         class="git-mini"
-        title={t("git.sync")}
+        style={{
+          width: "auto",
+          padding: "0 6px",
+          display: "inline-flex",
+          "align-items": "center",
+          gap: "4px",
+          color: pending() > 0 ? "var(--accent)" : undefined,
+        }}
+        title={t("git.syncHint")}
         disabled={props.git.busy()}
         onClick={() => props.git.sync()}
       >
         <IconRefresh size={12} />
+        {t("git.sync")}
       </button>
       <button class="git-mini" title={t("git.graph")} onClick={() => props.onGraph()}>
         <IconGraph size={13} />
@@ -99,6 +109,36 @@ function Head(props: { git: Git; onGraph: () => void; onOpenGraphTab: () => void
   );
 }
 
+/** 提交之后的下一步：有领先 / 落后提交时给出显眼的「同步更改」主按钮。
+ *  VS Code 在提交后把推送入口提到提交区下方，这里用同一套层级，避免藏在头部小图标里。 */
+function SyncBar(props: { git: Git }) {
+  const status = () => props.git.status();
+  const ahead = () => status()?.ahead ?? 0;
+  const behind = () => status()?.behind ?? 0;
+
+  return (
+    <Show when={ahead() > 0 || behind() > 0}>
+      <button
+        type="button"
+        class="ui-hit ui-btn is-solid is-accent is-sm"
+        style={{ width: "100%", "justify-content": "space-between", margin: "0 0 8px" }}
+        disabled={props.git.busy()}
+        title={t("git.syncHint")}
+        onClick={() => props.git.sync()}
+      >
+        <span style={{ display: "inline-flex", "align-items": "center", gap: "6px" }}>
+          <IconRefresh size={13} />
+          {t("git.syncChanges")}
+        </span>
+        <span style={{ "font-variant-numeric": "tabular-nums" }}>
+          <Show when={ahead() > 0}>↑{ahead()} </Show>
+          <Show when={behind() > 0}>↓{behind()}</Show>
+        </span>
+      </button>
+    </Show>
+  );
+}
+
 function PanelBody(props: { tab: ScmTab; git: Git; onOpenTab: () => void }) {
   const git = props.git;
   return (
@@ -107,6 +147,7 @@ function PanelBody(props: { tab: ScmTab; git: Git; onOpenTab: () => void }) {
         <div class="git-scroll">
           <OperationBanner git={git} />
           <CommitBox git={git} />
+          <SyncBar git={git} />
           <Section id="changes" title={t("git.sectionChanges")} count={git.changes().length}>
             <ChangesSection git={git} />
           </Section>
