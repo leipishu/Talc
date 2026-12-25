@@ -52,15 +52,22 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
         with:
+          # 用机器人账号的 PAT 拉取并保存凭据，后续 push commit / tag 均以机器人身份执行
+          token: ${{ secrets.BOT_TOKEN }}
           fetch-depth: 0
           persist-credentials: true
 
       - name: configure git and long paths
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
         run: |
+          set -euo pipefail
           git config --global core.longpaths true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BOT_LOGIN="$(gh api user --jq .login)"
+          BOT_ID="$(gh api user --jq .id)"
+          git config user.name "${BOT_LOGIN}"
+          git config user.email "${BOT_ID}+${BOT_LOGIN}@users.noreply.github.com"
 
       - name: prepare version and release metadata
         id: prep
@@ -90,7 +97,7 @@ jobs:
         if: steps.prep.outputs.should_run == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
           TAG: ${{ steps.prep.outputs.tag }}
         run: |
           set -euo pipefail
@@ -149,7 +156,7 @@ jobs:
         if: steps.prep.outputs.should_run == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
           TAG: ${{ steps.prep.outputs.tag }}
           RELEASE_TITLE: ${{ steps.prep.outputs.title }}
           PRERELEASE: ${{ steps.prep.outputs.prerelease }}

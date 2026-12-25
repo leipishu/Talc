@@ -26,6 +26,8 @@ jobs:
 
       - uses: actions/github-script@v9
         with:
+          # 用机器人账号身份读写标签（需仓库 Secrets 中配置 BOT_TOKEN）
+          github-token: ${{ secrets.BOT_TOKEN }}
           retries: 2
           script: |
             const path = require("node:path");
