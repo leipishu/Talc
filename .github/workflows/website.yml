@@ -70,7 +70,7 @@ jobs:
           test -f "$DIST/index.html"
           test -f "$DIST/demo.html" || test -f "$DIST/demo/index.html"
           test -f "$DIST/demo-app/index.html"
-          test -f "$DIST/demo-preview/index.html"
+          test -f "$DIST/demo-app/demo-preview/index.html"
 
       - uses: actions/upload-artifact@v7
         with:

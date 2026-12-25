@@ -370,8 +370,11 @@ async function runSuite(pageUrl) {
         "postMessage 切到简单模式",
         `location.search.includes('demo=simple') && (document.querySelector('.cm-content')?.innerText || '').includes('雨停')`,
       );
+      const sourceBtnExpr = `[...document.querySelectorAll('.titlebar [role="tablist"] button, .titlebar button')].find((el) => el.textContent.trim() === '源码')`;
+      // 切到 simple 后正文先于顶栏 ViewSwitch 渲染一帧，须等按钮真实挂载后再点，避免 CI 快机上竞态。
+      await waitFor(cdp, "顶栏「源码」视图切换按钮挂载", `Boolean(${sourceBtnExpr})`);
       const clickedView = await cdp.evaluate(`(() => {
-        const btn = [...document.querySelectorAll('.titlebar [role="tablist"] button, .titlebar button')].find((el) => el.textContent.trim() === '源码');
+        const btn = ${sourceBtnExpr};
         if (btn) btn.click();
         return !!btn;
       })()`);
