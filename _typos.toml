@@ -10,3 +10,5 @@ oint = "oint"
 moddel = "moddel"
 # 模糊匹配的测试夹具：刻意用与 abc 相近但不是词的字符串
 abd = "abd"
+# 正则 (?:\w*[Hh]andlers|HANDLERS) 中字符类后的 andlers 片段被误切词
+andlers = "andlers"
