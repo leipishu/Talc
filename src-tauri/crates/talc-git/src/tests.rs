@@ -32,6 +32,48 @@ fn seeded(tag: &str) -> std::path::PathBuf {
 }
 
 #[test]
+fn lists_uninitialized_submodules() {
+    let root = sandbox("submodule-root");
+    run(&root, &["init", "-q"]).unwrap();
+    run(&root, &["config", "user.email", "t@example.com"]).unwrap();
+    run(&root, &["config", "user.name", "Talc"]).unwrap();
+    run(&root, &["config", "commit.gpgsign", "false"]).unwrap();
+    let child = seeded("submodule-child");
+    let oid = rev_parse(&child, "HEAD").unwrap();
+    let url = child.to_string_lossy().replace('\\', "/");
+    fs::write(
+        root.join(".gitmodules"),
+        format!("[submodule \"site\"]\n\tpath = site\n\turl = {url}\n"),
+    )
+    .unwrap();
+    run(&root, &["add", ".gitmodules"]).unwrap();
+    run(
+        &root,
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{oid},site"),
+        ],
+    )
+    .unwrap();
+    run(&root, &["commit", "-q", "-m", "add submodule"]).unwrap();
+
+    let repo = status(&root).unwrap();
+    let info = repo
+        .submodules
+        .iter()
+        .find(|item| item.path == "site")
+        .unwrap();
+    assert_eq!(info.name, "site");
+    assert_eq!(info.recorded, &oid[..7]);
+    assert!(!info.initialized);
+    assert!(!info.dirty);
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&child);
+}
+
+#[test]
 fn reports_failure_outside_repository() {
     // 本地测试环境把 TEMP 放在工作区里（受限令牌只能写工作区），那里本身就在仓库内；
     // 用系统目录作为"仓库外"的样本，非 Windows 仍用临时目录。

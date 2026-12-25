@@ -29,6 +29,8 @@ export type { RemoteInfo } from "./bindings/RemoteInfo";
 
 export type { StashInfo } from "./bindings/StashInfo";
 
+export type { SubmoduleInfo } from "./bindings/SubmoduleInfo";
+
 export type { RepoInfo } from "./bindings/RepoInfo";
 
 export type { Identity } from "./bindings/Identity";

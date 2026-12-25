@@ -94,6 +94,7 @@ export function gitStatus(): RepoStatus {
     conflicted: 0,
     detached: false,
     operation: null,
+    submodules: [],
   };
 }
 

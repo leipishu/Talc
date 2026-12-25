@@ -27,6 +27,7 @@ export * from "./assoc";
 export * from "./assets";
 export * from "./covers";
 export * from "./git";
+export * from "./gitSubmodule";
 export * from "./open";
 
 export type { Node as VaultNode } from "./bindings/Node";

@@ -147,6 +147,8 @@ pub fn run() {
             commands::git::git_push,
             commands::git::git_pull,
             commands::git::git_sync,
+            commands::git_submodule::git_submodule_update,
+            commands::git_submodule::git_submodule_sync,
             commands::git::git_fetch,
             commands::git::git_remote_add,
             commands::git::git_remote_remove,

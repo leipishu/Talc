@@ -9,6 +9,7 @@ import { createRefActions } from "./actions/refs";
 import { createTagActions } from "./actions/tags";
 import { createHunkActions, createSheetActions } from "./actions/sheets";
 import { createStashActions } from "./actions/stash";
+import { createSubmoduleActions } from "./actions/submodules";
 import {
   branchesOf,
   busy,
@@ -78,6 +79,7 @@ export function useGit() {
     ...createHunkActions(root),
     ...createRemoteActions(root),
     ...createStashActions(root),
+    ...createSubmoduleActions(root),
     ...createRefActions(root),
     ...createTagActions(root),
     ...createRemoteManageActions(root),

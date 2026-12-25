@@ -136,7 +136,7 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
         .recurse_untracked_dirs(!ws.prefix.is_empty())
         .include_ignored(false)
         .include_unmodified(false)
-        .exclude_submodules(true)
+        .exclude_submodules(false)
         .renames_head_to_index(true)
         .renames_index_to_workdir(true)
         // never write: the panel polls this after every save
@@ -186,6 +186,7 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
         conflicted,
         detached: track.detached,
         operation,
+        submodules: crate::submodule::list(&ws),
     })
 }
 
@@ -318,11 +319,10 @@ pub fn log(root: &Path, limit: usize, skip: usize) -> Result<Vec<Commit>> {
     }
     Ok(out)
 }
-
 fn options(path: Option<&str>) -> DiffOptions {
     let mut opts = DiffOptions::new();
     opts.context_lines(3)
-        .ignore_submodules(true)
+        .ignore_submodules(false)
         .include_typechange(true)
         .show_binary(false);
     if let Some(target) = path {

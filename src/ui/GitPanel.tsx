@@ -14,6 +14,7 @@ import { OutputDialog } from "./git/OutputDialog";
 import { RefTree } from "./git/RefTree";
 import { Section } from "./git/Section";
 import { StashSection } from "./git/StashSection";
+import { SubmoduleSection } from "./git/SubmoduleSection";
 import { useGit } from "./git/useGit";
 import { IconBranch, IconGit, IconGraph, IconList, IconRefresh } from "./icons";
 
@@ -34,6 +35,16 @@ function headMenu(git: Git, openGraphTab: () => void): MenuItem[] {
     { id: "push", label: t("git.push"), onSelect: () => git.push() },
     { id: "fetch", label: t("git.fetch"), onSelect: () => git.fetch() },
     { id: "sync", label: t("git.sync"), onSelect: () => git.sync() },
+    {
+      id: "submodule-update",
+      label: t("git.submoduleUpdateAll"),
+      onSelect: () => git.submoduleUpdate(),
+    },
+    {
+      id: "submodule-sync",
+      label: t("git.submoduleSync"),
+      onSelect: () => git.submoduleSync(),
+    },
     { id: "identity", label: t("git.identity"), onSelect: () => git.setIdentityOpen(true) },
     { id: "output", label: t("git.output"), onSelect: () => git.setOutputOpen(true) },
   ];
@@ -99,6 +110,7 @@ function PanelBody(props: { tab: ScmTab; git: Git; onOpenTab: () => void }) {
           <Section id="changes" title={t("git.sectionChanges")} count={git.changes().length}>
             <ChangesSection git={git} />
           </Section>
+          <SubmoduleSection git={git} />
           <StashSection git={git} />
         </div>
       </Show>

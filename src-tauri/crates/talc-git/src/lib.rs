@@ -37,6 +37,7 @@ mod remote;
 mod repo;
 mod stash;
 mod status;
+mod submodule;
 mod tag;
 mod watch;
 mod write;
@@ -61,7 +62,7 @@ pub use ignore::ensure_talc_ignored;
 pub use model::{
     Change, Commit, CommitDetail, CommitGraphQuery, CompareResult, FileStat, GitOutcome, GraphPage,
     Identity, OperationState, RefInfo, RefLabel, RefSnapshot, RemoteInfo, RepoInfo, RepoStatus,
-    Snapshot, StashInfo,
+    Snapshot, StashInfo, SubmoduleInfo,
 };
 pub use partial::stage_hunk;
 pub use refs::{compare, compare_diff, refs};
@@ -69,6 +70,7 @@ pub use remote::{fetch, pull, push, remote_add, remote_remove, sync};
 pub use repo::{git_dir, identity, refs_fingerprint, repo_info, set_identity};
 pub use stash::{stash_apply, stash_diff, stash_drop, stash_push};
 pub use status::status;
+pub use submodule::{sync as submodule_sync, update as submodule_update};
 pub use tag::{tag_create, tag_delete, tag_push};
 pub use watch::{start_git_watch, GitWatch};
 pub use write::{commit, discard, reset, stage, undo_last_commit, unstage};

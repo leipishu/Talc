@@ -78,6 +78,30 @@ pub struct RepoStatus {
     /// HEAD is not on a branch.
     pub detached: bool,
     pub operation: Option<OperationState>,
+    /// 仓库声明的子模块（含未初始化 / 工作区有改动 / 提交与记录不一致）。
+    pub submodules: Vec<SubmoduleInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../../src/ipc/bindings/")]
+pub struct SubmoduleInfo {
+    /// 库相对路径，`/` 分隔。
+    pub path: String,
+    pub name: String,
+    pub url: String,
+    /// `.gitmodules` 里配置的分支；未配置为空串。
+    pub branch: String,
+    /// 子模块当前检出的提交短哈希；未初始化为空串。
+    pub head: String,
+    /// 父仓库记录（HEAD / index）的提交短哈希。
+    pub recorded: String,
+    pub initialized: bool,
+    /// 子模块工作区有未提交改动或未跟踪文件。
+    pub dirty: bool,
+    /// 当前检出的提交与父仓库记录的不一致（有新提交或落后）。
+    pub out_of_sync: bool,
+    pub ahead: u32,
+    pub behind: u32,
 }
 
 /// Everything the panel needs for its first paint, in one IPC call.

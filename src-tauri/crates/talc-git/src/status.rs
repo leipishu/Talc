@@ -102,5 +102,6 @@ pub(super) fn status_cli(root: &Path) -> Result<RepoStatus> {
         conflicted,
         detached,
         operation,
+        submodules: crate::submodule::list(&ws),
     })
 }
