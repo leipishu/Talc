@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "../../ui/shell/tabLift";
+import { restingLeft } from "../../ui/shell/stripMotion";
 import { MAX_LEAVES, collectLeaves, findLeaf } from "../../layout/layoutTree";
 import { zoneAt } from "../../layout/dropZones";
 import { loadInto } from "../io";
@@ -43,8 +44,9 @@ function stripIndex(strip: HTMLElement, x: number, dragId: string | null): numbe
   );
   let index = 0;
   for (const el of tabs) {
+    // 用布局位置而不是动画中的盒子：FLIP 正在滑动的标签会让中点来回越过指针
     const box = el.getBoundingClientRect();
-    if (x > box.left + box.width / 2) index = Number(el.dataset.ntabIndex) + 1;
+    if (x > restingLeft(el) + box.width / 2) index = Number(el.dataset.ntabIndex) + 1;
     else break;
   }
   return index;

@@ -15,6 +15,7 @@ import {
   stripAt,
 } from "./dropTarget";
 import { dissolveTab, liftTab, moveLifted, settleTab } from "./tabLift";
+import { restingLeft } from "./stripMotion";
 
 /** 标签拖拽走指针事件，不用 HTML5 drag-and-drop：
  *  Windows 上 Tauri 的窗口把拖放交给系统处理，页面内的 dragstart/drop 会被判成
@@ -46,8 +47,10 @@ function stripIndex(strip: HTMLElement, x: number, dragId: string | null): numbe
   );
   let index = 0;
   for (const el of tabs) {
+    // 用布局位置而不是动画中的盒子：FLIP 正在滑动的标签会让中点来回越过指针，
+    // 落点就会在相邻两格之间反复横跳，表现就是拖拽时抖个不停。
     const box = el.getBoundingClientRect();
-    if (x > box.left + box.width / 2) index = Number(el.dataset.tabIndex) + 1;
+    if (x > restingLeft(el) + box.width / 2) index = Number(el.dataset.tabIndex) + 1;
     else break;
   }
   return index;

@@ -31,6 +31,7 @@ import { splitPane } from "../../app/modes/layout";
 import { newLeafId } from "../../app/modes/migrate";
 import { clickSuppressed, dragLabel, dragWidth, draggingTab, startTabDrag } from "./tabDrag";
 import { dropTarget } from "./dropTarget";
+import { TabLang } from "./TabLang";
 
 /** 落点轮廓：和被拖的标签同宽，只画一个虚线框。
  *  实体在光标上（那是真标签的克隆），条上留的是"它会插在这里"的位置，
@@ -86,6 +87,7 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
       }}
     >
       <span class="tab__name">{tabName(props.tab)}</span>
+      <TabLang path={props.tab.path} />
       <Show when={props.tab.dirty}>
         <span class="tab__dot" title={t("app.unsaved")} />
       </Show>
@@ -293,15 +295,22 @@ export function TabStrip(props: { leafId: LeafId }) {
   };
 
   let strip: HTMLDivElement | undefined;
+
+  // 标签的文字、脏标记与选中态都会改变宽度：一起进 FLIP 的触发键，
+  // 这样激活加粗、保存后小圆点消失时相邻标签也是滑过去而不是瞬移。
+  const active = () => activeId(id(), props.leafId);
+  const signature = () => {
+    const current = active();
+    return list()
+      .map((tab) => `${tab.id}:${tabName(tab)}:${tab.dirty ? 1 : 0}:${tab.id === current ? 1 : 0}`)
+      .join("|");
+  };
+  // 触发键必须是可比较的原始值：落点信号每帧都换对象，否则每次指针移动都会重跑 FLIP
   useFlip(
     () => strip,
-    () => [list().length, insert()],
+    () => `${signature()}|${insert() ?? ""}`,
   );
-  useReveal(
-    () => strip,
-    () => [list().length, activeId(id(), props.leafId)],
-    "tab is-on",
-  );
+  useReveal(() => strip, active, "tab is-on");
 
   // 分屏时每栏各带一个视图开关；单栏时顶栏那组就是它，这里不重复摆
   const split = () => {

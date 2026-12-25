@@ -29,6 +29,7 @@ import { IconButton } from "../../ui/kit/core/IconButton";
 import { ViewPicker } from "../../ui/shell/ViewPicker";
 import { clickSuppressed, dragLabel, dragWidth, draggingTab, startTabDrag } from "../tabs/drag";
 import { dropTarget } from "../../ui/shell/dropTarget";
+import { TabLang } from "../../ui/shell/TabLang";
 
 function Empty() {
   return (
@@ -88,6 +89,7 @@ function Tab(props: {
       }}
     >
       <span class="ntab__name">{name()}</span>
+      <TabLang path={tab()?.path} root={workspace.vault} />
       <Show when={tab()?.dirty}>
         <span class="ntab__dot" aria-label={t("notes.status.unsaved")} />
       </Show>
@@ -164,13 +166,22 @@ function Strip(props: {
   const [menu, setMenu] = createSignal<NoteStripMenuState | null>(null);
 
   let list: HTMLDivElement | undefined;
+  const signature = () =>
+    props.ids
+      .map((id) => {
+        const tab = workspace.tabs[id];
+        const name = tabName(tab?.path ?? null);
+        return `${id}:${name}:${tab?.dirty ? 1 : 0}:${id === props.active ? 1 : 0}`;
+      })
+      .join("|");
+  // 触发键返回字符串：落点信号每帧都换对象，用数组会让 FLIP 在拖拽时反复重跑
   useFlip(
     () => list,
-    () => [props.ids.length, props.insert],
+    () => `${signature()}|${props.insert ?? ""}`,
   );
   useReveal(
     () => list,
-    () => [props.ids.length, props.active],
+    () => props.active,
     "ntab is-on",
   );
 

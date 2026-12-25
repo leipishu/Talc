@@ -368,7 +368,6 @@ html[data-transparent="on"] .toolbar {
   border-style: dashed;
   background: color-mix(in srgb, var(--accent) 7%, transparent);
   pointer-events: none;
-  animation: m-fade var(--t-fast) var(--ease-out);
 }
 .tab--ghost .tab__name {
   color: var(--accent);
