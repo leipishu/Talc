@@ -177,6 +177,15 @@ corrected as part of the change.
   for the app shell), and `ci-pass` — the single aggregate check required by branch protection.
 - Front-end tests are Vitest suites in `src/**/*.test.ts`; Rust tests live in `#[cfg(test)]`
   modules inside the crates.
+- App version single source of truth is root `version.json` (`version` base semver, `isBetaAlpha`
+  `"A"`/`"B"`/`"R"`/`""`/`false`, `BetaAlphaVersion` number). Run `pnpm version:sync` after editing
+  (`pnpm check:version` gates `ci:fast`) to update `package.json`, `Cargo.toml`, `Cargo.lock`,
+  `src-tauri/tauri.conf.json`, the standalone installer manifests/placeholders, and it feeds
+  `src/app/version.ts` (`APP_VERSION_INFO`) used by the About page.
+- Releases (`release.yml`, Windows-only build): push to `main` with header
+  `chore(release): ...` (or `workflow_dispatch`). Commit body (or `Release-Notes:` block) becomes
+  the GitHub Release notes, `Release-Title:` overrides the title, tag is `v<full version>`, and
+  A/B versions are published as prereleases with NSIS + HTML setup `.exe` and `SHA256SUMS.txt`.
 - Because `generate_context!` embeds `dist`, run `pnpm build` before `cargo clippy -p talc`.
 
 ## Checklist for common changes
