@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import type { GraphRow } from "../../ipc";
 import { IconBranch, IconCheck, IconTag } from "../icons";
-import { laneColor, ROW_H, rowGeometry, type GraphNode } from "./graphGeometry";
+import { laneColor, ROW_H, rowGeometry, rowMaxLane, type GraphNode } from "./graphGeometry";
 
 function LabelBadge(props: { name: string; kind: string; head: boolean }) {
   return (
@@ -44,8 +44,8 @@ function NodeShape(props: { node: GraphNode }) {
   );
 }
 
-function GraphCanvas(props: { row: GraphRow; maxLane: number }) {
-  const geo = () => rowGeometry(props.row, props.maxLane);
+function GraphCanvas(props: { row: GraphRow }) {
+  const geo = () => rowGeometry(props.row, rowMaxLane(props.row));
   return (
     <svg
       class="ggraph__svg"
@@ -74,11 +74,12 @@ function GraphCanvas(props: { row: GraphRow; maxLane: number }) {
 /** 一行的提交图：左列 SVG 泳道，右侧主题、引用徽章、作者与日期。 */
 export function GraphRowView(props: {
   row: GraphRow;
-  maxLane: number;
   top: number;
   selected: boolean;
   compact?: boolean;
   onSelect: (hash: string) => void;
+  onHover?: (row: GraphRow, rect: DOMRect) => void;
+  onHoverEnd?: () => void;
 }) {
   const row = () => props.row;
   return (
@@ -87,10 +88,13 @@ export function GraphRowView(props: {
       class="ggraph__row"
       classList={{ "is-on": props.selected, "is-compact": props.compact === true }}
       style={{ transform: `translateY(${props.top}px)` }}
-      title={row().commit.hash}
       onClick={() => props.onSelect(row().commit.hash)}
+      onMouseEnter={(event) => props.onHover?.(row(), event.currentTarget.getBoundingClientRect())}
+      onMouseLeave={() => props.onHoverEnd?.()}
+      onFocus={(event) => props.onHover?.(row(), event.currentTarget.getBoundingClientRect())}
+      onBlur={() => props.onHoverEnd?.()}
     >
-      <GraphCanvas row={row()} maxLane={props.maxLane} />
+      <GraphCanvas row={row()} />
       <span class="ggraph__subject">{row().commit.subject}</span>
       <span class="ggraph__labels">
         <For each={row().commit.labels.slice(0, 3)}>

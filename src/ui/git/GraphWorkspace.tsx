@@ -10,10 +10,12 @@ import {
 } from "solid-js";
 import { gitGen } from "../../app/gitState";
 import { t } from "../../i18n";
+import type { GraphRow } from "../../ipc";
 import { Button } from "../kit/core/Button";
 import { Input } from "../kit/core/Input";
 import { Select } from "../Select";
 import { IconFocus } from "../icons";
+import { CommitHoverCard } from "./CommitHoverCard";
 import { CommitPane } from "./CommitPane";
 import {
   changeScope,
@@ -25,7 +27,7 @@ import {
   selectRow,
   type GraphCtx,
 } from "./graphController";
-import { maxLaneOf, ROW_H } from "./graphGeometry";
+import { ROW_H } from "./graphGeometry";
 import { GraphRowView } from "./GraphRowView";
 import type { Git } from "./useGit";
 
@@ -84,15 +86,45 @@ function GraphHeader(props: { ctx: GraphCtx; variant: GraphVariant; onOpenTab?: 
   );
 }
 
-function GraphList(props: {
-  ctx: GraphCtx;
-  onSelect: (hash: string) => void;
-  selectable: boolean;
-}) {
-  const ctx = props.ctx;
+/** 悬停浮窗的状态与延时：首次稍等，已有浮窗时快速切换；移出留一点余量好让指针进入浮窗。 */
+function useHoverCard() {
+  const [hovered, setHovered] = createSignal<{ row: GraphRow; rect: DOMRect } | null>(null);
+  let showTimer: number | undefined;
+  let hideTimer: number | undefined;
+  const cancelShow = () => {
+    if (showTimer !== undefined) window.clearTimeout(showTimer);
+    showTimer = undefined;
+  };
+  const cancelHide = () => {
+    if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+    hideTimer = undefined;
+  };
+  const enter = (row: GraphRow, rect: DOMRect) => {
+    cancelShow();
+    cancelHide();
+    showTimer = window.setTimeout(() => setHovered({ row, rect }), hovered() ? 60 : 260);
+  };
+  const leave = () => {
+    cancelShow();
+    cancelHide();
+    hideTimer = window.setTimeout(() => setHovered(null), 140);
+  };
+  const clear = () => {
+    cancelShow();
+    cancelHide();
+    setHovered(null);
+  };
+  onCleanup(() => {
+    cancelShow();
+    cancelHide();
+  });
+  return { hovered, enter, leave, stay: cancelHide, clear };
+}
+
+/** 提交图列表的虚拟窗口：可见行与滚动事件。 */
+function useGraphWindow(ctx: GraphCtx) {
   let listEl: HTMLDivElement | undefined;
   const [height, setHeight] = createSignal(480);
-
   onMount(() => {
     if (!listEl) return;
     const observer = new ResizeObserver((entries) => {
@@ -102,48 +134,76 @@ function GraphList(props: {
     observer.observe(listEl);
     onCleanup(() => observer.disconnect());
   });
-
   const visible = createMemo(() => filterRows(ctx.rows(), ctx.search()));
-  const maxLane = createMemo(() => maxLaneOf(visible()));
   const slice = createMemo(() => {
     const start = Math.max(0, Math.floor(ctx.scrollTop() / ROW_H) - 6);
     const count = Math.ceil(height() / ROW_H) + 12;
     return { start, items: visible().slice(start, start + count) };
   });
-
-  const onScroll = (event: { currentTarget: HTMLDivElement }) => {
+  const onScroll = (event: { currentTarget: HTMLDivElement }, clear: () => void) => {
     const el = event.currentTarget;
     ctx.setScrollTop(el.scrollTop);
+    clear();
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) void loadMore(ctx);
   };
+  return { bind: (el: HTMLDivElement) => (listEl = el), visible, slice, onScroll };
+}
+
+function GraphList(props: {
+  ctx: GraphCtx;
+  onSelect: (hash: string) => void;
+  selectable: boolean;
+}) {
+  const ctx = props.ctx;
+  const hover = useHoverCard();
+  const view = useGraphWindow(ctx);
+  const visible = () => view.visible();
 
   return (
-    <div class="ggraph__list" ref={listEl} onScroll={onScroll}>
-      <Show
-        when={visible().length > 0}
-        fallback={
-          <p class="empty-state">{ctx.loading() ? t("git.loading") : t("git.graphEmpty")}</p>
-        }
+    <>
+      <div
+        class="ggraph__list"
+        ref={view.bind}
+        onScroll={(event) => view.onScroll(event, hover.clear)}
       >
-        <div class="ggraph__spacer" style={{ height: `${visible().length * ROW_H}px` }}>
-          <For each={slice().items}>
-            {(row, index) => (
-              <GraphRowView
-                row={row}
-                maxLane={maxLane()}
-                top={(slice().start + index()) * ROW_H}
-                selected={props.selectable && ctx.selected() === row.commit.hash}
-                compact={!props.selectable}
-                onSelect={props.onSelect}
-              />
-            )}
-          </For>
-        </div>
+        <Show
+          when={visible().length > 0}
+          fallback={
+            <p class="empty-state">{ctx.loading() ? t("git.loading") : t("git.graphEmpty")}</p>
+          }
+        >
+          <div class="ggraph__spacer" style={{ height: `${visible().length * ROW_H}px` }}>
+            <For each={view.slice().items}>
+              {(row, index) => (
+                <GraphRowView
+                  row={row}
+                  top={(view.slice().start + index()) * ROW_H}
+                  selected={props.selectable && ctx.selected() === row.commit.hash}
+                  compact={!props.selectable}
+                  onSelect={props.onSelect}
+                  onHover={hover.enter}
+                  onHoverEnd={hover.leave}
+                />
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show when={ctx.truncated()}>
+          <p class="ggraph__hint">{t("git.graphTruncated")}</p>
+        </Show>
+      </div>
+      <Show keyed when={hover.hovered()}>
+        {(state) => (
+          <CommitHoverCard
+            row={state.row}
+            rect={state.rect}
+            git={ctx.git}
+            onStay={hover.stay}
+            onLeave={hover.leave}
+          />
+        )}
       </Show>
-      <Show when={ctx.truncated()}>
-        <p class="ggraph__hint">{t("git.graphTruncated")}</p>
-      </Show>
-    </div>
+    </>
   );
 }
 

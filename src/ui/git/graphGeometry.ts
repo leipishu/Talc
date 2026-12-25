@@ -118,14 +118,18 @@ export function rowGeometry(row: GraphRow, maxLane: number): RowGeometry {
   };
 }
 
+/** 单行涉及的最大列号：文字跟在当前行的点与连线之后，而不是按全表最宽列强制对齐。 */
+export function rowMaxLane(row: GraphRow): number {
+  let max = row.lane;
+  for (const span of row.through) max = Math.max(max, span.from, span.to);
+  for (const join of row.joins) max = Math.max(max, join.lane);
+  for (const edge of row.edges) max = Math.max(max, edge.to);
+  return Math.min(max, 19);
+}
+
 /** 一组行里出现过的最大列号（封顶 19，避免异常历史把图撑得过宽）。 */
 export function maxLaneOf(rows: GraphRow[]): number {
   let max = 0;
-  for (const row of rows) {
-    max = Math.max(max, row.lane);
-    for (const span of row.through) max = Math.max(max, span.from, span.to);
-    for (const join of row.joins) max = Math.max(max, join.lane);
-    for (const edge of row.edges) max = Math.max(max, edge.to);
-  }
-  return Math.min(max, 19);
+  for (const row of rows) max = Math.max(max, rowMaxLane(row));
+  return max;
 }
