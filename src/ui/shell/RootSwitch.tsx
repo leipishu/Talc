@@ -2,8 +2,9 @@ import { Show } from "solid-js";
 import { openFolder } from "../../app/document";
 import { openFile } from "../../app/openFiles";
 import { activeTab, currentMode, rootName, sessions, tabName } from "../../app/modes";
+import type { ModeId } from "../../app/modes/types";
 import { t } from "../../i18n";
-import { IconChevronDown } from "../icons";
+import { RootMenu } from "./RootMenu";
 
 /** 顶栏的"换文件夹"：与笔记顶栏的库切换同一个位置、同一个动作。
  *
@@ -11,7 +12,7 @@ import { IconChevronDown } from "../icons";
  *  一并清掉：标签属于旧根，留着就是一组指向上一棵树的死链接（见
  *  `document.switchRoot`）。
  *
- *  简单模式的单位是文件：这里显示当前文件名，点开的是文件选择器——
+ *  简单模式的单位是文件：这里显示当前文件名，最近列表也是文件——
  *  它没有"换文件夹"这个动作。 */
 export function RootSwitch() {
   const id = () => currentMode();
@@ -27,6 +28,12 @@ export function RootSwitch() {
     return rootName(mode);
   };
 
+  const current = () => {
+    const mode = id();
+    if (!mode) return null;
+    return mode === "simple" ? (activeTab(mode)?.path ?? null) : sessions[mode].root;
+  };
+
   const title = () => {
     const mode = id();
     if (!mode) return "";
@@ -34,18 +41,21 @@ export function RootSwitch() {
     return sessions[mode].root ?? t("article.openFolder");
   };
 
+  const openLabel = (mode: ModeId) => t(mode === "simple" ? "cmd.openFile" : "cmd.openFolder");
+  const pick = (mode: ModeId) => void (mode === "simple" ? openFile() : openFolder());
+
   return (
     <Show when={id()}>
-      <button
-        class="tb-folder"
-        title={title()}
-        onClick={() => void (simple() ? openFile() : openFolder())}
-      >
-        <span class="tb-folder__name">
-          {name() ?? t(simple() ? "cmd.openFile" : "article.openFolder")}
-        </span>
-        <IconChevronDown size={10} />
-      </button>
+      <RootMenu
+        mode={id}
+        name={() => name() ?? t(simple() ? "cmd.openFile" : "article.openFolder")}
+        title={title}
+        current={current}
+        triggerClass="tb-folder"
+        nameClass="tb-folder__name"
+        openLabel={openLabel}
+        onOpen={pick}
+      />
     </Show>
   );
 }

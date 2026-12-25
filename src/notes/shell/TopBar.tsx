@@ -8,10 +8,11 @@ import type { ViewMode } from "../../app/modes/types";
 import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
 import { TalcMark, TalcWordmark } from "../../ui/brand";
-import { IconChevronDown, IconFocus, IconGear, IconMoon, IconSun } from "../../ui/icons";
+import { IconFocus, IconGear, IconMoon, IconSun } from "../../ui/icons";
 import { IconExport } from "../../ui/export/icon";
 import { Segmented } from "../../ui/kit/core/Segmented";
 import { ModeMenu } from "../../ui/shell/ModeMenu";
+import { RootMenu } from "../../ui/shell/RootMenu";
 import { NewButton } from "../../ui/shell/NewButton";
 import { WindowControls } from "../../ui/shell/WindowControls";
 import { pickVault } from "../io";
@@ -72,14 +73,16 @@ export function TopBar() {
 
       <ModeMenu />
 
-      <button
-        class="ntop__vault"
-        title={workspace.vault ?? t("notes.vault.open")}
-        onClick={() => void pickVault()}
-      >
-        <span class="ntop__name">{vaultName() ?? t("notes.vault.none")}</span>
-        <IconChevronDown size={10} />
-      </button>
+      <RootMenu
+        mode={() => "notes"}
+        name={() => vaultName() ?? t("notes.vault.none")}
+        title={() => workspace.vault ?? t("notes.vault.open")}
+        current={() => workspace.vault}
+        triggerClass="ntop__vault"
+        nameClass="ntop__name"
+        openLabel={() => t("notes.vault.open")}
+        onOpen={() => void pickVault()}
+      />
 
       <NewButton onClick={requestVaultCreate} />
       {/* 与共享顶栏同一位置：新建右侧，没有打开笔记时置灰 */}
