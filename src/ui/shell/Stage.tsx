@@ -13,6 +13,7 @@ import {
   setFocusPane,
   tabById,
   tabName,
+  tabVirtual,
 } from "../../app/modes/store";
 import type { LeafId } from "../../app/modes/types";
 import { resizeSplit } from "../../app/modes/layout";
@@ -157,7 +158,15 @@ function PaneSurface(props: { leafId: LeafId }) {
           <PaperEmpty leafId={props.leafId} />
         </div>
 
-        <Show when={hasDoc() && paneView(ctx.id, props.leafId) === "source"}>
+        {/* 虚拟标签（封面工作台 / 站点控制台 / 提交图 / 差异 / 开发预览）没有 markdown 正文，
+            源码模式下也不该出现内置预览栏或它的展开按钮 */}
+        <Show
+          when={
+            hasDoc() &&
+            !tabVirtual(ctx.id, props.leafId) &&
+            paneView(ctx.id, props.leafId) === "source"
+          }
+        >
           <PanePreview
             text={() => paneText(ctx.id, props.leafId)}
             path={() => tabById(ctx.id, paneTab(ctx.id, props.leafId))?.path ?? ""}

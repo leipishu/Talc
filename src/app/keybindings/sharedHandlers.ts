@@ -10,6 +10,8 @@ import {
   cycleTab,
   enterRoute,
   focusPane,
+  isVirtualTab,
+  paneTab,
   patch,
   patchPreview,
   previewOf,
@@ -90,6 +92,10 @@ function togglePreview(): boolean {
   const id = currentMode();
   if (!id) return false;
   const leaf = focusPane(id);
+  const tabId = paneTab(id, leaf);
+  if (!tabId) return false;
+  // 虚拟标签没有 markdown 正文：封面工作台 / 站点控制台等不参与源码预览
+  if (isVirtualTab(id, tabId)) return true;
   patchPreview(id, leaf, { open: !previewOf(id, leaf).open });
   return true;
 }
