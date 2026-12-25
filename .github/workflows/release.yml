@@ -1,0 +1,174 @@
+name: release
+
+# 发布流水线（仅使用 Windows 构建，不跑 Linux/macOS 构建任务）。
+#
+# 触发方式：
+#   1. push 到 main 且提交首行为 `chore(release): ...`（或 `chore(release)!: ...`）。
+#   2. GitHub 网页手动触发 workflow_dispatch（可填 notes 覆盖 Release 正文）。
+#
+# 版本与 Tag：
+#   版本唯一事实源是根目录 version.json（version / isBetaAlpha / BetaAlphaVersion）。
+#   例：version="0.1.0"、isBetaAlpha="A"、BetaAlphaVersion=1 → 0.1.0-alpha-1，tag v0.1.0-alpha-1。
+#   构建前同步所有清单（package.json / Cargo.toml / tauri.conf.json / 安装器 / Cargo.lock）。
+#
+# Release 信息来自提交信息：
+#   - 正文默认整段作为 Release Notes（自动去掉 Co-authored-by 等署名行）；
+#     也可在正文中写 `Release-Notes:`，只取它后面的内容。
+#   - 标题默认 `Talc v<版本>`，可用 `Release-Title: ...` 覆盖。
+#   - isBetaAlpha 为 A / B 时自动设为 GitHub Prerelease 且不抢占 Latest；R / 空 / false 为正式发布。
+#
+# 产物（Windows）：
+#   - Talc_<version>_x64-setup.exe       HTML 向导安装器
+#   - Talc_<version>_x64-nsis-setup.exe  NSIS 安装器
+#   - SHA256SUMS.txt
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Release Notes override (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release-windows:
+    name: release-windows
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'chore(release)')
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: configure git and long paths
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: prepare version and release metadata
+        id: prep
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: node tools/prepare-release.mjs
+
+      - name: sync version manifests and push if changed
+        if: steps.prep.outputs.should_run == 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.prep.outputs.tag }}
+          VERSION: ${{ steps.prep.outputs.version }}
+        run: |
+          set -euo pipefail
+          node tools/sync-version.mjs
+          node tools/sync-version.mjs --check
+          if ! git diff --quiet -- .; then
+            git add -u
+            git commit -m "chore(version): sync manifests for ${VERSION}"
+            git push origin HEAD:main
+          fi
+
+      - name: check tag and release do not already exist
+        if: steps.prep.outputs.should_run == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.prep.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::远端 tag ${TAG} 已存在：请修改 version.json（BetaAlphaVersion 或 version）后再发布。"
+            exit 1
+          fi
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "::error::Release ${TAG} 已存在：请修改 version.json 后再发布。"
+            exit 1
+          fi
+          echo "远端不存在 ${TAG}，可以继续发布。"
+
+      - name: setup pnpm
+        if: steps.prep.outputs.should_run == 'true'
+        uses: pnpm/action-setup@v6
+
+      - name: setup node
+        if: steps.prep.outputs.should_run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: setup rust
+        if: steps.prep.outputs.should_run == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: rust cache
+        if: steps.prep.outputs.should_run == 'true'
+        uses: Swatinem/rust-cache@v2
+
+      - name: install dependencies
+        if: steps.prep.outputs.should_run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: unit tests and version tests
+        if: steps.prep.outputs.should_run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm test:version
+          pnpm exec vitest run src/app/version.test.ts
+
+      - name: build windows bundles (NSIS + HTML installer)
+        if: steps.prep.outputs.should_run == 'true'
+        shell: bash
+        run: pnpm tauri build --bundles nsis
+
+      - name: stage release assets and checksums
+        if: steps.prep.outputs.should_run == 'true'
+        shell: bash
+        run: node tools/stage-release-assets.mjs
+
+      - name: create tag and GitHub Release
+        if: steps.prep.outputs.should_run == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.prep.outputs.tag }}
+          RELEASE_TITLE: ${{ steps.prep.outputs.title }}
+          PRERELEASE: ${{ steps.prep.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          TARGET_SHA="$(git rev-parse HEAD)"
+          git tag -a "${TAG}" -m "Release ${TAG}" "${TARGET_SHA}"
+          git push origin "refs/tags/${TAG}"
+          args=(
+            --repo "${GITHUB_REPOSITORY}"
+            --title "${RELEASE_TITLE}"
+            --notes-file release-notes.md
+            --target "${TARGET_SHA}"
+          )
+          if [ "${PRERELEASE}" = "true" ]; then
+            args+=(--prerelease --latest=false)
+          fi
+          gh release create "${TAG}" "${args[@]}" release-assets/*
+          echo "## Release created" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tag: \`${TAG}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version: \`${{ steps.prep.outputs.version }}\` (prerelease=${PRERELEASE})" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh release-assets >> "$GITHUB_STEP_SUMMARY"

@@ -83,7 +83,7 @@ fn app_version() -> String {
     serde_json::from_str::<serde_json::Value>(APP_CONFIG)
         .ok()
         .and_then(|value| value.get("version").and_then(|v| v.as_str()).map(str::to_string))
-        .unwrap_or_else(|| "0.1.0".into())
+        .unwrap_or_else(|| "0.1.0-alpha-1".into())
 }
 
 fn default_dir() -> String {
