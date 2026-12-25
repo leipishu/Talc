@@ -323,7 +323,7 @@ async function runSuite(pageUrl) {
         JSON.stringify(coverMeta),
       ]);
       const openedCovers = await cdp.evaluate(`(() => {
-        const btn = [...document.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === '查看封面');
+        const btn = [...document.querySelectorAll('button')].find((b) => ['查看封面', 'Covers'].includes((b.textContent || '').trim()));
         if (btn) btn.click();
         return !!btn;
       })()`);
@@ -339,7 +339,7 @@ async function runSuite(pageUrl) {
         await sleep(600);
         const coverInfo = await cdp.evaluate(`(() => {
           const loaded = [...document.querySelectorAll('img')].filter((i) => (i.getAttribute('src') || '').startsWith('data:image/svg+xml') && i.naturalWidth > 0).length;
-          return { loaded, failedText: document.body.innerText.includes('无法预览') };
+          return { loaded, failedText: document.body.innerText.includes('无法预览') || document.body.innerText.includes('Preview unavailable') };
         })()`);
         checks.push([
           "封面工作台缩略图真实预览（无「无法预览」）",
@@ -357,7 +357,7 @@ async function runSuite(pageUrl) {
       await waitFor(
         cdp,
         "postMessage 切到笔记模式",
-        `location.search.includes('demo=notes') && !!document.querySelector('.napp .cm-content') && document.querySelector('.napp .cm-content').innerText.includes('十五分钟生活圈') && document.body.innerText.includes('反链')`,
+        `location.search.includes('demo=notes') && !!document.querySelector('.napp .cm-content') && document.querySelector('.napp .cm-content').innerText.includes('十五分钟生活圈') && (document.body.innerText.includes('反链') || document.body.innerText.includes('Backlinks'))`,
       );
       checks.push(["免刷新切到笔记模式（双链正文 + 反链侧栏）", true, "notes mounted"]);
 
