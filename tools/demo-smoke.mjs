@@ -370,8 +370,9 @@ async function runSuite(pageUrl) {
         "postMessage 切到简单模式",
         `location.search.includes('demo=simple') && (document.querySelector('.cm-content')?.innerText || '').includes('雨停')`,
       );
-      const sourceBtnExpr = `[...document.querySelectorAll('.titlebar [role="tablist"] button, .titlebar button')].find((el) => el.textContent.trim() === '源码')`;
-      // 切到 simple 后正文先于顶栏 ViewSwitch 渲染一帧，须等按钮真实挂载后再点，避免 CI 快机上竞态。
+      // 无头 Chrome 在 Linux CI 默认 en-US、本机默认 zh-CN，按界面语言匹配「源码 / Source」。
+      const sourceBtnExpr = `[...document.querySelectorAll('.titlebar [role="tablist"] button, .titlebar button')].find((el) => ['源码', 'Source'].includes(el.textContent.trim()))`;
+      // 切到 simple 后确保顶栏按钮已挂载再点击。
       await waitFor(cdp, "顶栏「源码」视图切换按钮挂载", `Boolean(${sourceBtnExpr})`);
       const clickedView = await cdp.evaluate(`(() => {
         const btn = ${sourceBtnExpr};
