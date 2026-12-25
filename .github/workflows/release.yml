@@ -172,3 +172,19 @@ jobs:
           echo "- Tag: \`${TAG}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: \`${{ steps.prep.outputs.version }}\` (prerelease=${PRERELEASE})" >> "$GITHUB_STEP_SUMMARY"
           ls -lh release-assets >> "$GITHUB_STEP_SUMMARY"
+
+      - name: trigger website rebuild (Vercel deploy hook)
+        if: success()
+        shell: bash
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "${VERCEL_DEPLOY_HOOK}" ]; then
+            echo "::notice::未配置 VERCEL_DEPLOY_HOOK，跳过官网快照重建（官网页面仍会通过浏览器端 GitHub API 实时更新）。"
+            exit 0
+          fi
+          if curl -fsSL --max-time 30 -X POST "${VERCEL_DEPLOY_HOOK}" > /dev/null; then
+            echo "已触发 Vercel 官网重建。"
+          else
+            echo "::warning::触发 Vercel Deploy Hook 失败（官网客户端仍会实时拉取 GitHub Releases，不影响本次发布结果）。"
+          fi
