@@ -42,7 +42,11 @@ fn main() {
         }
     }
 
-    println!("\n文章 {} 篇", list_articles(root).len());
+    let articles = list_articles(root);
+    println!("\n文章 {} 篇", articles.len());
+    for article in &articles {
+        println!("  [{:?}] {}", article.kind, article.path);
+    }
     for section in list_sections(root) {
         println!(
             "  {:width$}{}  [{}] {} 篇 order={:?} source={:?}",

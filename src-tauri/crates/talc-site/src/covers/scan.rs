@@ -6,15 +6,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use super::collect::{collect_md, parent_dir, parse_raw, RawArticle};
+use super::collect::{collect_md, parent_dir, parse_raw, ParseCtx, RawArticle};
 use super::config::load_config;
 use super::folders::{derive_folders, list_images, FolderDef};
 use super::resolve::{framework_covers_pages, remote_host, resolve_cover_fields};
 use super::score::{rank_candidate, score_folder, FolderProfile};
 use super::*;
-use crate::articles::ArticleKind;
+use crate::articles::{root_of, ArticleKind, Classifier};
 use crate::assets::{asset_dirs, AssetDir};
-use crate::profile::detect;
+use crate::profile::{detect, RootKind, SiteProfile};
 
 fn group_infos(groups: &[ScanGroup], site_framework: &str) -> (Vec<GroupInfo>, Vec<Vec<String>>) {
     let mut infos: Vec<GroupInfo> = Vec::new();
@@ -50,7 +50,9 @@ fn collect_raw(
     group_infos: &[GroupInfo],
     fields_per_group: &[Vec<String>],
     assets: &[AssetDir],
+    site: Option<&SiteProfile>,
 ) -> Vec<RawArticle> {
+    let classifier = Classifier::new(root, site);
     let mut raws: Vec<RawArticle> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for (index, (group, fields)) in groups.iter().zip(fields_per_group.iter()).enumerate() {
@@ -69,7 +71,19 @@ fn collect_raw(
                 if !seen.insert(rel.clone()) {
                     continue;
                 }
-                let Some(article) = parse_raw(root, &rel, dir, group, assets, fields) else {
+                // 内容根以站点画像为准；自定义扫描组落在画像之外时按混放根处理
+                let scope = site
+                    .and_then(|profile| root_of(profile, &rel))
+                    .map(|(item, _)| (item.path.as_str(), item.kind))
+                    .unwrap_or((dir.as_str(), RootKind::Mixed));
+                let ctx = ParseCtx {
+                    group_dir: dir,
+                    group,
+                    cover_fields: fields,
+                    classifier: &classifier,
+                    scope,
+                };
+                let Some(article) = parse_raw(root, &rel, assets, &ctx) else {
                     continue;
                 };
                 // 仓库说明类文档永远不是封面管理对象；页面按框架策略过滤。
@@ -211,7 +225,14 @@ pub fn scan_covers(root: &Path) -> CoverIndex {
     let folder_paths: Vec<String> = folders.iter().map(|item| item.path.clone()).collect();
     let (groups, fields_per_group) = group_infos(&config.groups, site_framework);
 
-    let raws = collect_raw(root, &config.groups, &groups, &fields_per_group, &assets);
+    let raws = collect_raw(
+        root,
+        &config.groups,
+        &groups,
+        &fields_per_group,
+        &assets,
+        profile.as_ref(),
+    );
     let mut folder_images: Vec<Vec<CoverImage>> =
         folders.iter().map(|f| list_images(root, f)).collect();
     let usage = usage_maps(&raws, &folder_paths);

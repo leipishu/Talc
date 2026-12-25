@@ -13,6 +13,11 @@ use talc_md::{fields, list_value, split};
 use ts_rs::TS;
 
 use crate::detect;
+use crate::profile::RootKind;
+
+mod classify;
+
+pub(crate) use classify::{inner_of, root_of, Classifier, DocFacts};
 
 const MAX_DEPTH: usize = 6;
 const MAX_ARTICLES: usize = 2_000;
@@ -40,96 +45,6 @@ pub struct Article {
     pub kind: ArticleKind,
 }
 
-/// 仓库级文档：默认折叠，不混进文章列表。
-const META_STEMS: [&str; 10] = [
-    "readme",
-    "contributing",
-    "agents",
-    "code_of_conduct",
-    "license",
-    "changelog",
-    "security",
-    "support",
-    "notice",
-    "authors",
-];
-
-/// 固定页面：是站点的一部分，但不是时间线文章。
-const PAGE_STEMS: [&str; 12] = [
-    "about",
-    "contact",
-    "links",
-    "friends",
-    "guestbook",
-    "now",
-    "uses",
-    "resume",
-    "notes",
-    "moments",
-    "timeline",
-    "album",
-];
-
-/// 这些目录装的是页面或短动态，不是仓库说明。
-const PAGE_DIRS: [&str; 5] = ["/notes/", "/moments/", "/pages/", "/gallery/", "/album/"];
-
-const POST_DIRS: [&str; 4] = ["/posts/", "/_posts/", "/blog/", "/articles/"];
-
-pub(crate) fn classify(
-    relative: &str,
-    stem: &str,
-    has_front: bool,
-    has_date: bool,
-    has_tags: bool,
-    body_len: usize,
-) -> ArticleKind {
-    let lower_stem = stem.to_ascii_lowercase();
-    let lower_path = relative.to_ascii_lowercase();
-    let mut post = 0i32;
-    let mut page = 0i32;
-    let mut meta = 0i32;
-
-    if META_STEMS.contains(&lower_stem.as_str()) {
-        meta += 12;
-    }
-    if PAGE_STEMS.contains(&lower_stem.as_str()) {
-        page += 8;
-    }
-    if PAGE_DIRS.iter().any(|dir| lower_path.contains(dir)) {
-        page += 6;
-    }
-    if POST_DIRS.iter().any(|dir| lower_path.contains(dir)) {
-        post += 7;
-    }
-    // content/about.md 这种"内容根下一层"的，通常是页面
-    if lower_path.matches('/').count() == 1 {
-        page += 3;
-    }
-    if has_date {
-        post += 4;
-    }
-    if has_tags {
-        post += 2;
-    }
-    if !has_front {
-        meta += 3;
-    }
-    if body_len < 240 {
-        meta += 2;
-    }
-    if lower_stem.starts_with('_') {
-        meta += 2;
-    }
-
-    if meta >= post && meta >= page {
-        ArticleKind::Meta
-    } else if page >= post {
-        ArticleKind::Page
-    } else {
-        ArticleKind::Post
-    }
-}
-
 fn first_heading(body: &str) -> Option<String> {
     body.lines()
         .find(|line| line.trim_start().starts_with("# "))
@@ -150,6 +65,8 @@ struct Fingerprint {
 
 struct Cached {
     stamp: Fingerprint,
+    /// 画像与排除规则的作用域；变了就不能复用旧分类
+    scope: String,
     article: Option<Article>,
 }
 
@@ -182,23 +99,26 @@ fn read_article(
     path: &Path,
     seen: &mut HashSet<PathBuf>,
     stamp: Fingerprint,
+    classifier: &Classifier,
+    scope: Option<(&str, RootKind)>,
 ) -> Option<Article> {
     seen.insert(path.to_path_buf());
 
     if let Ok(guard) = cache().lock() {
         if let Some(hit) = guard.get(path) {
-            if hit.stamp == stamp {
+            if hit.stamp == stamp && hit.scope == classifier.scope() {
                 return hit.article.clone();
             }
         }
     }
 
-    let article = parse_article(root, path, stamp.size);
+    let article = parse_article(root, path, stamp.size, classifier, scope);
     if let Ok(mut guard) = cache().lock() {
         guard.insert(
             path.to_path_buf(),
             Cached {
                 stamp,
+                scope: classifier.scope().to_string(),
                 article: article.clone(),
             },
         );
@@ -206,7 +126,13 @@ fn read_article(
     article
 }
 
-fn parse_article(root: &Path, path: &Path, size: u64) -> Option<Article> {
+fn parse_article(
+    root: &Path,
+    path: &Path,
+    size: u64,
+    classifier: &Classifier,
+    scope: Option<(&str, RootKind)>,
+) -> Option<Article> {
     if size > MAX_BYTES {
         return None;
     }
@@ -244,14 +170,23 @@ fn parse_article(root: &Path, path: &Path, size: u64) -> Option<Article> {
         .file_stem()
         .map(|value| value.to_string_lossy().to_string())
         .unwrap_or_default();
-    let kind = classify(
-        &relative,
-        &stem,
-        !front.inner.trim().is_empty(),
-        !date.is_empty(),
-        !tags.is_empty(),
-        front.body.trim().len(),
-    );
+    let (root_path, root_kind) = match scope {
+        Some((base, kind)) => (Some(base), Some(kind)),
+        None => (None, None),
+    };
+    let inner = root_path
+        .map(|base| inner_of(base, &relative))
+        .unwrap_or(&relative);
+    let kind = classifier.classify(&DocFacts {
+        path: &relative,
+        inner,
+        root_kind,
+        root_path,
+        stem: &stem,
+        has_front: !front.inner.trim().is_empty(),
+        has_date: !date.is_empty(),
+        has_tags: !tags.is_empty(),
+    });
 
     Some(Article {
         path: relative,
@@ -263,13 +198,19 @@ fn parse_article(root: &Path, path: &Path, size: u64) -> Option<Article> {
     })
 }
 
+struct WalkCtx<'a, 'p> {
+    root: &'a Path,
+    classifier: &'a Classifier<'p>,
+    skip: &'a [String],
+    scope: (&'a str, RootKind),
+}
+
 fn walk(
-    root: &Path,
+    ctx: &WalkCtx<'_, '_>,
     dir: &Path,
     depth: usize,
     out: &mut Vec<Article>,
     seen: &mut HashSet<PathBuf>,
-    skip: &[String],
 ) {
     if depth > MAX_DEPTH || out.len() >= MAX_ARTICLES {
         return;
@@ -296,15 +237,22 @@ fn walk(
             if name.starts_with('.') || name == "node_modules" {
                 continue;
             }
-            walk(root, &path, depth + 1, out, seen, skip);
+            walk(ctx, &path, depth + 1, out, seen);
             continue;
         }
-        if skip.iter().any(|item| item == &name) {
+        if ctx.skip.iter().any(|item| item == &name) {
             continue;
         }
         if name.ends_with(".md") || name.ends_with(".mdx") {
             if let Some(stamp) = stamp {
-                if let Some(article) = read_article(root, &path, seen, stamp) {
+                if let Some(article) = read_article(
+                    ctx.root,
+                    &path,
+                    seen,
+                    stamp,
+                    ctx.classifier,
+                    Some(ctx.scope),
+                ) {
                     out.push(article);
                 }
             }
@@ -315,15 +263,16 @@ fn walk(
 /// Every markdown file under the detected content roots, newest first.
 pub fn list_articles(root: &Path) -> Vec<Article> {
     let profile = detect(root);
-    let roots = profile
+    let classifier = Classifier::new(root, profile.as_ref());
+    let roots: Vec<(String, RootKind)> = profile
         .as_ref()
         .map(|item| {
             item.roots
                 .iter()
-                .map(|root| root.path.clone())
-                .collect::<Vec<String>>()
+                .map(|root| (root.path.clone(), root.kind))
+                .collect::<Vec<(String, RootKind)>>()
         })
-        .unwrap_or_else(|| vec![".".to_string()]);
+        .unwrap_or_else(|| vec![(".".to_string(), RootKind::Mixed)]);
 
     // 目录描述符不是文章：Hugo 的 `_index.md` 渲染的是分节列表页，本身没有正文。
     // 只跳过 `_` 开头的，避免把 VitePress / VuePress 的 `index.md` 一起吃掉。
@@ -341,15 +290,21 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
 
     let mut out = Vec::new();
     let mut seen: HashSet<PathBuf> = HashSet::new();
-    for entry in roots {
+    for (entry, kind) in roots {
         let dir = root.join(&entry);
         if dir.is_dir() {
-            walk(root, &dir, 0, &mut out, &mut seen, &skip);
+            let ctx = WalkCtx {
+                root,
+                classifier: &classifier,
+                skip: &skip,
+                scope: (&entry, kind),
+            };
+            walk(&ctx, &dir, 0, &mut out, &mut seen);
         }
     }
 
     // 仓库根目录的 Markdown（README / CONTRIBUTING / AGENTS…）也要收进来，
-    // 它们会被打分归到 Meta，界面上默认折叠。
+    // 它们不在任何内容根里，统一归到项目文件，界面上默认折叠。
     if let Ok(entries) = std::fs::read_dir(root) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
@@ -360,13 +315,15 @@ pub fn list_articles(root: &Path) -> Vec<Article> {
             if !is_file || !(name.ends_with(".md") || name.ends_with(".mdx")) {
                 continue;
             }
-            if out.iter().any(|article| article.path.ends_with(&name)) {
+            if out.iter().any(|article| article.path == name) {
                 continue;
             }
             let Some(stamp) = entry.metadata().ok().map(|meta| fingerprint(&meta)) else {
                 continue;
             };
-            if let Some(article) = read_article(root, &entry.path(), &mut seen, stamp) {
+            if let Some(article) =
+                read_article(root, &entry.path(), &mut seen, stamp, &classifier, None)
+            {
                 out.push(article);
             }
         }

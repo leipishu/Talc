@@ -10,8 +10,9 @@ use talc_md::{fields, list_value, split};
 use super::resolve::{convention_cover, front_value, resolve_cover_ref};
 use super::score::Signature;
 use super::{CoverRef, ScanGroup};
-use crate::articles::{classify, ArticleKind};
+use crate::articles::{inner_of, ArticleKind, Classifier, DocFacts};
 use crate::assets::AssetDir;
+use crate::profile::RootKind;
 
 pub(crate) const MAX_DEPTH: usize = 8;
 pub(crate) const MAX_ARTICLES: usize = 2_000;
@@ -202,15 +203,25 @@ fn section_of(rel: &str, group_dir: &str) -> String {
         .unwrap_or_default()
 }
 
+/// 解析一篇文章时除文件本身之外的扫描上下文。
+pub(crate) struct ParseCtx<'a, 'p> {
+    pub group_dir: &'a str,
+    pub group: &'a ScanGroup,
+    pub cover_fields: &'a [String],
+    pub classifier: &'a Classifier<'p>,
+    pub scope: (&'a str, RootKind),
+}
+
 /// 解析一篇文章。读不了、超限、不是文件都返回 `None`。
 pub(crate) fn parse_raw(
     root: &Path,
     rel: &str,
-    group_dir: &str,
-    group: &ScanGroup,
     assets: &[AssetDir],
-    cover_fields: &[String],
+    ctx: &ParseCtx<'_, '_>,
 ) -> Option<RawArticle> {
+    let group_dir = ctx.group_dir;
+    let group = ctx.group;
+    let cover_fields = ctx.cover_fields;
     let full = root.join(rel);
     let meta = std::fs::metadata(&full).ok()?;
     if !meta.is_file() || meta.len() > MAX_BYTES {
@@ -269,14 +280,17 @@ pub(crate) fn parse_raw(
     let effective = explicit.clone().or_else(|| convention.clone());
 
     let section = section_of(rel, group_dir);
-    let kind = classify(
-        rel,
-        &stem,
-        !front.inner.trim().is_empty(),
-        !date.is_empty(),
-        !tags.is_empty(),
-        front.body.trim().len(),
-    );
+    let (root_path, root_kind) = ctx.scope;
+    let kind = ctx.classifier.classify(&DocFacts {
+        path: rel,
+        inner: inner_of(root_path, rel),
+        root_kind: Some(root_kind),
+        root_path: Some(root_path),
+        stem: &stem,
+        has_front: !front.inner.trim().is_empty(),
+        has_date: !date.is_empty(),
+        has_tags: !tags.is_empty(),
+    });
     let signature = Signature::new(
         &title,
         &slug,
