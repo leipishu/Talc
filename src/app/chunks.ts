@@ -12,6 +12,7 @@ export const chunk = {
   articleLibrary: () => import("../ui/blog/ArticleLibrary").then((module) => module.ArticleLibrary),
   articleSearch: () => import("../ui/blog/ArticleSearch").then((module) => module.ArticleSearch),
   outline: () => import("../ui/Outline").then((module) => module.Outline),
+  backlinks: () => import("../ui/blog/BacklinksPanel").then((module) => module.BacklinksPanel),
   gitPanel: () => import("../ui/GitPanel").then((module) => module.GitPanel),
   gitGraph: () => import("../ui/git/GraphPage").then((module) => module.GraphPage),
   gitDiff: () => import("../ui/git/GitDiffPage").then((module) => module.GitDiffPage),
