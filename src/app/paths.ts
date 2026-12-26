@@ -28,3 +28,28 @@ export function absoluteOf(root: string, path: string): string {
   const base = root.replace(/[\\/]+$/, "");
   return `${base}${separator}${path.split("/").join(separator)}`;
 }
+
+/** Windows 风格路径（盘符绝对路径或 UNC）：NTFS 大小写不敏感。 */
+function isWindowsPath(path: string): boolean {
+  return /^[a-zA-Z]:\//.test(path) || path.startsWith("//");
+}
+
+/** 合并重复的分隔符；UNC 开头的 `//` 保留。 */
+function collapseSlashes(path: string): string {
+  const unc = path.startsWith("//");
+  const collapsed = path.replace(/\/+/g, "/");
+  return unc ? `/${collapsed}` : collapsed;
+}
+
+/** 路径比较键：统一分隔符、合并重复斜杠；Windows 路径转小写（`D://Blog//A.md` 与
+ *  `d:/blog/a.md` 在磁盘上是同一个文件，不归一就会开成两个标签互相覆盖）。 */
+export function pathKey(path: string): string {
+  const normalized = collapseSlashes(path.replace(/\\/g, "/"));
+  return isWindowsPath(normalized) ? normalized.toLowerCase() : normalized;
+}
+
+/** 两个路径是否指向同一个文件（忽略分隔符风格、重复斜杠与 Windows 大小写差异）。 */
+export function samePath(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return pathKey(a) === pathKey(b);
+}

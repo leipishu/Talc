@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { samePath } from "../../app/paths";
 import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import { showToast } from "../../app/store";
 import { viewOf } from "../editor/cache";
@@ -29,7 +30,7 @@ export async function restoreVersion(path: string, content: string): Promise<Res
   const root = workspace.vault;
   if (!root) return "failed";
 
-  const tab = Object.values(workspace.tabs).find((item) => item.path === path);
+  const tab = Object.values(workspace.tabs).find((item) => samePath(item.path, path));
   if (tab?.dirty) return "dirty";
 
   if (tab) {

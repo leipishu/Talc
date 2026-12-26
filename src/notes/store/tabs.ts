@@ -13,6 +13,7 @@ import {
 import type { LeafNode, SplitSide } from "../../layout/layoutTree";
 import { immersive } from "../../app/immersive";
 import { dropState, dropView, retireState } from "../editor/cache";
+import { samePath } from "../../app/paths";
 import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
@@ -30,10 +31,8 @@ import {
   workspace,
 } from "./workspace";
 
-export function samePath(a: string | null, b: string | null): boolean {
-  if (!a || !b) return false;
-  return a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
-}
+/** 与博客共用同一套路径比较：Windows 大小写与分隔符差异都算同一个文件。 */
+export { samePath } from "../../app/paths";
 
 export function leafOfTab(tabId: string): LeafNode | null {
   return findLeafContaining(workspace.layout, tabId);

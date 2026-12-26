@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { samePath } from "../app/paths";
 import { showToast } from "../app/store";
 import { openExport } from "../app/export/state";
 import type { ExportTarget } from "../app/export/target";
@@ -43,7 +44,7 @@ export function openNotesExport(tabId?: string): void {
  *  与"只导出已打开文件"的口径不冲突——侧栏右键的对象本来就是那个文件，
  *  读盘只是把它的当前内容取出来，不会读到别的文件。 */
 export async function openNotesExportForPath(path: string): Promise<void> {
-  const open = Object.values(workspace.tabs).find((tab) => tab.path === path);
+  const open = Object.values(workspace.tabs).find((tab) => samePath(tab.path, path));
   if (open) {
     openNotesExport(open.id);
     return;

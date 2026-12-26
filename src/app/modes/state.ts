@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { createStore } from "solid-js/store";
 import { recordWorkspace, historyOf } from "../workspaces";
 import { warnPersistQuota } from "../persistQuota";
-import { parentOf } from "../paths";
+import { parentOf, samePath } from "../paths";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
@@ -101,7 +101,7 @@ function syncSimpleRoot(id: ModeId, tab: TabState | null): void {
 }
 
 function sameDir(a: string | null, b: string): boolean {
-  return (a ?? "").replace(/\\/g, "/") === b.replace(/\\/g, "/");
+  return samePath(a, b);
 }
 
 /** 某一叶的正文：只认这一叶自己的标签。
