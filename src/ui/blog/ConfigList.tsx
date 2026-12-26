@@ -20,6 +20,7 @@ import {
 } from "./cardStyles";
 import { filterEntries } from "./configSearch";
 import { refusalText } from "./refusal";
+import { isEnterCommit } from "../../app/ime";
 
 /** 字典里的键是数据，不是字面量。 */
 const tr = (key: string) => t(key as MessageKey);
@@ -99,10 +100,9 @@ function ConfigControl(props: { entry: ConfigEntry; root: string; onSaved: () =>
           setDraft(value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            void commit(draft());
-          }
+          if (!isEnterCommit(event)) return;
+          event.preventDefault();
+          void commit(draft());
         }}
         onBlur={() => void commit(draft())}
       />

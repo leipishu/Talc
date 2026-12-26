@@ -1,5 +1,6 @@
 import { For, createSignal } from "solid-js";
 import { IconX } from "./icons";
+import { isImeKey } from "../app/ime";
 
 export function ChipInput(props: {
   values: string[];
@@ -36,6 +37,7 @@ export function ChipInput(props: {
         placeholder={props.placeholder}
         onInput={(event) => setDraft(event.currentTarget.value)}
         onKeyDown={(event) => {
+          if (isImeKey(event)) return;
           if (event.key === "Enter" || event.key === ",") {
             event.preventDefault();
             commit();

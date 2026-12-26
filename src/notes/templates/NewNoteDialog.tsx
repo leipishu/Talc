@@ -9,6 +9,7 @@ import { TemplateDialog } from "./TemplateDialog";
 import { TemplateList } from "./TemplateList";
 import { useNewNoteTarget, useTemplateChoice } from "./useNewNote";
 import { Button } from "../../ui/kit/core/Button";
+import { isImeKey } from "../../app/ime";
 
 /** 新建笔记：先挑模板，再起名字。
  *
@@ -120,6 +121,7 @@ export function NewNoteDialog(props: { dir: string | null; onClose: () => void }
           class="ndiff__panel ndiff__panel--slim"
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
+            if (isImeKey(event)) return;
             if (event.key === "Escape") props.onClose();
             if (event.key === "Enter" && event.target instanceof HTMLInputElement) void create();
           }}

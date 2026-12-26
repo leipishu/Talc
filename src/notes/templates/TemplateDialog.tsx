@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import { createTemplate } from "./templates";
 import { workspace } from "../store/workspace";
 import { Button } from "../../ui/kit/core/Button";
+import { isImeKey } from "../../app/ime";
 
 /** 新建模板：一个只做一件事的小弹窗。
  *
@@ -54,6 +55,7 @@ export function TemplateDialog(props: { onClose: () => void; onSaved: (path: str
                 autofocus
                 onInput={(event) => setName(event.currentTarget.value)}
                 onKeyDown={(event) => {
+                  if (isImeKey(event)) return;
                   if (event.key === "Enter") void save();
                 }}
               />

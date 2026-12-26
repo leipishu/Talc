@@ -11,6 +11,7 @@ import {
 import { stepAt, stepCount, type TourStep } from "./tourSteps";
 import { CARD_WIDTH, placeFor, type Placement } from "./tourPlacement";
 import { Button } from "../../ui/kit/core/Button";
+import { isImeKey } from "../../app/ime";
 
 /** 高亮区：压暗用超大扩散的阴影做，洞本身透明，目标元素原样可见。 */
 function Spotlight(props: { box: DOMRect }) {
@@ -84,6 +85,7 @@ function useTourKeys(): void {
   createEffect(() => {
     if (tourStep() === null) return;
     const onKey = (event: KeyboardEvent): void => {
+      if (isImeKey(event)) return;
       if (!["Escape", "Enter", "ArrowRight", "ArrowLeft"].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();

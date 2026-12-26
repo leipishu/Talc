@@ -2,6 +2,7 @@ import { createMemo, createSignal } from "solid-js";
 import { briefs } from "../index/state";
 import { recent } from "../store/bookmarks";
 import { commandItems, noteItems, type PaletteItem } from "./items";
+import { paletteKey } from "./keys";
 import { closePalette, paletteMode } from "./store";
 
 /** 面板的全部状态与键盘逻辑。组件只负责画出来。 */
@@ -30,19 +31,18 @@ export function usePalette() {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    const decision = paletteKey(event);
+    if (!decision.action) return;
+    event.preventDefault();
     const count = Math.max(1, items().length);
-    if (event.key === "Escape") {
-      event.preventDefault();
+    if (decision.action === "escape") {
       closePalette();
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
+    } else if (decision.action === "down") {
       setActive((active() + 1) % count);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
+    } else if (decision.action === "up") {
       setActive((active() - 1 + count) % count);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      run(active(), event.shiftKey && (event.ctrlKey || event.metaKey));
+    } else {
+      run(active(), decision.split === true);
     }
   };
 

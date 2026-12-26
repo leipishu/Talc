@@ -2,6 +2,7 @@ import { Show, createEffect, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { Button, Input } from "../kit";
 import { Dialog } from "../kit/overlay/Dialog";
+import { isImeKey } from "../../app/ime";
 
 /** 添加远程：名称 + 地址两个字段。 */
 export function RemoteDialog(props: {
@@ -40,6 +41,7 @@ export function RemoteDialog(props: {
               placeholder="https://github.com/you/repo.git"
               onInput={setUrl}
               onKeyDown={(event) => {
+                if (isImeKey(event)) return;
                 if (event.key === "Enter") submit();
               }}
             />

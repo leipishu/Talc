@@ -3,6 +3,7 @@ import { IconChevron } from "../../ui/icons";
 import type { Row } from "./rows";
 import { clickSuppressed } from "../tabs/drag";
 import { dropDir, startRowDrag } from "./rowDrag";
+import { isImeKey } from "../../app/ime";
 
 /** 就地重命名的输入框。提交与取消只能发生一次：回车之后紧接着会失焦，
  *  用 settled 闸门挡住第二次，否则会拿空值再改一遍名字。 */
@@ -32,6 +33,7 @@ function RenameField(props: { name: string; onDone: (name: string | null) => voi
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         event.stopPropagation();
+        if (isImeKey(event)) return;
         if (event.key === "Enter") finish(input?.value ?? "");
         else if (event.key === "Escape") finish(null);
       }}

@@ -2,6 +2,7 @@ import { onCleanup, onMount } from "solid-js";
 import { workspaceKey } from "../../app/workspaces";
 import type { LauncherActions } from "./actions";
 import type { LauncherState } from "./state";
+import { isImeKey } from "../../app/ime";
 
 /** 输入框里：/ 聚焦、Esc 清空、Enter 打开当前页第一条。返回 true 表示已经消费。 */
 function handleTyping(
@@ -17,6 +18,8 @@ function handleTyping(
     search()?.focus();
     return true;
   }
+  // 输入框处于组合态：不处理也不落到列表导航
+  if (isImeKey(event)) return true;
   if (event.key === "Escape") {
     state.setQuery("");
     state.setSelected(null);

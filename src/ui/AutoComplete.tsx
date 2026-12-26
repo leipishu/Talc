@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { useDismiss } from "./dismiss";
+import { isImeKey } from "../app/ime";
 
 interface AutoCompleteProps {
   value: string;
@@ -33,6 +34,7 @@ type KeysHost = {
 
 function createKeys(host: KeysHost) {
   return (event: KeyboardEvent): void => {
+    if (isImeKey(event)) return;
     const key = event.key;
     if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();

@@ -7,6 +7,7 @@ import { errorText } from "../../notes/errors";
 import { Button, Input } from "../kit";
 import { Checkbox } from "../kit/core/Checkbox";
 import { Dialog } from "../kit/overlay/Dialog";
+import { isImeKey } from "../../app/ime";
 
 interface Draft {
   name: string;
@@ -21,6 +22,7 @@ function IdentityFields(props: {
 }) {
   const set = (patch: Partial<Draft>) => props.onChange({ ...props.draft, ...patch });
   const onKey = (event: KeyboardEvent) => {
+    if (isImeKey(event)) return;
     if (event.key === "Enter") props.onSubmit();
   };
   return (

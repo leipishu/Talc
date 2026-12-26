@@ -2,6 +2,7 @@ import { For, Show, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { PropRow } from "./PropRow";
 import { usePropEditor } from "./usePropEditor";
+import { isImeKey } from "../../app/ime";
 
 /** 属性面板：读写 front-matter，但只改被编辑的那一行。
  *  写回走 `doc/frontmatter` 的最小补丁，注释、键序、引号风格都保留。 */
@@ -45,6 +46,7 @@ export function PropsPane() {
             value={value()}
             onInput={(event) => setValue(event.currentTarget.value)}
             onKeyDown={(event) => {
+              if (isImeKey(event)) return;
               if (event.key === "Enter") add();
             }}
           />

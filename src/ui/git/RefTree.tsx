@@ -7,6 +7,7 @@ import { PromptDialog, type PromptSpec } from "./PromptDialog";
 import { RefRow, type Ask } from "./RefRows";
 import { RemoteDialog } from "./RemoteDialog";
 import type { Git } from "./useGit";
+import { isImeKey } from "../../app/ime";
 
 function RemoteGroup(props: { remote: string; list: RefInfo[]; git: Git; ask: Ask }) {
   const menu = (): MenuItem[] => [
@@ -106,6 +107,7 @@ function CreateBranchRow(props: { git: Git }) {
         value={name()}
         onInput={(event) => setName(event.currentTarget.value)}
         onKeyDown={(event) => {
+          if (isImeKey(event)) return;
           if (event.key === "Enter") create();
         }}
       />
