@@ -322,3 +322,18 @@ describe("重叠格式的干净 Markdown 输出", () => {
     );
   });
 });
+
+describe("块级渲染", () => {
+  it("按顶层块拆分并带出源行号（含 front-matter 偏移）", () => {
+    const article = renderArticle("---\ntitle: 标题\n---\n\n第一段\n\n## 二级\n\n第二段\n", NONE);
+    expect(article.blocks.map((block) => block.line)).toEqual([4, 6, 8]);
+    expect(article.blocks[0]?.html).toContain("第一段");
+    expect(article.blocks[1]?.html).toContain("<h2>二级</h2>");
+    expect(article.blocks.map((block) => block.html).join("")).toBe(article.html);
+  });
+
+  it("没有 front-matter 时从第 0 行起算", () => {
+    const article = renderArticle("# 标题\n\n正文\n", NONE);
+    expect(article.blocks.map((block) => block.line)).toEqual([0, 2]);
+  });
+});

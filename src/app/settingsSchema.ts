@@ -96,11 +96,15 @@ export interface EditorSettings {
   closeBrackets: boolean;
   /** 源码模式预览栏默认展开 */
   previewOpen: boolean;
+  /** 打字机模式：输入时当前行保持在视口约 45% 高度 */
+  typewriter: boolean;
   /** 工具栏与右键菜单里显示哪些语法，逐项开关；缺省全开 */
   formatItems: Record<MenuItemId, boolean>;
   /** 格式栏停靠位置与缩放：拖动、滚轮或设置页都会写这两个字段 */
   toolbarDock: ToolbarDock;
   toolbarScale: number;
+  /** 自定义斜杠片段的 JSON 文本（解析见 editor/snippets.ts） */
+  snippets: string;
 }
 
 export interface ImmersiveSettings {
@@ -157,9 +161,11 @@ const DEFAULTS: AppSettings = {
     tabSize: 2,
     closeBrackets: true,
     previewOpen: true,
+    typewriter: false,
     formatItems: allMenuItems(),
     toolbarDock: "top",
     toolbarScale: 1,
+    snippets: "",
   },
   immersive: {
     fullscreen: true,
@@ -258,10 +264,15 @@ export function sanitize(raw: unknown): AppSettings {
       spellcheck: bool(editor.spellcheck, DEFAULTS.editor.spellcheck),
       tabSize: numberOneOf(editor.tabSize, TAB_IDS, DEFAULTS.editor.tabSize),
       closeBrackets: bool(editor.closeBrackets, DEFAULTS.editor.closeBrackets),
+      typewriter: bool(editor.typewriter, DEFAULTS.editor.typewriter),
       previewOpen: bool(editor.previewOpen, DEFAULTS.editor.previewOpen),
       // 旧键名（contextItems）读一次就够，之后只认 formatItems
       formatItems: sanitizeFormatItems(editor.formatItems ?? editor.contextItems),
       toolbarDock: isOneOf(editor.toolbarDock, TOOLBAR_DOCKS, DEFAULTS.editor.toolbarDock),
+      snippets:
+        typeof editor.snippets === "string"
+          ? editor.snippets.slice(0, 20000)
+          : DEFAULTS.editor.snippets,
       toolbarScale: scaleOf(editor.toolbarScale, DEFAULTS.editor.toolbarScale),
     },
     immersive: sanitizeImmersive(root.immersive),

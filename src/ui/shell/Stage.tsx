@@ -17,6 +17,8 @@ import {
 } from "../../app/modes/store";
 import type { LeafId } from "../../app/modes/types";
 import { resizeSplit } from "../../app/modes/layout";
+import { cachedView } from "../../app/modes/view";
+import type { EditorView } from "@codemirror/view";
 import { boundsOf, splitLines } from "../../layout/layoutTree";
 import type { Rect, SplitLine } from "../../layout/layoutTree";
 import { PaneSplitter } from "../../layout/PaneSplitter";
@@ -78,6 +80,8 @@ interface PanePreviewProps {
   size: () => number;
   max: () => number;
   onResize: (size: number) => void;
+  /** 这一栏的编辑器视图：预览滚动同步用 */
+  view: () => EditorView | null;
 }
 
 /** 一栏自己的源码预览：够宽放右边，窄了放下边，可以单独收起。
@@ -116,6 +120,7 @@ function PanePreview(props: PanePreviewProps) {
         size={props.size}
         stacked={props.stacked}
         onCollapse={() => props.setOpen(false)}
+        view={props.view}
       />
     </>
   );
@@ -178,6 +183,7 @@ function PaneSurface(props: { leafId: LeafId }) {
             size={view.size}
             max={view.max}
             onResize={view.resize}
+            view={() => cachedView(ctx.id, props.leafId)}
           />
         </Show>
       </div>

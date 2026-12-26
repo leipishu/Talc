@@ -19,6 +19,7 @@ import { heightAudit } from "../heightAudit";
 import { gitBaselineField, gitMarksField } from "../gitDiffState";
 import { tickOnEdit } from "./tick";
 import { editorSearch, searchKeymapForEditor } from "../search";
+import { typewriterScroll } from "../typewriter";
 
 /** 建一份编辑器状态需要什么：视图模式、是否可编辑、三个插槽、变更回调。
  *  `extra` 是模式自带的扩展（博客是双链补全，笔记是斜杠菜单等）。 */
@@ -79,6 +80,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       comps.highlight.of(highlightFor(mode)),
       tickOnEdit,
       editorSearch(),
+      typewriterScroll(),
       EditorView.lineWrapping,
       EditorView.editable.of(editable),
       comps.font.of(themeFor(mode)),

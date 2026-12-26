@@ -18,6 +18,7 @@ import { installContainers } from "../ext/containers";
 import { replaceWikilinks } from "./wikilink";
 import { rewriteHtmlImages } from "./htmlImages";
 import { installRelaxedEmphasis } from "./relaxedEmphasis";
+import { renderPreviewBlocks, type PreviewBlock, type RenderEnv } from "./blocks";
 
 function escapeHtml(value: string): string {
   return value
@@ -220,6 +221,8 @@ export interface Article {
   date: string;
   tags: string[];
   html: string;
+  /** 顶层块列表（增量渲染与滚动同步用），与 `html` 等价拆分 */
+  blocks: PreviewBlock[];
 }
 
 function asText(value: string | string[] | undefined): string {
@@ -229,14 +232,6 @@ function asText(value: string | string[] | undefined): string {
 function asList(value: string | string[] | undefined): string[] {
   if (Array.isArray(value)) return value;
   return typeof value === "string" && value ? [value] : [];
-}
-
-/** 渲染环境：开关决定扩展块怎么出，base 是当前文档路径（相对图片解析用）。 */
-interface RenderEnv {
-  [key: string | symbol]: unknown;
-  flags: FeatureFlags;
-  base?: string;
-  labels?: RenderLabels;
 }
 
 const NO_FEATURES: FeatureFlags = {
@@ -269,12 +264,21 @@ export function renderArticle(
   const front = splitFrontMatter(src);
   const fields = parseFields(front.inner);
   const read = (key: string) => fields.find((field) => field.key === key)?.value;
+  // front-matter 占掉的行数：块的行号要加上它才能对上编辑器行
+  const offset = front.present ? front.raw.split("\n").length - 1 : 0;
+  const blocks = renderPreviewBlocks(md, replaceWikilinks(front.body), {
+    flags,
+    base,
+    labels,
+    offset,
+  });
 
   return {
     title: asText(read("title")),
     date: asText(read("date")),
     tags: asList(read("tags")),
-    html: renderBody(front.body, flags, base, labels),
+    html: blocks.map((block) => block.html).join(""),
+    blocks,
   };
 }
 

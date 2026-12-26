@@ -101,6 +101,31 @@ function EditorBehavior() {
           onChange={(next) => updateSettings({ editor: { previewOpen: next } })}
         />
       </Row>
+      <Row label={t("settings.typewriter")} hint={t("settings.typewriterHint")}>
+        <Toggle
+          on={settings().editor.typewriter}
+          onChange={(next) => updateSettings({ editor: { typewriter: next } })}
+        />
+      </Row>
+      <Row label={t("settings.snippets")} hint={t("settings.snippetsHint")}>
+        <textarea
+          class="ui-input"
+          rows={4}
+          spellcheck={false}
+          style={{
+            width: "100%",
+            "min-height": "72px",
+            padding: "6px 8px",
+            "font-family": "var(--font-mono, monospace)",
+            "font-size": "var(--fs-meta)",
+            "line-height": "1.5",
+            resize: "vertical",
+          }}
+          value={settings().editor.snippets}
+          placeholder={'{\n  "post": "---\\ntitle: ${title}\\n---\\n$0"\n}'}
+          onInput={(event) => updateSettings({ editor: { snippets: event.currentTarget.value } })}
+        />
+      </Row>
     </Section>
   );
 }
