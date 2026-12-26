@@ -1,4 +1,4 @@
-import { autocompletion } from "@codemirror/autocomplete";
+import { autocompletion, snippet } from "@codemirror/autocomplete";
 import type {
   Completion,
   CompletionContext,
@@ -13,6 +13,8 @@ import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
 import { SLASH_VALID_FOR, isSlashPrefix } from "../../slashTrigger";
 import { FLAT_COMMANDS } from "../commands";
+import { settings } from "../../../app/settings";
+import { parseSnippets, type Snippet } from "../../snippets";
 
 type CommandCompletion = Completion & { actionId: FormatAction };
 
@@ -43,6 +45,27 @@ function applyCommand(view: EditorView, completion: Completion, from: number, to
   runFormat(view, command.actionId);
 }
 
+let cachedRaw: string | null = null;
+let cachedSnippets: Snippet[] = [];
+
+/** 设置里的片段配置按原文缓存：每次弹斜杠菜单都 JSON.parse 一遍不值当。 */
+function currentSnippets(): Snippet[] {
+  const raw = settings().editor.snippets;
+  if (raw === cachedRaw) return cachedSnippets;
+  cachedRaw = raw;
+  cachedSnippets = parseSnippets(raw);
+  return cachedSnippets;
+}
+
+/** 把片段模板包成补全的 apply：先删掉触发用的 `/触发词`，再按模板展开并选中首个占位。 */
+function applySnippetTemplate(template: string) {
+  const expand = snippet(template);
+  return (view: EditorView, completion: Completion, from: number, to: number): void => {
+    const start = from > 0 && view.state.sliceDoc(from - 1, from) === "/" ? from - 1 : from;
+    expand(view, completion, start, to);
+  };
+}
+
 const CODE_NODES = new Set(["InlineCode", "FencedCode", "CodeBlock", "CodeText"]);
 
 /** 光标处是否落在代码块 / 行内代码里（那里的 `/` 是内容，不该弹菜单）。 */
@@ -65,12 +88,21 @@ function slashSource(context: CompletionContext): CompletionResult | null {
   if (!isSlashPrefix(line.text.slice(0, match.from - line.from))) return null;
   if (inCode(context.state, match.from)) return null;
 
-  const options: CommandCompletion[] = FLAT_COMMANDS.map((command) => ({
+  const options: Completion[] = FLAT_COMMANDS.map((command) => ({
     label: t(command.label),
     detail: command.hint ? t(command.hint) : undefined,
     actionId: command.id,
     apply: applyCommand,
   }));
+  // 用户自定义片段排在命令之后：同名时内置命令先被选中，不会被片段顶掉
+  for (const item of currentSnippets()) {
+    options.push({
+      label: item.trigger,
+      detail: t("editor.snippet.detail"),
+      type: "snippet",
+      apply: applySnippetTemplate(item.body),
+    });
+  }
 
   // 过滤从 `/` 之后算起：输入 `/表` 时查询串是"表"，而不是"/表"；
   // `validFor` 必须与这个起点一致（不含前导 `/`），否则每敲一字都会失效重查。
