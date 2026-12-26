@@ -17,6 +17,7 @@ export const ERROR_CODES = [
   "export.failed",
   "export.unsupported",
   "file.bad_base64",
+  "file.changed",
   "file.empty",
   "file.encoding_unknown",
   "file.encoding_unsupported",

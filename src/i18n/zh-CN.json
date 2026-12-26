@@ -1564,6 +1564,7 @@
   "errors.cover.config_invalid": "封面规则不合法：目录必须是仓库内的相对路径",
   "errors.cover.unwritable": "封面规则写不进去",
   "errors.file.bad_base64": "附件数据损坏了",
+  "errors.file.changed": "文件已被其他程序修改，请先处理冲突",
   "errors.file.empty": "文件是空的",
   "errors.file.encoding_unknown": "不认识的文本编码",
   "errors.file.encoding_unsupported": "这种编码暂时不支持写回",

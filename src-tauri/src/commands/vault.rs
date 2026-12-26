@@ -10,10 +10,26 @@ pub fn read_document(path: String) -> Result<String> {
     talc_vault::read_text(&target)
 }
 
+/// 受保护的文档写回：可带根目录（写前留快照）与预期 mtime（不符拒写报 `file.changed`）。
+pub fn write_document_inner(
+    path: &str,
+    content: &str,
+    root: Option<String>,
+    expected_mtime: Option<u64>,
+) -> Result<Stamp> {
+    let target = normalize(path)?;
+    let base = root.map(|value| normalize(&value)).transpose()?;
+    talc_vault::write_checked(&target, base.as_deref(), content, expected_mtime)
+}
+
 #[tauri::command]
-pub fn write_document(path: String, content: String) -> Result<()> {
-    let target = normalize(&path)?;
-    talc_vault::write_text(&target, &content)
+pub fn write_document(
+    path: String,
+    content: String,
+    root: Option<String>,
+    expected_mtime: Option<u64>,
+) -> Result<Stamp> {
+    write_document_inner(&path, &content, root, expected_mtime)
 }
 
 /// 文件指纹，前端拿它判断「磁盘上的文件是不是被别人改了」。

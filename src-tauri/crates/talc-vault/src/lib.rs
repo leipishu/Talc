@@ -19,9 +19,9 @@ pub use attachment::{
     write_conflict,
 };
 pub use io::{
-    create_dir, create_note, read_text, read_text_detected, rename_path, stamp, write_text,
-    write_text_encoded, write_text_with_snapshot, write_text_with_snapshot_encoded, DecodedText,
-    Stamp,
+    create_dir, create_note, read_text, read_text_detected, rename_path, stamp, write_checked,
+    write_text, write_text_encoded, write_text_with_snapshot, write_text_with_snapshot_encoded,
+    DecodedText, Stamp,
 };
 pub use obsidian::{probe_obsidian, ObsidianProfile};
 pub use snapshot::{list as list_snapshots, read as read_snapshot, Snapshot};

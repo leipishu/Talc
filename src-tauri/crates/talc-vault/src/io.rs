@@ -156,9 +156,38 @@ pub fn write_text_with_snapshot_encoded(
     content: &str,
     encoding: &str,
 ) -> Result<Option<u64>> {
-    let id = snapshot::save_before_write(root, path).unwrap_or(None);
+    let id = snapshot::save_before_write(root, path)?;
     write_text_encoded(path, content, encoding)?;
     Ok(id)
+}
+
+/// 带乐观并发指纹与可选快照的受保护写回。
+///
+/// - `expected_mtime` 给出时，磁盘 mtime 与它不一致直接报 `file.changed`，不把外部改动冲掉；
+/// - `root` 给出时先留 `.talc/snapshots` 快照（快照失败整条写入中止并报错，不静默丢安全网）；
+/// - 返回写盘后的新指纹，调用方不必再跑一次 `file_stamp`。
+pub fn write_checked(
+    path: &Path,
+    root: Option<&Path>,
+    content: &str,
+    expected_mtime: Option<u64>,
+) -> Result<Stamp> {
+    if let Some(expected) = expected_mtime {
+        let current = stamp(path)?;
+        if current.mtime != expected {
+            return Err(AppError::new(
+                codes::FILE_CHANGED,
+                path.display().to_string(),
+            ));
+        }
+    }
+    match root {
+        Some(base) => {
+            write_text_with_snapshot_encoded(base, path, content, "utf-8")?;
+        }
+        None => write_text(path, content)?,
+    }
+    stamp(path)
 }
 
 /// 文件指纹：外部编辑器改过文件之后，这两项必然有一个变。
@@ -275,6 +304,56 @@ mod tests {
             .filter(|entry| entry.file_name().to_string_lossy().ends_with(".talc-tmp"))
             .collect();
         assert!(leftovers.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_checked_rejects_stale_mtime_without_touching_disk() {
+        let dir = std::env::temp_dir().join(format!("talc-io-checked-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.md");
+        fs::write(&file, "external version").unwrap();
+        let before = stamp(&file).unwrap();
+
+        // 外部已改过（expected 故意给错 mtime）
+        let err = write_checked(
+            &file,
+            Some(&dir),
+            "local overwrite",
+            Some(before.mtime.wrapping_add(10_000)),
+        )
+        .unwrap_err();
+        assert_eq!(err.code, codes::FILE_CHANGED);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "external version");
+
+        // 指纹匹配时可以写入
+        let fresh = write_checked(&file, Some(&dir), "local ok", Some(before.mtime)).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "local ok");
+        assert_eq!(stamp(&file).unwrap().mtime, fresh.mtime);
+        let snaps = crate::snapshot::list(&dir, &file).unwrap();
+        assert_eq!(snaps.len(), 1);
+        assert_eq!(snaps[0].size, "external version".len() as u64);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_checked_aborts_when_snapshot_cannot_be_saved() {
+        let dir = std::env::temp_dir().join(format!("talc-io-snapfail-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(".talc")).unwrap();
+        // 用同名普通文件占住 .talc/snapshots 目录，逼快照落盘失败
+        fs::write(dir.join(".talc").join("snapshots"), b"not a dir").unwrap();
+        let file = dir.join("a.md");
+        fs::write(&file, "original on disk").unwrap();
+        let before = stamp(&file).unwrap();
+
+        let err =
+            write_checked(&file, Some(&dir), "should not land", Some(before.mtime)).unwrap_err();
+        assert_eq!(err.code, codes::SNAPSHOT_UNWRITABLE);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original on disk");
+
         let _ = fs::remove_dir_all(&dir);
     }
 }
