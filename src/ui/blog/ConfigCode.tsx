@@ -11,7 +11,8 @@ import {
   indentUnit,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { searchKeymap } from "@codemirror/search";
+import { search, searchKeymap } from "@codemirror/search";
+import { searchPhrases } from "../../editor/search";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { languages } from "@codemirror/language-data";
 import { tags } from "@lezer/highlight";
@@ -142,6 +143,8 @@ function buildExtensions(
     EditorState.tabSize.of(2),
     theme,
     highlight,
+    EditorState.phrases.of(searchPhrases()),
+    search({ top: true }),
     // 语言包到货后再挂 minimap：它用当前语言的语法树着色，先挂会画成纯文本
     minimapComp.of([]),
     language.of([]),
