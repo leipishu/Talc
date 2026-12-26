@@ -1,4 +1,5 @@
 import { setPropsOpen, setSplitPropsOpen } from "../store";
+import { savedSessionFields, savedTabFields } from "../saveBack";
 import {
   MAX_LEAVES,
   collectLeaves,
@@ -349,24 +350,18 @@ export function setTabScroll(id: ModeId, tabId: string, scroll: number): void {
   if (index >= 0) setSessions(id, "tabs", index, "scroll", scroll);
 }
 
-/** 存盘之后回填标签：路径、正文、已保存版本。两栏都走这里。 */
+/** 存盘之后回填标签：只推进路径与已保存版本，正文用标签里的最新值重算脏标记。
+ *  写盘 await 期间用户继续敲的字不能因为这次回写被回退。 */
 export function setTabSaved(id: ModeId, tabId: string, next: { path: string; text: string }): void {
   const index = sessions[id].tabs.findIndex((tab) => tab.id === tabId);
   if (index < 0) return;
-  setSessions(id, "tabs", index, {
-    path: next.path,
-    text: next.text,
-    saved: next.text,
-    dirty: false,
-    external: false,
-  });
+  const current = sessions[id].tabs[index];
+  setSessions(id, "tabs", index, savedTabFields(current, next));
   if (tabId === sessions[id].activeTab) {
+    const fields = savedSessionFields(next);
     setSessions(id, {
-      docPath: next.path,
-      text: next.text,
-      saved: next.text,
-      dirty: false,
-      external: false,
+      ...fields,
+      dirty: sessions[id].tabs[index].dirty,
     });
   }
   persist();

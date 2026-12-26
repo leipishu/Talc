@@ -1,4 +1,5 @@
 import { normalizeEol } from "../doc/eol";
+import { canApplyHydratedText } from "./saveBack";
 import { createLoader } from "../editor/kit/loader";
 import type { Loader } from "../editor/kit/loader";
 import { readDocument } from "../ipc";
@@ -27,6 +28,7 @@ export function tabStale(id: ModeId, tabId: string): boolean {
 function applyText(id: ModeId, tabId: string, text: string): void {
   const index = sessions[id].tabs.findIndex((item) => item.id === tabId);
   if (index < 0) return;
+  if (!canApplyHydratedText(sessions[id].tabs[index])) return;
 
   setSessions(id, "tabs", index, { text, saved: text, dirty: false, stale: false });
   // 挂载时建的是空状态：留着它，切回来会拿到一份空文档

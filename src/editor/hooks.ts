@@ -4,7 +4,7 @@ import type { ViewUpdate } from "@codemirror/view";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { extensions } from "../app/extensions";
 import { scheduleAutosave } from "../app/autosave";
-import { hydrateRest, whenLoaded } from "../app/hydrate";
+import { hydrateRest, tabStale, whenLoaded } from "../app/hydrate";
 import type { ModeContextValue } from "../app/modes/context";
 import {
   cacheView,
@@ -100,11 +100,13 @@ export function blogBuild(
   pane: () => LeafId,
   onChange: (update: ViewUpdate) => void,
 ) {
-  return (doc: string): EditorState =>
-    createEditorState(doc, {
+  return (doc: string): EditorState => {
+    const tabId = paneTab(ctx.id, pane());
+    return createEditorState(doc, {
       mode: paneView(ctx.id, pane()),
       modeId: ctx.id,
-      editable: paneTab(ctx.id, pane()) !== "",
+      // 恢复出来的 stale 标签正文还没到，读盘完成前只读，防止在空文档上敲字后被补读覆盖
+      editable: tabId !== "" && !tabStale(ctx.id, tabId),
       comps: COMPS,
       extra: [
         // 图片相对路径按"这一篇所在目录"解析：闭包读当前标签，切篇不用重配
@@ -137,6 +139,7 @@ export function blogBuild(
       ],
       onChange,
     });
+  };
 }
 
 /** 这一篇上次的光标位置。会话里没有就返回 null（老会话、新标签）。 */
