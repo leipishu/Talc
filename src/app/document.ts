@@ -1,4 +1,5 @@
 import { errorText } from "../notes/errors";
+import { cancelAutosave } from "./autosave";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
 import { forgetEol, rememberEol, restoreEol } from "../doc/eol";
@@ -17,7 +18,9 @@ import {
 } from "../ipc";
 import { prepareDocument, forgetDocument } from "../ipc/open";
 import type { LeafId, ModeId, SplitSide, TabState } from "./modes/types";
+import { collectLeaves } from "../layout/layoutTree";
 import {
+  applySavedLastmodIn,
   currentMode,
   focusPane,
   isVirtualTab,
@@ -26,7 +29,6 @@ import {
   paneTab,
   patch,
   reloadDoc,
-  replaceDocIn,
   resetRoot,
   retargetPath,
   samePath,
@@ -111,24 +113,31 @@ async function tabToSave(id: ModeId, tabId: string): Promise<TabState | null> {
 interface SavePlan {
   id: ModeId;
   tabId: string;
-  pane: LeafId;
   target: string;
   current: string;
   previous: string;
   next: string;
 }
 
+/** 视图还停在保存那一篇时把 touchLastmod 的改动回填进去（不碰并发输入）。 */
+function applyWrittenLastmod(id: ModeId, tabId: string, current: string, next: string): void {
+  if (next === current) return;
+  const leaf = collectLeaves(sessions[id].layout).find((item) => item.active === tabId)?.id;
+  if (leaf) applySavedLastmodIn(id, leaf, tabId, current, next);
+}
+
 /** 写盘 + 回填：标签、快照、外部改动监视器、git 变更一起更新。
  *  显式保存与自动保存共用这一段，差别只在提示与历史记录。 */
 async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
-  const { id, tabId, pane, target, current, previous, next } = plan;
+  const { id, tabId, target, current, previous, next } = plan;
   try {
     await writeDocument(target, restoreEol(target, next));
     // 落盘后正文变了，Rust 侧的预取缓存必须失效，下次打开才不会读到旧文本。
     void forgetDocument(target).catch(() => undefined);
     rememberSnapshot(target, next);
-    if (next !== current) replaceDocIn(pane, next);
+    if (!auto) cancelAutosave(id, tabId);
     setTabSaved(id, tabId, { path: target, text: next });
+    applyWrittenLastmod(id, tabId, current, next);
     markSaved(target);
     // 另存为会换路径：历史里「上次停在哪一篇」跟着更新
     if (!auto) {
@@ -180,7 +189,7 @@ export async function saveFile(options: SaveOptions = {}): Promise<void> {
   // front-matter，既往撤销栈里塞一步，也让「没动过」的文档凭空产生差异。
   const next = auto || current === previous ? current : touchLastmod(current);
 
-  await writeBack({ id, tabId, pane: tab.group, target, current, previous, next }, auto);
+  await writeBack({ id, tabId, target, current, previous, next }, auto);
 }
 
 /** 换文件夹：旧根下打开的标签全部关掉，再进新根。

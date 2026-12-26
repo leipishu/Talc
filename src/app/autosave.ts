@@ -36,6 +36,15 @@ export function scheduleAutosave(id: ModeId, tabId: string, delay: number): void
   timers.set(key, { timer, modeId: id, tabId });
 }
 
+/** 取消某一标签待触发的自动保存（如显式保存已落盘后清掉防抖定时器）。 */
+export function cancelAutosave(id: ModeId, tabId: string): void {
+  const key = keyOf(id, tabId);
+  const pending = timers.get(key);
+  if (pending === undefined) return;
+  window.clearTimeout(pending.timer);
+  timers.delete(key);
+}
+
 /** 冲刷：切模式、失焦、关窗、页面被隐藏时调用。
  *  分屏里两栏都攒着改动时两篇都要写，所以这里是全量而不是"当前栏"。
  *  带上模式 id：冲刷往往发生在"已经切走"之后，只认当前模式就写不回去了。 */

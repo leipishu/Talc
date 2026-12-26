@@ -1,5 +1,6 @@
-import { currentMode, focusPane, patch, sessions, views } from "./state";
+import { currentMode, focusPane, paneTab, patch, sessions, views } from "./state";
 import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
+import { lastmodSpliceFor } from "../saveBack";
 import type { EditorView } from "@codemirror/view";
 import type { ModeId, LeafId } from "./types";
 
@@ -83,6 +84,32 @@ export function replaceDocIn(pane: LeafId, next: string): void {
     },
     // 属性面板的写入也走"输入"语义：既进撤销栈，也能和相邻输入合成一步；
     // `.frontmatter` 后缀是给主编辑区那道保护的通行证（见 frontMatterWrite.ts）
+    userEvent: FRONT_MATTER_WRITE,
+  });
+}
+
+/** 存盘写进磁盘后把 `lastmod` 回填到编辑器缓冲：只对这一标签、且缓冲没被并发改过才写。
+ *  窗格已切到别的标签或视图未挂载时不动任何视图——旧 diff 绝不能落到别的文档上。 */
+export function applySavedLastmodIn(
+  id: ModeId,
+  pane: LeafId,
+  tabId: string,
+  base: string,
+  written: string,
+): void {
+  const target = views.get(viewKey(id, pane));
+  if (!target) return;
+  const edit = lastmodSpliceFor({
+    viewText: target.state.doc.toString(),
+    base,
+    written,
+    currentTabId: paneTab(id, pane),
+    savedTabId: tabId,
+  });
+  if (!edit) return;
+
+  target.dispatch({
+    changes: { from: edit.from, to: edit.to, insert: edit.insert },
     userEvent: FRONT_MATTER_WRITE,
   });
 }
