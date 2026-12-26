@@ -5,6 +5,7 @@ import { SearchToolbar } from "./SearchToolbar";
 import { searchSeed } from "./seed";
 import { useReplace } from "./useReplace";
 import { useSearchQuery } from "./useSearchQuery";
+import { isImeKey } from "../../app/ime";
 
 /** 全局搜索（Ctrl+Shift+F）。
  *
@@ -26,6 +27,7 @@ export function SearchView() {
   );
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    if (isImeKey(event)) return;
     const count = search.result().hits.length;
     if (event.key === "ArrowDown" && count > 0) {
       event.preventDefault();
