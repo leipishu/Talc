@@ -31,4 +31,6 @@ export const chunk = {
   immersiveChrome: () =>
     import("../ui/shell/ImmersiveChrome").then((module) => module.ImmersiveChrome),
   shellRuntime: () => import("./shellRuntime").then((module) => module.ShellRuntime),
+  closeConfirm: () =>
+    import("../ui/shell/CloseConfirmDialog").then((module) => module.CloseConfirmDialog),
 };

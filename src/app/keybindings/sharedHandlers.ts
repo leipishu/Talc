@@ -4,8 +4,6 @@ import { runFormat, type FormatAction } from "../../editor/format";
 import {
   activeTab,
   activeView,
-  closeActiveTab,
-  closeGroup,
   currentMode,
   cycleTab,
   enterRoute,
@@ -24,13 +22,12 @@ import { splitPane } from "../modes/layout";
 import { newLeafId } from "../modes/migrate";
 import type { ViewMode } from "../modes/types";
 import { newFor } from "../newMode";
+import { requestClose, requestCloseGroup } from "../closeConfirm";
 import { openExportForActive } from "../export/state";
 import { openNotesExport } from "../../notes/export";
 import { focusSearchPanel } from "../searchFocus";
 import { setSettingsOpen, setTheme, theme } from "../settings";
 import { toggleImmersive } from "../immersive";
-import { showToast } from "../store";
-import { t } from "../../i18n";
 import type { CommandHandlers } from "./dispatch";
 
 function inEditor(event: KeyboardEvent): boolean {
@@ -84,7 +81,7 @@ function split(side: "right" | "bottom"): boolean {
 function closePane(): boolean {
   const id = currentMode();
   if (!id) return false;
-  if (closeGroup(id, focusPane(id)) === "dirty") showToast(t("tab.closeDirty"));
+  requestCloseGroup(id, focusPane(id));
   return true;
 }
 
@@ -182,8 +179,11 @@ export const sharedHandlers: CommandHandlers = {
   "search.open": () => openSearch(),
   "search.global": () => openSearch(),
   "tab.close": () => {
-    if (!currentMode()) return false;
-    if (closeActiveTab() === "dirty") showToast(t("tab.closeDirty"));
+    const id = currentMode();
+    if (!id) return false;
+    const tabId = paneTab(id, focusPane(id));
+    if (!tabId) return false;
+    requestClose(id, [tabId]);
     return true;
   },
   "tab.next": () => {

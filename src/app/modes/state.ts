@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { createStore } from "solid-js/store";
 import { recordWorkspace, historyOf } from "../workspaces";
+import { warnPersistQuota } from "../persistQuota";
 import { parentOf } from "../paths";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -214,7 +215,8 @@ function write(): void {
     window.localStorage.setItem(SESSIONS_KEY, payload);
     lastPayload = payload;
   } catch {
-    // 配额不足时放弃持久化，内存中的会话仍然有效
+    // 配额不足时放弃持久化，内存中的会话仍然有效；但要提醒用户草稿没进本地备份
+    warnPersistQuota(t("toast.persistQuota"));
   }
 }
 

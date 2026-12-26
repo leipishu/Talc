@@ -2,6 +2,8 @@ import { createStore, produce } from "solid-js/store";
 import { cloneTree } from "../../layout/layoutTree";
 import type { LayoutNode } from "../../layout/layoutTree";
 import { loadWorkspace, WORKSPACE_KEY } from "./session";
+import { warnPersistQuota } from "../../app/persistQuota";
+import { t } from "../../i18n";
 import type { NotesTab, NotesWorkspace } from "./types";
 
 export { blankWorkspace, newId, sanitizeTab } from "./session";
@@ -75,7 +77,8 @@ export function persistNow(): void {
     window.localStorage.setItem(WORKSPACE_KEY, payload);
     lastPayload = payload;
   } catch {
-    // 配额不足时放弃持久化，内存中的会话仍然有效
+    // 配额不足时放弃持久化，内存中的会话仍然有效；但要提醒用户草稿没进本地备份
+    warnPersistQuota(t("toast.persistQuota"));
   }
 }
 
