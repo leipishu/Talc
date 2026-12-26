@@ -7,6 +7,8 @@ export interface WriteDocumentOptions {
   root?: string;
   /** 乐观并发校验：磁盘 mtime 与预期不符时拒写并报 `file.changed`。 */
   expectedMtime?: number;
+  /** 文件原始编码：写盘按它写回（缺省 utf-8）。 */
+  encoding?: string;
 }
 
 /** 受保护的文档写回：返回写盘后的新文件指纹（`mtime` / `size`）。 */
@@ -21,5 +23,6 @@ export async function writeDocument(
     content,
     root: options.root ?? null,
     expectedMtime: options.expectedMtime ?? null,
+    encoding: options.encoding ?? null,
   });
 }

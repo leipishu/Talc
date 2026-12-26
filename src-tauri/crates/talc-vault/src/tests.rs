@@ -54,6 +54,32 @@ fn roundtrips_gb18030_and_bom() {
 }
 
 #[test]
+fn roundtrips_utf16_le_and_be() {
+    let dir = sandbox("utf16");
+    for (name, encoding, bom) in [
+        ("le.md", "utf-16le", [0xFFu8, 0xFE]),
+        ("be.md", "utf-16be", [0xFEu8, 0xFF]),
+    ] {
+        let file = dir.join(name);
+        let text = "# 中文标题\n第二行 😀\n";
+        write_text_encoded(&file, text, encoding).unwrap();
+        let raw = fs::read(&file).unwrap();
+        assert_eq!(&raw[..2], &bom);
+        let decoded = read_text_detected(&file).unwrap();
+        assert_eq!(decoded.encoding, encoding);
+        assert_eq!(decoded.text, text);
+
+        // 再次写回（内容变化）编码与 BOM 仍保持不变
+        let changed = "# 改过的内容\n";
+        write_text_encoded(&file, changed, encoding).unwrap();
+        let decoded = read_text_detected(&file).unwrap();
+        assert_eq!(decoded.encoding, encoding);
+        assert_eq!(decoded.text, changed);
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn round_trips_text() {
     let dir = sandbox("io");
     let file = dir.join("c.md");

@@ -1,6 +1,7 @@
 import { normalizeEol } from "../doc/eol";
+import { rememberEncoding } from "../doc/encoding";
 import { t } from "../i18n";
-import { isDesktop, readDocument, type FileStamp } from "../ipc";
+import { isDesktop, readDocumentEncoded, type FileStamp } from "../ipc";
 import { notesStamps } from "../ipc/notes";
 import { judgeDisk } from "./diskChange";
 import { currentMode, patchTabFields, reloadDoc, sessions } from "./modes/store";
@@ -116,7 +117,9 @@ async function poll(): Promise<void> {
 
       let disk: string;
       try {
-        disk = normalizeEol(target.path, await readDocument(target.path));
+        const decoded = await readDocumentEncoded(target.path);
+        rememberEncoding(target.path, decoded.encoding);
+        disk = normalizeEol(target.path, decoded.text);
       } catch {
         continue;
       }

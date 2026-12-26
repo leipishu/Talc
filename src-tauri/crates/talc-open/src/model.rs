@@ -59,6 +59,8 @@ pub struct PreparedDocument {
     pub text: String,
     /// 文件原本的换行：`"\n"` 或 `"\r\n"`，写盘时还原用。
     pub eol: String,
+    /// 文件原本的编码：`"utf-8" | "utf-8-bom" | "gb18030" | "utf-16le" | "utf-16be"`，写盘按它写回。
+    pub encoding: String,
     pub stamp: Stamp,
     /// 本地图片引用 → 已验证存在的绝对路径。
     pub images: Vec<PreparedImage>,

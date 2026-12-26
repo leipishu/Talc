@@ -34,14 +34,24 @@ describe("writeGuardFor", () => {
     expect(snapshotRootFor("simple", "D:/other", "D:/notes/a.md")).toBe("D:/notes");
   });
 
-  it("写盘守卫带上快照根与预期 mtime", () => {
+  it("写盘守卫带上快照根、预期 mtime 与原始编码", () => {
     expect(
       writeGuardFor({
         modeId: "blog",
         root: "D:/blog",
         target: "D:/blog/a.md",
         expectedMtime: 123,
+        encoding: "gb18030",
       }),
-    ).toEqual({ root: "D:/blog", expectedMtime: 123 });
+    ).toEqual({ root: "D:/blog", expectedMtime: 123, encoding: "gb18030" });
+    expect(
+      writeGuardFor({
+        modeId: "simple",
+        root: "D:/other",
+        target: "D:/notes/a.md",
+        expectedMtime: 1,
+        encoding: "",
+      }),
+    ).toEqual({ root: "D:/notes", expectedMtime: 1, encoding: "utf-8" });
   });
 });

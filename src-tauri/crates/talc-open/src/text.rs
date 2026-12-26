@@ -11,10 +11,11 @@ use talc_core::Result;
 
 use crate::model::PreparedDocument;
 
-/// 解码结果：正文 + 原本的换行写法。
+/// 解码结果：正文 + 原本的换行写法 + 识别出的原始编码。
 pub struct Decoded {
     pub text: String,
     pub eol: &'static str,
+    pub encoding: String,
 }
 
 /// 解码文本并把 `\r\n` 归一成 `\n`。按字节扫一遍，比 JS 的 `includes + replace`
@@ -24,12 +25,14 @@ fn normalize(input: String) -> Decoded {
         return Decoded {
             text: input,
             eol: "\n",
+            encoding: "utf-8".to_string(),
         };
     }
     if !input.contains("\r\n") {
         return Decoded {
             text: input,
             eol: "\n",
+            encoding: "utf-8".to_string(),
         };
     }
     let mut text = String::with_capacity(input.len());
@@ -45,7 +48,11 @@ fn normalize(input: String) -> Decoded {
     if start < input.len() {
         text.push_str(&input[start..]);
     }
-    Decoded { text, eol: "\r\n" }
+    Decoded {
+        text,
+        eol: "\r\n",
+        encoding: "utf-8".to_string(),
+    }
 }
 
 /// 已确认 `from` 落在 UTF-8 边界上（`\r` 是 ASCII），直接按字节追加，
@@ -58,7 +65,9 @@ fn push_slice(out: &mut String, slice: &str) {
 /// 从文件读正文。编码识别直接复用 `talc_vault`，保证与 `read_document` 一致。
 pub fn decode(path: &Path) -> Result<Decoded> {
     let raw = talc_vault::read_text_detected(path)?;
-    Ok(normalize(raw.text))
+    let mut decoded = normalize(raw.text);
+    decoded.encoding = raw.encoding;
+    Ok(decoded)
 }
 
 /// 文本里是否含本地图片引用。快速短路用：绝大多数笔记没有图，不必跑扫描器。
@@ -154,6 +163,7 @@ mod tests {
         let doc = PreparedDocument {
             text: "x".into(),
             eol: "\n".into(),
+            encoding: "utf-8".into(),
             stamp: stamp.clone(),
             images: vec![],
             canvas: vec![],
@@ -176,6 +186,7 @@ mod tests {
             let doc = PreparedDocument {
                 text: index.to_string(),
                 eol: "\n".into(),
+                encoding: "utf-8".into(),
                 stamp: stamp.clone(),
                 images: vec![],
                 canvas: vec![],

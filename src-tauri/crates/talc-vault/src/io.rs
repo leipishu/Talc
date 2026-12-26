@@ -77,7 +77,21 @@ pub fn write_text(path: &Path, content: &str) -> Result<()> {
     write_text_encoded(path, content, "utf-8")
 }
 
-/// 按原编码写回：UTF-8 BOM 保留，GB18030 重新编码。
+/// UTF-16 编码（带 BOM）：LE 写 `FF FE`，BE 写 `FE FF`，与 `read_text_detected` 的识别口径一致。
+fn encode_utf16(content: &str, little: bool) -> Vec<u8> {
+    let mut out = Vec::with_capacity(2 + content.len() * 2);
+    out.extend_from_slice(if little { &[0xFF, 0xFE] } else { &[0xFE, 0xFF] });
+    for unit in content.encode_utf16() {
+        out.extend_from_slice(&if little {
+            unit.to_le_bytes()
+        } else {
+            unit.to_be_bytes()
+        });
+    }
+    out
+}
+
+/// 按原编码写回：UTF-8 BOM 保留，GB18030 重新编码，UTF-16LE/BE 带 BOM 写回。
 pub fn write_text_encoded(path: &Path, content: &str, encoding: &str) -> Result<()> {
     let bytes = match encoding {
         "utf-8" => content.as_bytes().to_vec(),
@@ -87,12 +101,8 @@ pub fn write_text_encoded(path: &Path, content: &str, encoding: &str) -> Result<
             out
         }
         "gb18030" => encoding_rs::GB18030.encode(content).0.into_owned(),
-        "utf-16le" | "utf-16be" => {
-            return Err(AppError::new(
-                codes::FILE_ENCODING_UNSUPPORTED,
-                "UTF-16 write-back is not supported yet",
-            ))
-        }
+        "utf-16le" => encode_utf16(content, true),
+        "utf-16be" => encode_utf16(content, false),
         other => {
             return Err(AppError::new(
                 codes::FILE_ENCODING_UNKNOWN,
@@ -171,6 +181,7 @@ pub fn write_checked(
     root: Option<&Path>,
     content: &str,
     expected_mtime: Option<u64>,
+    encoding: &str,
 ) -> Result<Stamp> {
     if let Some(expected) = expected_mtime {
         let current = stamp(path)?;
@@ -183,9 +194,9 @@ pub fn write_checked(
     }
     match root {
         Some(base) => {
-            write_text_with_snapshot_encoded(base, path, content, "utf-8")?;
+            write_text_with_snapshot_encoded(base, path, content, encoding)?;
         }
-        None => write_text(path, content)?,
+        None => write_text_encoded(path, content, encoding)?,
     }
     stamp(path)
 }
@@ -322,13 +333,15 @@ mod tests {
             Some(&dir),
             "local overwrite",
             Some(before.mtime.wrapping_add(10_000)),
+            "utf-8",
         )
         .unwrap_err();
         assert_eq!(err.code, codes::FILE_CHANGED);
         assert_eq!(fs::read_to_string(&file).unwrap(), "external version");
 
         // 指纹匹配时可以写入
-        let fresh = write_checked(&file, Some(&dir), "local ok", Some(before.mtime)).unwrap();
+        let fresh =
+            write_checked(&file, Some(&dir), "local ok", Some(before.mtime), "utf-8").unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "local ok");
         assert_eq!(stamp(&file).unwrap().mtime, fresh.mtime);
         let snaps = crate::snapshot::list(&dir, &file).unwrap();
@@ -349,8 +362,14 @@ mod tests {
         fs::write(&file, "original on disk").unwrap();
         let before = stamp(&file).unwrap();
 
-        let err =
-            write_checked(&file, Some(&dir), "should not land", Some(before.mtime)).unwrap_err();
+        let err = write_checked(
+            &file,
+            Some(&dir),
+            "should not land",
+            Some(before.mtime),
+            "utf-8",
+        )
+        .unwrap_err();
         assert_eq!(err.code, codes::SNAPSHOT_UNWRITABLE);
         assert_eq!(fs::read_to_string(&file).unwrap(), "original on disk");
 

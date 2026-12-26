@@ -40,7 +40,15 @@ function prepareDocument(args: IpcArgs): PreparedDocument {
   const path = str(args.path);
   const text = readAny(path) ?? "";
   const stamp = stampOf(path) ?? { mtime: 1700000000000, size: text.length };
-  return { text, eol: "\n", stamp, images: [], canvas: [], blocks: extractBlocks(text) };
+  return {
+    text,
+    eol: "\n",
+    encoding: "utf-8",
+    stamp,
+    images: [],
+    canvas: [],
+    blocks: extractBlocks(text),
+  };
 }
 
 function readDocument(args: IpcArgs): string {
@@ -110,6 +118,7 @@ function saveAttachment(args: IpcArgs): string {
 
 export const vfsHandlers: Record<string, CommandHandler> = {
   read_document: readDocument,
+  read_document_encoded: (args) => ({ text: readDocument(args), encoding: "utf-8" }),
   write_document: writeDocument,
   forget_document: () => null,
   prepare_document: prepareDocument,

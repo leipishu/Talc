@@ -827,6 +827,7 @@
   "toast.saveFailed": "Save failed: {reason}",
   "toast.renamed": "Renamed",
   "toast.renameFailed": "Rename failed: {reason}",
+  "toast.renameBadName": "File name cannot contain / or \\",
   "toast.trashed": "Moved to .talc/trash",
   "toast.deleteFailed": "Delete failed: {reason}",
   "toast.createFailed": "Create failed: {reason}",

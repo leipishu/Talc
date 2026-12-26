@@ -37,6 +37,7 @@ export function snapshotRootFor(modeId: ModeId, root: string | null, target: str
 export interface WriteGuard {
   root?: string;
   expectedMtime?: number;
+  encoding: string;
 }
 
 /** 写盘守卫：带上快照根与预期 mtime（磁盘指纹不符时 Rust 侧拒写并报 `file.changed`）。 */
@@ -45,10 +46,12 @@ export function writeGuardFor(input: {
   root: string | null;
   target: string;
   expectedMtime: number;
+  encoding: string;
 }): WriteGuard {
   const root = snapshotRootFor(input.modeId, input.root, input.target);
   return {
     ...(root ? { root } : {}),
     expectedMtime: input.expectedMtime,
+    encoding: input.encoding || "utf-8",
   };
 }

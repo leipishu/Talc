@@ -73,6 +73,7 @@ pub fn prepare(path: &str, root: &str, prefixes: &[AssetPrefix]) -> Result<Prepa
     let document = PreparedDocument {
         text: decoded.text,
         eol: decoded.eol.to_string(),
+        encoding: decoded.encoding,
         stamp: stamp.clone(),
         images,
         canvas,
@@ -109,7 +110,14 @@ mod tests {
         let got = prepare(&path, &dir.to_string_lossy(), &[]).unwrap();
         assert_eq!(got.text, "a\nb\n");
         assert_eq!(got.eol, "\r\n");
+        assert_eq!(got.encoding, "utf-8");
         assert_eq!(got.stamp.size, fs::metadata(&file).unwrap().len());
+
+        // UTF-8 BOM 文件：识别出的原始编码要随 PreparedDocument 一起带给前端
+        let bom = dir.join("bom.md");
+        fs::write(&bom, b"\xEF\xBB\xBFhello\r\n").unwrap();
+        let got_bom = prepare(&bom.to_string_lossy(), &dir.to_string_lossy(), &[]).unwrap();
+        assert_eq!(got_bom.encoding, "utf-8-bom");
 
         fs::remove_dir_all(&dir).ok();
     }

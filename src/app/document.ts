@@ -2,20 +2,13 @@ import { codeOf, errorText } from "../notes/errors";
 import { cancelAutosave } from "./autosave";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
-import { forgetEol, rememberEol, restoreEol } from "../doc/eol";
+import { restoreEol } from "../doc/eol";
+import { rememberFileMeta } from "../doc/fileMeta";
 import { setPreparedImages, assetPrefixesOf, assetRootOf } from "../editor/assets";
 import { setPreparedCanvas } from "../ext/hydrate";
 import { prewarmBlocks } from "../ext/prewarm";
 import { t } from "../i18n";
-import {
-  createNote,
-  fileStamp,
-  isDesktop,
-  renamePath,
-  trashPath,
-  writeDocument,
-  type FileStamp,
-} from "../ipc";
+import { isDesktop, writeDocument, type FileStamp } from "../ipc";
 import { prepareDocument, forgetDocument } from "../ipc/open";
 import type { LeafId, ModeId, SplitSide, TabState } from "./modes/types";
 import {
@@ -30,23 +23,22 @@ import {
   patchTabFields,
   reloadDoc,
   resetRoot,
-  retargetPath,
   samePath,
   sessions,
   setTabSaved,
   setTabScroll,
   tabScroll,
 } from "./modes/store";
-import { absoluteOf, parentOf } from "./paths";
+import { parentOf } from "./paths";
 import { recordWriting } from "./activity";
 import { historyOf, recordWorkspace } from "./workspaces";
 import { ignoreTalcDir } from "./vaultIgnore";
 import { bumpFs, refreshGit, showToast } from "./store";
-import { refreshVault } from "./vault";
-import { currentStamp, markSaved, noteStamp } from "./watch";
-import { forgetSnapshot, rememberSnapshot, snapshotOf } from "./snapshots";
+import { markSaved, noteStamp } from "./watch";
+import { rememberSnapshot, snapshotOf } from "./snapshots";
 import { loadTabText } from "./hydrate";
-import { writeGuardFor } from "./diskChange";
+import { writeGuardForTarget } from "./saveGuard";
+import { resolvePath } from "./fileTree";
 
 export const MARKDOWN_FILTER = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
@@ -63,7 +55,7 @@ export async function loadDocument(path: string, rootOverride?: string): Promise
   const root = rootOverride ?? ((id ? sessions[id].root : "") || assetRootOf());
   const prepared = await prepareDocument(path, root, assetPrefixesOf());
   const text = prepared.text;
-  rememberEol(path, prepared.eol);
+  rememberFileMeta(path, prepared.eol, prepared.encoding);
   noteStamp(path, prepared.stamp);
   setPreparedImages(prepared.images);
   setPreparedCanvas(prepared.canvas);
@@ -125,14 +117,7 @@ interface SavePlan {
 async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
   const { id, tabId, target, current, previous, next } = plan;
   try {
-    // 已知指纹优先；首次保存（另存为等）现查一次，把写入绑定到当前磁盘版本
-    const expectedMtime = currentStamp(target)?.mtime ?? (await fileStamp(target)).mtime;
-    const guard = writeGuardFor({
-      modeId: id,
-      root: sessions[id].root,
-      target,
-      expectedMtime,
-    });
+    const guard = await writeGuardForTarget(id, target);
     const stamp = await writeDocument(target, restoreEol(target, next), guard);
     // 落盘后正文变了，Rust 侧的预取缓存必须失效，下次打开才不会读到旧文本。
     void forgetDocument(target).catch(() => undefined);
@@ -249,17 +234,6 @@ export async function openFolder(): Promise<void> {
   await switchRoot(id, picked);
 }
 
-/** 面板给过来的路径可能是仓库相对路径（文章库就是），落到文件系统前先补成绝对路径。 */
-export function resolvePath(path: string): string {
-  const id = currentMode();
-  const root = id ? sessions[id].root : null;
-  if (!root) return path;
-  const normalized = path.replace(/\\/g, "/");
-  const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
-  if (normalized === base || normalized.startsWith(`${base}/`)) return path;
-  return absoluteOf(root, path);
-}
-
 /** 面板点开文件时统一走这里，避免每处各写一遍 try/catch。 */
 export async function readInto(input: string): Promise<void> {
   const path = resolvePath(input);
@@ -308,84 +282,5 @@ export async function reloadFromDisk(path: string): Promise<boolean> {
 }
 
 /** 侧栏 / 文章库新建文件时共用的命名规则：没写扩展名就补 .md。 */
-export function withMd(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return "";
-  return /\.[a-z0-9]+$/i.test(trimmed) ? trimmed : `${trimmed}.md`;
-}
-
-/** 在当前仓库根目录新建一个空文件，成功后刷新目录树。 */
-export async function newNote(name: string): Promise<string | null> {
-  const id = currentMode();
-  const root = id ? sessions[id].root : null;
-  if (!id || !root) {
-    showToast(t("toast.noVault"));
-    return null;
-  }
-  const file = withMd(name);
-  if (!file) return null;
-
-  const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
-  const path = `${root}${separator}${file}`;
-  try {
-    await createNote(path, `# ${file.replace(/\.md$/i, "")}\n\n`);
-    refreshVault();
-    showToast(t("toast.created"));
-    return path;
-  } catch (error) {
-    showToast(t("toast.createFailed", { reason: errorText(error) }));
-    return null;
-  }
-}
-
-/** 改名：只换最后一段，目录不动。 */
-export async function renameFile(input: string, nextName: string): Promise<boolean> {
-  const file = withMd(nextName);
-  if (!file) return false;
-
-  const from = resolvePath(input);
-  const separator = from.includes("\\") ? "\\" : "/";
-  const dir = from.slice(0, from.lastIndexOf(separator) + 1);
-  const to = `${dir}${file}`;
-  if (to === from) return true;
-
-  try {
-    await renamePath(from, to);
-    // 改名要连标签上的路径一起改，否则那个标签下次保存会写到旧路径
-    retargetPath(from, to);
-    const snapshot = snapshotOf(from);
-    if (snapshot !== undefined) {
-      rememberSnapshot(to, snapshot);
-      forgetSnapshot(from);
-    }
-    forgetEol(from);
-    refreshVault();
-    showToast(t("toast.renamed"));
-    return true;
-  } catch (error) {
-    showToast(t("toast.renameFailed", { reason: errorText(error) }));
-    return false;
-  }
-}
-
-/** 删除 = 移进仓库根的 .talc/trash，随时能捞回来。 */
-export async function trashFile(input: string): Promise<void> {
-  const id = currentMode();
-  const root = id ? sessions[id].root : null;
-  if (!root) return;
-
-  const path = resolvePath(input);
-  try {
-    await trashPath(root, path);
-    // 文件已经进回收站，对应标签没有继续存在的理由
-    retargetPath(path, null);
-    forgetSnapshot(path);
-    forgetEol(path);
-    refreshVault();
-    showToast(t("toast.trashed"));
-  } catch (error) {
-    showToast(t("toast.deleteFailed", { reason: errorText(error) }));
-  }
-}
-
+export { newNote, renameFile, trashFile, withMd } from "./fileTree";
 export type { FileStamp };
