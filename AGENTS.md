@@ -94,7 +94,9 @@ corrected as part of the change.
    the top bar back to "focused pane only". See `docs/adr/0016`.
 8. **User-facing copy goes through i18n.** All user-visible strings use `t("key")`; keys derive from
    `src/i18n/zh-CN.json`, and `en-US.json` must have exactly the same keys — a missing key fails at
-   compile time. A few hardcoded Chinese strings remain as legacy debt; do not add more.
+   compile time. This includes text inserted into the user's document (formatting placeholders,
+   link popover labels, table headers), not just UI chrome. A few hardcoded Chinese strings remain
+   as legacy debt; do not add more.
 9. **Load on demand.** Workspaces and panels register through `Async` in `src/app/async.tsx` (keys
    and loaders live together in `src/app/chunks.ts`), prefetched after the first frame by
    `preload.ts`; follow the pattern in `modes/registry.ts` for new heavy components instead of
@@ -151,7 +153,7 @@ corrected as part of the change.
   `#[allow(clippy::unwrap_used)]` (see `talc-core/src/lib.rs`). CI runs
   `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings`.
 - Validation commands: `pnpm check` (typecheck + lint + format:check + IPC / line / error-code /
-  style / i18n checks) and `pnpm test` (Vitest, 50 test files / 429 tests), plus
+  style / i18n checks) and `pnpm test` (Vitest, 74 test files / 606 tests), plus
   `pnpm test:rust` (`cargo test --workspace --exclude talc`). Before commit, lefthook checks staged
   files with Prettier and runs typecheck; commit-msg runs commitlint.
 
@@ -175,8 +177,10 @@ corrected as part of the change.
   `web-test` (Vitest + coverage), `rust-test` (crate tests + IPC bindings), `rust-coverage`
   (cargo-llvm-cov), `web-build`, `budgets` (bundle budget), `app-matrix` (Windows: clippy and tests
   for the app shell), and `ci-pass` — the single aggregate check required by branch protection.
-- Front-end tests are Vitest suites in `src/**/*.test.ts`; Rust tests live in `#[cfg(test)]`
-  modules inside the crates.
+- Front-end tests are Vitest suites in `src/**/*.test.ts` (node environment, pure logic and
+  hand-stubbed views). Tests that need real DOM / CodeMirror views live in `src/**/*.dom.test.ts`
+  and run in the separate `dom` Vitest project under `happy-dom` (Solid resolves to its browser
+  build there). Rust tests live in `#[cfg(test)]` modules inside the crates.
 - App version single source of truth is root `version.json` (`version` base semver, `isBetaAlpha`
   `"A"`/`"B"`/`"R"`/`""`/`false`, `BetaAlphaVersion` number). Run `pnpm version:sync` after editing
   (`pnpm check:version` gates `ci:fast`) to update `package.json`, `Cargo.toml`, `Cargo.lock`,
@@ -206,8 +210,9 @@ corrected as part of the change.
 
 ## Known technical debt (not conventions)
 
-- The line-budget allowlist currently holds one file: `talc-git/src/fast.rs` at 443 lines. All other
-  `.rs` files are under the 400-line cap. `tools/line-budget.json` only permits the allowlisted
-  file to shrink; split it when the next feature change gives a clean seam.
+- The line-budget allowlist (`tools/line-budget.json`) is currently empty: all `.rs` files are
+  within the 400-line cap (`talc-git/src/fast.rs` was split and now sits at exactly 400). Entries
+  only permit the allowlisted file to shrink, and `tools/line-budget.mjs` reports entries that can
+  be removed once they are back under the cap.
 - `talc-git` and `talc-index::parse` have already been split: the former into
   `{model,exec,status,history,diff_text,branch,write}`, the latter into `parse/{mod,links,tags}`.
