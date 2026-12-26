@@ -827,6 +827,7 @@
   "toast.saveFailed": "保存失败：{reason}",
   "toast.renamed": "已改名",
   "toast.renameFailed": "改名失败：{reason}",
+  "toast.renameBadName": "文件名不能包含 / 或 \\",
   "toast.trashed": "已移到 .talc/trash",
   "toast.deleteFailed": "删除失败：{reason}",
   "toast.createFailed": "新建失败：{reason}",
