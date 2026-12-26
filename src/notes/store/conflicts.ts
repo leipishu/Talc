@@ -72,7 +72,7 @@ async function checkTab(root: string, tab: OpenTab, stamp: FileStamp): Promise<v
   }
 
   setTabSaved(tab.id, disk);
-  applyDiskText(tab.id, disk);
+  applyDiskText(tab.id, disk, { addToHistory: false });
   bumpFs();
   showToast(t("notes.toast.reloaded"));
 }
@@ -120,7 +120,7 @@ export async function resolveConflict(tabId: string, choice: "local" | "disk"): 
     try {
       const disk = normalizeEol(tab.path, await readNote(root, tab.path));
       setTabSaved(tabId, disk);
-      applyDiskText(tabId, disk);
+      applyDiskText(tabId, disk, { addToHistory: false });
       setWorkspace("tabs", tabId, { external: false });
       showToast(t("notes.toast.conflictLoaded"));
     } catch {
