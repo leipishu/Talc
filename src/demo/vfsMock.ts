@@ -49,9 +49,10 @@ function readDocument(args: IpcArgs): string {
   return text;
 }
 
-function writeDocument(args: IpcArgs): null {
-  writeVfs(str(args.path), str(args.content));
-  return null;
+function writeDocument(args: IpcArgs) {
+  const path = str(args.path);
+  writeVfs(path, str(args.content));
+  return stampOf(path) ?? { mtime: Date.now(), size: str(args.content).length };
 }
 
 function writeEncodedNote(args: IpcArgs): number | null {

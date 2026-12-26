@@ -34,6 +34,7 @@ error_codes! {
     EXPORT_FAILED => "export.failed",
     EXPORT_UNSUPPORTED => "export.unsupported",
     FILE_BAD_BASE64 => "file.bad_base64",
+    FILE_CHANGED => "file.changed",
     FILE_EMPTY => "file.empty",
     FILE_ENCODING_UNKNOWN => "file.encoding_unknown",
     FILE_ENCODING_UNSUPPORTED => "file.encoding_unsupported",

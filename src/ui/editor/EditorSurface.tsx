@@ -2,6 +2,7 @@ import { Match, Show, Switch } from "solid-js";
 import { useMode } from "../../app/modes/context";
 import { focusPane, paneText, paneView, tabVirtual } from "../../app/modes/store";
 import { reloadFromDisk } from "../../app/document";
+import { keepLocalConflict } from "../../app/conflict";
 import { splitFrontMatter } from "../../doc/frontmatter";
 import type { LeafId } from "../../app/modes/types";
 import { t } from "../../i18n";
@@ -91,6 +92,11 @@ function EditorPane(props: { leafId: LeafId }) {
     if (path) void reloadFromDisk(path);
   };
 
+  const keepLocal = () => {
+    const path = ctx.session.docPath;
+    if (path) void keepLocalConflict(path);
+  };
+
   /** 属性条只在有 front-matter 时出现：简单模式的文件大多没有元数据，
    *  空着的一条「无 frontmatter」只是噪声。有了 front-matter 之后它照旧是
    *  那份可视化编辑区，与博客、笔记共用同一套表单。 */
@@ -110,7 +116,7 @@ function EditorPane(props: { leafId: LeafId }) {
           <Button size="sm" onClick={reload}>
             {t("editor.externalReload")}
           </Button>
-          <Button size="sm" appearance="ghost" onClick={() => ctx.patch({ external: false })}>
+          <Button size="sm" appearance="ghost" onClick={keepLocal}>
             {t("editor.externalKeep")}
           </Button>
         </div>

@@ -1,13 +1,15 @@
 import { normalizeEol } from "../doc/eol";
 import { t } from "../i18n";
-import { fileStamp, isDesktop, readDocument, type FileStamp } from "../ipc";
+import { isDesktop, readDocument, type FileStamp } from "../ipc";
+import { notesStamps } from "../ipc/notes";
 import { judgeDisk } from "./diskChange";
-import { currentMode, patch, reloadDoc, sessions } from "./modes/store";
-import type { ModeId } from "./modes/types";
+import { currentMode, patchTabFields, reloadDoc, sessions } from "./modes/store";
+import type { ModeId, TabState } from "./modes/types";
 import { bumpFs, showToast } from "./store";
 
-/** 外部改动检测：轮询文件指纹，比自己搭文件系统监听省事，也不会漏掉
- *  「保存 → 换工具再保存」这类没有事件的情况。2 秒一次，只查当前文档。 */
+/** 外部改动检测：一次批量指纹 IPC 覆盖当前模式所有打开标签（含分屏与后台标签）。
+ *  没有文件监听时这是唯一可靠的做法——「保存 → 换工具再保存」不一定有事件。
+ *  2 秒一轮；自己刚写盘的路径在 IGNORE_MS 内跳过。 */
 const POLL_MS = 2000;
 const IGNORE_MS = 1500;
 
@@ -22,6 +24,11 @@ export function noteStamp(path: string, stamp: FileStamp): void {
   stamps.set(path, stamp);
 }
 
+/** 最近一次已知的磁盘指纹：保存时拿它做预期 mtime 校验。 */
+export function currentStamp(path: string): FileStamp | undefined {
+  return stamps.get(path);
+}
+
 export function markSaved(path: string): void {
   ignoreUntil.set(path, Date.now() + IGNORE_MS);
 }
@@ -33,73 +40,91 @@ export function forgetStamp(path: string | null): void {
   ignoreUntil.delete(path);
 }
 
-/** 当前该盯的文件；条件不满足就返回 null。 */
-function watchTarget(): { id: ModeId; path: string } | null {
-  const id = currentMode();
-  if (!id) return null;
-
-  const path = sessions[id].docPath;
-  if (!path || !isDesktop) return null;
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") return null;
-  if ((ignoreUntil.get(path) ?? 0) > Date.now()) return null;
-  return { id, path };
+interface WatchTarget {
+  id: ModeId;
+  tabId: string;
+  path: string;
 }
 
-/** 指纹没变就什么都不做。 */
-async function fingerprintChanged(path: string): Promise<boolean> {
-  const next = await fileStamp(path);
-  const prev = stamps.get(path);
-  stamps.set(path, next);
-
-  // 首次拿到指纹只做记录；文件被删掉（mtime 0）不自动处理
-  if (!prev || next.mtime === 0) return false;
-  return prev.mtime !== next.mtime || prev.size !== next.size;
+/** 当前该盯的标签：当前模式下所有有路径、已补读、非虚拟的打开标签。 */
+function watchTargets(): WatchTarget[] {
+  const id = currentMode();
+  if (!id || !isDesktop) return [];
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return [];
+  const now = Date.now();
+  return sessions[id].tabs
+    .filter(
+      (tab): tab is TabState & { path: string } =>
+        Boolean(tab.path) &&
+        !tab.stale &&
+        !tab.virtual &&
+        (ignoreUntil.get(tab.path ?? "") ?? 0) <= now,
+    )
+    .map((tab) => ({ id, tabId: tab.id, path: tab.path }));
 }
 
 /** 磁盘内容变了之后的分流：内容一致就清掉脏标记，否则按有没有本地改动决定重载还是提示。 */
-function applyDiskChange(id: ModeId, path: string, disk: string): void {
-  const now = sessions[id];
-  if (now.docPath !== path) return;
+function applyDiskChange(id: ModeId, tabId: string, path: string, disk: string): void {
+  const tab = sessions[id].tabs.find((item) => item.id === tabId);
+  if (!tab || tab.path !== path) return;
 
   // 判据与笔记模式共用一份：`disk === saved` 说明这是自动保存自己的写盘，
   // 缓冲比磁盘新不代表有人在外面改过文件，不该弹冲突条。
-  const verdict = judgeDisk({ disk, text: now.text, saved: now.saved, dirty: now.dirty });
+  const verdict = judgeDisk({ disk, text: tab.text, saved: tab.saved, dirty: tab.dirty });
   if (verdict === "same") {
-    patch(id, { saved: disk, dirty: false, external: false });
+    patchTabFields(id, tabId, { saved: disk, dirty: false, external: false });
     return;
   }
   if (verdict === "self") {
-    if (now.external) patch(id, { external: false });
+    if (tab.external) patchTabFields(id, tabId, { external: false });
     return;
   }
   if (verdict === "conflict") {
-    patch(id, { external: true });
+    // 已经标过冲突就不重复弹 toast，避免每轮轮询刷一次
+    if (tab.external) return;
+    patchTabFields(id, tabId, { external: true });
     showToast(t("toast.external"));
     return;
   }
 
   reloadDoc(path, disk);
-  patch(id, { scroll: now.scroll });
+  if (sessions[id].docPath === path) patchTabFields(id, tabId, { scroll: tab.scroll });
   bumpFs();
   showToast(t("toast.reloaded"));
 }
 
+/** 一轮轮询：批量取指纹，只对指纹变化且读取成功的路径推进基线并分流。 */
 async function poll(): Promise<void> {
   if (running) return;
-  const target = watchTarget();
-  if (!target) return;
+  const targets = watchTargets();
+  if (targets.length === 0) return;
 
   running = true;
   try {
-    if (await fingerprintChanged(target.path)) {
-      applyDiskChange(
-        target.id,
-        target.path,
-        normalizeEol(target.path, await readDocument(target.path)),
-      );
+    const list = await notesStamps(targets.map((item) => item.path));
+    for (let index = 0; index < targets.length; index += 1) {
+      const target = targets[index];
+      const next = list[index];
+      // 被删 / 被占用（mtime 0）或拿不到指纹：保留旧基线，下一轮再试
+      if (!target || !next || next.mtime === 0) continue;
+      const prev = stamps.get(target.path);
+      if (!prev) {
+        stamps.set(target.path, next);
+        continue;
+      }
+      if (prev.mtime === next.mtime && prev.size === next.size) continue;
+
+      let disk: string;
+      try {
+        disk = normalizeEol(target.path, await readDocument(target.path));
+      } catch {
+        continue;
+      }
+      stamps.set(target.path, next);
+      applyDiskChange(target.id, target.tabId, target.path, disk);
     }
   } catch {
-    // 文件被删、被独占锁住都先跳过，下一次轮询再说
+    // 整批 IPC 失败（例如切库瞬间）：下一轮再试
   } finally {
     running = false;
   }

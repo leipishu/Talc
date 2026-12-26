@@ -1,4 +1,5 @@
 import { currentMode, focusPane, paneTab, patch, sessions, views } from "./state";
+import { collectLeaves } from "../../layout/layoutTree";
 import { FRONT_MATTER_WRITE } from "../../doc/frontMatterWrite";
 import { lastmodSpliceFor } from "../saveBack";
 import type { EditorView } from "@codemirror/view";
@@ -89,21 +90,24 @@ export function replaceDocIn(pane: LeafId, next: string): void {
 }
 
 /** 存盘写进磁盘后把 `lastmod` 回填到编辑器缓冲：只对这一标签、且缓冲没被并发改过才写。
- *  窗格已切到别的标签或视图未挂载时不动任何视图——旧 diff 绝不能落到别的文档上。 */
-export function applySavedLastmodIn(
+ *  按布局树找正在显示这一标签的叶子；窗格已切到别的标签或视图未挂载时不动任何视图，
+ *  旧 diff 绝不能落到别的文档上。 */
+export function applySavedLastmodForTab(
   id: ModeId,
-  pane: LeafId,
   tabId: string,
   base: string,
   written: string,
 ): void {
-  const target = views.get(viewKey(id, pane));
+  if (base === written) return;
+  const leaf = collectLeaves(sessions[id].layout).find((item) => item.active === tabId);
+  if (!leaf) return;
+  const target = views.get(viewKey(id, leaf.id));
   if (!target) return;
   const edit = lastmodSpliceFor({
     viewText: target.state.doc.toString(),
     base,
     written,
-    currentTabId: paneTab(id, pane),
+    currentTabId: paneTab(id, leaf.id),
     savedTabId: tabId,
   });
   if (!edit) return;

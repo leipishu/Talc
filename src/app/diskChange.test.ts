@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { judgeDisk } from "./diskChange";
+import { judgeDisk, snapshotRootFor, writeGuardFor } from "./diskChange";
 
 /** 四种判定的分界线：`saved` 这一条是自动保存与冲突提示共存的关键。 */
 describe("judgeDisk", () => {
@@ -24,5 +24,24 @@ describe("judgeDisk", () => {
     // 这条覆盖连续输入期间的每一次自动保存——旧逻辑会在这里误报冲突
     const verdict = judgeDisk({ disk: "line", text: "line 2", saved: "line", dirty: true });
     expect(verdict).toBe("self");
+  });
+});
+
+describe("writeGuardFor", () => {
+  it("快照根：博客用仓库根，简单模式跟文件所在目录，缺根时退回父目录", () => {
+    expect(snapshotRootFor("blog", "D:/blog", "D:/blog/posts/a.md")).toBe("D:/blog");
+    expect(snapshotRootFor("blog", null, "D:/blog/posts/a.md")).toBe("D:/blog/posts");
+    expect(snapshotRootFor("simple", "D:/other", "D:/notes/a.md")).toBe("D:/notes");
+  });
+
+  it("写盘守卫带上快照根与预期 mtime", () => {
+    expect(
+      writeGuardFor({
+        modeId: "blog",
+        root: "D:/blog",
+        target: "D:/blog/a.md",
+        expectedMtime: 123,
+      }),
+    ).toEqual({ root: "D:/blog", expectedMtime: 123 });
   });
 });

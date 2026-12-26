@@ -70,10 +70,7 @@ export async function readDocument(path: string): Promise<string> {
   return invoke<string>("read_document", { path });
 }
 
-export async function writeDocument(path: string, content: string): Promise<void> {
-  requireDesktop();
-  await invoke("write_document", { path, content });
-}
+export { writeDocument, type WriteDocumentOptions } from "./write";
 
 export async function fileStamp(path: string): Promise<FileStamp> {
   requireDesktop();
