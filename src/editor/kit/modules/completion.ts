@@ -9,6 +9,9 @@ import type { EditorView } from "@codemirror/view";
 import type { FormatAction } from "../../format";
 import { runFormat } from "../../format";
 import { t } from "../../../i18n";
+import { syntaxTree } from "@codemirror/language";
+import type { SyntaxNode } from "@lezer/common";
+import { SLASH_VALID_FOR, isSlashPrefix } from "../../slashTrigger";
 import { FLAT_COMMANDS } from "../commands";
 
 type CommandCompletion = Completion & { actionId: FormatAction };
@@ -40,13 +43,27 @@ function applyCommand(view: EditorView, completion: Completion, from: number, to
   runFormat(view, command.actionId);
 }
 
+const CODE_NODES = new Set(["InlineCode", "FencedCode", "CodeBlock", "CodeText"]);
+
+/** 光标处是否落在代码块 / 行内代码里（那里的 `/` 是内容，不该弹菜单）。 */
+function inCode(state: CompletionContext["state"], pos: number): boolean {
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
+  while (node) {
+    if (CODE_NODES.has(node.name)) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
 function slashSource(context: CompletionContext): CompletionResult | null {
   const match = context.matchBefore(/\/[^\s/]*/);
   if (!match) return null;
 
-  // 只认行首的斜杠：正文里的 `和/或`、路径里的 `/` 都不该弹出菜单
+  // 只认行首或合法块前缀（缩进 / 引用 / 列表 / 任务框）之后的斜杠：
+  // 正文里的 `和/或`、路径里的 `/` 都不该弹出菜单。
   const line = context.state.doc.lineAt(match.from);
-  if (line.text.slice(0, match.from - line.from).trim() !== "") return null;
+  if (!isSlashPrefix(line.text.slice(0, match.from - line.from))) return null;
+  if (inCode(context.state, match.from)) return null;
 
   const options: CommandCompletion[] = FLAT_COMMANDS.map((command) => ({
     label: t(command.label),
@@ -55,8 +72,9 @@ function slashSource(context: CompletionContext): CompletionResult | null {
     apply: applyCommand,
   }));
 
-  // 过滤从 `/` 之后算起：输入 `/表` 时查询串是"表"，而不是"/表"
-  return { from: match.from + 1, options, validFor: /^\/[^\s/]*$/ };
+  // 过滤从 `/` 之后算起：输入 `/表` 时查询串是"表"，而不是"/表"；
+  // `validFor` 必须与这个起点一致（不含前导 `/`），否则每敲一字都会失效重查。
+  return { from: match.from + 1, options, validFor: SLASH_VALID_FOR };
 }
 
 /** 一份补全装配：双链 + 斜杠。
