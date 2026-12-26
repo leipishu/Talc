@@ -12,7 +12,7 @@ import {
 } from "../../layout/layoutTree";
 import type { LeafNode, SplitSide } from "../../layout/layoutTree";
 import { immersive } from "../../app/immersive";
-import { dropState } from "../editor/cache";
+import { dropState, dropView, retireState } from "../editor/cache";
 import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
@@ -179,6 +179,7 @@ function closeTabNow(tabId: string): void {
   const nextActive = activeAfterClose(leaf, rest, index);
 
   dropTabs([tabId]);
+  retireState(tabId);
 
   if (rest.length > 0) {
     setLayout(
@@ -207,6 +208,9 @@ function closeTabNow(tabId: string): void {
     setWorkspace("activeLeaf", fallback ?? leaves[0]?.id ?? "");
   }
   schedulePersist();
+  // 等 Solid 卸载这一栏（`EditorSession.destroy` 已把 DOM 摘掉）后再销毁叶子级缓存视图
+  const goneLeafId = leaf.id;
+  queueMicrotask(() => dropView(goneLeafId));
 }
 
 export function closeTab(tabId: string, options: CloseTabOptions = {}): Promise<void> {

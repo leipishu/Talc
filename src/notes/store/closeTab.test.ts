@@ -57,7 +57,7 @@ function mountTabs(list: NotesTab[], active?: string): void {
   }
 }
 
-beforeAll(async () => {
+function installDomStubs(): void {
   Object.defineProperty(globalThis, "window", {
     value: globalThis,
     configurable: true,
@@ -93,6 +93,10 @@ beforeAll(async () => {
     value: memoryStorage(),
     configurable: true,
   });
+}
+
+beforeAll(async () => {
+  installDomStubs();
   tabsMod = await import("./tabs");
   ioMod = await import("../io");
   wsMod = await import("./workspace");
@@ -160,5 +164,23 @@ describe("closeTab 关闭前落盘", () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0]?.[1]).toContain("b.md");
     expect(await ioMod.saveTab("keep")).toBe(true);
+  });
+});
+
+describe("closeTab 缓存清理", () => {
+  it("关闭后清掉状态缓存，并忽略晚到的 keepState 回写", async () => {
+    const { EditorState } = await import("@codemirror/state");
+    const cache = await import("../editor/cache");
+    mountTabs([makeTab("t-cache", "D:/vault-test/c.md", "正文", false)]);
+    const state = EditorState.create({ doc: "正文" });
+    cache.keepState("t-cache", state);
+    expect(cache.stateOf("t-cache")).not.toBeNull();
+
+    await tabsMod.closeTab("t-cache");
+    expect(cache.stateOf("t-cache")).toBeNull();
+
+    // 模拟 EditorSession.destroy 晚到的 saveState
+    cache.keepState("t-cache", state);
+    expect(cache.stateOf("t-cache")).toBeNull();
   });
 });
