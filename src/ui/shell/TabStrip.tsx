@@ -2,10 +2,6 @@ import { For, Show, createSignal } from "solid-js";
 import { openFile } from "../../app/openFiles";
 import {
   activateTab,
-  closeGroup,
-  closeOthers,
-  closeRight,
-  closeTab,
   currentMode,
   groupTabs,
   leafIds,
@@ -13,9 +9,9 @@ import {
   setFocusPane,
   tabName,
 } from "../../app/modes/store";
+import { requestClose, requestCloseGroup } from "../../app/closeConfirm";
 import { PaneView } from "./PaneView";
 import type { LeafId, ModeId, TabState } from "../../app/modes/types";
-import { showToast } from "../../app/store";
 import { t } from "../../i18n";
 import { IconPlus, IconSplitRight, IconX } from "../icons";
 import { attachStrip } from "./stripScroll";
@@ -56,8 +52,7 @@ function Tab(props: { tab: TabState; index: number; onMenu: (event: MouseEvent) 
   };
   const close = () => {
     const mode = currentMode();
-    if (!mode) return;
-    if (closeTab(mode, props.tab.id) === "dirty") showToast(t("tab.closeDirty"));
+    if (mode) requestClose(mode, [props.tab.id]);
   };
 
   return (
@@ -138,8 +133,7 @@ function GroupActions(props: { leafId: LeafId; single: boolean }) {
   };
   const shut = () => {
     const mode = id();
-    if (!mode) return;
-    if (closeGroup(mode, props.leafId) === "dirty") showToast(t("tab.closeDirty"));
+    if (mode) requestCloseGroup(mode, props.leafId);
   };
   const split = (side: SplitSide) => {
     const mode = id();
@@ -226,32 +220,33 @@ interface StripMenuState {
   tab: TabState;
 }
 
-/** 标签右键菜单：关闭拦脏标签，批量关闭里有一篇脏就整批拒绝。 */
+/** 标签右键菜单：关闭动作统一走确认框，干净标签直接关。 */
 function StripMenu(props: { menu: StripMenuState | null; onDone: () => void }) {
   const items = (tab: TabState): TabMenuItem[] => {
     const mode = currentMode();
     if (!mode) return [];
     const list = groupTabs(mode, tab.group);
     const at = list.findIndex((item) => item.id === tab.id);
-    const warn = (result: ReturnType<typeof closeTab>) => {
-      if (result === "dirty") showToast(t("tab.closeDirty"));
-    };
     return [
       {
         label: t("export.action"),
         disabled: !isDesktop || !tab.path || tab.virtual !== undefined,
         run: () => openExport(targetOf(mode, tab.id)),
       },
-      { label: t("ctx.closeTab"), run: () => warn(closeTab(mode, tab.id)) },
+      { label: t("ctx.closeTab"), run: () => requestClose(mode, [tab.id]) },
       {
         label: t("ctx.closeOthers"),
         disabled: list.length <= 1,
-        run: () => warn(closeOthers(mode, tab.id)),
+        run: () =>
+          requestClose(
+            mode,
+            list.filter((item) => item.id !== tab.id).map((item) => item.id),
+          ),
       },
       {
         label: t("ctx.closeRight"),
         disabled: at < 0 || at === list.length - 1,
-        run: () => warn(closeRight(mode, tab.id)),
+        run: () => requestClose(mode, at < 0 ? [] : list.slice(at + 1).map((item) => item.id)),
       },
     ];
   };
