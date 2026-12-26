@@ -274,4 +274,6 @@ export const gitHandlers: Record<string, CommandHandler> = {
     return outcome("done");
   },
   git_tag_push: () => outcome("done"),
+  git_submodule_update: () => outcome("done", "submodules up to date"),
+  git_submodule_sync: () => outcome("done", "submodule urls synced"),
 };
