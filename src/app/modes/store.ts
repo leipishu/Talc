@@ -8,6 +8,7 @@
  */
 export * from "./state";
 export * from "./tabs";
+export * from "./patchTab";
 export * from "./split";
 export * from "./close";
 export * from "./root";

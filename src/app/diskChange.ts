@@ -1,3 +1,6 @@
+import { parentOf } from "./paths";
+import type { ModeId } from "./modes/types";
+
 /** 磁盘内容变了之后该怎么处理。
  *
  *  三个版本参与比较：磁盘上的 `disk`、编辑器缓冲里的 `text`、我们上次写下的
@@ -23,4 +26,29 @@ export function judgeDisk(input: DiskSnapshot): DiskVerdict {
   if (input.disk === input.text) return "same";
   if (input.disk === input.saved) return "self";
   return input.dirty ? "conflict" : "reload";
+}
+
+/** 写盘前的快照根：博客用仓库根，简单模式按文件所在目录（与它的 `.talc` 约定一致）。 */
+export function snapshotRootFor(modeId: ModeId, root: string | null, target: string): string {
+  const base = modeId === "simple" ? parentOf(target) : (root ?? parentOf(target));
+  return base || parentOf(target);
+}
+
+export interface WriteGuard {
+  root?: string;
+  expectedMtime?: number;
+}
+
+/** 写盘守卫：带上快照根与预期 mtime（磁盘指纹不符时 Rust 侧拒写并报 `file.changed`）。 */
+export function writeGuardFor(input: {
+  modeId: ModeId;
+  root: string | null;
+  target: string;
+  expectedMtime: number;
+}): WriteGuard {
+  const root = snapshotRootFor(input.modeId, input.root, input.target);
+  return {
+    ...(root ? { root } : {}),
+    expectedMtime: input.expectedMtime,
+  };
 }

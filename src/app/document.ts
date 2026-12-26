@@ -1,4 +1,4 @@
-import { errorText } from "../notes/errors";
+import { codeOf, errorText } from "../notes/errors";
 import { cancelAutosave } from "./autosave";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
@@ -28,6 +28,7 @@ import {
   openInSplit,
   paneTab,
   patch,
+  patchTabFields,
   reloadDoc,
   resetRoot,
   retargetPath,
@@ -43,9 +44,10 @@ import { historyOf, recordWorkspace } from "./workspaces";
 import { ignoreTalcDir } from "./vaultIgnore";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
-import { markSaved, noteStamp } from "./watch";
+import { currentStamp, markSaved, noteStamp } from "./watch";
 import { forgetSnapshot, rememberSnapshot, snapshotOf } from "./snapshots";
 import { loadTabText } from "./hydrate";
+import { writeGuardFor } from "./diskChange";
 
 export const MARKDOWN_FILTER = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
@@ -131,10 +133,19 @@ function applyWrittenLastmod(id: ModeId, tabId: string, current: string, next: s
 async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
   const { id, tabId, target, current, previous, next } = plan;
   try {
-    await writeDocument(target, restoreEol(target, next));
+    // 已知指纹优先；首次保存（另存为等）现查一次，把写入绑定到当前磁盘版本
+    const expectedMtime = currentStamp(target)?.mtime ?? (await fileStamp(target)).mtime;
+    const guard = writeGuardFor({
+      modeId: id,
+      root: sessions[id].root,
+      target,
+      expectedMtime,
+    });
+    const stamp = await writeDocument(target, restoreEol(target, next), guard);
     // 落盘后正文变了，Rust 侧的预取缓存必须失效，下次打开才不会读到旧文本。
     void forgetDocument(target).catch(() => undefined);
     rememberSnapshot(target, next);
+    noteStamp(target, stamp);
     if (!auto) cancelAutosave(id, tabId);
     setTabSaved(id, tabId, { path: target, text: next });
     applyWrittenLastmod(id, tabId, current, next);
@@ -150,15 +161,18 @@ async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
         tabs: sessions[id].tabs.length,
       });
     }
-    void fileStamp(target)
-      .then((stamp) => noteStamp(target, stamp))
-      .catch(() => undefined);
     recordWriting(id, historyOf(id, sessions[id].root, target), previous, next);
     // 存盘会改 git 变更列表，也会让「未保存」标记消失
     refreshGit();
     bumpFs();
     if (!auto) showToast(t("toast.saved"));
   } catch (error) {
+    // 磁盘被外部改过：Rust 侧按预期 mtime 拒写，转成冲突条让用户选重载或保留本地
+    if (codeOf(error) === "file.changed") {
+      patchTabFields(id, tabId, { external: true });
+      showToast(t("toast.external"));
+      return;
+    }
     showToast(t("toast.saveFailed", { reason: errorText(error) }));
   }
 }
