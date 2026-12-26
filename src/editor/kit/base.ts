@@ -18,6 +18,7 @@ import { protectedPrefix } from "../frontMatterGuard";
 import { heightAudit } from "../heightAudit";
 import { gitBaselineField, gitMarksField } from "../gitDiffState";
 import { tickOnEdit } from "./tick";
+import { editorSearch, searchKeymapForEditor } from "../search";
 
 /** 建一份编辑器状态需要什么：视图模式、是否可编辑、三个插槽、变更回调。
  *  `extra` 是模式自带的扩展（博客是双链补全，笔记是斜杠菜单等）。 */
@@ -69,6 +70,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
         // Windows / Linux 用户按 Ctrl+Shift+Z 是编辑器里的通行习惯，
         // 这里显式补一条；排在前面才不会被后面的绑定抢走。
         { key: "Mod-Shift-z", run: redo, preventDefault: true },
+        ...searchKeymapForEditor(),
         ...defaultKeymap,
         ...historyKeymap,
         indentWithTab,
@@ -76,6 +78,7 @@ export function createEditorState(doc: string, options: EditorStateOptions): Edi
       markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [relaxedEmphasis] }),
       comps.highlight.of(highlightFor(mode)),
       tickOnEdit,
+      editorSearch(),
       EditorView.lineWrapping,
       EditorView.editable.of(editable),
       comps.font.of(themeFor(mode)),
