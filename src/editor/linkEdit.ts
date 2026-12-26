@@ -4,6 +4,7 @@ import type { EditorState, Extension } from "@codemirror/state";
 import { linkSpan } from "./kit/linkSpan";
 import { openExternal } from "../ipc";
 import { isImeKey } from "../app/ime";
+import { t } from "../i18n";
 
 /** 双链的行为由笔记侧提供，编辑器核心只认接口：表格单元格里也要能染出
  *  已解析 / 未解析两种颜色，Ctrl+点击也要和正文双链一样跳转。 */
@@ -74,7 +75,7 @@ class Popover {
 
     const label = document.createElement("span");
     label.className = "linkpop__label";
-    label.textContent = options.label ?? "链接地址";
+    label.textContent = options.label ?? t("editor.link.address");
 
     this.input = document.createElement("input");
     this.input.className = "linkpop__input";
@@ -174,8 +175,8 @@ export function linkEditor(): Extension {
       openLinkPopover({
         target: link.target,
         anchor: { left: rect.left, bottom: rect.bottom },
-        label: link.kind === "wiki" ? "双链指向" : "链接地址",
-        placeholder: link.kind === "wiki" ? "笔记名" : "https://",
+        label: link.kind === "wiki" ? t("editor.link.wikiTarget") : t("editor.link.address"),
+        placeholder: link.kind === "wiki" ? t("editor.link.noteName") : "https://",
         onCommit: (next) => {
           if (next !== link.target) {
             view.dispatch({ changes: { from: link.from, to: link.to, insert: next } });

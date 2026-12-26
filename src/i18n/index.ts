@@ -15,19 +15,30 @@ const dictionaries: Record<Locale, Record<MessageKey, string>> = {
 const STORAGE_KEY = "talc.locale";
 
 function initial(): Locale {
-  const fromUrl = new URLSearchParams(window.location.search).get("lang");
+  // 单测在 node 里跑：没有 window / navigator，默认用中文词条，
+  // 这样导入 t() 的纯逻辑模块（编辑器占位符等）可以直接被单测引用。
+  if (typeof window === "undefined") return "zh-CN";
+  const search = typeof window.location?.search === "string" ? window.location.search : "";
+  const fromUrl = new URLSearchParams(search).get("lang");
   if (fromUrl === "en-US" || fromUrl === "zh-CN") return fromUrl;
 
-  const saved = window.localStorage.getItem(STORAGE_KEY);
+  let saved: string | null;
+  try {
+    saved = window.localStorage?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    saved = null;
+  }
   if (saved === "en-US" || saved === "zh-CN") return saved;
 
-  return navigator.language.startsWith("zh") ? "zh-CN" : "en-US";
+  const language = typeof navigator === "undefined" ? "" : (navigator.language ?? "");
+  return language.startsWith("zh") ? "zh-CN" : "en-US";
 }
 
 const [locale, setLocaleSignal] = createSignal<Locale>(initial());
 
 /** 语言不只影响文案：读屏、断词、拼写检查都读 `<html lang>`。 */
 function applyDocumentLang(next: Locale): void {
+  if (typeof document === "undefined") return;
   document.documentElement.lang = next;
 }
 
@@ -37,7 +48,7 @@ applyDocumentLang(locale());
 
 export function setLocale(next: Locale): void {
   setLocaleSignal(next);
-  window.localStorage.setItem(STORAGE_KEY, next);
+  if (typeof window !== "undefined") window.localStorage?.setItem(STORAGE_KEY, next);
   applyDocumentLang(next);
 }
 

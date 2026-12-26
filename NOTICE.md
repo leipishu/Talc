@@ -51,6 +51,7 @@ executable code, and is likewise allowed with a note in `deny.toml`.
 | `mathlive` (WYSIWYG math input; fonts are KaTeX fonts)                     | MIT               |
 | `mermaid` (diagram rendering, including indirect deps such as `cytoscape`) | MIT               |
 | Dev tools (`typescript`, `eslint`, `prettier`, `lefthook`, `vitest`, etc.) | MIT / Apache-2.0  |
+| `happy-dom` (DOM test environment for Vitest)                              | MIT               |
 
 ## Brand icons
 
