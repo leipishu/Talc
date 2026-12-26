@@ -4,6 +4,7 @@ import { fsRev, showToast } from "../../app/store";
 import { siteData, sitePatchData, type DataEntry, type DataFile } from "../../ipc";
 import { Select } from "../Select";
 import { CARD, CARD_GRID, CARD_HEAD, CARD_NOTE, CARD_TITLE } from "./cardStyles";
+import { isImeKey } from "../../app/ime";
 
 /** 就地编辑一个字段值：回车保存，Esc 取消。 */
 function FieldEditor(props: {
@@ -34,6 +35,7 @@ function FieldEditor(props: {
         ref={(el) => el.focus()}
         onInput={(event) => setDraft(event.currentTarget.value)}
         onKeyDown={(event) => {
+          if (isImeKey(event)) return;
           if (event.key === "Enter") {
             event.preventDefault();
             void commit();

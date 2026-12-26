@@ -16,6 +16,7 @@ import { Dialog } from "../kit/overlay/Dialog";
 import { Select } from "../Select";
 import { DialogFooter } from "./ImageFooter";
 import { commit, pickImage, rootOf, targetsFor } from "./imagePlan";
+import { isImeKey } from "../../app/ime";
 
 /** 插入 / 修改一张图片。
  *
@@ -157,6 +158,7 @@ function SourceFields(props: { form: Form }) {
               form.setError("");
             }}
             onKeyDown={(event) => {
+              if (isImeKey(event)) return;
               if (event.key === "Enter") void form.submit();
             }}
           />

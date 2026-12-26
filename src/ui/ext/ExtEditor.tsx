@@ -9,6 +9,7 @@ import { closeExtEditor, type ExtEdit } from "./store";
 import { Button } from "../kit/core/Button";
 import { IconButton } from "../kit/core/IconButton";
 import { Dialog } from "../kit/overlay/Dialog";
+import { isImeKey } from "../../app/ime";
 
 const TITLES: Record<ExtKind, MessageKey> = {
   math: "ext.title.math",
@@ -22,6 +23,7 @@ const TITLES: Record<ExtKind, MessageKey> = {
 function useDialogKeys(close: () => void, save: () => void): void {
   onMount(() => {
     const onKey = (event: KeyboardEvent): void => {
+      if (isImeKey(event)) return;
       if (event.key === "Escape") {
         event.stopPropagation();
         close();

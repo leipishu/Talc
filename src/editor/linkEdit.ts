@@ -3,6 +3,7 @@ import { Facet } from "@codemirror/state";
 import type { EditorState, Extension } from "@codemirror/state";
 import { linkSpan } from "./kit/linkSpan";
 import { openExternal } from "../ipc";
+import { isImeKey } from "../app/ime";
 
 /** 双链的行为由笔记侧提供，编辑器核心只认接口：表格单元格里也要能染出
  *  已解析 / 未解析两种颜色，Ctrl+点击也要和正文双链一样跳转。 */
@@ -88,6 +89,7 @@ class Popover {
 
     this.input.addEventListener("keydown", (event) => {
       event.stopPropagation();
+      if (isImeKey(event)) return;
       if (event.key === "Enter") {
         event.preventDefault();
         this.commit();

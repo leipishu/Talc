@@ -15,6 +15,7 @@ import { SectionList } from "./SectionList";
 import { useLibrary } from "./useLibrary";
 import { Button } from "../kit/core/Button";
 import { IconButton } from "../kit/core/IconButton";
+import { isImeKey } from "../../app/ime";
 
 function join(root: string, relative: string): string {
   const separator = root.endsWith("/") || root.endsWith("\\") ? "" : "/";
@@ -78,6 +79,7 @@ function NewArticleRow(props: { onCreate: (title: string) => void }) {
         value={title()}
         onInput={(event) => setTitle(event.currentTarget.value)}
         onKeyDown={(event) => {
+          if (isImeKey(event)) return;
           if (event.key === "Enter") {
             event.preventDefault();
             submit();

@@ -7,6 +7,7 @@ import { Dialog } from "../../kit/overlay/Dialog";
 import { BlockedList } from "./ManageParts";
 import { useRenameCover } from "./manageState";
 import { NO_PRESS } from "./noPress";
+import { isImeKey } from "../../../app/ime";
 
 /** 重命名封面文件：引用它的文章 frontmatter 会同步替换文件名。 */
 export function RenameCoverDialog(props: {
@@ -38,6 +39,7 @@ export function RenameCoverDialog(props: {
           autofocus
           onInput={state.setName}
           onKeyDown={(event) => {
+            if (isImeKey(event)) return;
             if (event.key === "Enter" && !state.busy()) state.confirm();
           }}
           style={{ width: "100%" }}

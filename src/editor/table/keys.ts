@@ -21,6 +21,7 @@ import {
 import { moveSelection, rectOfSelection, single, step, tabTarget } from "./selection";
 import type { Direction, TableSelection } from "./selection";
 import type { TablePoint, TableRect } from "./grid";
+import { isImeKey } from "../../app/ime";
 
 const ARROWS: Record<string, Direction> = {
   ArrowUp: "up",
@@ -182,6 +183,8 @@ function isPrintable(event: KeyboardEvent): boolean {
 }
 
 function onKey(ctx: TableCtx, event: KeyboardEvent): void {
+  // 组合态的回车/方向键属于输入法（候选上屏、翻页），表格不抢
+  if (isImeKey(event)) return;
   const cell = cellFrom(event.target);
   if (!cell) return;
   const point = pointOf(cell);

@@ -13,6 +13,7 @@ import { IconSearch } from "../icons";
 import { markParts, plainTerms } from "./snippet";
 import { useArticleSearch } from "./useArticleSearch";
 import { Button } from "../kit/core/Button";
+import { isImeKey } from "../../app/ime";
 
 type Search = ReturnType<typeof useArticleSearch>;
 
@@ -210,6 +211,7 @@ export function ArticleSearch() {
   onMount(() => input?.focus());
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    if (isImeKey(event)) return;
     const count = search.result().hits.length;
     if (event.key === "ArrowDown" && count > 0) {
       event.preventDefault();

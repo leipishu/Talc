@@ -2,6 +2,7 @@ import { Show, createEffect, createSignal } from "solid-js";
 import { t } from "../../i18n";
 import { Button, Input } from "../kit";
 import { Dialog } from "../kit/overlay/Dialog";
+import { isImeKey } from "../../app/ime";
 
 export interface PromptSpec {
   title: string;
@@ -41,6 +42,7 @@ export function PromptDialog(props: {
                 onInput={setValue}
                 autofocus
                 onKeyDown={(event) => {
+                  if (isImeKey(event)) return;
                   if (event.key === "Enter") submit();
                 }}
               />

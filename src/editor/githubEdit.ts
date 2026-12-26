@@ -8,6 +8,7 @@ import {
   type GithubLink,
 } from "../ext/github";
 import { t } from "../i18n";
+import { isImeKey } from "../app/ime";
 
 /** GitHub 语法的"编辑链接"浮层：由悬停卡 / 右键菜单 / 详情弹窗的编辑入口打开。
  *
@@ -89,6 +90,7 @@ class GithubPopover {
     input.placeholder = field.placeholder;
     input.addEventListener("keydown", (event) => {
       event.stopPropagation();
+      if (isImeKey(event)) return;
       if (event.key === "Enter") {
         event.preventDefault();
         this.commit();
