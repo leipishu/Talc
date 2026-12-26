@@ -10,16 +10,23 @@ pub fn read_document(path: String) -> Result<String> {
     talc_vault::read_text(&target)
 }
 
-/// 受保护的文档写回：可带根目录（写前留快照）与预期 mtime（不符拒写报 `file.changed`）。
+/// 受保护的文档写回：可带根目录（写前留快照）、预期 mtime（不符拒写报 `file.changed`）与原始编码。
 pub fn write_document_inner(
     path: &str,
     content: &str,
     root: Option<String>,
     expected_mtime: Option<u64>,
+    encoding: Option<&str>,
 ) -> Result<Stamp> {
     let target = normalize(path)?;
     let base = root.map(|value| normalize(&value)).transpose()?;
-    talc_vault::write_checked(&target, base.as_deref(), content, expected_mtime)
+    talc_vault::write_checked(
+        &target,
+        base.as_deref(),
+        content,
+        expected_mtime,
+        encoding.unwrap_or("utf-8"),
+    )
 }
 
 #[tauri::command]
@@ -28,8 +35,16 @@ pub fn write_document(
     content: String,
     root: Option<String>,
     expected_mtime: Option<u64>,
+    encoding: Option<String>,
 ) -> Result<Stamp> {
-    write_document_inner(&path, &content, root, expected_mtime)
+    write_document_inner(&path, &content, root, expected_mtime, encoding.as_deref())
+}
+
+/// 读正文并返回识别出的原始编码：恢复会话的标签补读时记住编码，保存才能按原编码写回。
+#[tauri::command]
+pub fn read_document_encoded(path: String) -> Result<talc_vault::DecodedText> {
+    let target = normalize(&path)?;
+    talc_vault::read_text_detected(&target)
 }
 
 /// 文件指纹，前端拿它判断「磁盘上的文件是不是被别人改了」。

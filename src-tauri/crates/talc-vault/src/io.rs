@@ -181,6 +181,7 @@ pub fn write_checked(
     root: Option<&Path>,
     content: &str,
     expected_mtime: Option<u64>,
+    encoding: &str,
 ) -> Result<Stamp> {
     if let Some(expected) = expected_mtime {
         let current = stamp(path)?;
@@ -193,9 +194,9 @@ pub fn write_checked(
     }
     match root {
         Some(base) => {
-            write_text_with_snapshot_encoded(base, path, content, "utf-8")?;
+            write_text_with_snapshot_encoded(base, path, content, encoding)?;
         }
-        None => write_text(path, content)?,
+        None => write_text_encoded(path, content, encoding)?,
     }
     stamp(path)
 }
@@ -332,13 +333,15 @@ mod tests {
             Some(&dir),
             "local overwrite",
             Some(before.mtime.wrapping_add(10_000)),
+            "utf-8",
         )
         .unwrap_err();
         assert_eq!(err.code, codes::FILE_CHANGED);
         assert_eq!(fs::read_to_string(&file).unwrap(), "external version");
 
         // 指纹匹配时可以写入
-        let fresh = write_checked(&file, Some(&dir), "local ok", Some(before.mtime)).unwrap();
+        let fresh =
+            write_checked(&file, Some(&dir), "local ok", Some(before.mtime), "utf-8").unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "local ok");
         assert_eq!(stamp(&file).unwrap().mtime, fresh.mtime);
         let snaps = crate::snapshot::list(&dir, &file).unwrap();
@@ -359,8 +362,14 @@ mod tests {
         fs::write(&file, "original on disk").unwrap();
         let before = stamp(&file).unwrap();
 
-        let err =
-            write_checked(&file, Some(&dir), "should not land", Some(before.mtime)).unwrap_err();
+        let err = write_checked(
+            &file,
+            Some(&dir),
+            "should not land",
+            Some(before.mtime),
+            "utf-8",
+        )
+        .unwrap_err();
         assert_eq!(err.code, codes::SNAPSHOT_UNWRITABLE);
         assert_eq!(fs::read_to_string(&file).unwrap(), "original on disk");
 

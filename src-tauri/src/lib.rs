@@ -84,6 +84,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_ready,
             commands::vault::read_document,
+            commands::vault::read_document_encoded,
             commands::vault::write_document,
             commands::open::prepare_document,
             commands::open::forget_document,

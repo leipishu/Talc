@@ -1,8 +1,9 @@
 import { normalizeEol } from "../doc/eol";
+import { rememberEncoding } from "../doc/encoding";
 import { canApplyHydratedText } from "./saveBack";
 import { createLoader } from "../editor/kit/loader";
 import type { Loader } from "../editor/kit/loader";
-import { readDocument } from "../ipc";
+import { readDocumentEncoded } from "../ipc";
 import { docKey, dropState, sessions, setSessions } from "./modes/state";
 import type { ModeId } from "./modes/types";
 import { rememberSnapshot } from "./snapshots";
@@ -55,7 +56,9 @@ function loaderFor(id: ModeId): Loader {
       fail: () => undefined,
     },
     async (path) => {
-      const text = normalizeEol(path, await readDocument(path));
+      const decoded = await readDocumentEncoded(path);
+      rememberEncoding(path, decoded.encoding);
+      const text = normalizeEol(path, decoded.text);
       rememberSnapshot(path, text);
       return text;
     },

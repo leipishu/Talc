@@ -2,14 +2,14 @@ import { codeOf, errorText } from "../notes/errors";
 import { cancelAutosave } from "./autosave";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { touchLastmod } from "../doc/frontmatter";
-import { forgetEol, rememberEol, restoreEol } from "../doc/eol";
+import { forgetEol, restoreEol } from "../doc/eol";
+import { rememberFileMeta } from "../doc/fileMeta";
 import { setPreparedImages, assetPrefixesOf, assetRootOf } from "../editor/assets";
 import { setPreparedCanvas } from "../ext/hydrate";
 import { prewarmBlocks } from "../ext/prewarm";
 import { t } from "../i18n";
 import {
   createNote,
-  fileStamp,
   isDesktop,
   renamePath,
   trashPath,
@@ -43,10 +43,10 @@ import { historyOf, recordWorkspace } from "./workspaces";
 import { ignoreTalcDir } from "./vaultIgnore";
 import { bumpFs, refreshGit, showToast } from "./store";
 import { refreshVault } from "./vault";
-import { currentStamp, markSaved, noteStamp } from "./watch";
+import { markSaved, noteStamp } from "./watch";
 import { forgetSnapshot, rememberSnapshot, snapshotOf } from "./snapshots";
 import { loadTabText } from "./hydrate";
-import { writeGuardFor } from "./diskChange";
+import { writeGuardForTarget } from "./saveGuard";
 
 export const MARKDOWN_FILTER = { name: "Markdown", extensions: ["md", "markdown", "mdx", "txt"] };
 
@@ -63,7 +63,7 @@ export async function loadDocument(path: string, rootOverride?: string): Promise
   const root = rootOverride ?? ((id ? sessions[id].root : "") || assetRootOf());
   const prepared = await prepareDocument(path, root, assetPrefixesOf());
   const text = prepared.text;
-  rememberEol(path, prepared.eol);
+  rememberFileMeta(path, prepared.eol, prepared.encoding);
   noteStamp(path, prepared.stamp);
   setPreparedImages(prepared.images);
   setPreparedCanvas(prepared.canvas);
@@ -125,14 +125,7 @@ interface SavePlan {
 async function writeBack(plan: SavePlan, auto: boolean): Promise<void> {
   const { id, tabId, target, current, previous, next } = plan;
   try {
-    // 已知指纹优先；首次保存（另存为等）现查一次，把写入绑定到当前磁盘版本
-    const expectedMtime = currentStamp(target)?.mtime ?? (await fileStamp(target)).mtime;
-    const guard = writeGuardFor({
-      modeId: id,
-      root: sessions[id].root,
-      target,
-      expectedMtime,
-    });
+    const guard = await writeGuardForTarget(id, target);
     const stamp = await writeDocument(target, restoreEol(target, next), guard);
     // 落盘后正文变了，Rust 侧的预取缓存必须失效，下次打开才不会读到旧文本。
     void forgetDocument(target).catch(() => undefined);
