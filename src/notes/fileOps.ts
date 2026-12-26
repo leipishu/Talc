@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { pathKey, samePath } from "../app/paths";
 import { showToast } from "../app/store";
 import { errorText } from "./errors";
 import {
@@ -96,11 +97,12 @@ export function refreshTree(): void {
 
 /** 改名/移动之后把开着的标签指到新路径上。不重读正文——内容没变。 */
 function retargetTabs(from: string, to: string): void {
+  const fromKey = pathKey(from);
   for (const tab of Object.values(workspace.tabs)) {
     const current = tab.path;
     if (!current) continue;
-    if (current === from) setWorkspace("tabs", tab.id, { path: to });
-    else if (current.startsWith(`${from}/`)) {
+    if (samePath(current, from)) setWorkspace("tabs", tab.id, { path: to });
+    else if (pathKey(current).startsWith(`${fromKey}/`)) {
       setWorkspace("tabs", tab.id, { path: `${to}${current.slice(from.length)}` });
     }
   }
@@ -213,8 +215,14 @@ export async function revealNoteFile(path: string): Promise<void> {
 
 /** 这一条路径（含它下面的文件）对应的标签全部关掉。 */
 function closeTabsUnder(path: string): void {
+  const pathK = pathKey(path);
   const doomed = Object.values(workspace.tabs)
-    .filter((tab) => tab.path === path || tab.path?.startsWith(`${path}/`))
+    .filter((tab) => {
+      const current = tab.path;
+      if (!current) return false;
+      const key = pathKey(current);
+      return key === pathK || key.startsWith(`${pathK}/`);
+    })
     .map((tab) => tab.id);
   // 文件已经移进回收站：只关标签不写盘，否则会在原路径写出一个同名新文件
   for (const id of doomed) void closeTab(id, { save: false });

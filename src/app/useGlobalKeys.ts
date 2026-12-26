@@ -6,7 +6,7 @@ import { propsOpen, setPropsOpen, setSplitPropsOpen, splitPropsOpen } from "./st
 import { dispatchKey } from "./keybindings/dispatch";
 import { isKeyRecording } from "./keybindings/recording";
 import { handlersOf } from "./keybindings/registry";
-import { sharedHandlers } from "./keybindings/sharedHandlers";
+import { notesSharedHandlers, sharedHandlers } from "./keybindings/sharedHandlers";
 
 /** Esc 先关浮层，再退沉浸。弹窗自己已经处理过 Esc（defaultPrevented）时不重复。 */
 function handleEscape(event: KeyboardEvent): boolean {
@@ -34,7 +34,8 @@ export function useGlobalKeys(): void {
     const handle = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || isKeyRecording()) return;
       if (route() === "notes") {
-        dispatchKey(event, "notes", { ...sharedHandlers, ...handlersOf("notes") });
+        // 只合并笔记真正需要的应用级共享命令，其余全部由笔记自己的处理器负责
+        dispatchKey(event, "notes", { ...notesSharedHandlers, ...handlersOf("notes") });
         return;
       }
       if (handleEscape(event)) {

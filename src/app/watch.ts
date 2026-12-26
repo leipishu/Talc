@@ -1,4 +1,5 @@
 import { normalizeEol } from "../doc/eol";
+import { samePath } from "./paths";
 import { rememberEncoding } from "../doc/encoding";
 import { t } from "../i18n";
 import { isDesktop, readDocumentEncoded, type FileStamp } from "../ipc";
@@ -67,7 +68,7 @@ function watchTargets(): WatchTarget[] {
 /** 磁盘内容变了之后的分流：内容一致就清掉脏标记，否则按有没有本地改动决定重载还是提示。 */
 function applyDiskChange(id: ModeId, tabId: string, path: string, disk: string): void {
   const tab = sessions[id].tabs.find((item) => item.id === tabId);
-  if (!tab || tab.path !== path) return;
+  if (!tab || !samePath(tab.path, path)) return;
 
   // 判据与笔记模式共用一份：`disk === saved` 说明这是自动保存自己的写盘，
   // 缓冲比磁盘新不代表有人在外面改过文件，不该弹冲突条。
@@ -89,7 +90,7 @@ function applyDiskChange(id: ModeId, tabId: string, path: string, disk: string):
   }
 
   reloadDoc(path, disk);
-  if (sessions[id].docPath === path) patchTabFields(id, tabId, { scroll: tab.scroll });
+  if (samePath(sessions[id].docPath, path)) patchTabFields(id, tabId, { scroll: tab.scroll });
   bumpFs();
   showToast(t("toast.reloaded"));
 }

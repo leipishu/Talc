@@ -47,7 +47,11 @@ export function registerViewLookup(id: ModeId, lookup: () => EditorView | null):
 export function activeView(): EditorView | null {
   const id = currentMode();
   if (!id) return null;
-  return views.get(viewKey(id, focusPane(id))) ?? lookups.get(id)?.() ?? null;
+  // 自带视图缓存的模式（笔记）先走它注册的查询：不能先去读共享会话的 focusPane，
+  // 那份投影对笔记是空壳，叶子 id 也对不上。
+  const lookup = lookups.get(id);
+  if (lookup) return lookup();
+  return views.get(viewKey(id, focusPane(id))) ?? null;
 }
 
 /** 用最小 splice 替换缓冲，属性面板改 front-matter 时不会跳光标。

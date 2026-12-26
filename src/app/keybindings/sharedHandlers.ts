@@ -201,3 +201,14 @@ export const sharedHandlers: CommandHandlers = {
   "view.sidebar": () => togglePanel(),
   "view.preview": () => togglePreview(),
 };
+
+/** 笔记模式允许继承的共享命令：只保留不依赖 `sessions[...]` 投影的应用级动作。
+ *  文件、标签、窗格、视图、搜索、格式在笔记里都有自己的实现（见 notes/keys.ts），
+ *  不能再让共享表兜底——那会读写 `sessions["notes"]` 这个空壳。 */
+export const notesSharedHandlers: CommandHandlers = {
+  "app.export": sharedHandlers["app.export"],
+  "app.home": sharedHandlers["app.home"],
+  "app.settings": sharedHandlers["app.settings"],
+  "app.toggleTheme": sharedHandlers["app.toggleTheme"],
+  "app.toggleImmersive": sharedHandlers["app.toggleImmersive"],
+};

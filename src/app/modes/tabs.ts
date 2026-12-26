@@ -1,4 +1,6 @@
 import { setPropsOpen, setSplitPropsOpen } from "../store";
+import { samePath } from "../paths";
+import { retargetTabs } from "./retarget";
 import { savedSessionFields, savedTabFields } from "../saveBack";
 import {
   MAX_LEAVES,
@@ -39,11 +41,8 @@ import {
 /** 标签不是越多越好：持久化进 localStorage，留太多会把配额吃穿。 */
 const MAX_TABS = 12;
 
-/** 路径比较只看"是不是同一个文件"：Windows 上 `\` 与 `/` 都出现过。 */
-export function samePath(a: string | null, b: string | null): boolean {
-  if (!a || !b) return false;
-  return a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
-}
+/** 路径比较只看"是不是同一个文件"：Windows 上 `\` 与 `/` 都出现过，大小写也不敏感。 */
+export { samePath } from "../paths";
 
 /** 焦点换到某一栏。只影响"保存哪一篇"和键盘动作。 */
 export function setFocusPane(id: ModeId, leafId: LeafId): void {
@@ -293,10 +292,14 @@ export function splitTab(id: ModeId, tabId: string, leafId: LeafId, side: SplitS
 /** 文件改名 / 删除之后同步标签上的路径。 */
 export function retargetPath(from: string, to: string | null): void {
   for (const id of MODE_IDS) {
-    const index = sessions[id].tabs.findIndex((tab) => samePath(tab.path, from));
-    if (index < 0) continue;
-    setSessions(id, "tabs", index, "path", to);
-    if (sessions[id].activeTab === sessions[id].tabs[index].id) setSessions(id, "docPath", to);
+    const tabs = sessions[id].tabs;
+    if (!tabs.some((tab) => samePath(tab.path, from))) continue;
+    // 同一个文件可能因为历史原因存在多个标签（大小写 / 斜杠差异）：全部一起改
+    const activeHit = tabs.some(
+      (tab) => tab.id === sessions[id].activeTab && samePath(tab.path, from),
+    );
+    setSessions(id, "tabs", retargetTabs(tabs, from, to));
+    if (activeHit) setSessions(id, { docPath: to });
   }
   persist();
 }
