@@ -1,6 +1,7 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { popupTheme } from "./cmPopupTheme";
 
 /** 三种模式共用的外壳：宽度、内边距、选中色。 */
 const shell = {
@@ -113,12 +114,15 @@ const shell = {
   ".cm-searchMatch-selected": {
     backgroundColor: "var(--selection-focused)",
   },
-  ".cm-tooltip": {
+  // 双类名提高优先级：压过 CodeMirror 基础主题 `&light .cm-tooltip` 的默认白底/灰边
+  ".cm-tooltip.cm-tooltip": {
     border: "1px solid var(--stroke)",
     borderRadius: "var(--r-md)",
     backgroundColor: "var(--bg-elevated)",
+    color: "var(--text-1)",
     boxShadow: "var(--shadow-1)",
   },
+  ...popupTheme,
 };
 
 const gutters = {
