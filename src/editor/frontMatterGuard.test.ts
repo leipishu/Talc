@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { EditorState, Text, type Transaction, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { deleteCharBackward, deleteCharForward, selectAll } from "@codemirror/commands";
+import {
+  deleteCharBackward,
+  deleteCharForward,
+  history,
+  redo,
+  selectAll,
+  undo,
+} from "@codemirror/commands";
 import { FRONT_MATTER_WRITE } from "../doc/frontMatterWrite";
 import { clampToBody, frontMatterGuard, protectedPrefix } from "./frontMatterGuard";
 import { silentJump } from "./silent";
@@ -187,5 +194,49 @@ describe("clampToBody", () => {
     const clamped = clampToBody(state.selection, BODY);
     expect(clamped?.main.from).toBe(BODY);
     expect(clamped?.main.to).toBe(BODY);
+  });
+});
+
+describe("frontMatterGuard 配合真实 history()", () => {
+  function historyState(anchor = BODY): EditorState {
+    return EditorState.create({
+      doc: DOC,
+      selection: { anchor },
+      extensions: [history(), frontMatterGuard()],
+    });
+  }
+
+  it("正文输入可撤销可重做，front-matter 保持完整", () => {
+    let state = historyState();
+    state = state.update({ ...state.replaceSelection("甲"), userEvent: "input.type" }).state;
+    expect(state.doc.toString()).toContain("甲");
+    state = run(state, undo);
+    expect(state.doc.toString()).toBe(DOC);
+    state = run(state, redo);
+    expect(state.doc.toString()).toContain("甲");
+  });
+
+  it("被保护区拦下的删除不进撤销栈：撤销仍回到上一次输入之前", () => {
+    let state = historyState();
+    state = state.update({ ...state.replaceSelection("乙"), userEvent: "input.type" }).state;
+    // 光标回到正文最开头（禁区边界），按退格想删收尾的 ---：被守卫拦下
+    state = state.update({ selection: { anchor: BODY } }).state;
+    state = run(state, deleteCharBackward);
+    expect(state.doc.toString()).toBe(`${FRONT}乙\n# 正文\n\n第一段\n`);
+    // 一次撤销直接回到原始文档，不会先"撤销"那次被拦下的删除
+    state = run(state, undo);
+    expect(state.doc.toString()).toBe(DOC);
+  });
+
+  it("属性面板的 front-matter 写入可经 history 撤销回原值", () => {
+    let state = historyState();
+    const from = DOC.indexOf("标题");
+    state = state.update({
+      changes: { from, to: from + 2, insert: "新标题" },
+      userEvent: FRONT_MATTER_WRITE,
+    }).state;
+    expect(state.doc.toString()).toContain("title: 新标题");
+    state = run(state, undo);
+    expect(state.doc.toString()).toBe(DOC);
   });
 });
