@@ -10,6 +10,10 @@ import { IconChevron } from "../ui/icons";
 import { hydrateNoteEmbeds } from "./embeds";
 import { hydrateImages } from "./images";
 import type { Article } from "./markdown";
+import type { PreviewBlock } from "./blocks";
+import type { EditorView } from "@codemirror/view";
+import { applyBlocks, type CachedBlock } from "./incremental";
+import { createScrollSync } from "./scrollSync";
 import { loadRenderer } from "./renderer";
 import { IconButton } from "../ui/kit/core/IconButton";
 
@@ -19,7 +23,7 @@ import { IconButton } from "../ui/kit/core/IconButton";
  *  docs/adr/0001. */
 const DEBOUNCE_MS = 160;
 
-const EMPTY: Article = { title: "", date: "", tags: [], html: "" };
+const EMPTY: Article = { title: "", date: "", tags: [], html: "", blocks: [] };
 
 type IdleWindow = Window & {
   requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
@@ -100,6 +104,43 @@ function useHydrate(
       });
     });
   });
+}
+
+/** 块级增量渲染 + 编辑器/预览双向滚动同步。
+ *  块内容不变就复用原 DOM 节点；路径或视图变化时重新挂编辑器滚动监听。 */
+function useBlockRender(args: {
+  article: () => Article;
+  body: () => HTMLDivElement | undefined;
+  view: () => EditorView | null;
+  path: () => string;
+}) {
+  let scroller: HTMLDivElement | undefined;
+  let cache: CachedBlock[] = [];
+  const sync = createScrollSync({
+    scroller: () => scroller,
+    blocks: () => cache,
+    view: args.view,
+  });
+
+  createEffect(() => {
+    const blocks: readonly PreviewBlock[] = args.article().blocks;
+    const el = args.body();
+    if (!el) return;
+    cache = applyBlocks(el, blocks, cache);
+    sync.setEntries(cache);
+  });
+  createEffect(() => {
+    args.path();
+    sync.setView(args.view());
+  });
+  onCleanup(() => sync.dispose());
+
+  return {
+    bindScroll: (el: HTMLDivElement): void => {
+      scroller = el;
+    },
+    onScroll: (): void => sync.onPreviewScroll(),
+  };
 }
 
 /** 预览里每条脚注最近一次被点击的引用元素 id：从底部编号点回去时优先回到那一处。 */
@@ -201,6 +242,8 @@ export function Preview(props: {
   size: () => number;
   stacked: () => boolean;
   onCollapse: () => void;
+  /** 这一栏的编辑器视图：滚动同步用；不传则只做块级增量渲染 */
+  view?: () => EditorView | null;
 }) {
   const article = useArticle(
     props.text,
@@ -208,11 +251,17 @@ export function Preview(props: {
     () => props.mode,
     () => props.path?.() ?? "",
   );
-  let body: HTMLDivElement | undefined;
+  const [bodyEl, setBodyEl] = createSignal<HTMLDivElement>();
+  const block = useBlockRender({
+    article,
+    body: bodyEl,
+    view: () => props.view?.() ?? null,
+    path: () => props.path?.() ?? "",
+  });
 
   useHydrate(
     () => article().html,
-    () => body,
+    bodyEl,
     () => props.mode,
     () => props.path?.() ?? "",
   );
@@ -233,15 +282,12 @@ export function Preview(props: {
         </IconButton>
       </div>
 
-      <div class="pv-scroll">
+      <div class="pv-scroll" ref={block.bindScroll} onScroll={() => block.onScroll()}>
         <article class="pv">
           <PreviewMeta article={article()} title={props.title} show={props.meta !== false} />
           <div
-            ref={(el) => {
-              body = el;
-            }}
+            ref={setBodyEl}
             onClick={(event) => followLink(event, props.mode, () => props.path?.() ?? "")}
-            innerHTML={article().html}
           />
         </article>
       </div>
