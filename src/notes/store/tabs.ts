@@ -12,7 +12,7 @@ import {
 } from "../../layout/layoutTree";
 import type { LeafNode, SplitSide } from "../../layout/layoutTree";
 import { immersive } from "../../app/immersive";
-import { dropState } from "../editor/cache";
+import { dropState, dropView, retireState } from "../editor/cache";
 import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
@@ -150,15 +150,36 @@ export function activateTab(tabId: string): void {
   schedulePersist();
 }
 
-export function closeTab(tabId: string): void {
+export interface CloseTabOptions {
+  /** 默认 true：脏标签先写盘成功再关；文件已被移进回收站等场景传 false（写回会造出原路径新文件）。 */
+  save?: boolean;
+}
+
+/** 关闭前的落盘由 `io.ts` 注册，避免 store 反向 import io 形成环。返回 false 表示写盘失败、不关。 */
+type CloseTabSaver = (tabId: string) => Promise<boolean>;
+let closeSaver: CloseTabSaver | null = null;
+const closing = new Set<string>();
+
+export function registerCloseTabSaver(saver: CloseTabSaver): void {
+  closeSaver = saver;
+}
+
+/** 关掉后台标签时不要把焦点抢走：原活动标签还在就保持不动。 */
+function activeAfterClose(leaf: LeafNode, rest: string[], closedIndex: number): string | null {
+  if (leaf.active && rest.includes(leaf.active)) return leaf.active;
+  return rest[Math.min(closedIndex, rest.length - 1)] ?? null;
+}
+
+function closeTabNow(tabId: string): void {
   const leaf = leafOfTab(tabId);
   if (!leaf) return;
 
   const index = leaf.tabs.indexOf(tabId);
   const rest = leaf.tabs.filter((id) => id !== tabId);
-  const nextActive = rest[Math.min(index, rest.length - 1)] ?? null;
+  const nextActive = activeAfterClose(leaf, rest, index);
 
   dropTabs([tabId]);
+  retireState(tabId);
 
   if (rest.length > 0) {
     setLayout(
@@ -187,31 +208,59 @@ export function closeTab(tabId: string): void {
     setWorkspace("activeLeaf", fallback ?? leaves[0]?.id ?? "");
   }
   schedulePersist();
+  // 等 Solid 卸载这一栏（`EditorSession.destroy` 已把 DOM 摘掉）后再销毁叶子级缓存视图
+  const goneLeafId = leaf.id;
+  queueMicrotask(() => dropView(goneLeafId));
 }
 
-export function closeActiveTab(): void {
+export function closeTab(tabId: string, options: CloseTabOptions = {}): Promise<void> {
+  if (!leafOfTab(tabId) || closing.has(tabId)) return Promise.resolve();
+  const tab = workspace.tabs[tabId];
+  const saver = closeSaver;
+  const dirtyNote = Boolean(tab?.dirty && tab.path && !tab.stale);
+  if (options.save === false || !dirtyNote || !saver) {
+    closeTabNow(tabId);
+    return Promise.resolve();
+  }
+
+  closing.add(tabId);
+  return saver(tabId)
+    .then((saved) => {
+      if (saved) closeTabNow(tabId);
+    })
+    .finally(() => {
+      closing.delete(tabId);
+    });
+}
+
+export function closeActiveTab(): Promise<void> {
   const leaf = activeLeaf();
-  if (leaf && leaf.active) closeTab(leaf.active);
+  if (!leaf || !leaf.active) return Promise.resolve();
+  return closeTab(leaf.active);
 }
 
-/** 关掉同一栏里的其它标签（右键菜单）。逐篇关：每关一篇都要重挑邻居。 */
-export function closeOthers(tabId: string): void {
+/** 关掉同一栏里的其它标签（右键菜单）。脏标签在后台写盘后逐个关闭，目标标签保持激活。 */
+export function closeOthers(tabId: string): Promise<void> {
   const leaf = leafOfTab(tabId);
-  if (!leaf) return;
+  if (!leaf) return Promise.resolve();
+  const jobs: Promise<void>[] = [];
   for (const id of [...leaf.tabs]) {
-    if (id !== tabId) closeTab(id);
+    if (id !== tabId) jobs.push(closeTab(id));
   }
   activateTab(tabId);
+  return Promise.all(jobs).then(() => undefined);
 }
 
 /** 关掉同一栏里排在它右边的标签（右键菜单）。 */
-export function closeRight(tabId: string): void {
+export function closeRight(tabId: string): Promise<void> {
   const leaf = leafOfTab(tabId);
-  if (!leaf) return;
+  if (!leaf) return Promise.resolve();
   const at = leaf.tabs.indexOf(tabId);
-  if (at < 0) return;
-  for (const id of leaf.tabs.slice(at + 1)) closeTab(id);
+  if (at < 0) return Promise.resolve();
+  const jobs: Promise<void>[] = [];
+  for (const id of [...leaf.tabs.slice(at + 1)]) jobs.push(closeTab(id));
   activateTab(tabId);
+  return Promise.all(jobs).then(() => undefined);
 }
 
 /** 把标签搬到某个叶子的第 `index` 位（组内换位、跨组搬运都走这里）。

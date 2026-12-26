@@ -216,7 +216,8 @@ function closeTabsUnder(path: string): void {
   const doomed = Object.values(workspace.tabs)
     .filter((tab) => tab.path === path || tab.path?.startsWith(`${path}/`))
     .map((tab) => tab.id);
-  for (const id of doomed) closeTab(id);
+  // 文件已经移进回收站：只关标签不写盘，否则会在原路径写出一个同名新文件
+  for (const id of doomed) void closeTab(id, { save: false });
 }
 
 /** 删除 = 移进库内的 `.talc/trash/`，打开的标签一并关掉。 */

@@ -15,7 +15,7 @@ import { isDemoVault } from "./demo";
 import { createLeaf } from "../layout/layoutTree";
 import { bumpIndex } from "./index/state";
 import { bumpFs, setSaving } from "./store/status";
-import { openImage, openNote, setTabSaved } from "./store/tabs";
+import { openImage, openNote, registerCloseTabSaver, setTabSaved } from "./store/tabs";
 import { newId, persistNow, setWorkspace, workspace } from "./store/workspace";
 import { notesConfig } from "./store/config";
 import { markOnboardingDone } from "./onboarding/store";
@@ -111,6 +111,9 @@ const loader = createLoader(
     stale: (tabId) => workspace.tabs[tabId]?.stale === true,
     text: (tabId) => workspace.tabs[tabId]?.text ?? "",
     apply: (tabId, text) => {
+      const tab = workspace.tabs[tabId];
+      // 只回填仍在等待补读、且期间没被本地改过的标签
+      if (!tab || !tab.stale || tab.dirty) return;
       warned.delete(tabId);
       setTabSaved(tabId, text);
     },
@@ -154,13 +157,14 @@ export function scheduleSave(tabId: string): void {
   );
 }
 
-export async function saveTab(tabId: string): Promise<void> {
+export async function saveTab(tabId: string): Promise<boolean> {
   const tab = workspace.tabs[tabId];
   const root = workspace.vault;
-  if (!tab || !root || !tab.path || !tab.dirty) return;
+  if (!tab || !root || !tab.path) return true;
+  if (!tab.dirty) return true;
   // 正文还没从磁盘补读回来：这时写盘等于拿一张白纸覆盖原文件。
-  // 补读完成后 stale 会清掉，下一次改动照常保存。
-  if (tab.stale) return;
+  // 关闭时遇 stale 脏标签同样不写，返回 false 由调用方决定是否保留标签。
+  if (tab.stale) return false;
 
   const text = tab.text;
   setSaving(true);
@@ -170,16 +174,36 @@ export async function saveTab(tabId: string): Promise<void> {
     // 示例库没有文件监听：保存之后自己叫一声，面板与补全才会跟上
     if (isDemoVault(root)) bumpIndex();
     const now = workspace.tabs[tabId];
-    if (!now) return;
+    if (!now) return true;
     // 写入期间用户又改了：只更新已保存版本，脏标记留着
     if (now.text === text) setTabSaved(tabId, text);
     else setWorkspace("tabs", tabId, { saved: text, dirty: true });
+    return true;
   } catch (error) {
     showToast(t("notes.toast.saveFailed", { reason: errorText(error) }));
+    return false;
   } finally {
     setSaving(false);
   }
 }
+
+/** 关标签前把防抖窗口里攒着的正文写完；写盘期间又敲了字就补写一轮（最多 3 轮）。
+ *  任何一轮写失败或最后仍脏都返回 false，宁可不关也不丢字。 */
+async function flushForClose(tabId: string): Promise<boolean> {
+  const pending = timers.get(tabId);
+  if (pending !== undefined) {
+    window.clearTimeout(pending);
+    timers.delete(tabId);
+  }
+  for (let round = 0; round < 3; round++) {
+    const ok = await saveTab(tabId);
+    if (!ok) return false;
+    if (!workspace.tabs[tabId]?.dirty) return true;
+  }
+  return !workspace.tabs[tabId]?.dirty;
+}
+
+registerCloseTabSaver(flushForClose);
 
 export function flushSaves(): void {
   for (const [tabId, timer] of timers) {

@@ -15,16 +15,26 @@ import { registerViewLookup } from "../../app/modes/view";
 
 const states = new Map<string, EditorState>();
 const views = new Map<string, EditorView>();
+/** 已关闭标签的 id：关闭动作先于 `EditorSession.open/destroy` 的晚到回写执行，
+ *  不给这些 id 保留状态，否则刚删掉的撤销栈又被写回缓存里。 */
+const retired = new Set<string>();
 
 export function stateOf(tabId: string): EditorState | null {
   return states.get(tabId) ?? null;
 }
 
 export function keepState(tabId: string, state: EditorState): void {
+  if (retired.has(tabId)) return;
   states.set(tabId, state);
 }
 
 export function dropState(tabId: string): void {
+  states.delete(tabId);
+}
+
+/** 标签关闭：删除缓存状态并挡住卸载/换篇生命周期晚到的 `keepState`。 */
+export function retireState(tabId: string): void {
+  retired.add(tabId);
   states.delete(tabId);
 }
 
@@ -47,6 +57,7 @@ export function clearViews(): void {
   for (const view of views.values()) view.destroy();
   views.clear();
   states.clear();
+  retired.clear();
 }
 
 /** 让 `activeView()` 也能看到笔记的视图：笔记的缓存按叶子存，不进全局那张表。
