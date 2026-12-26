@@ -5,6 +5,7 @@
  *  全局链接守卫对表格链接只拦默认导航，不抢这里的处理。 */
 
 import type { TableCtx } from "./session";
+import { t } from "../../i18n";
 import { commit, rememberFocus } from "./session";
 import { caretOffset, pointOf, readGrid } from "./cells";
 import { openLinkPopover } from "../linkEdit";
@@ -36,8 +37,8 @@ function openLink(ctx: TableCtx, link: HTMLAnchorElement): void {
   openLinkPopover({
     target: target.target,
     anchor: { left: rect.left, bottom: rect.bottom },
-    label: target.kind === "wiki" ? "双链指向" : "链接地址",
-    placeholder: target.kind === "wiki" ? "笔记名" : "https://",
+    label: target.kind === "wiki" ? t("editor.link.wikiTarget") : t("editor.link.address"),
+    placeholder: target.kind === "wiki" ? t("editor.link.noteName") : "https://",
     onCommit: (next) => {
       if (!ctx.wrap.contains(link) || ctx.dead) return;
       if (!next) {

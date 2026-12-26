@@ -10,7 +10,7 @@
 
 import type { EditorView } from "@codemirror/view";
 import type { FormatAction } from "../format";
-import { MARKS, type MarkId } from "../kit/inlineMark";
+import { markPlaceholder, type MarkId } from "../kit/inlineMark";
 import { bumpEditTick } from "../kit/tick";
 import { TAGS, type InlineAction } from "./inline";
 
@@ -328,7 +328,7 @@ export function applyTableInline(view: EditorView, action: string): boolean {
   const [start, end] = rawStart === rawEnd ? [rawStart, rawEnd] : trimEdges(runs, rawStart, rawEnd);
 
   if (rawStart === rawEnd) {
-    const placeholder = MARKS[id as MarkId].placeholder;
+    const placeholder = markPlaceholder(id as MarkId);
     const next = insertRun(runs, start, { ...PLAIN, text: placeholder, [id]: true });
     writeRuns(found.cell, next);
     selectRange(found.cell, start, start + placeholder.length);

@@ -5,6 +5,7 @@
  *  某个格式设为开 / 关"，再交给 `inlineValidate.ts` 重新序列化成干净 Markdown。 */
 
 import type { EditorState, Line } from "@codemirror/state";
+import { t, type MessageKey } from "../../i18n";
 import { boundaryOf } from "../semantic/caret";
 import { lineModel, type LineModel, type Unit } from "../semantic/inline";
 import { serializeLine } from "./inlineValidate";
@@ -14,16 +15,21 @@ export type MarkId = "bold" | "italic" | "strike" | "code";
 export interface MarkSpec {
   before: string;
   after: string;
-  /** 空选区时插进去、并选中的占位文字 */
-  placeholder: string;
+  /** 空选区时插进去、并选中的占位文字词条键（跟随界面语言，不把中文写进英文用户的正文） */
+  placeholderKey: MessageKey;
 }
 
 export const MARKS: Record<MarkId, MarkSpec> = {
-  bold: { before: "**", after: "**", placeholder: "粗体" },
-  italic: { before: "*", after: "*", placeholder: "斜体" },
-  strike: { before: "~~", after: "~~", placeholder: "删除线" },
-  code: { before: "`", after: "`", placeholder: "代码" },
+  bold: { before: "**", after: "**", placeholderKey: "editor.placeholder.bold" },
+  italic: { before: "*", after: "*", placeholderKey: "editor.placeholder.italic" },
+  strike: { before: "~~", after: "~~", placeholderKey: "editor.placeholder.strike" },
+  code: { before: "`", after: "`", placeholderKey: "editor.placeholder.code" },
 };
+
+/** 空选区套格式时插入的占位文字：按当前界面语言取词条。 */
+export function markPlaceholder(id: MarkId): string {
+  return t(MARKS[id].placeholderKey);
+}
 
 export interface Plan {
   changes: { from: number; to: number; insert: string }[];

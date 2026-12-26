@@ -1,6 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
-import { MARKS, markStats, planRewrite, type MarkId } from "./kit/inlineMark";
+import { MARKS, markPlaceholder, markStats, planRewrite, type MarkId } from "./kit/inlineMark";
+import { t } from "../i18n";
 import { linkSpan } from "./kit/linkSpan";
 import { applyTableInline } from "./table/domFormat";
 
@@ -24,12 +25,13 @@ function applyMark(view: EditorView, id: MarkId): void {
   const spec = MARKS[id];
 
   if (from === to) {
-    const insert = `${spec.before}${spec.placeholder}${spec.after}`;
+    const placeholder = markPlaceholder(id);
+    const insert = `${spec.before}${placeholder}${spec.after}`;
     view.dispatch({
       changes: { from, insert },
       selection: {
         anchor: from + spec.before.length,
-        head: from + spec.before.length + spec.placeholder.length,
+        head: from + spec.before.length + placeholder.length,
       },
     });
     view.focus();
@@ -69,8 +71,8 @@ function applyLink(view: EditorView, kind: "md" | "wiki"): void {
 
   const spec =
     kind === "md"
-      ? { before: "[", after: "](https://)", placeholder: "链接文字" }
-      : { before: "[[", after: "]]", placeholder: "双链" };
+      ? { before: "[", after: "](https://)", placeholder: t("editor.placeholder.linkText") }
+      : { before: "[[", after: "]]", placeholder: t("editor.placeholder.wiki") };
   const text = state.sliceDoc(from, to) || spec.placeholder;
   view.dispatch({
     changes: { from, to, insert: `${spec.before}${text}${spec.after}` },
@@ -189,12 +191,16 @@ function codeBlock(view: EditorView): void {
   insertBlock(view, "```\n\n```\n", { from: 4, to: 4 });
 }
 
-const TABLE_HEAD = ["列 1", "列 2", "列 3"];
+/** 插入表格时的表头占位：跟随界面语言，英文用户不会得到中文表头。 */
+export function tableHead(): string[] {
+  return [1, 2, 3].map((n) => t("editor.placeholder.tableHead", { n }));
+}
 
 function table(view: EditorView): void {
-  const row = `| ${TABLE_HEAD.join(" | ")} |`;
-  const divider = `| ${TABLE_HEAD.map(() => "---").join(" | ")} |`;
-  const empty = `| ${TABLE_HEAD.map(() => "  ").join(" | ")} |`;
+  const head = tableHead();
+  const row = `| ${head.join(" | ")} |`;
+  const divider = `| ${head.map(() => "---").join(" | ")} |`;
+  const empty = `| ${head.map(() => "  ").join(" | ")} |`;
   insertBlock(view, `${row}\n${divider}\n${empty}\n${empty}\n`);
 }
 
