@@ -111,6 +111,9 @@ const loader = createLoader(
     stale: (tabId) => workspace.tabs[tabId]?.stale === true,
     text: (tabId) => workspace.tabs[tabId]?.text ?? "",
     apply: (tabId, text) => {
+      const tab = workspace.tabs[tabId];
+      // 只回填仍在等待补读、且期间没被本地改过的标签
+      if (!tab || !tab.stale || tab.dirty) return;
       warned.delete(tabId);
       setTabSaved(tabId, text);
     },

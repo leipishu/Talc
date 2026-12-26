@@ -72,7 +72,8 @@ export function notesBuild(
     createEditorState(doc, {
       mode: workspace.tabs[tabId()]?.mode ?? "wysiwyg",
       modeId: "notes",
-      editable: true,
+      // 补读完成前只读：防止在空文档上敲字后被磁盘旧文本覆盖
+      editable: workspace.tabs[tabId()]?.stale !== true,
       comps: COMPS,
       extra: [
         // 嵌入按"这一篇所在目录"解析相对目标：闭包每次读当前标签，换篇不用重配
