@@ -7,7 +7,9 @@ import { commonView } from "../../app/modes/types";
 import type { ViewMode } from "../../app/modes/types";
 import { isDesktop } from "../../ipc";
 import { t } from "../../i18n";
-import { TalcMark, TalcWordmark } from "../../ui/brand";
+import { TalcMark } from "../../ui/brand";
+import { Async } from "../../app/async";
+import { chunk } from "../../app/chunks";
 import { IconFocus, IconGear, IconMoon, IconSun } from "../../ui/icons";
 import { IconExport } from "../../ui/export/icon";
 import { Segmented } from "../../ui/kit/core/Segmented";
@@ -59,6 +61,9 @@ function ViewSwitch() {
 
 /** 笔记顶栏：与博客 TitleBar 同一组元素（品牌、模式、视图、主题、设置、窗口键），
  *  只把"仓库面包屑"换成"库切换"——笔记的根是一个库，不是一个仓库。 */
+// 花体字标的 path 数据约 14KB，单独成块按需加载：不进笔记首屏静态闭包
+const TalcWordmark = Async("chunk:wordmark", chunk.wordmark);
+
 export function TopBar() {
   return (
     <header class="ntop" onPointerDown={startDrag}>

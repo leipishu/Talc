@@ -31,7 +31,7 @@ function escapeHtml(value: string): string {
 /** 代码高亮缓存：源码模式下每敲一个字都要重排整篇，代码块本身通常没动。
  *  按「语言 + 原文」做键，够挡住 99% 的重复计算；上限防止长文吃光内存。 */
 const HIGHLIGHT_CACHE = new Map<string, string>();
-const CACHE_LIMIT = 240;
+const CACHE_LIMIT = 96;
 
 function highlightCached(code: string, lang: string): string | null {
   const key = `${lang}\u0000${code}`;

@@ -4,6 +4,7 @@ import { createStore } from "solid-js/store";
 import { recordWorkspace, historyOf } from "../workspaces";
 import { warnPersistQuota } from "../persistQuota";
 import { parentOf, samePath } from "../paths";
+import { touchLru, trimLruPrefix } from "../lru";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { collectLeaves, findLeaf } from "../../layout/layoutTree";
@@ -35,8 +36,11 @@ function startRoute(): Route {
 export const [route, setRoute] = createSignal<Route>(startRoute());
 export const [sessions, setSessions] = createStore<Record<ModeId, ModeSession>>(restore());
 
-/** 每个标签一份 CM6 状态：撤销栈、光标、折叠都在里面。键是 `模式:标签`。 */
+/** 每个标签一份 CM6 状态：撤销栈、光标、折叠都在里面。键是 `模式:标签`。
+ *  按模式限量保留（LRU）：标签上限 12，全量常驻会让正文 rope 与撤销栈随标签数线性涨。
+ *  被淘汰的状态切回该标签时按标签记录里的正文重建。 */
 export const states = new Map<string, EditorState>();
+const MAX_STATES_PER_MODE = 8;
 
 /** 常驻视图缓存：一叶一个，键是 `模式:叶子`。切模式只搬 DOM，不重建编辑器。 */
 export const views = new Map<string, EditorView>();
@@ -243,11 +247,17 @@ export function patch(id: ModeId, next: Partial<ModeSession>): void {
 }
 
 export function stateFor(key: string): EditorState | null {
-  return states.get(key) ?? null;
+  const state = states.get(key);
+  if (!state) return null;
+  touchLru(states, key, state);
+  return state;
 }
 
 export function saveState(key: string, state: EditorState): void {
-  states.set(key, state);
+  touchLru(states, key, state);
+  const at = key.indexOf(":");
+  const id = (at < 0 ? key : key.slice(0, at)) as ModeId;
+  trimLruPrefix(states, `${id}:`, MAX_STATES_PER_MODE, `${id}:${sessions[id].activeTab}`);
 }
 
 export function dropState(key: string): void {

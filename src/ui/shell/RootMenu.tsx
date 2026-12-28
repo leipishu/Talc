@@ -1,6 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { openWorkspaceAt } from "../../app/openWorkspace";
 import type { ModeId } from "../../app/modes/types";
 import { showToast } from "../../app/store";
 import { workspaces } from "../../app/workspaces";
@@ -84,7 +83,10 @@ export function RootMenu(props: RootMenuProps) {
     close();
     // 已经在这个根上：重复打开只会清掉当前标签与布局
     if (samePath(props.current(), entry.root)) return;
-    void openWorkspaceAt(entry.mode, entry.root).catch(() => showToast(t("launcher.pickFailed")));
+    // 打开工作区的链路会拖进博客会话与文档模块，按需加载，别让笔记顶栏背上它
+    void import("../../app/openWorkspace")
+      .then(({ openWorkspaceAt }) => openWorkspaceAt(entry.mode, entry.root))
+      .catch(() => showToast(t("launcher.pickFailed")));
   };
 
   const pick = (mode: ModeId) => {

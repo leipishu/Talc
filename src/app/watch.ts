@@ -1,12 +1,12 @@
 import { normalizeEol } from "../doc/eol";
-import { samePath } from "./paths";
+import { pathKey, samePath } from "./paths";
 import { rememberEncoding } from "../doc/encoding";
 import { t } from "../i18n";
 import { isDesktop, readDocumentEncoded, type FileStamp } from "../ipc";
 import { notesStamps } from "../ipc/notes";
 import { judgeDisk } from "./diskChange";
 import { currentMode, patchTabFields, reloadDoc, sessions } from "./modes/store";
-import type { ModeId, TabState } from "./modes/types";
+import { MODE_IDS, type ModeId, type TabState } from "./modes/types";
 import { bumpFs, showToast } from "./store";
 
 /** 外部改动检测：一次批量指纹 IPC 覆盖当前模式所有打开标签（含分屏与后台标签）。
@@ -95,9 +95,22 @@ function applyDiskChange(id: ModeId, tabId: string, path: string, disk: string):
   showToast(t("toast.reloaded"));
 }
 
+/** 清掉已经不在任何模式打开标签里的指纹与过期忽略项：
+ *  长期运行下开过很多文件，不清理会让两张表随访问过的路径无限增长。 */
+function pruneStamps(): void {
+  const open = new Set<string>();
+  for (const id of MODE_IDS) {
+    for (const tab of sessions[id].tabs) if (tab.path) open.add(pathKey(tab.path));
+  }
+  for (const key of stamps.keys()) if (!open.has(pathKey(key))) stamps.delete(key);
+  const now = Date.now();
+  for (const [key, until] of ignoreUntil) if (until <= now) ignoreUntil.delete(key);
+}
+
 /** 一轮轮询：批量取指纹，只对指纹变化且读取成功的路径推进基线并分流。 */
 async function poll(): Promise<void> {
   if (running) return;
+  pruneStamps();
   const targets = watchTargets();
   if (targets.length === 0) return;
 

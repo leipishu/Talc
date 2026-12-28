@@ -5,35 +5,25 @@ import type { ViewMode } from "../app/modes/types";
 import { collectLeaves } from "../layout/layoutTree";
 import { consumeNotesIntent } from "../app/store";
 import { vault } from "../app/vault";
-import { Aside } from "./aside/Aside";
-import { BookmarksPane } from "./bookmarks/BookmarksPane";
+import { Async } from "../app/async";
+import { chunk } from "../app/chunks";
 import { FileExplorer } from "./explorer/FileExplorer";
-import { TrashPanel } from "./explorer/TrashPanel";
-import { GraphView } from "./graph/GraphView";
 import { graphOpen, openGraph } from "./graph/store";
 import { closeIndex, openIndex, useIndexEvents } from "./index/state";
 import { openPath } from "./links/open";
 import { PaneGrid } from "./layout/PaneGrid";
 import { useNotesLifecycle } from "./lifecycle";
-import { Palette } from "./palette/Palette";
-import { SearchView } from "./search/SearchView";
-import { DailySetupDialog } from "./daily/DailySetupDialog";
+import { paletteMode } from "./palette/store";
+import { helpOpen } from "./help/store";
 import { dailySetupOffset } from "./daily/setup";
-import { SnapshotsDialog } from "./snapshots/SnapshotsDialog";
 import { closeSnapshots, snapshotPath } from "./snapshots/store";
-import { NewNoteDialog } from "./templates/NewNoteDialog";
 import { ConceptHints } from "./onboarding/ConceptHints";
-import { Onboarding } from "./onboarding/Onboarding";
 import { cancelVaultCreate, createRequested } from "./onboarding/store";
-import { Tour } from "./onboarding/Tour";
 import { startTour, tourDone, tourStep } from "./onboarding/tourStore";
-import { HelpPanel } from "./help/HelpPanel";
 import { closeNewNote, newNoteRequest } from "./templates/store";
 import { Ribbon } from "./shell/Ribbon";
 import { StatusBar } from "./shell/StatusBar";
 import { TopBar } from "./shell/TopBar";
-import { Welcome } from "./shell/Welcome";
-import { TagsPane } from "./tags/TagsPane";
 import { setModeAll } from "./store/tabs";
 import { setWorkspace, workspace } from "./store/workspace";
 import { measure } from "../perf/marks";
@@ -41,6 +31,23 @@ import { measure } from "../perf/marks";
 // 放在外壳这一层，是因为它要用到库、索引与导航，而这些只属于笔记模式。
 import "./embed/host";
 import "./styles/notes.css";
+
+// 笔记首屏只装外壳与编辑器骨架：侧栏各视图、弹窗、图谱、导览全部按需成块，
+// 不进 NotesApp 的静态依赖闭包（预算门禁按静态 import 链计算首屏体积）。
+const TrashPanel = Async("chunk:notesTrash", chunk.notesTrash);
+const SearchView = Async("chunk:notesSearch", chunk.notesSearch);
+const TagsPane = Async("chunk:notesTags", chunk.notesTags);
+const BookmarksPane = Async("chunk:notesBookmarks", chunk.notesBookmarks);
+const Aside = Async("chunk:notesAside", chunk.notesAside);
+const GraphView = Async("chunk:notesGraph", chunk.notesGraph);
+const Onboarding = Async("chunk:notesOnboarding", chunk.notesOnboarding);
+const Welcome = Async("chunk:notesWelcome", chunk.notesWelcome);
+const Tour = Async("chunk:notesTour", chunk.notesTour);
+const Palette = Async("chunk:notesPalette", chunk.notesPalette);
+const HelpPanel = Async("chunk:notesHelp", chunk.notesHelp);
+const SnapshotsDialog = Async("chunk:notesSnapshots", chunk.notesSnapshots);
+const NewNoteDialog = Async("chunk:notesNewNote", chunk.notesNewNote);
+const DailySetupDialog = Async("chunk:notesDailySetup", chunk.notesDailySetup);
 
 function SidePanel() {
   const view = () => workspace.left.view;
@@ -204,10 +211,14 @@ export function NotesApp() {
         <NotesShell />
       </Show>
 
-      <Palette />
-      <HelpPanel />
+      <Show when={paletteMode() !== null}>
+        <Palette />
+      </Show>
+      <Show when={helpOpen()}>
+        <HelpPanel />
+      </Show>
       <ConceptHints />
-      <Show when={!createRequested()}>
+      <Show when={!createRequested() && tourStep() !== null}>
         <Tour />
       </Show>
 

@@ -39,5 +39,11 @@ export function toggleFolded(key: string): boolean {
     return false;
   }
   FOLDED.add(key);
+  // 会话级状态也不无限攒：只留最近折叠过的 200 条
+  while (FOLDED.size > 200) {
+    const oldest = FOLDED.values().next().value;
+    if (oldest === undefined) break;
+    FOLDED.delete(oldest);
+  }
   return true;
 }

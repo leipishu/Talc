@@ -88,7 +88,7 @@ struct Entry {
 
 /// 进程级缓存。容量有限，避免大文档把内存吃穿；用 FIFO 淘汰即可——
 /// 打开过的文档往往是最近打开的那一批，先进先出足够。
-const CACHE_LIMIT: usize = 24;
+const CACHE_LIMIT: usize = 12;
 
 pub struct Cache {
     entries: HashMap<String, Entry>,

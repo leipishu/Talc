@@ -1,5 +1,6 @@
 import { createLeaf } from "../../layout/layoutTree";
-import { persist, setSessions, states, views } from "./state";
+import { persist, setSessions, sessions, states, views } from "./state";
+import { forgetSnapshot } from "../snapshots";
 import type { ModeId } from "./types";
 
 /** 编辑器缓存按"模式:标签"与"模式:叶子"存，一个模式的键共用一个前缀。 */
@@ -22,6 +23,7 @@ function clearCaches(id: ModeId): void {
  *  模式偏好（视图档、工具、侧栏开合、预览尺寸）是人的习惯，不属于某个根，照旧留着。
  *  未保存的改动由调用方在换根之前处理掉（见 `document.switchRoot`）。 */
 export function resetRoot(id: ModeId, root: string | null): void {
+  for (const tab of sessions[id].tabs) forgetSnapshot(tab.path);
   setSessions(id, {
     root,
     tabs: [],

@@ -1,5 +1,4 @@
 import { normalizeEol } from "../../doc/eol";
-import { applyDiskText } from "../editor/reload";
 import { relativeOf } from "../fs";
 import { readNote } from "../fs";
 import { setTabSaved } from "../store/tabs";
@@ -13,6 +12,9 @@ export async function refreshTabs(paths: string[]): Promise<void> {
   const root = workspace.vault;
   if (!root || paths.length === 0) return;
   const touched = new Set(paths.map((path) => path.replace(/\\/g, "/")));
+  // 编辑器重载模块按需加载：它的运行期依赖 @codemirror/state（约 16KB gzip），
+  // 不能因为改名/替换的同步入口把它带进笔记首屏的静态闭包。
+  const { applyDiskText } = await import("../editor/reload");
 
   for (const tab of Object.values(workspace.tabs)) {
     if (!tab.path || tab.dirty) continue;

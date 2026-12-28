@@ -34,4 +34,24 @@ export const chunk = {
   shellRuntime: () => import("./shellRuntime").then((module) => module.ShellRuntime),
   closeConfirm: () =>
     import("../ui/shell/CloseConfirmDialog").then((module) => module.CloseConfirmDialog),
+  wordmark: () => import("../ui/wordmark").then((module) => module.TalcWordmark),
+  notesGraph: () => import("../notes/graph/GraphView").then((module) => module.GraphView),
+  notesAside: () => import("../notes/aside/Aside").then((module) => module.Aside),
+  notesTrash: () => import("../notes/explorer/TrashPanel").then((module) => module.TrashPanel),
+  notesSearch: () => import("../notes/search/SearchView").then((module) => module.SearchView),
+  notesTags: () => import("../notes/tags/TagsPane").then((module) => module.TagsPane),
+  notesBookmarks: () =>
+    import("../notes/bookmarks/BookmarksPane").then((module) => module.BookmarksPane),
+  notesPalette: () => import("../notes/palette/Palette").then((module) => module.Palette),
+  notesHelp: () => import("../notes/help/HelpPanel").then((module) => module.HelpPanel),
+  notesOnboarding: () =>
+    import("../notes/onboarding/Onboarding").then((module) => module.Onboarding),
+  notesWelcome: () => import("../notes/shell/Welcome").then((module) => module.Welcome),
+  notesTour: () => import("../notes/onboarding/Tour").then((module) => module.Tour),
+  notesSnapshots: () =>
+    import("../notes/snapshots/SnapshotsDialog").then((module) => module.SnapshotsDialog),
+  notesNewNote: () =>
+    import("../notes/templates/NewNoteDialog").then((module) => module.NewNoteDialog),
+  notesDailySetup: () =>
+    import("../notes/daily/DailySetupDialog").then((module) => module.DailySetupDialog),
 };
