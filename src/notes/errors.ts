@@ -1,5 +1,4 @@
-import { t, type MessageKey } from "../i18n";
-import zhCN from "../i18n/zh-CN.json";
+import { hasMessage, t, type MessageKey } from "../i18n";
 import { asErrorCode } from "../ipc/codes";
 
 /** 把 IPC 抛出来的错误码变成一句能看的文案用的。 */
@@ -14,5 +13,5 @@ export function codeOf(error: unknown): string {
  *  查表与兜底。`detail` 是给开发者的，永远不进界面——所以不读它。 */
 export function errorText(error: unknown): string {
   const key = `errors.${asErrorCode(codeOf(error))}`;
-  return key in zhCN ? t(key as MessageKey) : t("errors.unknown");
+  return hasMessage(key) ? t(key as MessageKey) : t("errors.unknown");
 }

@@ -30,7 +30,7 @@ function LanguageRow() {
           { id: "zh-CN" as const, label: t("settings.languageZh") },
           { id: "en-US" as const, label: t("settings.languageEn") },
         ]}
-        onPick={(id) => setLocale(id as Locale)}
+        onPick={(id) => void setLocale(id as Locale)}
       />
     </Row>
   );
