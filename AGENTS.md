@@ -153,7 +153,7 @@ corrected as part of the change.
   `#[allow(clippy::unwrap_used)]` (see `talc-core/src/lib.rs`). CI runs
   `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings`.
 - Validation commands: `pnpm check` (typecheck + lint + format:check + IPC / line / error-code /
-  style / i18n checks) and `pnpm test` (Vitest, 74 test files / 606 tests), plus
+  style / i18n checks) and `pnpm test` (Vitest, 84 test files / 638 tests), plus
   `pnpm test:rust` (`cargo test --workspace --exclude talc`). Before commit, lefthook checks staged
   files with Prettier and runs typecheck; commit-msg runs commitlint.
 
