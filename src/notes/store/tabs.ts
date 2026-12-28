@@ -18,7 +18,6 @@ import { notesConfig } from "./config";
 import { mark } from "../../perf/marks";
 import { relativeOf } from "../fs";
 import { pushRecent } from "./bookmarks";
-import { applyDiskText } from "../editor/reload";
 import type { MessageKey } from "../../i18n";
 import type { NotesTab, NotesTabKind } from "./types";
 import {
@@ -67,7 +66,8 @@ function reuseTab(existing: NotesTab, path: string, text: string, encoding: stri
       // 缓存状态还停在旧正文（甚至空文档）：丢掉它，再推进已经挂载的编辑器。
       // 少了这一步，点一个"已经开着"的文件会什么都不变，看起来像没加载。
       dropState(existing.id);
-      applyDiskText(existing.id, text);
+      // 重载模块按需加载，避免把 @codemirror/state 带进笔记首屏静态闭包
+      void import("../editor/reload").then(({ applyDiskText }) => applyDiskText(existing.id, text));
     }
   }
   activateTab(existing.id);

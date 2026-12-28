@@ -5,7 +5,7 @@ import { touchLastmod } from "../doc/frontmatter";
 import { restoreEol } from "../doc/eol";
 import { rememberFileMeta } from "../doc/fileMeta";
 import { setPreparedImages, assetPrefixesOf, assetRootOf } from "../editor/assets";
-import { setPreparedCanvas } from "../ext/hydrate";
+import { setPreparedCanvas } from "../ext/preparedCanvas";
 import { prewarmBlocks } from "../ext/prewarm";
 import { t } from "../i18n";
 import { isDesktop, writeDocument, type FileStamp } from "../ipc";

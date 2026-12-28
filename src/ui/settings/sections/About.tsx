@@ -2,7 +2,8 @@ import { Show, type JSX } from "solid-js";
 import { APP_VERSION_INFO, type ReleaseChannel } from "../../../app/version";
 import { t } from "../../../i18n";
 import { openExternal } from "../../../ipc";
-import { TalcMark, TalcWordmark } from "../../brand";
+import { TalcMark } from "../../brand";
+import { TalcWordmark } from "../../wordmark";
 
 const AUTHOR = "leipishu";
 const REPO = "https://github.com/leipishu/Talc";

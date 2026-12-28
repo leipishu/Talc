@@ -5,7 +5,6 @@ import { t } from "../../i18n";
 import { isDesktop } from "../../ipc";
 import type { FileStamp } from "../../ipc";
 import { notesStamps } from "../../ipc/notes";
-import { applyDiskText } from "../editor/reload";
 import { backupConflict, baseName, notePath, readNote } from "../fs";
 import { saveTab } from "../io";
 import { bumpFs } from "./status";
@@ -16,6 +15,13 @@ import { setWorkspace, workspace } from "./workspace";
  *
  *  没有文件监听时这是唯一可靠的做法——「保存 → 换工具再保存」不一定有事件。
  *  两秒一次，只看打开着的标签；桌面端才有指纹，浏览器预览直接跳过。 */
+
+/** 把磁盘版本推进编辑器。重载模块按需加载：它的运行期依赖 @codemirror/state，
+ *  静态引入会把约 16KB gzip 的 CodeMirror 状态包带进笔记首屏闭包。 */
+async function pushDiskText(tabId: string, text: string): Promise<void> {
+  const { applyDiskText } = await import("../editor/reload");
+  applyDiskText(tabId, text, { addToHistory: false });
+}
 
 const POLL_MS = 2000;
 const stamps = new Map<string, { mtime: number; size: number }>();
@@ -72,7 +78,7 @@ async function checkTab(root: string, tab: OpenTab, stamp: FileStamp): Promise<v
   }
 
   setTabSaved(tab.id, disk);
-  applyDiskText(tab.id, disk, { addToHistory: false });
+  await pushDiskText(tab.id, disk);
   bumpFs();
   showToast(t("notes.toast.reloaded"));
 }
@@ -120,7 +126,7 @@ export async function resolveConflict(tabId: string, choice: "local" | "disk"): 
     try {
       const disk = normalizeEol(tab.path, await readNote(root, tab.path));
       setTabSaved(tabId, disk);
-      applyDiskText(tabId, disk, { addToHistory: false });
+      await pushDiskText(tabId, disk);
       setWorkspace("tabs", tabId, { external: false });
       showToast(t("notes.toast.conflictLoaded"));
     } catch {
