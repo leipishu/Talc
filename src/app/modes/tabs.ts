@@ -1,6 +1,7 @@
 import { setPropsOpen, setSplitPropsOpen } from "../store";
 import { samePath } from "../paths";
 import { retargetTabs } from "./retarget";
+import { forgetSnapshot } from "../snapshots";
 import { savedSessionFields, savedTabFields } from "../saveBack";
 import {
   MAX_LEAVES,
@@ -76,6 +77,7 @@ export function trim(id: ModeId, tabs: TabState[]): TabState[] {
     if (victim < 0) break;
     const dead = next[victim];
     states.delete(docKey(id, dead.id));
+    forgetSnapshot(dead.path);
     dropTab(id, dead.group, dead.id);
     next.splice(victim, 1);
   }
@@ -208,6 +210,8 @@ export function closeTab(id: ModeId, tabId: string, force = false): CloseResult 
   if (tab.dirty && !force) return "dirty";
 
   states.delete(docKey(id, tabId));
+  // 标签关了就不再需要"上次保存前的正文"：留着会让整篇文本常驻内存
+  forgetSnapshot(tab.path);
   setSessions(
     id,
     "tabs",

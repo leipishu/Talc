@@ -98,3 +98,24 @@ describe("笔记 activeView 查询", () => {
     expect(viewMod.activeView()).toBeNull();
   });
 });
+
+describe("笔记编辑器状态缓存上限", () => {
+  it("按 LRU 淘汰旧标签状态，但始终保留当前活动标签", async () => {
+    const { EditorState } = await import("@codemirror/state");
+    ws.setWorkspace("layout", {
+      kind: "leaf",
+      id: "leaf-lru",
+      tabs: ["tab-keep", "tab-1", "tab-2"],
+      active: "tab-keep",
+    });
+    ws.setWorkspace("activeLeaf", "leaf-lru");
+    cache.keepState("tab-keep", EditorState.create({ doc: "保留" }));
+    for (let i = 0; i < 14; i += 1) {
+      cache.keepState(`tab-${i}`, EditorState.create({ doc: `正文 ${i}` }));
+    }
+    // 最旧的 tab-0 被淘汰，当前活动标签仍在
+    expect(cache.stateOf("tab-0")).toBeNull();
+    expect(cache.stateOf("tab-keep")).not.toBeNull();
+    expect(cache.stateOf("tab-13")).not.toBeNull();
+  });
+});
